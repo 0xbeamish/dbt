@@ -143,3 +143,14 @@ union all
 select 'stablecoin_contracts' as dimension_name, '{{ cube_consumer }}' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
 {%- endfor %}
 {%- endfor %}
+
+{#- Metrics-mart Phase 1.10 — entity-grain spatial-rollup cube consumer rows for stablecoin_contracts.
+    Sibling watermark to the contract-grain / chain-grain / rollup family. Same independence +
+    observability rationale (§1.4 detection bridge OMITTED — entity grain has no
+    contract_address column on the target; older reclassifications follow the chain-grain
+    full-refresh stance). The post-hook update_metadata_recency is RETAINED for
+    run-health observability. -#}
+{%- for chain in active_chains %}
+union all
+select 'stablecoin_contracts' as dimension_name, 'token_metrics_by_entity' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+{%- endfor %}

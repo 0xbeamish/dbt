@@ -2850,3 +2850,198 @@ models:
         data_type: boolean
         tests:
           - not_null
+
+  - name: agg_daily_token_metrics_by_entity
+    description: |
+      CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY — Phase 1.10 of metrics-mart v1.
+
+      Entity-grain spatial rollup of agg_daily_token_transfer_metrics (§1.1) up to
+      protocol-entity (artemis_protocol_id) per ratification §A3 (2026-04-23, Option 1).
+      This cube is the source for the §2.5 EZ_*_METRICS generator and closes Joanna B1.
+      No dim_entity_to_contracts seed is required — the join rides
+      gold_protocol_contracts.artemis_protocol_id directly.
+
+      Additive metrics SUM from the daily contract-grain sibling. Distinct counts
+      (unique_senders, unique_receivers) recompute fresh against
+      vw_evm_token_transfers_labeled at the entity grain per §A5 — SUM-from-contract-grain
+      would double-count wallets active in multiple contracts under the same entity
+      (e.g. a wallet holding both USDC and USDP under 'circle').
+
+      **Display grain** (6 dims, unique_combination_of_columns test):
+        (block_date, artemis_chain_id, artemis_protocol_id, protocol_code, protocol_name, labeled_transfer_type)
+
+      **Hash-key tuple** (input to metric_hash):
+        (block_date, artemis_chain_id, artemis_protocol_id, labeled_transfer_type)
+        protocol_code / protocol_name excluded — SCD2 display columns per Bolton I6.
+        chain excluded — denormalized 1-to-1 derivative of artemis_chain_id.
+
+      **Lookback:** 7-day incremental — captures recent SCD2 reclassifications naturally;
+      older asset_class or protocol-entity reclassifications follow the chain-grain
+      operational stance (full-refresh required, gated by
+      allow_full_refresh_token_metrics_by_entity).
+
+      **§1.4 detection bridge OMITTED** — entity grain has no contract_address column on
+      the target table, so a contract-flavored DELETE pred would parse-fail. Bridge
+      plumbing dropped per PR 1.3 lesson.
+
+      **SCD2 drift trade-off:** artemis_protocol_id / protocol_code / protocol_name resolve
+      via gold_protocol_contracts.is_current=TRUE at build time. A protocol rebrand
+      (e.g. tether → tether_international) re-attributes lookback-window rows under the new
+      entity at next incremental; rows outside the lookback retain old attribution until
+      full-refresh. Audit-critical point-in-time queries should use as-of-date variants
+      when those ship (Phase 3).
+
+      **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh
+      (gated by allow_full_refresh_token_metrics_by_entity).
+
+      **Initial state:** enabled=false. Will flip to true via a follow-up enable-PR after
+      Chris ratifies Phase 1.10 for prod scheduling and the §2.5 generator is ready to
+      consume.
+
+      See documentation/plans/2026-04-22-metrics-mart-v1.md §1.10 for the cube spec, §A3
+      for the source-table ratification, §A5 for the DIRECT-from-labeled-view rationale.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - artemis_protocol_id
+            - protocol_code
+            - protocol_name
+            - labeled_transfer_type
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      # Daily cadence — warn at 2d, error at 3d (per §1.6 freshness contract).
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 2
+          config:
+            severity: warn
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: error
+    columns:
+      - name: block_date
+        description: "UTC date (DATE) at which the day's transfers were aggregated."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Artemis-canonical chain identifier."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name (denormalized 1-to-1 from artemis_chain_id; carried for build_chain_date_range_pred_filter chain-shard partition pruning)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: artemis_protocol_id
+        description: "Artemis-canonical protocol identifier — the entity grain join key. Resolved via gold_protocol_contracts.is_current=TRUE at build time. Cube only includes contracts with non-null artemis_protocol_id."
+        data_type: varchar
+        tests:
+          - not_null
+          - relationships:
+              to: ref('gold_protocol_contracts')
+              field: artemis_protocol_id
+              config:
+                where: "is_current = true"
+                severity: warn
+      - name: protocol_code
+        description: "Denormalized natural-key protocol code (e.g., 'circle', 'tether'). Display column — NOT in the metric_hash per Bolton I6 (a rebrand would otherwise duplicate rows). Mirrors the gold_protocol_contracts shape where artemis_protocol_id, protocol_code, and protocol_name coexist on every row."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: protocol_name
+        description: "Denormalized human-readable protocol name. Display column — NOT in the metric_hash per Bolton I6."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: labeled_transfer_type
+        description: "Transfer classification (p2p, cex_deposit, cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd
+        description: "USD-denominated sum of transfer amounts at this entity's grain (additive: SUM from daily contract-grain sibling)."
+        data_type: float
+      - name: transfer_volume_native
+        description: "Token-denominated (NOT chain-native-asset-denominated) sum at this entity's grain. NULL signals an upstream pricing gap. NOTE: at entity grain, native-denominated metrics aggregate across all stablecoin contracts owned by the entity — a single 'native' value mixes denominations across tokens (e.g., USDC + USDP both under circle). Consumers needing per-token native totals should query agg_daily_token_transfer_metrics."
+        data_type: float
+      - name: transfer_count
+        description: "Count of transfers at this entity's grain (additive: SUM from daily contract-grain sibling)."
+        data_type: number(38,0)
+      - name: unique_transactions
+        description: "Count of distinct transaction_hash values at this entity's grain (additive: SUM from daily — txn_hash is bound to a single block, so daily distinct counts compose without overlap)."
+        data_type: number(38,0)
+      - name: unique_senders
+        description: "Count of distinct from_address values at this entity's grain, recomputed fresh against vw_evm_token_transfers_labeled. NEVER summed from contract-grain — wallets active in multiple contracts under the same entity would be double-counted."
+        data_type: number(38,0)
+      - name: unique_receivers
+        description: "Count of distinct to_address values at this entity's grain, recomputed fresh against vw_evm_token_transfers_labeled. Same fresh-recompute discipline as unique_senders."
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        description: '{{ doc("mint_volume_doc") }}'
+        data_type: float
+      - name: mint_volume_native
+        description: "Native-denominated mint volume (additive). Same per-entity native-denomination caveat as transfer_volume_native."
+        data_type: float
+      - name: burn_volume_usd
+        description: '{{ doc("burn_volume_doc") }}'
+        data_type: float
+      - name: burn_volume_native
+        description: "Native-denominated burn volume (additive). Same per-entity native-denomination caveat as transfer_volume_native."
+        data_type: float
+      - name: release_volume_usd
+        description: '{{ doc("release_volume_doc") }}'
+        data_type: float
+      - name: release_volume_native
+        description: "Native-denominated release volume (additive). Same per-entity native-denomination caveat as transfer_volume_native."
+        data_type: float
+      - name: deposit_volume_usd
+        description: '{{ doc("deposit_volume_doc") }}'
+        data_type: float
+      - name: deposit_volume_native
+        description: "Native-denominated deposit volume (additive). Same per-entity native-denomination caveat as transfer_volume_native."
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, artemis_protocol_id, labeled_transfer_type). Unique key for delete+insert. metric_hash_version=v1."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of all metric columns."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        description: "Timestamp when this row was last written by the cube refresh."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        description: "Max underlying block_date (UTC) reflected in this row. For daily entity-grain rows this equals block_date."
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        description: "Timestamp of the most recent run that touched this row."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        description: "Parse-time Jinja-resolved flag — TRUE for every row written during a --full-refresh run."
+        data_type: boolean
+        tests:
+          - not_null

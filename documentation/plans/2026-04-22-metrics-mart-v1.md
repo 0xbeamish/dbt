@@ -1575,11 +1575,13 @@ Concretely:
 
 4. **Invariant test** added to §Parity testing Layer 1: for any rollup-cube DAU column, assert `SUM(daily_unique_senders)` over the rollup-grain partition **is greater than or equal to** the rollup cube's `unique_senders`. A violation means the rollup cube is summing from the daily cube instead of recomputing fresh (summing always overcounts, so `SUM >= fresh` is the load-bearing direction; if `SUM < fresh` we know the cube's output is wrong).
 
-### A3 — EZ_* generator source table (Joanna B1) — **RATIFIED 2026-04-23: Option 1 (add entity-grain cube)**
+### A3 — EZ_* generator source table (Joanna B1) — **RATIFIED 2026-04-23: Option 1 (add entity-grain cube)** — **CLOSED 2026-04-25 via PR 1.10**
 
 §2.5's generator materializes per-entity WIDE views from a LONG entity-grain source. None of the Phase 1 / Phase 2 contract-grain cubes carry an `artemis_protocol_id` column. Mapping `(contract_address, token_symbol) → artemis_protocol_id` is non-trivial at the application layer (one `tether` covers USDT + USDT0; USDC symbol maps to `circle` + `usdc`) — but `gold_protocol_contracts` already encodes this mapping natively via `(artemis_chain_id, contract_address) → artemis_protocol_id` (verified via Huntress), so no new seed is required.
 
 **Decision (Chris, 2026-04-23): Option 1 — add `agg_daily_token_metrics_by_entity` as a Phase 1 cube (spec in new §1.10 below). The §2.5 EZ_* generator sources from this named cube. No `dim_entity_to_contracts` seed is needed — the join rides `gold_protocol_contracts` directly.**
+
+**Closure (2026-04-25): PR 1.10 ships `agg_daily_token_metrics_by_entity` per §1.10 spec, with the §2.5 generator dependency now satisfied. Cube ships `enabled=false` per the standing-job-assignment discipline; an enable-PR follows once Chris ratifies for prod scheduling and the §2.5 generator is wired.**
 
 Downstream consequence: §2.5's "LONG daily_entity_metrics source table" resolves to `CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY`. Generator scope for Phase 2 v1 is stablecoin entities only; equities-flavored `EQ_*` follow in a later phase once the equity-family cubes land.
 

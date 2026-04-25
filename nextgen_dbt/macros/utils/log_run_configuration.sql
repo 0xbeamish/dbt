@@ -45,6 +45,7 @@
             - allow_full_refresh_monthly_token_metrics_chain_transfer_type: Dedicated lock for agg_monthly_token_metrics_chain_transfer_type (metrics-mart Phase 1.9)
             - allow_full_refresh_monthly_token_metrics_symbol_transfer_type: Dedicated lock for agg_monthly_token_metrics_symbol_transfer_type (metrics-mart Phase 1.9)
             - allow_full_refresh_monthly_token_metrics_symbol: Dedicated lock for agg_monthly_token_metrics_symbol (metrics-mart Phase 1.9)
+            - allow_full_refresh_token_metrics_by_entity: Dedicated lock for agg_daily_token_metrics_by_entity (metrics-mart Phase 1.10)
             - allow_full_refresh_dimensions: Legacy catch-all — still gates legacy coingecko silver/gold headed for PR D/E deprecation. Do not add new models to this gate; use the per-subdomain var above.
             - enable_coingecko_correction_detection: Gate for the CoinGecko correction-detection bridge
             - fully_backfill_coingecko_ids: Force full history reload for specific coingecko_token_ids
@@ -98,6 +99,7 @@
     {%- set allow_fr_monthly_token_metrics_chain_transfer_type = var('allow_full_refresh_monthly_token_metrics_chain_transfer_type', false) -%}
     {%- set allow_fr_monthly_token_metrics_symbol_transfer_type = var('allow_full_refresh_monthly_token_metrics_symbol_transfer_type', false) -%}
     {%- set allow_fr_monthly_token_metrics_symbol = var('allow_full_refresh_monthly_token_metrics_symbol', false) -%}
+    {%- set allow_fr_token_metrics_by_entity = var('allow_full_refresh_token_metrics_by_entity', false) -%}
 
     {#- CoinGecko rebuild vars -#}
     {%- set enable_cg_correction_detection = var('enable_coingecko_correction_detection', false) -%}
@@ -219,6 +221,7 @@
         {{ log("    allow_full_refresh_monthly_token_metrics_chain_transfer_type:    " ~ allow_fr_monthly_token_metrics_chain_transfer_type ~ (" (UNLOCKED)" if allow_fr_monthly_token_metrics_chain_transfer_type else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_monthly_token_metrics_symbol_transfer_type:   " ~ allow_fr_monthly_token_metrics_symbol_transfer_type ~ (" (UNLOCKED)" if allow_fr_monthly_token_metrics_symbol_transfer_type else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_monthly_token_metrics_symbol:                 " ~ allow_fr_monthly_token_metrics_symbol ~ (" (UNLOCKED)" if allow_fr_monthly_token_metrics_symbol else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_token_metrics_by_entity:                      " ~ allow_fr_token_metrics_by_entity ~ (" (UNLOCKED)" if allow_fr_token_metrics_by_entity else " (protected)"), info=true) }}
     {%- endif -%}
 
     {{ log("============================================================", info=true) }}
