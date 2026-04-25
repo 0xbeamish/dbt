@@ -35,13 +35,20 @@ with bridge_volume as (
     GROUP BY 1
 )
 , daily_supply_data as (
-    SELECT 
+    SELECT
         date
         , emissions_native
         , premine_unlocks_native
         , burns_native
         , circulating_supply_native
     FROM {{ ref('fact_layerzero_daily_premine_unlocks') }}
+)
+, buyback_metrics as (
+    SELECT
+        date
+        , buybacks_native
+        , buybacks
+    FROM {{ ref('fact_layerzero_zro_buybacks') }}
 )
 , date_spine as (
     SELECT * 
@@ -75,6 +82,11 @@ select
     , bridge_metrics.fees as bridge_fees
     , bridge_metrics.fees as fees
 
+    --Revenue Data (Foundation buybacks of ZRO funded by ecosystem app revenue)
+    , coalesce(buyback_metrics.buybacks, 0) as revenue
+    , coalesce(buyback_metrics.buybacks, 0) as buybacks
+    , coalesce(buyback_metrics.buybacks_native, 0) as buybacks_native
+
      --Supply Data
     , daily_supply_data.premine_unlocks_native as premine_unlocks_native
     , daily_supply_data.emissions_native as gross_emissions_native
@@ -93,6 +105,7 @@ left join market_metrics using (date)
 left join bridge_metrics using (date)
 left join bridge_volume using (date)
 left join daily_supply_data using (date)
+left join buyback_metrics using (date)
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
