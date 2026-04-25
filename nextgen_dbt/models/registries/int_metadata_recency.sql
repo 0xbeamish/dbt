@@ -154,3 +154,14 @@ select 'stablecoin_contracts' as dimension_name, '{{ cube_consumer }}' as consum
 union all
 select 'stablecoin_contracts' as dimension_name, 'token_metrics_by_entity' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
 {%- endfor %}
+
+{#- Metrics-mart Phase 2.2 — supply cube consumer rows for stablecoin_contracts.
+    Sibling watermark to the §1.1 / §1.2 / §1.3 / §1.10 family. The supply cube grain includes
+    contract_address, so the §1.4 detection bridge applies (build_stablecoin_contract_date_pred_filter)
+    — when a contract is reclassified as stablecoin retroactively, historical balance rows for
+    that contract get backfilled at the supply grain too. Same independence + observability
+    rationale (per-cube watermark advances independently). -#}
+{%- for chain in active_chains %}
+union all
+select 'stablecoin_contracts' as dimension_name, 'token_supply' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+{%- endfor %}

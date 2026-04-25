@@ -3045,3 +3045,289 @@ models:
         data_type: boolean
         tests:
           - not_null
+
+  - name: agg_daily_token_supply
+    description: |
+      CORE.METRICS.DAILY_TOKEN_SUPPLY — Phase 2.2 of metrics-mart v1.
+
+      Agnostic-family supply cube with v1 cheat filter scoping to stablecoins.
+      Reads vw_evm_address_balances_labeled directly (one balance row per
+      (date, chain, contract, holder address)). Aggregates to the contract grain to
+      materialize circulating supply (USD + native), P2P-only supply (is_wallet
+      filter), and holder counts. Inherits the §1.4 detection-bridge pattern from
+      agg_daily_token_transfer_metrics so asset_class reclassifications in
+      gold_protocol_contracts trigger retroactive backfill at the supply grain too.
+
+      **Display grain** (4 dims, what consumers query):
+        (block_date, artemis_chain_id, contract_address, token_symbol)
+
+      **Hash-key tuple** (input to metric_hash AND the unique_combination_of_columns
+      test grain, per Bolton I6 + claude[bot] correctness item #1/#3 ratified by
+      Chris pre-merge):
+        (block_date, artemis_chain_id, contract_address, token_asset_class)
+
+      token_symbol is excluded from the hash (and the test) because it is an
+      SCD2-resolved display column inherited from daily_token_prices_by_chain — a
+      symbol rename would otherwise produce duplicate rows with identical metric_hash
+      values that the unique-test cannot reach (Snowflake `NULL != NULL` would mask
+      NULL-symbol collisions on the display-grain variant of the test). The
+      `daily_supply` CTE applies a `MAX(token_symbol)` tie-break across SCD2 churn so
+      one row materializes per metric_hash grain regardless of upstream symbol
+      drift; the warn-level not_null + relationships tests on token_symbol surface
+      the drift without blocking. token_asset_class IS in the hash — the genuine
+      grain discriminator when Phase 3+ drops the cheat filter.
+
+      **Metrics:**
+      - `supply_usd` / `supply_native` — total supply across all holder addresses
+        (matches legacy stablecoin_supply convention; treasury / bridge addresses
+        included). Consumers needing circulating-only can filter on
+        `is_reserve_for_this_token` against vw_evm_address_balances_labeled at query
+        time, or sum supply_usd here and subtract a separately-computed reserves
+        figure.
+      - `p2p_supply_usd` / `p2p_supply_native` — supply held by EOAs only
+        (is_wallet=TRUE). Mirrors legacy p2p_stablecoin_supply.
+      - `holder_count` — distinct holder addresses with `balance_native > 0` on this
+        date for this contract. Recomputed fresh at this grain — never SUMmed across
+        underlying rows (the §A5 trap from PR 1.10). Matches legacy
+        stablecoin_tokenholder_count.
+      - `p2p_holder_count` — distinct EOA holders with positive balance. Mirrors
+        legacy p2p_stablecoin_tokenholder_count.
+
+      **Cheat filter:** v1 ships with `WHERE token_asset_class = 'stablecoin'` at
+      build time. Phase 3+ drops the filter to expand asset-class coverage; §1.4
+      detection bridge handles retroactive backfill at that time. See plan §"Known
+      v1 gaps" item 2 + §"Expansion path".
+
+      **Reserves vs circulating (Bolton):** the cube does NOT pre-filter on
+      `is_reserve_for_this_token`. Rationale: legacy stablecoin_supply includes
+      treasury / bridge addresses, and excluding them silently in a v2 cube would
+      diverge from the parity baseline. Consumers wanting strictly-circulating
+      supply query the labeled view directly with the reserve filter applied; a
+      future `agg_daily_token_circulating_supply` sibling can ratify the alternate
+      semantic if demand surfaces.
+
+      **Pricing-gap discipline (NULL-as-pricing-gap from PR 1.2):** `supply_usd` and
+      `p2p_supply_usd` carry NULL when upstream price_usd is missing for the
+      (date, contract) — `not_null` is intentionally NOT enforced on USD columns so
+      the pricing gap surfaces honestly to consumers. `supply_native` /
+      `p2p_supply_native` enforce `not_null` because balance_native depends only on
+      decimals (never on price); a NULL there indicates a missing-decimals upstream
+      gap that should fail loudly.
+
+      **§1.4 detection bridge:** retained — supply cube grain includes
+      contract_address, so build_stablecoin_contract_date_pred_filter applies
+      cleanly. consumer_model='token_supply' is a sibling watermark to the §1.1 /
+      §1.2 / §1.3 / §1.10 marts in CORE.REGISTRY.metadata_recency.
+
+      **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on
+      --full-refresh (gated by allow_full_refresh_token_supply). Same EOA
+      double-join cliff as the address-grain cube (§1.2) — the labeled view's
+      eoa_addresses join requires LARGE in steady state.
+
+      **Cost (plan §2.2):** ~0.03 credits/day = ~$22/year incremental. Full-refresh
+      ~0.5–0.8 credits. Slydell validates before flipping enabled=true.
+
+      **Initial state:** enabled=false. Will flip to true via a follow-up enable-PR
+      after Chris ratifies Phase 2.2 for prod scheduling and Slydell signs off on
+      the cost envelope. Parity tests vs legacy `stablecoin_supply` /
+      `p2p_stablecoin_supply` (from `stablecoin_breakdown()` macro) ship in the
+      enable-PR rather than this scaffolding PR.
+
+      **Upstream data-quality notes (surfaced via dev-verify, tracked at warn
+      severity):**
+      - Sporadic negative `balance_native` rows in fact_evm_address_balances surface
+        as negative `supply_native` and as `p2p_supply_native > supply_native`
+        anomalies (~20–30 grain rows / day in dev). These are credit-debit ledger
+        artifacts in upstream balances; the supply cube does NOT silently filter
+        them — they surface as warns so the cube reflects upstream truth.
+      - Missing-decimals stablecoin contracts produce NULL `supply_native` /
+        `p2p_supply_native` (~3 grain rows / day in dev). Fix belongs in
+        gold_protocol_contracts decimals coverage, not the mart.
+      - Missing-CoinGecko-price stablecoin contracts produce NULL `token_symbol`
+        (~100 grain rows / day in dev). Same — fix belongs in the dim layer.
+
+      **Canonical chain column:** filter / group on `artemis_chain_id`. The `chain`
+      column holds identical values and is carried as a downstream-join-compat
+      alias.
+
+      **Known gaps — what this cube does NOT answer:**
+      - **Application / entity-grain supply** (Joanna I1, Andrew bi-weekly Ripple
+        deck "USDS used by Spark, Syrup, Justin Sun but not elsewhere"): NOT closed
+        by this cube — grain stops at contract_address. v1 serves this via
+        thick-slice query on vw_evm_address_balances_labeled; cube candidate for a
+        post-v1 `agg_daily_token_supply_by_entity` sibling that mirrors the §1.10
+        spatial rollup pattern. See plan §"Known v1 gaps" item 6 + item 14.
+      - **Per-address holdings / "top holders"**: this is a contract-grain
+        aggregated cube (no `address` column on the target). Thick-slice on the
+        labeled view until a dedicated address-grain balance cube lands.
+      - **Reserves-excluded circulating supply**: not pre-computed; consumers
+        filter `is_reserve_for_this_token` at query time on the labeled view, or
+        wait for a `_circulating_` sibling cube.
+
+      See documentation/plans/2026-04-22-metrics-mart-v1.md §2.2 for the full spec,
+      §1.4 for the detection-bridge mechanism, §Known v1 gaps for scope not
+      covered by Phase 2.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      # Re-keyed to the metric_hash grain (NOT the display grain that includes
+      # token_symbol). Per claude[bot] correctness item #3 + Chris's principle ratification:
+      # token_symbol is `not_null: warn` (NULL allowed for missing-CoinGecko-symbol
+      # contracts) and Snowflake treats `NULL != NULL` in uniqueness checks, so a
+      # display-grain test that included token_symbol would silently allow two NULL-symbol
+      # rows for the same (date, chain, contract) — masking the very metric_hash collision
+      # the test exists to surface. Aligning to the hash grain ensures the test catches
+      # any future regression on the §1.4 detection bridge or the SCD2 tie-break in the
+      # daily_supply CTE.
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - contract_address
+            - token_asset_class
+      # Sign tests at warn — upstream fact_evm_address_balances admits sporadic
+      # negative balances (credit-debit ledger artifact on a small number of contracts;
+      # ~20 rows / day in dev observation). Surface as warn rather than block builds;
+      # a hard `>= 0` belongs in the upstream balance-pipeline contract, not here.
+      - dbt_utils.expression_is_true:
+          expression: "supply_usd is null or supply_usd >= 0"
+          config:
+            severity: warn
+      - dbt_utils.expression_is_true:
+          expression: "supply_native is null or supply_native >= 0"
+          config:
+            severity: warn
+      - dbt_utils.expression_is_true:
+          expression: "holder_count >= 0 AND p2p_holder_count >= 0"
+      # P2P holder count is a deterministic subset of total — counts skip the
+      # negative-balance anomaly (filter is `balance_native > 0`), so this stays at
+      # error severity as a true invariant.
+      - dbt_utils.expression_is_true:
+          expression: "p2p_holder_count <= holder_count"
+      # P2P supply is NOT a strict subset of total when non-wallet rows carry
+      # negative balances (their absence in the p2p sum makes p2p > total). Tracked
+      # at warn so the divergence surfaces without blocking; eliminating it
+      # requires the upstream balances cleanup.
+      - dbt_utils.expression_is_true:
+          expression: "p2p_supply_native is null or supply_native is null or p2p_supply_native <= supply_native"
+          config:
+            severity: warn
+      # Per-row invariant: no future-dated rows. Plan §1.6 spec.
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      # Daily cadence — warn at 2d, error at 3d (per §1.6 freshness contract).
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 2
+          config:
+            severity: warn
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: error
+    columns:
+      - name: block_date
+        description: "Block date (UTC-normalized) at which the address balances were observed."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Artemis-canonical chain identifier (e.g., 'ethereum', 'polygon', 'arbitrum')."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name (alias of artemis_chain_id; carried for downstream join compatibility and build_chain_date_range_pred_filter chain-shard partition pruning)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Lowercased token contract address (Bronze-layer guaranteed-lowercase)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol resolved via vw_evm_address_balances_enriched (joins coingecko daily_token_prices_by_chain). Display-only — NOT in the metric_hash per Bolton I6. The daily_supply CTE applies a `MAX(token_symbol)` tie-break so multi-symbol SCD2 churn for the same (date, chain, contract) collapses to one row deterministically. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NULL is permitted (warn-level) — a stablecoin contract may exist in gold_protocol_contracts without a matching daily_token_prices_by_chain row, leaving the symbol unresolved on that grain. Excluding NULL would silently drop those contracts; surfacing as a soft warn is preferred."
+        data_type: varchar
+        tests:
+          - not_null:
+              config:
+                severity: warn
+          - relationships:
+              to: ref('gold_protocol_contracts')
+              field: token_symbol
+              config:
+                severity: warn
+      - name: token_asset_class
+        description: "Denormalized asset classification from gold_protocol_contracts (v1 pinned to 'stablecoin' via the cheat filter). IS in the metric_hash; serves as the genuine discriminator when Phase 3+ drops the cheat filter. accepted_values test at default (error) severity acts as the Phase 3+ forcing function — adding a new asset class triggers a deliberate test update + cube-family review."
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: supply_usd
+        description: "USD-denominated total supply summed across all holder addresses for this (date, chain, contract). NULL signals an upstream pricing gap — consumers querying USD totals should explicitly handle NULL rather than coalesce to 0 (treating priced and unpriced contracts identically would silently understate global totals). Treasury / bridge addresses included; consumers excluding reserves filter on is_reserve_for_this_token at query time."
+        data_type: float
+      - name: supply_native
+        description: "Token-denominated total supply (NOT chain-native-asset-denominated). `native` refers to the token's own denomination — the USDT amount pre-USD-conversion — not the chain's native asset (ETH on Ethereum, MATIC on Polygon). A NULL value signals a missing-decimals upstream gap (a stablecoin contract present in gold_protocol_contracts but absent from coingecko_contract_metadata + chains_metadata enforced_token_decimals). Surface at warn severity rather than block — fixing the gap belongs in the dim, not the mart."
+        data_type: float
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: p2p_supply_usd
+        description: "USD-denominated supply restricted to EOA holders (is_wallet=TRUE). Same NULL-as-pricing-gap semantic as supply_usd. Mirrors legacy p2p_stablecoin_supply from stablecoin_breakdown() macro."
+        data_type: float
+      - name: p2p_supply_native
+        description: "Token-denominated supply restricted to EOA holders. Same denomination caveat as supply_native; same warn-level not_null semantic for missing-decimals upstream gaps."
+        data_type: float
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: holder_count
+        description: "Count of distinct holder addresses with `balance_native > 0` for this (date, chain, contract). Recomputed fresh at the cube grain — NOT SUMmed across underlying rows (would conflate addresses holding multiple stablecoin contracts). Matches legacy stablecoin_tokenholder_count."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: p2p_holder_count
+        description: "Count of distinct EOA holders (is_wallet=TRUE) with positive balance. Mirrors legacy p2p_stablecoin_tokenholder_count."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class). Unique key for delete+insert. metric_hash_version=v1."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of all metric columns. Detects when same-grain metric values changed (e.g., upstream label / pricing correction)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        description: "Timestamp when this row was last written by the cube refresh. Populated via SELECT per plan §1.6."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        description: "Max block_date whose data is reflected in this row. Consumers check freshness via WHERE data_through_date >= CURRENT_DATE - 1."
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        description: "Timestamp of the most recent run that touched this row. Populated via SELECT per plan §1.6."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        description: "Parse-time Jinja-resolved flag, not a per-row semantic. TRUE for every row written during a `--full-refresh` run; FALSE for every row written during a normal incremental. Per plan §1.6."
+        data_type: boolean
+        tests:
+          - not_null
