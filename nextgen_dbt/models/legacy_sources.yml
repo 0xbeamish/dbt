@@ -308,3 +308,25 @@ sources:
       # CoinGecko dim (companion to fact_coingecko_token_date_adjusted_gold above; used by by-chain Layer B compare)
       - name: dim_coingecko_token_map
         description: "Legacy mapping of (chain, contract_address) → coingecko_id — used by get_coingecko_prices_on_chains / get_multiple_coingecko_price_with_latest"
+      # ── §1.7 parity coverage: legacy stablecoin_metrics_all for chains without a nextgen sibling cube yet.
+      # Per-chain compare_*_stablecoin_volume.sql tests for these chains ship with enabled=false
+      # (no nextgen mart target); the universe-drift test reads them union-style for the 26-chain
+      # contract-set parity report. Re-enable a chain's per-chain test when the nextgen sibling lands.
+      - name: fact_aptos_stablecoin_metrics_all
+        description: "Legacy Aptos stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_katana_stablecoin_metrics_all
+        description: "Legacy Katana stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_mantle_stablecoin_metrics_all
+        description: "Legacy Mantle stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_near_stablecoin_metrics_all
+        description: "Legacy Near stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_ripple_stablecoin_metrics_all
+        description: "Legacy Ripple stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_solana_stablecoin_metrics_all
+        description: "Legacy Solana stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_stellar_stablecoin_metrics_all
+        description: "Legacy Stellar stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_sui_stablecoin_metrics_all
+        description: "Legacy Sui stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_ton_stablecoin_metrics_all
+        description: "Legacy Ton stablecoin metrics (per-address per-contract per-date)"
