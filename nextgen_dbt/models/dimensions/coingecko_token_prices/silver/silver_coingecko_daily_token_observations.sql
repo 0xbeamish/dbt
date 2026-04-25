@@ -105,12 +105,27 @@ attribute_rollup as (
 ),
 
 override_rows as (
+    {#
+        Scope override reads to the lookback window on incremental, mirroring
+        `bronze_price` and `attribute_rollup` above. Without this, the seed's
+        pre-lookback rows (e.g. the ethereum 2015-07-29 genesis override) enter
+        staging every run, while the DELETE predicate only covers the 3-day
+        lookback — producing duplicate rows at (coingecko_token_id, price_date)
+        for each override row outside the window. Out-of-window seed changes
+        propagate via the correction bridge (same idiom as bronze_price).
+    #}
     select
         lower(coingecko_id)                            as coingecko_token_id,
         date                                           as price_date,
         price                                          as price_usd,
         source                                         as source_table
     from {{ ref("coingecko_price_overrides_seed") }}
+    {% if is_incremental() %}
+    where {{ build_date_cte_filter('date', lookback_days=lookback_days) }}
+        or (lower(coingecko_id), date) in (
+            select coingecko_token_id, price_date from _cg_correction_bridge
+        )
+    {% endif %}
 ),
 
 date_spine_full as (
