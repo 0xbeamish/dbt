@@ -99,3 +99,20 @@ select 'stablecoin_contracts' as dimension_name, 'token_transfer_metrics' as con
 union all
 select 'stablecoin_contracts' as dimension_name, 'token_address_metrics' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
 {%- endfor %}
+
+{#- Metrics-mart Phase 1.3 — five grain-gap cubes consumer rows for stablecoin_contracts.
+    Each cube has an independent sibling watermark so enabling detection on one doesn't
+    force backfill on the others. Same EVM-active-chains generation + dim-level semantics
+    (processed_chains=[] in the post-hook) as the §1.1 / §1.2 cubes. -#}
+{%- for cube_consumer in [
+    'token_metrics_chain_token',
+    'token_metrics_chain',
+    'token_metrics_chain_transfer_type',
+    'token_metrics_symbol_transfer_type',
+    'token_metrics_symbol'
+] %}
+{%- for chain in active_chains %}
+union all
+select 'stablecoin_contracts' as dimension_name, '{{ cube_consumer }}' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+{%- endfor %}
+{%- endfor %}

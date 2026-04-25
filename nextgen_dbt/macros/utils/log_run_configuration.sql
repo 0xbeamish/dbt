@@ -28,6 +28,11 @@
             - allow_full_refresh_address_labels: Dedicated lock for address_labels silver
             - allow_full_refresh_token_transfer_metrics: Dedicated lock for agg_daily_token_transfer_metrics (metrics-mart Phase 1.1)
             - allow_full_refresh_token_address_metrics: Dedicated lock for agg_daily_token_address_metrics (metrics-mart Phase 1.2)
+            - allow_full_refresh_token_metrics_chain_token: Dedicated lock for agg_daily_token_metrics_chain_token (metrics-mart Phase 1.3)
+            - allow_full_refresh_token_metrics_chain: Dedicated lock for agg_daily_token_metrics_chain (metrics-mart Phase 1.3)
+            - allow_full_refresh_token_metrics_chain_transfer_type: Dedicated lock for agg_daily_token_metrics_chain_transfer_type (metrics-mart Phase 1.3)
+            - allow_full_refresh_token_metrics_symbol_transfer_type: Dedicated lock for agg_daily_token_metrics_symbol_transfer_type (metrics-mart Phase 1.3)
+            - allow_full_refresh_token_metrics_symbol: Dedicated lock for agg_daily_token_metrics_symbol (metrics-mart Phase 1.3)
             - allow_full_refresh_dimensions: Legacy catch-all — still gates legacy coingecko silver/gold headed for PR D/E deprecation. Do not add new models to this gate; use the per-subdomain var above.
             - enable_coingecko_correction_detection: Gate for the CoinGecko correction-detection bridge
             - fully_backfill_coingecko_ids: Force full history reload for specific coingecko_token_ids
@@ -64,6 +69,11 @@
     {%- set allow_fr_coingecko = var('allow_full_refresh_coingecko', false) -%}
     {%- set allow_fr_token_transfer_metrics = var('allow_full_refresh_token_transfer_metrics', false) -%}
     {%- set allow_fr_token_address_metrics = var('allow_full_refresh_token_address_metrics', false) -%}
+    {%- set allow_fr_token_metrics_chain_token = var('allow_full_refresh_token_metrics_chain_token', false) -%}
+    {%- set allow_fr_token_metrics_chain = var('allow_full_refresh_token_metrics_chain', false) -%}
+    {%- set allow_fr_token_metrics_chain_transfer_type = var('allow_full_refresh_token_metrics_chain_transfer_type', false) -%}
+    {%- set allow_fr_token_metrics_symbol_transfer_type = var('allow_full_refresh_token_metrics_symbol_transfer_type', false) -%}
+    {%- set allow_fr_token_metrics_symbol = var('allow_full_refresh_token_metrics_symbol', false) -%}
 
     {#- CoinGecko rebuild vars -#}
     {%- set enable_cg_correction_detection = var('enable_coingecko_correction_detection', false) -%}
@@ -168,6 +178,11 @@
         {{ log("    allow_full_refresh_coingecko:            " ~ allow_fr_coingecko ~ (" (UNLOCKED)" if allow_fr_coingecko else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_token_transfer_metrics: " ~ allow_fr_token_transfer_metrics ~ (" (UNLOCKED)" if allow_fr_token_transfer_metrics else " (protected)"), info=true) }}
         {{ log("    allow_full_refresh_token_address_metrics:  " ~ allow_fr_token_address_metrics ~ (" (UNLOCKED)" if allow_fr_token_address_metrics else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_token_metrics_chain_token:          " ~ allow_fr_token_metrics_chain_token ~ (" (UNLOCKED)" if allow_fr_token_metrics_chain_token else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_token_metrics_chain:                " ~ allow_fr_token_metrics_chain ~ (" (UNLOCKED)" if allow_fr_token_metrics_chain else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_token_metrics_chain_transfer_type:  " ~ allow_fr_token_metrics_chain_transfer_type ~ (" (UNLOCKED)" if allow_fr_token_metrics_chain_transfer_type else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_token_metrics_symbol_transfer_type: " ~ allow_fr_token_metrics_symbol_transfer_type ~ (" (UNLOCKED)" if allow_fr_token_metrics_symbol_transfer_type else " (protected)"), info=true) }}
+        {{ log("    allow_full_refresh_token_metrics_symbol:               " ~ allow_fr_token_metrics_symbol ~ (" (UNLOCKED)" if allow_fr_token_metrics_symbol else " (protected)"), info=true) }}
     {%- endif -%}
 
     {{ log("============================================================", info=true) }}
