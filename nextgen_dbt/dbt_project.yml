@@ -1219,6 +1219,21 @@ vars:
   allow_full_refresh_token_metrics_chain_transfer_type: false
   allow_full_refresh_token_metrics_symbol_transfer_type: false
   allow_full_refresh_token_metrics_symbol: false
+  # Metrics-mart Phase 1.9: per-cube full-refresh gates for the twelve weekly + monthly rollup cubes.
+  # Each cube is independently lockable. Same protect_from_full_refresh tag pattern as 1.1 / 1.2 / 1.3.
+  # Companion vars wired in gokustats-back-end NextgenDbtConfig + vars_dict per /add-nextgen-variable.
+  allow_full_refresh_weekly_token_transfer_metrics: false
+  allow_full_refresh_weekly_token_metrics_chain_token: false
+  allow_full_refresh_weekly_token_metrics_chain: false
+  allow_full_refresh_weekly_token_metrics_chain_transfer_type: false
+  allow_full_refresh_weekly_token_metrics_symbol_transfer_type: false
+  allow_full_refresh_weekly_token_metrics_symbol: false
+  allow_full_refresh_monthly_token_transfer_metrics: false
+  allow_full_refresh_monthly_token_metrics_chain_token: false
+  allow_full_refresh_monthly_token_metrics_chain: false
+  allow_full_refresh_monthly_token_metrics_chain_transfer_type: false
+  allow_full_refresh_monthly_token_metrics_symbol_transfer_type: false
+  allow_full_refresh_monthly_token_metrics_symbol: false
 
   # Metrics-mart Phase 1.0 backfill controls (consumed by build_chain_date_range_pred_filter).
   # Defaults: all three none/[] → Mode A lookback passthrough. Set start/end to invoke Mode C

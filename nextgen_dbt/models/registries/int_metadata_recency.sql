@@ -116,3 +116,30 @@ union all
 select 'stablecoin_contracts' as dimension_name, '{{ cube_consumer }}' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
 {%- endfor %}
 {%- endfor %}
+
+{#- Metrics-mart Phase 1.9 — twelve weekly + monthly rollup cubes consumer rows for stablecoin_contracts.
+    Same independence + observability rationale as Phase 1.3. Rollup cubes do not run
+    the §1.4 detection bridge (the natural 49-day weekly / 92-day monthly lookback
+    absorbs in-window reclassifications; older reclassifications follow the chain-grain
+    operational stance — full-refresh required). The post-hook update_metadata_recency
+    is RETAINED for run-health observability — operators need a per-cube anchor in the
+    registry to answer "when did this cube last successfully complete." -#}
+{%- for cube_consumer in [
+    'weekly_token_transfer_metrics',
+    'weekly_token_metrics_chain_token',
+    'weekly_token_metrics_chain',
+    'weekly_token_metrics_chain_transfer_type',
+    'weekly_token_metrics_symbol_transfer_type',
+    'weekly_token_metrics_symbol',
+    'monthly_token_transfer_metrics',
+    'monthly_token_metrics_chain_token',
+    'monthly_token_metrics_chain',
+    'monthly_token_metrics_chain_transfer_type',
+    'monthly_token_metrics_symbol_transfer_type',
+    'monthly_token_metrics_symbol'
+] %}
+{%- for chain in active_chains %}
+union all
+select 'stablecoin_contracts' as dimension_name, '{{ cube_consumer }}' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+{%- endfor %}
+{%- endfor %}

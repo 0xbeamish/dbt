@@ -1,0 +1,44 @@
+{{ config(
+    enabled=false,
+    severity='error',
+    snowflake_warehouse='NEXTGEN_EVM_LARGE'
+) }}
+
+-- Phase 1.9 rollup-discipline shadow-parity invariant per Bolton SB1.
+-- See rollup_shadow_parity_weekly_token_transfer_metrics for the full rationale.
+-- enabled=false initially — flips with the cube via the enable-PR.
+
+with shadow as (
+    select
+        date_trunc('week', block_date)::date as week_start_date,
+        artemis_chain_id,
+        contract_address,
+        token_symbol,
+        token_asset_class,
+        count(distinct from_address) as shadow_unique_senders,
+        count(distinct to_address) as shadow_unique_receivers
+    from {{ ref('vw_evm_token_transfers_labeled') }}
+    where token_asset_class = 'stablecoin'
+      and block_date >= date_trunc('week', dateadd(day, -49, sysdate()::date))
+    group by 1, 2, 3, 4, 5
+)
+
+select
+    c.week_start_date,
+    c.artemis_chain_id,
+    c.contract_address,
+    c.token_symbol,
+    c.token_asset_class,
+    c.unique_senders,
+    s.shadow_unique_senders,
+    c.unique_receivers,
+    s.shadow_unique_receivers
+from {{ ref('agg_weekly_token_metrics_chain_token') }} c
+left join shadow s
+  on c.week_start_date = s.week_start_date
+ and c.artemis_chain_id = s.artemis_chain_id
+ and c.contract_address = s.contract_address
+ and c.token_symbol = s.token_symbol
+ and c.token_asset_class = s.token_asset_class
+where abs(c.unique_senders - coalesce(s.shadow_unique_senders, 0)) > greatest(0.01 * coalesce(s.shadow_unique_senders, 0), 1)
+   or abs(c.unique_receivers - coalesce(s.shadow_unique_receivers, 0)) > greatest(0.01 * coalesce(s.shadow_unique_receivers, 0), 1)
