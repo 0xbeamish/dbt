@@ -185,13 +185,3 @@ models:
         tests:
           - not_null: {config: {severity: error}}
 
-  - name: silver_coingecko_token_extremes
-    description: "SCD2 source for gold_coingecko_token_extremes."
-    columns:
-      - name: change_id
-        tests:
-          - unique: {config: {severity: error}}
-          - not_null: {config: {severity: error}}
-      - name: coingecko_token_id
-        tests:
-          - not_null: {config: {severity: error}}

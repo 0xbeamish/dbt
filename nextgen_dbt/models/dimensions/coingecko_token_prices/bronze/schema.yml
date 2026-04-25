@@ -662,7 +662,8 @@ models:
   - name: bronze_coingecko_token_attributes_observed
     description: |
       Daily attribute observations sourced from the realtime JSON at daily grain.
-      Feeds silver_coingecko_token_profile and silver_coingecko_token_extremes.
+      Feeds silver_coingecko_token_profile and bronze_coingecko_daily_attributes_rollup
+      (which in turn feeds the daily fact's ATH/ATL forward-fill).
       One row per (coingecko_token_id, observed_at); dedup keeps the latest snapshot per day.
     columns:
       - name: coingecko_token_id

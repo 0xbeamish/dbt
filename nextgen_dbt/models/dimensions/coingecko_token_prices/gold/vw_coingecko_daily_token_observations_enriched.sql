@@ -7,8 +7,12 @@
 
 {#
     GOLD VIEW — daily observations enriched with the CURRENT slice of the profile
-    + extremes dims. For historical point-in-time enrichment use
-    `vw_coingecko_daily_token_observations_as_of`.
+    dim. ATH/ATL are read directly from the base fact, where they are
+    point-in-time (populated only on days CG reported them, NULL otherwise — see
+    silver_coingecko_daily_token_observations). Consumers who want a ratcheting
+    "last-known" view of ATH/ATL can apply `LAST_VALUE IGNORE NULLS` over
+    (coingecko_token_id ORDER BY price_date) at query time. For point-in-time
+    profile resolution use `vw_coingecko_daily_token_observations_as_of`.
 
     `fully_diluted_valuation_usd` is derived here (price_usd * max_supply from the
     current profile) rather than materialized on the base fact, per Peter §Q2.
@@ -30,10 +34,10 @@ select
             then p.price_usd * prof.max_supply
         else null
     end as fully_diluted_valuation_usd,
-    ext.ath_usd,
-    ext.ath_observed_at,
-    ext.atl_usd,
-    ext.atl_observed_at,
+    p.ath_usd,
+    p.ath_observed_at,
+    p.atl_usd,
+    p.atl_observed_at,
     p.coingecko_observed_at,
     p.extraction_at,
     p.source_system
@@ -41,6 +45,3 @@ from {{ ref('gold_coingecko_daily_token_observations') }} p
 left join {{ ref('gold_coingecko_token_profile') }} prof
     on p.coingecko_token_id = prof.coingecko_token_id
    and prof.is_current = true
-left join {{ ref('gold_coingecko_token_extremes') }} ext
-    on p.coingecko_token_id = ext.coingecko_token_id
-   and ext.is_current = true

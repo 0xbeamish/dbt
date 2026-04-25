@@ -328,34 +328,6 @@ models:
       - name: attribute_hash
         description: "md5 of mutable attributes — suppresses no-op SCD2 versions."
 
-  - name: gold_coingecko_token_extremes
-    description: |
-      SCD2 dim for ATH/ATL ratchet. One row per (coingecko_token_id,
-      effective_start_ts). New version opens when ATH/ATL value or observed_at
-      changes (CoinGecko resets these occasionally).
-    columns:
-      - name: coingecko_token_id
-        tests:
-          - not_null: {config: {severity: error}}
-      - name: ath_usd
-        description: "All-time high USD price."
-      - name: ath_observed_at
-        description: "Timestamp CoinGecko reported for the ATH."
-      - name: atl_usd
-        description: "All-time low USD price."
-      - name: atl_observed_at
-        description: "Timestamp CoinGecko reported for the ATL."
-      - name: effective_start_ts
-        tests:
-          - not_null: {config: {severity: error}}
-      - name: is_current
-      - name: change_id
-        tests:
-          - unique: {config: {severity: error}}
-          - not_null: {config: {severity: error}}
-      - name: coingecko_extremes_sk
-      - name: attribute_hash
-
   # ---------------------------------------------------------------------------
   # Views — chain expansion + enrichment + as-of joins over the new dim surface.
   # ---------------------------------------------------------------------------
@@ -382,8 +354,9 @@ models:
 
   - name: vw_coingecko_daily_token_observations_enriched
     description: |
-      Daily fact + current-slice profile + extremes. Convenience one-stop for
-      queries that want price + symbol + FDV without re-joining. Computes
+      Daily fact + current-slice profile. Convenience one-stop for queries that
+      want price + symbol + FDV without re-joining. ATH/ATL read through from
+      the base fact (silver forward-fills the ratchet). Computes
       `fully_diluted_valuation_usd = price_usd * max_supply` from the current
       profile row.
     columns:
@@ -399,10 +372,10 @@ models:
 
   - name: vw_coingecko_daily_token_observations_as_of
     description: |
-      Daily fact + POINT-IN-TIME profile + extremes. Joins the SCD2 row whose
-      effective window contains each price_date. Use for historical analysis
-      where "what we knew at the time" matters (e.g., regulatory reconstructions,
-      historical FDV audits).
+      Daily fact + POINT-IN-TIME profile. Joins the profile SCD2 row whose
+      effective window contains each price_date. ATH/ATL read through from the
+      base fact. Use for historical analysis where "what we knew at the time"
+      matters (e.g., regulatory reconstructions, historical FDV audits).
     columns:
       - name: coingecko_token_id
       - name: price_date

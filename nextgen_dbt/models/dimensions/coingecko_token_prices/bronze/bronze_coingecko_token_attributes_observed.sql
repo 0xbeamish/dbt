@@ -14,9 +14,11 @@
 ) }}
 
 {#
-    Bronze rebuild — daily observations of the attributes that feed the SCD2 dims
-    (token_profile and token_extremes). Exactly one row per (coingecko_token_id,
-    extraction_date) — picks the most recent snapshot from that day.
+    Bronze rebuild — daily observations of the attributes that feed the
+    token_profile SCD2 dim and the daily fact's point-in-time attribute columns
+    (via bronze_coingecko_daily_attributes_rollup). Exactly one row per
+    (coingecko_token_id, extraction_date) — picks the most recent snapshot from
+    that day.
 
     Sources the realtime JSON directly via `build_date_cte_filter` so only the
     most recent extraction window is parsed; avoids the 147 GB/day MERGE of the

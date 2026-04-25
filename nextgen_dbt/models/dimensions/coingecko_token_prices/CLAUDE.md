@@ -4,18 +4,19 @@ Guidance for the CoinGecko pricing domain under `nextgen_dbt/models/dimensions/c
 
 ## Rebuild target state (PR C — 2026-04)
 
-The rebuild sheds the legacy NOT-IN-freeze silver pattern and consolidates the surface to four Gold artifacts + four views. Silver + Bronze layers feed them; RAW is unchanged.
+The rebuild sheds the legacy NOT-IN-freeze silver pattern and consolidates the surface to three Gold artifacts + four views. Silver + Bronze layers feed them; RAW is unchanged.
 
 | File | Alias | Database.Schema | Materialization |
 |------|-------|-----------------|-----------------|
 | `gold_coingecko_daily_token_observations.sql` | `daily_token_observations` | `GOLD.COINGECKO_TOKEN_PRICES` | incremental delete+insert, cluster `(price_date, coingecko_token_id)`, **contract-enforced** |
 | `gold_coingecko_token_profile.sql` | `token_profile` | `GOLD.COINGECKO_TOKEN_CONTRACTS` | incremental merge on `change_id`, SCD2 |
-| `gold_coingecko_token_extremes.sql` | `token_extremes` | `GOLD.COINGECKO_TOKEN_CONTRACTS` | incremental merge on `change_id`, SCD2 |
 | `gold_coingecko_token_contracts.sql` | `token_contracts` | `GOLD.COINGECKO_TOKEN_CONTRACTS` | incremental merge on `change_id`, SCD2, **contract-enforced** |
 | `vw_coingecko_daily_token_observations_by_chain.sql` | same | `GOLD.COINGECKO_TOKEN_PRICES` | view — chain-expanded `(price_date, chain, contract_address)` |
-| `vw_coingecko_daily_token_observations_enriched.sql` | same | `GOLD.COINGECKO_TOKEN_PRICES` | view — fact + current profile/extremes slice |
-| `vw_coingecko_daily_token_observations_as_of.sql` | same | `GOLD.COINGECKO_TOKEN_PRICES` | view — fact + point-in-time SCD2 profile/extremes |
+| `vw_coingecko_daily_token_observations_enriched.sql` | same | `GOLD.COINGECKO_TOKEN_PRICES` | view — fact + current profile slice |
+| `vw_coingecko_daily_token_observations_as_of.sql` | same | `GOLD.COINGECKO_TOKEN_PRICES` | view — fact + point-in-time SCD2 profile |
 | `vw_coingecko_token_contracts_current.sql` | same | `GOLD.COINGECKO_TOKEN_CONTRACTS` | view — `WHERE is_current = true` slice |
+
+ATH/ATL live on the base fact as point-in-time columns alongside the other CoinGecko attributes (populated on days CG reported them, NULL otherwise — consumers who want a ratcheting view can `LAST_VALUE IGNORE NULLS` at query time). There is no separate `token_extremes` SCD2 — with point-in-time semantics on the fact it would have been a redundant re-encoding of the same information, so it was dropped.
 
 ## Column naming contract (F2)
 
