@@ -26,6 +26,19 @@ with jupiter_perps as (
     LEFT JOIN {{ source('SOLANA_FLIPSIDE_PRICE', 'ez_asset_metadata') }} m ON m.token_address = t.mint
     GROUP BY 1,2,3,4,5
 )
+{# Note on open_interest methodology:
+   fact_jupiter_perps_markets.open_interest_usd = aumUsd * utilizationPct, which represents
+   the utilization of each JLP pool token (including stablecoin collateral USDC/USDT).
+   This matches the aggregate ez_jupiter_metrics.open_interest behavior. For actual perp
+   notional OI by market, a future refactor could use guaranteedUsd (longs) + globalShortSizes (shorts). #}
+, open_interest as (
+    SELECT
+        date
+        , mint as token_address
+        , sum(open_interest_usd) as open_interest
+    FROM {{ ref('fact_jupiter_perps_markets') }}
+    GROUP BY 1, 2
+)
 , date_spine AS (
     {{ custom_date_spine(ctes_list=['jupiter_perps'], column_name='token') }}
 )
@@ -41,9 +54,13 @@ SELECT
     , jupiter_perps.perp_fees
     , jupiter_perps.perp_volume
     , jupiter_perps.perp_dau
-    
+    , open_interest.open_interest
+
 FROM date_spine
 LEFT JOIN jupiter_perps
     ON date_spine.date = jupiter_perps.date
     AND date_spine.token = jupiter_perps.token
+LEFT JOIN open_interest
+    ON date_spine.date = open_interest.date
+    AND jupiter_perps.token_address = open_interest.token_address
 WHERE {{ filter_null_metrics(['jupiter_perps']) }}

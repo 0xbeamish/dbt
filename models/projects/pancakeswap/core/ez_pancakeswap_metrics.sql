@@ -86,6 +86,7 @@ with
     , fees_revenue AS (
         SELECT
             block_timestamp::date AS date
+            , COUNT(*) AS spot_txns
             , SUM(trading_fees) AS fees
         -- This distribution is outlined here https://docs.pancakeswap.finance/products/pancakeswap-exchange/pancakeswap-pools
         -- veCAKE distribution available in this archived blog post https://archive.is/5FshN#selection-283.0-283.10, ended with CAKE tokenomics 3.0
@@ -147,6 +148,8 @@ select
     , trading_volume.trading_volume AS spot_volume
     , trading_volume.gas_cost_native AS gas_cost_native
     , trading_volume.gas_cost_usd AS gas_cost
+    , fees_revenue.spot_txns
+    , fees_revenue.spot_txns as txns
 
     --Fee Data
     , fees_revenue.fees AS spot_fees

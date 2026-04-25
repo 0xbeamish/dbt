@@ -23,6 +23,7 @@ with
             , SUM(revenue_native) as swap_revenue_native
             , SUM(volume) as swap_volume
             , SUM(volume_native) as swap_volume_native
+            , COUNT(DISTINCT tx_hash) as spot_txns
         FROM
             {{ ref('fact_pendle_trades') }}
         GROUP BY 1, 2
@@ -94,6 +95,8 @@ SELECT
     , t.tvl as tvl
     , f.swap_volume as spot_volume
     , f.swap_volume_native as spot_volume_native
+    , f.spot_txns as spot_txns
+    , f.spot_txns as txns
     
     -- Financial Metrics
     , f.swap_fees as spot_fees
