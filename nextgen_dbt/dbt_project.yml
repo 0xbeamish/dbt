@@ -750,10 +750,11 @@ models:
               +database: GOLD
               +schema: WORLDCHAIN
               +materialized: incremental
-        # Gnosis via Flipside — DISABLED: Pending activation.
-        # Source database GNOSIS_FLIPSIDE exists (8B traces, 7.2B events, 342M txns, 45M blocks).
-        # Warehouse sizing: SMALL/XL (all <10B). Warehouses exist. Needs Dagster job + schedule.
-        # Gnosis via Flipside — Source: GNOSIS_FLIPSIDE (8B traces, 7.2B events, 342M txns, 45M blocks).
+        # Gnosis via Flipside — DISABLED. Source: GNOSIS_FLIPSIDE.
+        # Per-model `enabled=false` set on RAW/Bronze/Gold (belt-and-suspenders);
+        # this project-level gate stays as the second layer. Existing tables in
+        # RAW/BRONZE/GOLD.GNOSIS will stop refreshing but are not auto-dropped.
+        # Re-enabling requires fixing 4 SQL bugs in RAW/Bronze (tracked in issues).
         gnosis:
           +enabled: false
           +group: gnosis

@@ -12,7 +12,7 @@
     full_refresh=var("allow_full_refresh_chains", false),
     database="GOLD",
     schema="GNOSIS",
-    enabled=true,
+    enabled=false,
     group="gnosis"
 ) }}
 
