@@ -400,6 +400,8 @@ Note `token_symbol` is NOT in the grain (Bolton I6, same rationale as §1.1). `t
 
 ### 1.3 Multiple thin cubes for `unique_senders` at consumer-meaningful grains
 
+**Status:** implemented in PR 1.3 (#3965). Inherits the §1.4 detection bridge pattern from PR #3942.
+
 **Owner:** Peter (dbt) with **Joanna consulted** on which grains consumers actually need.
 
 Per ratified Q6c: "if this is the grain people care about this number, lets calculate it there. We can have many of these cube assets, we're deleting like 500 tables." This section enumerates the grains requiring correct `unique_senders` in v1 and confirms each is served by a dedicated cube.
@@ -632,6 +634,8 @@ Rollup cubes do not run the §1.4 detection bridge — the watermark is purely a
 
 ### 1.7 Parity test expansion (26 chains × 3 branches)
 
+**Status:** parity-test framework implemented in PR 1.7 (#3974). 17 of 26 chains enabled (16 migrated from `tests/core/evm/` + tron); 9 ship `enabled=false` with `pending_nextgen_mart` tag awaiting nextgen-mart siblings. Universe-drift diagnostic + Slack triage playbook in `nextgen_dbt/documentation/operations/parity_failures_slack_triage.md`. Dagster weekly-asset wiring (spec step 5) is a follow-up `gokustats-back-end` PR.
+
 **Owner:** Bolton (semantic / definition parity) + **Peter** (macro + dbt scaffold).
 
 **Current state:** 16 chains × 1 branch at `nextgen_dbt/tests/core/evm/compare_{chain}_stablecoin_volume.sql` (arbitrum, avalanche, base, bsc, celo, ethereum, hyperevm, kaia, linea, monad, optimism, plasma, polygon, sei, sonic, tempo — Porter B2). Hard-coded contract lists inline.
@@ -685,6 +689,8 @@ Per ratified Q7 ("stablecoin first is right. I think it will require address lab
 **Acceptance criterion:** Samir's audit confirms all four label-resolution paths return the expected label column; test passes against `--target prod` lookback.
 
 ### 1.9 Weekly + monthly rollup cubes (ratified 2026-04-23 per Review-pass §A2; DIRECT read path per §A5 revision 2026-04-23 11:17 UTC)
+
+**Status:** 12 of 13 rollup cubes implemented in PR 1.9 (#3983), shipped `enabled=false` per standing-job-assignment discipline; companion `gokustats-back-end` PR #5450 wired the 12 `allow_full_refresh_*_token_metrics_*` vars. Phase 1.10 entity rollup cube outstanding (now SHIPPED — see §1.10).
 
 **Owner:** Peter (dbt). **Bolton reviews** rollup-SQL discipline per cube (additive SUM from daily sibling; distinct-count fresh on labeled view at rollup grain).
 
@@ -861,6 +867,8 @@ All 12 rollup cubes pay the EOA double-join cost for fresh DAU. Cubes that ship 
 
 ### 1.10 Entity-grain rollup cube (ratified 2026-04-23 per Review-pass §A3)
 
+**Status:** entity-grain cube implemented in PR 1.10 (#3999), shipped `enabled=false` per standing-job-assignment discipline. Companion `gokustats-back-end` PR #5453 wired `allow_full_refresh_token_metrics_by_entity`. Closes Joanna B1 / §A3.
+
 **Owner:** Peter (dbt). **Bolton reviews** entity-grain semantics + doc blocks for the denormalized protocol columns. **Joanna consulted** — this cube is the source for the §2.5 `EZ_*_METRICS` generator.
 
 A daily rollup from the contract-grain `agg_daily_token_transfer_metrics` to protocol-entity grain. Consumes `gold_protocol_contracts.artemis_protocol_id` directly (no new seed required — the mapping is native to the SCD2 dim, verified via Huntress against `(artemis_chain_id, contract_address) → artemis_protocol_id`).
@@ -1004,13 +1012,17 @@ This is an accepted trade-off for consumer-convenience queries ("what was `circl
 
 ### Phase 1 exit criteria (gate to Phase 2)
 
+**Status:** Phase 1 PR-level work SHIPPED — 6 of 6 cube/test PRs (1.1 #3932, 1.2 #3944, 1.3 #3965, 1.7 #3974, 1.9 #3983, 1.10 #3999) + bridges (1.4 #3942) + correctness sweep #4019. Phase 2 begun: 2.2 #4007 SHIPPED; 2.3 fees cube remaining. Exit-criterion checkboxes below track operational gates (enablement of rollup cubes, parity coverage, Chris sign-off) which advance independently of PR-level completion.
+
 ALL must be TRUE:
-- [ ] **7 daily cubes shipped + enabled**: `agg_daily_token_transfer_metrics`, `_address_metrics`, `_chain_token`, `_chain`, `_chain_transfer_type`, `_symbol_transfer_type`, `_symbol` (A2-added grain-gap cubes inclusive).
+- [x] **7 daily cubes shipped + enabled**: `agg_daily_token_transfer_metrics`, `_address_metrics`, `_chain_token`, `_chain`, `_chain_transfer_type`, `_symbol_transfer_type`, `_symbol` (A2-added grain-gap cubes inclusive). Shipped via PRs #3932 (§1.1), #3944 (§1.2), #3965 (§1.3 — 5 grain-gap cubes).
 - [ ] **13 rollup cubes shipped + enabled (Phase 1.9 + 1.10 complete)**: 12 `agg_{weekly,monthly}_token_{transfer_metrics,metrics_*}` time-rollup siblings for each non-address daily cube (§1.9) + 1 `agg_daily_token_metrics_by_entity` spatial-rollup cube (§1.10, source for §2.5 generator). Bolton rollup-SQL discipline (additive SUM, distinct-count fresh) validated on each; rollup-discipline invariant test green.
+  - All 13 rollup cubes SHIPPED (PR #3983 ×12 + PR #3999 ×1) but `enabled=false` per standing-job-assignment discipline. Criterion gate is the enable-flip — separate PR pending Chris ratification for prod scheduling.
 - [ ] `dim_metric_catalog` live with 18 seed rows.
 - [ ] Freshness columns present on every mart, contract-enforced.
 - [x] Detection bridge live on `agg_daily_token_transfer_metrics` (§1.4; PR 1.4 merged) + `agg_daily_token_address_metrics` (§1.2; PR 1.2). Sibling watermarks `consumer_model='token_transfer_metrics'` and `consumer_model='token_address_metrics'` advance independently. Bridge-coverage test (`test_asset_class_reclassification_bridge_coverage`) covers the §1.1 cube at severity=error; flips from "green with zero recently-classified contracts" to "exercised coverage" once the first prod reclassification lands after PR #3932.
 - [ ] 26-chain × 3-branch parity tests in place at `severity='warn'`; ≥20 chains green.
+  - Framework + tests in place via PR #3974 (§1.7); 17 of 26 chains enabled (≥20 target not yet met). 9 chains ship `enabled=false` with `pending_nextgen_mart` tag awaiting nextgen-mart siblings.
 - [ ] Weekly Dagster parity run scheduled + producing Slack summary for ≥2 consecutive weeks.
 - [ ] 7-day lookback incremental on LARGE measured at <90s for every daily cube; rollup cubes measured at <60s on LARGE.
 - [ ] Steady-state credit burn measured ≤ ~5.5 credits/day (≈$3,800/yr ÷ 365 ÷ $2/credit), aligned with DIRECT-EVERYWHERE envelope (A4 rev + A5 ratified 2026-04-23 11:17 UTC). Alternative relative gate: within 30% of plan estimate, flagged to Slydell above that threshold. Original 0.29/day + updated 0.35/day envelopes no longer apply — DIRECT-EVERYWHERE pivot raised the envelope ~10× with Chris's explicit sign-off on the cost-starting-higher-optimize-later tradeoff (follow-up at [#3916](https://github.com/Artemis-xyz/dbt/issues/3916)).
@@ -1234,9 +1246,9 @@ PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-su
 
 ### 2.2 `agg_daily_token_supply` cube
 
-**Owner:** Peter (dbt) + **Bolton** (column semantics, doc blocks for `release` vs `deposit` definitions).
+**Status:** supply cube implemented in PR 2.2 (#4007), shipped `enabled=false`. Companion `gokustats-back-end` PR #5454 wired `allow_full_refresh_token_supply`. §2.1 unblock confirmed in PR #4007 body — `VW_ADDRESS_BALANCES_LABELED` column-dup resolved upstream.
 
-**Blocked on:** 2.1.
+**Owner:** Peter (dbt) + **Bolton** (column semantics, doc blocks for `release` vs `deposit` definitions).
 
 **File:** `nextgen_dbt/models/metrics/cubes/agg_daily_token_supply.sql`
 
@@ -1583,7 +1595,7 @@ Concretely:
 
 4. **Invariant test** added to §Parity testing Layer 1: for any rollup-cube DAU column, assert `SUM(daily_unique_senders)` over the rollup-grain partition **is greater than or equal to** the rollup cube's `unique_senders`. A violation means the rollup cube is summing from the daily cube instead of recomputing fresh (summing always overcounts, so `SUM >= fresh` is the load-bearing direction; if `SUM < fresh` we know the cube's output is wrong).
 
-### A3 — EZ_* generator source table (Joanna B1) — **RATIFIED 2026-04-23: Option 1 (add entity-grain cube)** — **CLOSED 2026-04-25 via PR 1.10**
+### A3 — EZ_* generator source table (Joanna B1) — **RATIFIED 2026-04-23: Option 1 (add entity-grain cube)** — **CLOSED 2026-04-25 via PR 1.10 (#3999)**
 
 §2.5's generator materializes per-entity WIDE views from a LONG entity-grain source. None of the Phase 1 / Phase 2 contract-grain cubes carry an `artemis_protocol_id` column. Mapping `(contract_address, token_symbol) → artemis_protocol_id` is non-trivial at the application layer (one `tether` covers USDT + USDT0; USDC symbol maps to `circle` + `usdc`) — but `gold_protocol_contracts` already encodes this mapping natively via `(artemis_chain_id, contract_address) → artemis_protocol_id` (verified via Huntress), so no new seed is required.
 
