@@ -1272,6 +1272,8 @@ PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-su
 
 ### 2.3 `agg_daily_token_fees` cube
 
+**Status:** fees cube implemented in PR 2.3, shipped `enabled=false`. Companion `gokustats-back-end` PR wired `allow_full_refresh_token_fees`. Joanna I-item closure check: §2.3 closes ZERO Joanna I-items; per-token fee attribution (Joanna N4) is the explicit known gap remaining (item 11 in §"Known v1 gaps"), out-of-scope for v1.
+
 **Owner:** Peter (dbt) + **Bolton** (definition review).
 
 **Independent of 2.1** — reads from `vw_evm_transactions_labeled`, which is unaffected by the balances schema anomaly.

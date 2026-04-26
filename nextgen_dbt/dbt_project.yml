@@ -1246,6 +1246,13 @@ vars:
   # scheduling. Companion var wired in gokustats-back-end NextgenDbtConfig + vars_dict
   # per /add-nextgen-variable.
   allow_full_refresh_token_supply: false
+  # Metrics-mart Phase 2.3: full-refresh gate for the chain-grain fees cube
+  # (agg_daily_token_fees). Same protect_from_full_refresh tag pattern. Cube ships
+  # enabled=false initially; the matching var lives here so production operators can
+  # flip without unlocking the whole family once the enable-PR ratifies it for prod
+  # scheduling. Companion var wired in gokustats-back-end NextgenDbtConfig + vars_dict
+  # per /add-nextgen-variable.
+  allow_full_refresh_token_fees: false
 
   # Metrics-mart Phase 1.0 backfill controls (consumed by build_chain_date_range_pred_filter).
   # Defaults: all three none/[] → Mode A lookback passthrough. Set start/end to invoke Mode C
