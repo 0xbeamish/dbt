@@ -21,6 +21,11 @@
 -- both correct and broken implementations. Only a fresh-shadow check distinguishes them.
 --
 -- enabled=false initially — flips with the cube via the enable-PR.
+--
+-- Shadow window matches the production cube's build_date_cte_filter exactly
+-- (raw dateadd, no date_trunc wrap) per #3993 — the prior date_trunc wrapper
+-- snapped the start back to a Monday and gave the shadow up to 6 extra days
+-- the cube did not see, producing spurious partial-week divergences.
 
 with shadow as (
     select
@@ -34,7 +39,7 @@ with shadow as (
         count(distinct to_address) as shadow_unique_receivers
     from {{ ref('vw_evm_token_transfers_labeled') }}
     where token_asset_class = 'stablecoin'
-      and block_date >= date_trunc('week', dateadd(day, -49, sysdate()::date))
+      and block_date >= dateadd(day, -49, sysdate()::date)
     group by 1, 2, 3, 4, 5, 6
 )
 

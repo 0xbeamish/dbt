@@ -11,10 +11,14 @@
    required, the join rides gold_protocol_contracts directly.
 
    Additive metrics SUM from the daily contract-grain sibling. Distinct-counts
-   (unique_senders / unique_receivers) recompute fresh against
+   (unique_senders / unique_receivers / unique_transactions) recompute fresh against
    vw_evm_token_transfers_labeled at the entity grain per §A5 (DIRECT, not derivation) —
-   SUM-from-contract-grain would double-count a wallet active in multiple contracts under
-   the same entity (e.g. a wallet holding both USDC and USDP, both under 'circle').
+   SUM-from-contract-grain would double-count a wallet (or transaction) active in multiple
+   contracts under the same entity (e.g. a wallet holding both USDC and USDP, both under
+   'circle'; or a single transaction transferring both in one batch). unique_transactions
+   was rerouted onto the §A5 path post-rollout per #4004 — it had retained the SUM path
+   because txn_hash distinct counts compose additively across DAYS but NOT across
+   sibling-contract rows on the same day at this grain.
 
    §1.4 detection bridge OMITTED — entity grain has no contract_address column on the
    target table, so a contract-flavored DELETE pred would parse-fail. The 7-day lookback
@@ -101,8 +105,7 @@ additive as (
         sum(c.transfer_volume_usd) as transfer_volume_usd,
         sum(c.transfer_volume_native)::float as transfer_volume_native,
         sum(c.transfer_count) as transfer_count,
-        sum(c.unique_transactions) as unique_transactions,
-
+        -- unique_transactions intentionally NOT summed from contract grain — see fresh_dau (§A5, #4004).
         sum(c.mint_volume_usd) as mint_volume_usd,
         sum(c.mint_volume_native)::float as mint_volume_native,
         sum(c.burn_volume_usd) as burn_volume_usd,
@@ -123,7 +126,10 @@ fresh_dau as (
     -- DIRECT from labeled view per §A5 (ratified 2026-04-23 11:17 UTC). Distinct counts
     -- must be recomputed at the entity grain — SUM(unique_senders) from the contract-grain
     -- sibling would double-count wallets active in multiple contracts under the same entity
-    -- (e.g. a wallet holding both USDC and USDP under 'circle').
+    -- (e.g. a wallet holding both USDC and USDP under 'circle'). unique_transactions was
+    -- rerouted onto this same DIRECT path per #4004 — a single transaction touching multiple
+    -- contracts under the same entity (one ABI call moving USDC + USDP) gets SUM-double-counted
+    -- when composed from contract grain.
     select
         tt.block_date,
         tt.artemis_chain_id,
@@ -131,7 +137,8 @@ fresh_dau as (
         tt.labeled_transfer_type,
 
         count(distinct tt.from_address) as unique_senders,
-        count(distinct tt.to_address) as unique_receivers
+        count(distinct tt.to_address) as unique_receivers,
+        count(distinct tt.transaction_hash) as unique_transactions
     from {{ ref('vw_evm_token_transfers_labeled') }} tt
     join contract_to_entity e
         on tt.artemis_chain_id = e.artemis_chain_id
@@ -154,7 +161,7 @@ joined as (
         a.transfer_volume_usd,
         a.transfer_volume_native,
         a.transfer_count,
-        a.unique_transactions,
+        f.unique_transactions,
         f.unique_senders,
         f.unique_receivers,
         a.mint_volume_usd,

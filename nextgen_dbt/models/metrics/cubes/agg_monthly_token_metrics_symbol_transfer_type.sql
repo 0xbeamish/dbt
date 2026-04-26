@@ -26,7 +26,8 @@
             'monthly_token_metrics_symbol_transfer_type',
             'GOLD.PROTOCOLS_METADATA.protocol_contracts',
             processed_chains=[],
-            enable_var='enable_stablecoin_detection'
+            enable_var='enable_stablecoin_detection',
+            cadence='monthly'
         )
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',

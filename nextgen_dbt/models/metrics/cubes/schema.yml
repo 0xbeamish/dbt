@@ -2982,7 +2982,7 @@ models:
         description: "Count of transfers at this entity's grain (additive: SUM from daily contract-grain sibling)."
         data_type: number(38,0)
       - name: unique_transactions
-        description: "Count of distinct transaction_hash values at this entity's grain (additive: SUM from daily — txn_hash is bound to a single block, so daily distinct counts compose without overlap)."
+        description: "Count of distinct transaction_hash values at this entity's grain, recomputed fresh against vw_evm_token_transfers_labeled per §A5 (#4004). NEVER summed from contract-grain — a single transaction touching multiple contracts under the same entity (e.g. one batch transfer moving USDC + USDP, both under 'circle') would be double-counted."
         data_type: number(38,0)
       - name: unique_senders
         description: "Count of distinct from_address values at this entity's grain, recomputed fresh against vw_evm_token_transfers_labeled. NEVER summed from contract-grain — wallets active in multiple contracts under the same entity would be double-counted."

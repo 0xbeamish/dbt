@@ -17,7 +17,7 @@ with shadow as (
         count(distinct to_address) as shadow_unique_receivers
     from {{ ref('vw_evm_token_transfers_labeled') }}
     where token_asset_class = 'stablecoin'
-      and block_date >= date_trunc('week', dateadd(day, -49, sysdate()::date))
+      and block_date >= dateadd(day, -49, sysdate()::date)  -- align to cube CTE filter, #3993
     group by 1, 2, 3
 )
 

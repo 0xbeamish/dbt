@@ -622,6 +622,14 @@ Every mart CUBE model adds four columns, populated via the model SELECT clause (
 
 **Acceptance criterion:** all Phase 1 CUBE TABLES (7 daily cubes + 12 rollup cubes + 1 entity cube = 20 cube tables; `dim_metric_catalog` is explicitly excluded per §Scope above) expose the four freshness columns; contract-enforced via schema.yml.
 
+**Watermark-advance contract for rollup cubes (closes #3996):** sibling rows in `CORE.REGISTRY.metadata_recency` exist for every cube (daily, weekly, monthly, entity) for run-health observability. The `update_metadata_recency` post-hook macro accepts a `cadence` argument (`'daily'` | `'weekly'` | `'monthly'`) which controls how `synced_through_ts` advances:
+
+- **Daily cubes** (`cadence='daily'`, the macro default): `synced_through_ts` advances to `MAX(effective_start_ts)` of the dimension. Daily cubes consume the latest dim state every run; the watermark reflects "ratified through the latest dim entry."
+- **Weekly cubes** (`cadence='weekly'`): `synced_through_ts` advances to `LEAST(MAX(effective_start_ts), DATE_TRUNC('WEEK', CURRENT_DATE)::TIMESTAMP_NTZ)`. The clamp caps the watermark at the START of the current week — i.e., the cube's contract is "I have ratified all dim changes effective at or before the most recent completed cadence boundary." A daily-style advance would over-claim ratification of the in-flight week.
+- **Monthly cubes** (`cadence='monthly'`): same semantic clamped to `DATE_TRUNC('MONTH', CURRENT_DATE)`.
+
+Rollup cubes do not run the §1.4 detection bridge — the watermark is purely an observability anchor. The cadence-aware advance keeps that anchor truthful: a downstream sanity check that compares the rollup's watermark against a cadence-bounded target cannot be misled by a watermark that races ahead of completed cadence work. Day-1 enable inherits the same invariant — the first run of a freshly-enabled rollup cube ratifies through the most recent completed cadence boundary, not whatever `MAX(effective_start_ts)` happens to be at run time. New cadences require both a macro update and an entry in this table.
+
 ### 1.7 Parity test expansion (26 chains × 3 branches)
 
 **Owner:** Bolton (semantic / definition parity) + **Peter** (macro + dbt scaffold).
