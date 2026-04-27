@@ -5,9 +5,9 @@
         alias="fact_drift_action_order_encoded",
         unique_key=['tx_id', 'index'],
         cluster_by=['block_date'],
-        incremental_strategy='merge',
+        incremental_strategy='delete+insert',
         incremental_predicates = [
-            "DBT_INTERNAL_DEST.block_date >= dateadd(day, -7, sysdate())"
+            "DBT_INTERNAL_DEST.block_date >= dateadd(day, -2, (select max(block_date) from {{ this }}))"
         ]
     )
 }}
@@ -31,7 +31,7 @@ WITH base AS (
             AND DATE(block_timestamp) >= to_date('{{ start_date }}')
             AND DATE(block_timestamp) <= to_date('{{ end_date }}')
         {% elif is_incremental() %}
-            AND DATE(block_timestamp) >= (select dateadd('day', -1, max(block_date)) from {{ this }})
+            AND DATE(block_timestamp) >= (select dateadd('day', -2, max(block_date)) from {{ this }})
         {% else %}
             -- this is expected to break. We don't want to full refresh without start + end date range
             WHERE 1=1

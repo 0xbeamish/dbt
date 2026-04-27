@@ -5,8 +5,9 @@
         alias="fact_drift_deposit_records_encoded",
         unique_key=['tx_id', 'index'],
         cluster_by=['block_date'],
+        incremental_strategy='delete+insert',
         incremental_predicates = [
-            "DBT_INTERNAL_DEST.block_date >= dateadd(day, -7, sysdate())"
+            "DBT_INTERNAL_DEST.block_date >= dateadd(day, -3, (select max(block_date) from {{ this }}))"
         ]
     )
 }}
@@ -24,7 +25,7 @@ WITH base AS (
         -- Min date that we want to start tracking deposits
         AND block_date >= DATE('2025-07-01')
         {% if is_incremental() %}
-            AND block_date >= (select dateadd('day', -2, max(block_date)) from {{ this }})
+            AND block_date >= (select dateadd('day', -3, max(block_date)) from {{ this }})
         {% endif %}
 )
 SELECT
