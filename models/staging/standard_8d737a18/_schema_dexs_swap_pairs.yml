@@ -1,0 +1,11 @@
+models:
+  - name: dexs_swap_pairs
+    columns:
+      - name: pair
+        description: >
+          Canonical, direction-agnostic token pair identifier formed as
+          LEAST(symbol_in, symbol_out)-GREATEST(symbol_in, symbol_out).
+          Use this to aggregate total pair volume across both trade directions
+          (GROUP BY pair, SUM(volume_usd)). Do not attempt to deduplicate by
+          filtering on symbol_in/symbol_out ordering — directional rows
+          represent distinct trades, not duplicates of the same swap.

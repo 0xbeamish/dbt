@@ -248,6 +248,10 @@ SELECT
     dex AS exchange_name,
     symbol_in,
     symbol_out,
+    CASE
+        WHEN symbol_in IS NULL OR symbol_out IS NULL THEN NULL
+        ELSE LEAST(symbol_in, symbol_out) || '-' || GREATEST(symbol_in, symbol_out)
+    END AS pair,
     volume_in_usd,
     volume_out_usd,
     volume AS volume_usd,
