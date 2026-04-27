@@ -30,11 +30,17 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Export AWS secrets
+        uses: ./.github/actions/export-aws-secrets
+        with:
+          secret-ids: |
+            prod/anthropic/api/key
+
       - name: Run Claude Code
         id: claude
         uses: anthropics/claude-code-action@5d5c10a4f389689f992ea10bb14dcb6fcc83146d # v1.0.102
         with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
 
           # This is an optional setting that allows Claude to read CI results on PRs
           additional_permissions: |

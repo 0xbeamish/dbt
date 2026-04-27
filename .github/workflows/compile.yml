@@ -5,11 +5,9 @@ on:
   pull_request:
     branches: main
   workflow_dispatch:
-env:
-  SYSTEM_SNOWFLAKE_USER: ${{ secrets.SYSTEM_SNOWFLAKE_USER }}
-  SYSTEM_SNOWFLAKE_PASSWORD: ${{ secrets.SYSTEM_SNOWFLAKE_PASSWORD }}
-  SYSTEM_SNOWFLAKE_ROLE: ${{ secrets.SYSTEM_SNOWFLAKE_ROLE }}
-  BIGQUERY_DEPRECATED_JSON: ${{ secrets.BIGQUERY_DEPRECATED_JSON }}
+permissions:
+  id-token: write
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -39,13 +37,20 @@ jobs:
       - name: Check out PR
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
+      - name: Export AWS secrets
+        uses: ./.github/actions/export-aws-secrets
+        with:
+          secret-ids: |
+            prod/snowflake/users/service_dbt_repo
+            prod/slack/dagster-bot/token
+          raw-secret-ids: |
+            BIGQUERY_DEPRECATED_JSON,prod/bigquery/deprecated-bitcoin-data/keyfile
+
       - name: Init dbt
         uses: ./.github/actions/init-dbt
         with:
           project-path: ${{ matrix.project-path }}
           cache-path: ${{ matrix.cache-path }}
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
       - name: Compile
         id: compile
@@ -107,7 +112,7 @@ jobs:
         uses: slackapi/slack-github-action@b0fa283ad8fea605de13dc3f449259339835fc52 # v2.1.0
         with:
           method: chat.postMessage
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          token: ${{ env.SLACK_BOT_TOKEN }}
           payload: |
             channel: C03KWK6G7ME
             blocks:
@@ -129,10 +134,9 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: arn:aws:iam::215785546856:role/GitHubAction-AssumeRoleWithAction
           aws-region: us-east-1
 
       - name: Download manifest artifacts
@@ -207,10 +211,9 @@ jobs:
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: arn:aws:iam::215785546856:role/GitHubAction-AssumeRoleWithAction
           aws-region: us-east-1
 
       - name: Download manifest artifacts

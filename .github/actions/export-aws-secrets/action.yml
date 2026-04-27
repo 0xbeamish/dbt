@@ -1,0 +1,78 @@
+# Requires 'id-token: write' permission to get the OIDC token.
+name: Export AWS Secrets
+inputs:
+  secret-ids:
+    description: Newline-separated list of secret paths to export (e.g. prod/snowflake/users/service_dagster).
+    required: false
+    default: ''
+  raw-secret-ids:
+    description: |
+      Newline-separated list of secret paths to export without JSON parsing.
+      Each secret value is exported as a single env var (no sub-key expansion).
+      Same alias,secret-id override syntax as secret-ids is supported.
+    required: false
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - name: Configure AWS Credentials
+      uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
+      with:
+        role-to-assume: arn:aws:iam::215785546856:role/GitHubAction-AssumeRoleWithAction
+        aws-region: us-east-1
+
+    - name: Format secret IDs
+      id: format
+      shell: bash
+      env:
+        INPUT_SECRET_IDS: ${{ inputs.secret-ids }}
+        INPUT_RAW_SECRET_IDS: ${{ inputs.raw-secret-ids }}
+      run: |
+        if [ -z "$INPUT_SECRET_IDS" ] && [ -z "$INPUT_RAW_SECRET_IDS" ]; then
+          echo "::error::At least one of 'secret-ids' or 'raw-secret-ids' must be provided."
+          exit 1
+        fi
+
+        # Lines without a comma get " ," prefixed to strip the SM path from the env var name.
+        # Lines with a comma already declare their own alias,secret-id override and pass through as-is.
+        # See: https://github.com/aws-actions/aws-secretsmanager-get-secrets#prefix
+        format_ids() {
+          echo "$1" | sed 's/^[[:space:]]*//' | awk 'NF' | sed '/,/!s/^/ ,/'
+        }
+
+        formatted=$(format_ids "$INPUT_SECRET_IDS")
+        echo "secret-ids<<EOF" >> "$GITHUB_OUTPUT"
+        echo "$formatted" >> "$GITHUB_OUTPUT"
+        echo "EOF" >> "$GITHUB_OUTPUT"
+
+        formatted_raw=$(format_ids "$INPUT_RAW_SECRET_IDS")
+        echo "raw-secret-ids<<EOF" >> "$GITHUB_OUTPUT"
+        echo "$formatted_raw" >> "$GITHUB_OUTPUT"
+        echo "EOF" >> "$GITHUB_OUTPUT"
+
+    - name: Export JSON secrets
+      if: ${{ inputs.secret-ids != '' }}
+      uses: aws-actions/aws-secretsmanager-get-secrets@2cb1a461cbd4865ac4299648312e4704c646cd53 # v3.0.1
+      with:
+        parse-json-secrets: true
+        secret-ids: ${{ steps.format.outputs.secret-ids }}
+
+    - name: List exported json keys
+      if: ${{ inputs.secret-ids != '' }}
+      shell: bash
+      run: |
+        echo "$SECRETS_LIST_CLEAN_UP"
+
+    - name: Export raw secrets
+      if: ${{ inputs.raw-secret-ids != '' }}
+      uses: aws-actions/aws-secretsmanager-get-secrets@2cb1a461cbd4865ac4299648312e4704c646cd53 # v3.0.1
+      with:
+        parse-json-secrets: false
+        secret-ids: ${{ steps.format.outputs.raw-secret-ids }}
+
+    - name: List exported raw keys
+      if: ${{ inputs.raw-secret-ids != '' }}
+      shell: bash
+      run: |
+        echo "$SECRETS_LIST_CLEAN_UP"
