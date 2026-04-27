@@ -17,12 +17,12 @@
 
 with combined_sources as (
     -- Seed source (authoritative for initial chain metadata)
+    -- Read all of silver each run: SCD2 closure rows reuse their existing change_id
+    -- but carry updated effective_end_ts / is_current. A `change_id not in (...)` filter
+    -- here would drop those rows and leave multiple is_current=true versions in gold (#4043).
     select *
     from {{ ref("silver_chains_metadata") }}
-    {% if is_incremental() %}
-        where change_id not in (select change_id from {{ this }})
-    {% endif %}
-    
+
     -- Future: When manual/API sources are added, UNION ALL them here
     -- Pattern: union all select * from silver_chains_manual (add ref() when source exists)
 ),

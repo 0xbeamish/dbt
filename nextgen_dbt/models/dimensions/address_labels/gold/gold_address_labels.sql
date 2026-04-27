@@ -66,7 +66,7 @@ select
     change_id,
     address_label_sk,
     attribute_hash
+-- Read all of silver each run: SCD2 closure rows reuse their existing change_id
+-- but carry updated effective_end_ts / is_current. A `change_id not in (...)` filter
+-- here would drop those rows and leave multiple is_current=true versions in gold (#4043).
 from {{ ref("silver_address_labels") }}
-{% if is_incremental() %}
-    where change_id not in (select change_id from {{ this }})
-{% endif %}

@@ -45,7 +45,7 @@ Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical cha
 - **⚠️ Protected from full refresh**: Uses `full_refresh=var("allow_full_refresh_chains", false)` in config to prevent accidental full refresh that would lose all SCD2 historical data
 - **Incremental Strategy**: 
   - Materialized as incremental with `unique_key='change_id'`
-  - Filters to only new `change_id`s not in target table: `where change_id not in (select change_id from {{ this }})`
+  - Reads all of silver each run; merge upserts by `change_id` so SCD2 closure rows (same change_id, updated `effective_end_ts` / `is_current`) propagate correctly
   - Merges new changes while preserving all existing historical versions
 - **Deduplication**: Uses `QUALIFY ROW_NUMBER()` to handle multiple sources (future: manual/API sources)
 - Provides current view via `is_current` flag or `effective_end_ts = '9999-12-31'`
@@ -337,7 +337,7 @@ dbt run --select "core.*+" --exclude "tag:protect_from_full_refresh" --full-refr
 
 **Incremental Strategy:**
 - ✅ Silver: Filters to `observed_at > max(ingested_at)` (new snapshots only)
-- ✅ Gold: Filters to `change_id not in (select change_id from {{ this }})` (new changes only)
+- ✅ Gold: Reads all of silver each run; merge by `change_id` upserts both new rows and SCD2 closure updates (same change_id, refreshed `effective_end_ts`/`is_current`)
 - ✅ Both use `merge` strategy to update existing rows and insert new ones
 
 **Full Refresh Policy:**
