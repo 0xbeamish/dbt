@@ -1,6 +1,6 @@
 {% macro morpho_event_CreateMarket(chain, morpho_blue_contract) %}
 select
-    {% if chain == 'polygon' %} distinct {% endif %} -- DISTINCT is required for polygon due to duplicates in source table
+    {% if chain == 'polygon' %} distinct {% endif %} -- polygon-only defensive distinct; see #4061
     e.block_timestamp
     , e.transaction_hash
     , e.event_index
@@ -17,4 +17,5 @@ and event_name = 'CreateMarket'
 {% if is_incremental() %}
     and e.block_timestamp >= (select dateadd('day', -3, max(block_timestamp)) from {{ this }})
 {% endif %}
+qualify row_number() over (partition by e.transaction_hash, e.event_index order by e.block_timestamp desc) = 1
 {% endmacro %}

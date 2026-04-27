@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        unique_key="unique_id",
+        unique_key=["date", "contract_address", "address"],
         snowflake_warehouse="MAKER",
         database="maker",
         schema="raw",

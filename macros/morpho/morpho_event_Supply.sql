@@ -1,7 +1,7 @@
 {% macro morpho_event_Supply(chain, morpho_blue_contract, protocol_name) %}
 
 select
-    {% if chain == 'polygon' %} distinct {% endif %}    -- DISTINCT is required for polygon due to duplicates in source table
+    {% if chain == 'polygon' %} distinct {% endif %}    -- polygon-only defensive distinct; see #4061
     e.block_timestamp
     , e.transaction_hash
     , e.event_index
