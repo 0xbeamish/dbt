@@ -1,5 +1,15 @@
 version: 2
 
+seeds:
+  - name: protocols_seed
+    description: "Authoritative seed for the protocols dimension. Each row defines one protocol organization (chain-agnostic). Per-chain contract deployments live in protocol_contracts_seed."
+    columns:
+      - name: protocol_code
+        description: "Business identifier for the protocol (e.g., 'uniswap', 'aave', 'ondo'). Must be unique across the seed — duplicate protocol_codes break SCD2 invariants in silver_protocols (multiple is_current=true rows). Per-chain variants belong in protocol_contracts_seed, not here."
+        tests:
+          - not_null
+          - unique
+
 models:
   - name: gold_protocols
     description: "Type 2 SCD dimension table for protocols. Tracks historical changes to protocol metadata."
