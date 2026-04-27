@@ -587,9 +587,11 @@ is_current            -- Boolean flag for current version
 
 **Incremental Logic**:
 ```sql
-{% if is_incremental() %}
-    where change_id not in (select change_id from {{ this }})
-{% endif %}
+-- Read all of silver each run; merge upserts by change_id.
+-- SCD2 closure rows reuse their existing change_id but carry updated effective_end_ts/is_current,
+-- so they must reach the merge to close the prior version. A `change_id not in (...)` filter here
+-- would drop those rows and leave multiple is_current=true versions in gold (#4043).
+select * from {{ ref("silver_<entity>") }}
 ```
 
 **Current State Query**:
