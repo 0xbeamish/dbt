@@ -1,7 +1,8 @@
 {% macro build_stablecoin_contract_date_pred_filter(
     lookback_days,
     detected_contracts_table,
-    chains=[],
+    fully_backfill_chains=[],
+    only_run_chains=[],
     start_date=none,
     end_date=none,
     date_column='block_date'
@@ -38,13 +39,19 @@
         When the delegated base resolves to 1=1 (full-refresh / unbounded), the bridge OR
         would be redundant — returns 1=1 as-is.
 
+        H1 deprecation (2026-04-28): the prior `chains=` parameter was renamed to two
+        first-class fleet vars: `fully_backfill_chains` (OR-clause "force-backfill") and
+        `only_run_chains` (AND-clause partition-pruning). Forwarded straight through to
+        build_chain_date_range_pred_filter. Both already plumbed in NextgenDbtConfig +
+        _NEXTGEN_LIST_VAR_FLAGS — no gokustats companion PR required.
+
         Args:
             lookback_days: Number of days to look back (delegates +1 safety buffer), or
                            none for full-refresh (returns 1=1).
             detected_contracts_table: Name of session temp table with contract_address
                                       column (e.g., '_sc_detected_contracts').
-            chains: List of chain names. Mode A: OR chain IN (...) backfill clause.
-                                         Mode C: AND chain IN (...) partition-pruning clause.
+            fully_backfill_chains: List of chain names — OR-clause force-backfill semantics.
+            only_run_chains: List of chain names — AND-clause partition-pruning semantics.
             start_date: ISO 'YYYY-MM-DD' lower bound (Mode C).
             end_date: ISO 'YYYY-MM-DD' upper bound (Mode C).
             date_column: Column to filter on (default 'block_date').
@@ -59,19 +66,20 @@
                 incremental_predicates=[
                     build_stablecoin_contract_date_pred_filter(
                         lookback_days, '_sc_detected_contracts',
-                        chains=backfill_chains,
+                        fully_backfill_chains=fully_backfill_chains,
+                        only_run_chains=only_run_chains,
                         start_date=backfill_start_date,
                         end_date=backfill_end_date
                     )
                 ]
             ) }}
 
-        Example Output (Mode A, lookback_days=7, no backfill_chains):
+        Example Output (Mode A, lookback_days=7, no chain vars):
             ((dbt_internal_dest.block_date >= dateadd(day, -8, sysdate()::date))
              OR dbt_internal_dest.contract_address IN
                 (SELECT contract_address FROM _sc_detected_contracts))
 
-        Example Output (Mode C, bounded range + chain partition prune):
+        Example Output (Mode C, bounded range + only_run_chains partition prune):
             ((dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01')
              AND dbt_internal_dest.chain IN ('ethereum')
              OR dbt_internal_dest.contract_address IN
@@ -92,7 +100,8 @@
 
     {%- set base = build_chain_date_range_pred_filter(
         lookback_days,
-        chains=chains,
+        fully_backfill_chains=fully_backfill_chains,
+        only_run_chains=only_run_chains,
         start_date=start_date,
         end_date=end_date,
         date_column=date_column

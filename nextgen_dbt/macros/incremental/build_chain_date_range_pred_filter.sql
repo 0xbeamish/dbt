@@ -11,7 +11,8 @@
 #}
 {% macro build_chain_date_range_pred_filter(
     lookback_days,
-    chains=[],
+    fully_backfill_chains=[],
+    only_run_chains=[],
     start_date=none,
     end_date=none,
     date_column='block_date'
@@ -22,15 +23,29 @@
         Ratified in documentation/plans/2026-04-22-metrics-mart-v1.md §Rollout plan §Phase 1.0.
         Superseded by the 3-mode consolidated build_date_filter dispatch tracked at #3917.
 
+        H1 deprecation (2026-04-28): the prior `chains=` parameter (and the `backfill_chains`
+        var that fed it) functionally duplicated two existing fleet vars depending on mode —
+        in Mode A it was forwarded as `fully_backfill_chains` (OR-clause "force-backfill" semantics),
+        in Mode C it was used as the AND-clause partition-pruning predicate (`only_run_chains`
+        semantics). Reuse of the existing fleet vars eliminates the gokustats companion PR
+        (both already plumbed in NextgenDbtConfig + _NEXTGEN_LIST_VAR_FLAGS) and retires a
+        confusingly-named third var.
+
         Two modes:
 
         MODE A — lookback passthrough (start_date is none AND end_date is none):
-            Delegates to build_chain_date_pred_filter(lookback_days, fully_backfill_chains=chains).
-            Preserves exact safety-buffer + chain-backfill-OR-clause semantics from the baseline.
+            Delegates to build_chain_date_pred_filter(lookback_days,
+                                                     fully_backfill_chains=fully_backfill_chains,
+                                                     only_run_chains=only_run_chains).
+            Preserves exact safety-buffer + chain-backfill-OR-clause + only_run-AND-wrap semantics
+            from the baseline.
 
         MODE C — bounded absolute range (start_date is not none OR end_date is not none):
             Emits a BETWEEN / >= / <= predicate on date_column.
-            Combined with an AND chain IN (...) partition-pruning clause when chains is non-empty.
+            `fully_backfill_chains` (when non-empty) appends an OR clause widening the DELETE
+            scope to those chains' full history, mirroring Mode A semantics.
+            `only_run_chains` (when non-empty) wraps the result with an AND chain IN (...)
+            partition-pruning clause, again mirroring Mode A.
 
         IMPORTANT: like build_chain_date_pred_filter, this macro uses return() instead of
         printing output to avoid recursion inside config() blocks.
@@ -39,23 +54,32 @@
             lookback_days: int | none — sysdate-relative lookback window for Mode A. Ignored
                            in Mode C (absolute range takes precedence). None → baseline returns
                            1=1 (full-refresh) in Mode A.
-            chains: list[str] — chain names. In Mode A, forwarded as fully_backfill_chains
-                                (OR-clause semantics for chain backfill). In Mode C, emitted
-                                as AND chain IN (...) (partition-pruning semantics). Names are
-                                lowercased.
+            fully_backfill_chains: list[str] — chain names to force full reprocessing via OR
+                           clause. Mode A: appended to the date-lookback OR-list. Mode C:
+                           appended to the bounded-range OR-list. Names are lowercased.
+            only_run_chains: list[str] — chain names to restrict the predicate via AND clause
+                           (partition-pruning). Mode A + Mode C: wraps the predicate with
+                           `AND chain IN (...)`. Names are lowercased.
+
+                           OPERATOR WARNING (Bolton review #4081): only_run_chains affects the
+                           DELETE PREDICATE ONLY. The source CTEs in the consuming cubes do NOT
+                           honor it — every cube reads all enabled chains' rows into staging.
+                           Under `delete+insert`, this means: invoking `--vars
+                           '{"only_run_chains": ["ethereum"]}'` from non-empty state stages all
+                           26 chains' rows but DELETEs only ETH rows from the target. The
+                           non-ETH staged rows then INSERT alongside the existing non-ETH
+                           target rows — producing duplicate metric_hash collisions that the
+                           `unique` test will catch post-build but only after the data is
+                           already wrong. Use only_run_chains for FIRST builds (target empty)
+                           or paired with a CTE chain filter (Path A in the rollout synthesis,
+                           not implemented in v1). Single-chain steady-state operator runs
+                           against existing target tables: don't use this var alone.
             start_date: str | none — ISO date string 'YYYY-MM-DD' for the lower bound.
             end_date: str | none — ISO date string 'YYYY-MM-DD' for the upper bound.
             date_column: str — defaults 'block_date'. Honored in Mode C. In Mode A, the
                                delegated baseline macro hardcodes 'block_date'; callers passing
                                a non-default date_column in Mode A get 'block_date' regardless.
                                #3917 will consolidate this inconsistency.
-
-        Scope boundary — Mode A is convenience delegation, not full-feature:
-            Callers wanting `only_run_chains` (the baseline macro's third argument — wraps the
-            predicate in `AND chain IN (...)` for partition pruning) should call
-            build_chain_date_pred_filter directly. This macro's Mode A forwards only `chains`
-            (as fully_backfill_chains); it does not surface only_run_chains. Mode C's `chains`
-            parameter fills the same partition-pruning role when an absolute range is in play.
 
         Reversed-range validation:
             If both start_date and end_date are provided with start_date > end_date (ISO string
@@ -70,9 +94,19 @@
             convention). Or 1=1 (via Mode A delegation) on full-refresh.
 
         Mode A examples (delegation — see build_chain_date_pred_filter):
-            build_chain_date_range_pred_filter(7, chains=['ethereum'])
+            build_chain_date_range_pred_filter(7, fully_backfill_chains=['ethereum'])
               → (dbt_internal_dest.block_date >= dateadd(day, -8, sysdate()::date)
                  OR dbt_internal_dest.chain IN ('ethereum'))
+
+            build_chain_date_range_pred_filter(7, only_run_chains=['ethereum'])
+              → (dbt_internal_dest.block_date >= dateadd(day, -8, sysdate()::date))
+                AND dbt_internal_dest.chain IN ('ethereum')
+
+            build_chain_date_range_pred_filter(7,
+                fully_backfill_chains=['ethereum'], only_run_chains=['ethereum', 'kaia'])
+              → (dbt_internal_dest.block_date >= dateadd(day, -8, sysdate()::date)
+                 OR dbt_internal_dest.chain IN ('ethereum'))
+                AND dbt_internal_dest.chain IN ('ethereum', 'kaia')
 
             build_chain_date_range_pred_filter(none)
               → 1=1
@@ -84,10 +118,28 @@
               → dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01'
 
             build_chain_date_range_pred_filter(
-                7, chains=['ethereum', 'polygon'],
+                7, only_run_chains=['ethereum', 'polygon'],
                 start_date='2024-01-01', end_date='2024-07-01'
             )
               → (dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01')
+                AND dbt_internal_dest.chain IN ('ethereum', 'polygon')
+
+            build_chain_date_range_pred_filter(
+                7, fully_backfill_chains=['ethereum'],
+                start_date='2024-01-01', end_date='2024-07-01'
+            )
+              → ((dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01')
+                 OR dbt_internal_dest.chain IN ('ethereum'))
+              -- Outer parens prevent caller's AND-binding from cutting between our OR
+              -- via SQL precedence (Porter review #4081); bridge variant adds its own
+              -- outer parens so direct vs bridge callers both behave correctly.
+
+            build_chain_date_range_pred_filter(
+                7, fully_backfill_chains=['ethereum'], only_run_chains=['ethereum', 'polygon'],
+                start_date='2024-01-01', end_date='2024-07-01'
+            )
+              → ((dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01')
+                 OR dbt_internal_dest.chain IN ('ethereum'))
                 AND dbt_internal_dest.chain IN ('ethereum', 'polygon')
 
             build_chain_date_range_pred_filter(7, start_date='2024-01-01')
@@ -101,14 +153,16 @@
             {% set lookback_days = get_lookback_days() %}
             {% set backfill_start = var('backfill_start_date', none) %}
             {% set backfill_end = var('backfill_end_date', none) %}
-            {% set backfill_chains = var('backfill_chains', []) %}
+            {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+            {% set only_run_chains = var('only_run_chains', []) %}
 
             {{ config(
                 materialized='incremental',
                 incremental_predicates=[
                     build_chain_date_range_pred_filter(
                         lookback_days,
-                        chains=backfill_chains,
+                        fully_backfill_chains=fully_backfill_chains,
+                        only_run_chains=only_run_chains,
                         start_date=backfill_start,
                         end_date=backfill_end
                     )
@@ -118,7 +172,7 @@
 
         Runtime invocation for bounded chain-sharded backfill:
             dbt run --select <cube> \
-              --vars '{"backfill_chains": ["ethereum"],
+              --vars '{"only_run_chains": ["ethereum"],
                        "backfill_start_date": "2024-01-01",
                        "backfill_end_date": "2024-07-01"}'
     -#}
@@ -137,10 +191,13 @@
 
     {%- if start_date is none and end_date is none -%}
         {#- Mode A: delegate verbatim to preserve baseline semantics.
-            Only `chains` is forwarded (as fully_backfill_chains). Callers wanting the
-            baseline's only_run_chains partition-pruning AND-clause should invoke
-            build_chain_date_pred_filter directly — see docstring §Scope boundary. -#}
-        {%- set delegated = build_chain_date_pred_filter(lookback_days, fully_backfill_chains=chains) -%}
+            Both fully_backfill_chains (OR-clause force-backfill) and only_run_chains
+            (AND-clause partition-pruning wrap) are first-class and forwarded directly. -#}
+        {%- set delegated = build_chain_date_pred_filter(
+            lookback_days,
+            fully_backfill_chains=fully_backfill_chains,
+            only_run_chains=only_run_chains
+        ) -%}
         {%- do return(delegated) -%}
     {%- else -%}
         {#- Mode C: bounded absolute range. -#}
@@ -182,14 +239,34 @@
             {%- set date_clause = date_expr ~ " <= '" ~ end_date ~ "'" -%}
         {%- endif -%}
 
-        {%- if chains|length > 0 -%}
-            {%- set chain_names = [] -%}
-            {%- for chain in chains -%}
-                {%- do chain_names.append("'" ~ chain|lower ~ "'") -%}
+        {#- Build the inner predicate: date_clause [OR chain IN (fully_backfill_chains)]. -#}
+        {%- if fully_backfill_chains|length > 0 -%}
+            {%- set fb_names = [] -%}
+            {%- for chain in fully_backfill_chains -%}
+                {%- do fb_names.append("'" ~ chain|lower ~ "'") -%}
             {%- endfor -%}
-            {%- do return("(" ~ date_clause ~ ") AND " ~ prefix ~ "chain IN (" ~ (chain_names|join(", ")) ~ ")") -%}
+            {%- set inner_pred = "(" ~ date_clause ~ ") OR " ~ prefix ~ "chain IN (" ~ (fb_names|join(", ")) ~ ")" -%}
         {%- else -%}
-            {%- do return(date_clause) -%}
+            {%- set inner_pred = date_clause -%}
+        {%- endif -%}
+
+        {#- Wrap with only_run_chains AND clause for partition pruning. When only_run_chains is
+            empty but fully_backfill_chains is non-empty, the inner_pred is `(date_clause) OR chain IN (...)`
+            — emit it inside outer parens so callers' AND-binding (e.g., MERGE WHEN MATCHED AND <pred>)
+            doesn't bind tighter than our OR via SQL precedence (Porter review #4081). The bridge variant
+            (build_stablecoin_contract_date_pred_filter) wraps the base in outer parens itself, so the
+            6 bridge cubes are unaffected — but the 4 direct callers (fees, by_entity, chain, chain_transfer_type)
+            need the parens here. -#}
+        {%- if only_run_chains|length > 0 -%}
+            {%- set only_names = [] -%}
+            {%- for chain in only_run_chains -%}
+                {%- do only_names.append("'" ~ chain|lower ~ "'") -%}
+            {%- endfor -%}
+            {%- do return("(" ~ inner_pred ~ ") AND " ~ prefix ~ "chain IN (" ~ (only_names|join(", ")) ~ ")") -%}
+        {%- elif fully_backfill_chains|length > 0 -%}
+            {%- do return("(" ~ inner_pred ~ ")") -%}
+        {%- else -%}
+            {%- do return(inner_pred) -%}
         {%- endif -%}
     {%- endif -%}
 {% endmacro %}

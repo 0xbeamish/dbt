@@ -1254,11 +1254,15 @@ vars:
   # per /add-nextgen-variable.
   allow_full_refresh_token_fees: false
 
-  # Metrics-mart Phase 1.0 backfill controls (consumed by build_chain_date_range_pred_filter).
-  # Defaults: all three none/[] → Mode A lookback passthrough. Set start/end to invoke Mode C
-  # bounded absolute-range backfill; set backfill_chains for partition-pruning chain shard.
-  # Example: --vars '{"backfill_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'
-  backfill_chains: []
+  # Metrics-mart Phase 1.0 backfill date-range controls (consumed by build_chain_date_range_pred_filter).
+  # H1 retirement (2026-04-28, PR #4081): `backfill_chains` was retired in favor of the existing
+  # fleet vars `fully_backfill_chains` (OR-clause force-backfill) and `only_run_chains` (AND-clause
+  # partition-pruning) defined above. Operators pasting an older runbook line that uses
+  # `--vars '{"backfill_chains": [...]}'` will get a dbt unrecognized-var warning — switch to
+  # `fully_backfill_chains` or `only_run_chains` per the semantics needed.
+  # Defaults: both null → Mode A lookback passthrough. Set start/end to invoke Mode C bounded
+  # absolute-range backfill; combine with only_run_chains for partition-pruning chain shard.
+  # Example: --vars '{"only_run_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'
   backfill_start_date: null
   backfill_end_date: null
 

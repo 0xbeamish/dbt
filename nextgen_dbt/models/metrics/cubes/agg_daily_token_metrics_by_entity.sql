@@ -1,6 +1,7 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=7) %}
-{% set backfill_chains = var('backfill_chains', []) %}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+{% set only_run_chains = var('only_run_chains', []) %}
 {% set backfill_start_date = var('backfill_start_date', none) %}
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
@@ -50,7 +51,8 @@
     incremental_predicates=[
         build_chain_date_range_pred_filter(
             lookback_days,
-            chains=backfill_chains,
+            fully_backfill_chains=fully_backfill_chains,
+            only_run_chains=only_run_chains,
             start_date=backfill_start_date,
             end_date=backfill_end_date
         )

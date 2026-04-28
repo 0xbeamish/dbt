@@ -1,8 +1,5 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=49) %}
-{% set backfill_chains = var('backfill_chains', []) %}
-{% set backfill_start_date = var('backfill_start_date', none) %}
-{% set backfill_end_date = var('backfill_end_date', none) %}
 
 {# --- Phase 1.9 weekly rollup of agg_daily_token_transfer_metrics (§1.1 sibling) ---
    Additive metrics SUM from the daily sibling cube; distinct-count metrics

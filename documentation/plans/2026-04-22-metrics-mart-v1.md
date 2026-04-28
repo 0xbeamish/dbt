@@ -340,7 +340,8 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
         build_stablecoin_contract_date_pred_filter(
             lookback_days,
             '_sc_detected_contracts',
-            chains=backfill_chains,
+            fully_backfill_chains=fully_backfill_chains,
+            only_run_chains=only_run_chains,
             start_date=backfill_start_date,
             end_date=backfill_end_date
         )
@@ -1062,36 +1063,39 @@ Scope: minimal interim macro supporting bounded date-range backfill for the Phas
 
 **File:** `nextgen_dbt/macros/incremental/build_chain_date_range_pred_filter.sql`
 
-**Signature:**
+**Signature (post H1 deprecation 2026-04-28):**
 ```jinja
 {% macro build_chain_date_range_pred_filter(
     lookback_days,
-    chains=[],
+    fully_backfill_chains=[],
+    only_run_chains=[],
     start_date=none,
     end_date=none,
     date_column='block_date'
 ) %}
 ```
 
-**Semantics:**
-- `start_date is none AND end_date is none` → behaves identically to `build_chain_date_pred_filter(lookback_days, fully_backfill_chains=chains)` (sysdate-relative lookback + chain backfill OR clause). Mode A.
-- `start_date is not none OR end_date is not none` → emits a bounded predicate: `dbt_internal_dest.<date_column> BETWEEN <start> AND <end> AND dbt_internal_dest.chain IN (<chains>)` when `chains` is non-empty; `BETWEEN` alone when `chains=[]`. Mode C.
+**Semantics (post H1 deprecation 2026-04-28 — `chains=` parameter retired in favor of two first-class fleet vars: `fully_backfill_chains` for OR-clause force-backfill, `only_run_chains` for AND-clause partition-pruning):**
+- `start_date is none AND end_date is none` → delegates to `build_chain_date_pred_filter(lookback_days, fully_backfill_chains=fully_backfill_chains, only_run_chains=only_run_chains)` (sysdate-relative lookback + optional OR-clause force-backfill + optional AND-clause partition-pruning wrap). Mode A.
+- `start_date is not none OR end_date is not none` → emits a bounded predicate: `(dbt_internal_dest.<date_column> BETWEEN <start> AND <end>) AND dbt_internal_dest.chain IN (<only_run_chains>)` when `only_run_chains` is non-empty; `fully_backfill_chains` (when non-empty) appends an `OR dbt_internal_dest.chain IN (<fully_backfill_chains>)` clause inside the AND wrap. Mode C.
 - Emits `dbt_internal_dest.` prefix per existing pred-form convention (matches `build_date_pred_filter.sql:59`).
 - NULL endpoints: if exactly one of `start_date` / `end_date` is provided, the other defaults to `'1970-01-01'` (if `start_date` missing) or `sysdate()::date` (if `end_date` missing) — enables "everything since T" or "everything up to T" shorthand without manually specifying the other bound.
 
-**Invocation pattern in Phase 1 cube config blocks:**
+**Invocation pattern in Phase 1 cube config blocks (post H1 deprecation 2026-04-28):**
 ```jinja
 {% set lookback_days = get_lookback_days() %}
 {% set backfill_start = var('backfill_start_date', none) %}
 {% set backfill_end = var('backfill_end_date', none) %}
-{% set backfill_chains = var('backfill_chains', []) %}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+{% set only_run_chains = var('only_run_chains', []) %}
 
 {{ config(
     materialized='incremental',
     incremental_predicates=[
       build_chain_date_range_pred_filter(
         lookback_days,
-        chains=backfill_chains,
+        fully_backfill_chains=fully_backfill_chains,
+        only_run_chains=only_run_chains,
         start_date=backfill_start,
         end_date=backfill_end
       )
@@ -1100,12 +1104,15 @@ Scope: minimal interim macro supporting bounded date-range backfill for the Phas
 ) }}
 ```
 
-Runtime override to invoke bounded backfill: `dbt run --select <cube> --vars '{"backfill_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'` — the predicate becomes `dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01' AND dbt_internal_dest.chain IN ('ethereum')` for the DELETE step; the CTE filter mirrors it via a sibling `build_chain_date_range_cte_filter` macro (also ships in PR 1.0). Staging CTAS reads the bounded window; DELETE scopes to same window + unique_key IN staging; INSERT writes only the bounded rows.
+Runtime override to invoke bounded backfill: `dbt run --select <cube> --vars '{"only_run_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'` — the predicate becomes `(dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01') AND dbt_internal_dest.chain IN ('ethereum')` for the DELETE step; the CTE filter mirrors it via a sibling `build_chain_date_range_cte_filter` macro (also ships in PR 1.0). Staging CTAS reads the bounded window; DELETE scopes to same window + unique_key IN staging; INSERT writes only the bounded rows.
 
-**Tests:** dbt unit tests mirroring the `test_incremental_pred_cte_buffer_parity` pattern (see `nextgen_dbt/tests/unit/`). Three cases required:
-- **Mode A** (no backfill vars): output matches `build_chain_date_pred_filter(lookback_days, fully_backfill_chains=chains)` baseline behavior (regression safety).
-- **Mode C — bounded range only** (start+end, chains=[]): output is exactly `dbt_internal_dest.<col> BETWEEN '<start>' AND '<end>'`.
-- **Mode C — bounded range + chains** (start+end, chains non-empty): output combines absolute BETWEEN + `AND dbt_internal_dest.chain IN (...)` pruning.
+**Tests:** dbt unit tests mirroring the `test_incremental_pred_cte_buffer_parity` pattern (see `nextgen_dbt/tests/unit/`). Eight cases (six original + two added in H1 deprecation refactor):
+- **Mode A** (no backfill vars): output matches `build_chain_date_pred_filter(lookback_days, fully_backfill_chains=...)` baseline behavior (regression safety).
+- **Mode C — bounded range only** (start+end, no chain args): output is exactly `dbt_internal_dest.<col> BETWEEN '<start>' AND '<end>'`.
+- **Mode C — bounded range + only_run_chains**: output combines absolute BETWEEN + `AND dbt_internal_dest.chain IN (...)` pruning.
+- **Mode C — half-bounded variants + Mode A full-refresh passthrough**: see test file for the full case list.
+- **Mode A + only_run_chains** (H1 addition): verifies AND-wrap delegation.
+- **Mode C + fully_backfill_chains** (H1 addition): verifies OR-clause widening symmetry with Mode A.
 
 **Acceptance criterion:** macro ships; three unit-test cases pass; Phase 1.1+ cubes adopt it from the first commit of each cube's PR (not as a follow-up). The `get_lookback_days()` invocation convention stays intact — backfill vars are additive, not replacement for the lookback-only Mode A path.
 
@@ -1157,7 +1164,7 @@ For chains where legacy has no `fact_<chain>_stablecoin_contracts` model (e.g., 
 **Gate sequence per chain**
 
 1. Coverage test green for chain X.
-2. Backfill `agg_daily_token_transfer_metrics` for chain X with `--vars '{"backfill_chains": ["X"], "backfill_start_date": "...", "backfill_end_date": "..."}'` (Phase 1.0 macro invocation per §Initial-build backfill strategy).
+2. Backfill `agg_daily_token_transfer_metrics` for chain X with `--vars '{"only_run_chains": ["X"], "backfill_start_date": "...", "backfill_end_date": "..."}'` (Phase 1.0 macro invocation per §Initial-build backfill strategy).
 3. Proceed through remaining Phase 1 cubes for chain X (address-grain, grain-gap, rollups, entity) in the PR-level sequence order.
 4. Parity test warning-free for chain X for 14 days.
 5. Chain X reaches steady-state per the existing three-gate criterion (backfill closed + 7d green incrementals + 14d parity warn-free).
@@ -1185,11 +1192,11 @@ Each cube's first-day deployment:
   ```
   dbt run --select agg_daily_token_address_metrics \
     --target prod \
-    --vars '{"backfill_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'
+    --vars '{"only_run_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'
   ```
 - **Warehouse:** 2XL for large windows (via `override_warehouse` var or `allow_full_refresh_<cube>=true` triggering the prehook 2XL branch); downsize to LARGE once steady-state reached.
 - **Progress tracking:** via `CORE.REGISTRY.metadata_recency` (watermark-based; synced_through_ts advances as runs complete) + a backfill-run-log table (optional — file as follow-up if the existing registry semantics are insufficient for auditing chain × date-range completion).
-- **Idempotency:** re-running the same `backfill_chains` + `backfill_start_date` + `backfill_end_date` combination is safe — MERGE on `unique_key=metric_hash` upserts identical rows, `value_hash` surfaces changes if upstream data shifted.
+- **Idempotency:** re-running the same `only_run_chains` + `backfill_start_date` + `backfill_end_date` combination is safe — MERGE on `unique_key=metric_hash` upserts identical rows, `value_hash` surfaces changes if upstream data shifted.
 
 **For cubes with full-refresh cost ≤ 20 credits** (chain-grain grain-gap cubes + rollup cubes per Slydell measurement; 2XL full-refresh < 10 credits each):
 - Single-shot `dbt run --full-refresh --vars '{"allow_full_refresh_<cube>": true}'` on 2XL — no chunking needed.

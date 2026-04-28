@@ -1,8 +1,5 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=92) %}
-{% set backfill_chains = var('backfill_chains', []) %}
-{% set backfill_start_date = var('backfill_start_date', none) %}
-{% set backfill_end_date = var('backfill_end_date', none) %}
 
 {# --- Phase 1.9 monthly rollup of agg_daily_token_metrics_chain_transfer_type (§1.3 sibling) ---
    Same shape as agg_weekly_token_metrics_chain_transfer_type with month_start_date + 92-day window.
