@@ -36,6 +36,8 @@ Posted as a single message per Dagster run by `dbt_parity`. One row per failed c
 
 The `abs $` column (the asset emits as `abs_diff_usd`) is per Joanna §A3 — for ETH-scale headline volumes ($50–100B/day on USDT-Ethereum), a raw numeric `abs diff` like `1500000000` is hard to read at a glance. The asset formats it as `$X.YYB` / `$X.YYM` / `$X.YYK` for the table cell. USD-denominated metrics carry the column; count metrics (txns, DAU) render `—`.
 
+Three decimals chosen because tolerances down to 0.001% (per `compare_stablecoin_volume_for_branch.sql:51`, `vol_rel_tol=0.001`) would round to 0.00% with `%.2f`, hiding whether the failure was a hair over or an order of magnitude over.
+
 Plain-text rules per Peter's CLAUDE.md (no `**bold**`, no backticks in identifiers): Slack-flavored MarkdownV1 is fine for the channel post (Slack does not have the underscore-escape pain Telegram has). The Dagster sender uses `slack_sdk.WebClient.chat_postMessage`; pass `text` (plain) and `blocks` (rich) so phone notifications surface even if the rich blocks fail to render.
 
 ## Triage decision tree
@@ -47,8 +49,10 @@ For each failure row in the Slack post:
 `stablecoin_universe_drift.sql` is a **dbt test, not part of the `dbt_parity` Dagster asset**. The asset uses the `<CONTRACT_LIST>` placeholder resolved from `gold_protocol_contracts WHERE asset_class='stablecoin' AND chain='<chain>' AND is_current=TRUE`, which mirrors the dim universe — but if the dim disagrees with legacy's `fact_<chain>_stablecoin_metrics_all` contract set, the asset's queries can return different totals than the dbt-test surface expects. Confirm by running:
 
 ```bash
-cd nextgen_dbt && dbt test --select stablecoin_universe_drift --vars '{"run_legacy_comparison": true}' --target prod
+dbt test --project-dir nextgen_dbt --select stablecoin_universe_drift --vars '{"run_legacy_comparison": true}' --target prod
 ```
+
+(Per `~/dbt/CLAUDE.md` "Repository Structure" — sub-projects run from the repo root with `--project-dir`, not by `cd`-ing into the sub-directory.)
 
 If the test reports any (chain, set_origin, contract_address) for the same chain as a numeric-parity failure in the Slack post, the numeric divergence is **likely a symptom**, not the root cause. Resolve universe drift first.
 
