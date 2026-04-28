@@ -1,8 +1,22 @@
+# dbt_date (godatadriven/dbt_date) is intentionally not pinned by SHA. Tried
+# declaring it as a direct git+SHA dep, but dbt_expectations transitively
+# requires dbt_date via hub `package:` syntax (range >=0.9.0,<1.0.0), and dbt
+# errors on mixed git+hub sources for the same package — same constraint as
+# the dbt_utils carve-out below ("Found duplicate project" in dbt-core,
+# dbt1005 in dbt-fusion). It stays a hub transitive; the lock-file sha1_hash
+# version-locks it at 0.17.1.
 packages:
+  # dbt_utils is left on hub semver because elementary transitively requires
+  # dbt-labs/dbt_utils via hub `package:` syntax (>=0.8.0,<2.0.0) and dbt
+  # errors on mixed git+hub sources for the same package ("Found duplicate
+  # project" in dbt-core, dbt1005 in dbt-fusion). Residual risk: hub-resolved
+  # packages can in theory be re-pointed by the maintainer at the same
+  # version string; the lock-file sha1_hash guards against unintended drift
+  # between deps runs in CI.
   - package: dbt-labs/dbt_utils
     version: 1.1.0
-  - package: metaplane/dbt_expectations
-    version: 0.10.8
-  - package: elementary-data/elementary
-    version: 0.22.1
+  - git: "https://github.com/metaplane/dbt-expectations.git"
+    revision: 8d39e126b8d4888d931883007273ee36ecd1dc30  # tag 0.10.8
+  - git: "https://github.com/elementary-data/dbt-data-reliability.git"
+    revision: a24aa38f5a391edf4d3411265b7cc58d9a083a80  # tag 0.22.1
   - local: iceberg/

@@ -1,6 +1,12 @@
+# dbt_date (godatadriven/dbt_date) is intentionally not pinned by SHA. Tried
+# declaring it as a direct git+SHA dep, but dbt_expectations transitively
+# requires dbt_date via hub `package:` syntax (range >=0.9.0,<1.0.0), and dbt
+# errors on mixed git+hub sources for the same package ("Found duplicate
+# project" in dbt-core, dbt1005 in dbt-fusion). It stays a hub transitive;
+# the lock-file sha1_hash version-locks it at 0.15.0.
 packages:
-  - package: dbt-labs/dbt_utils
-    version: 1.1.1
-  - package: metaplane/dbt_expectations
-    version: 0.10.9
+  - git: "https://github.com/dbt-labs/dbt-utils.git"
+    revision: 74a661ca00452da7d2b2811ff1e5a37f152c3ee2  # tag 1.1.1
+  - git: "https://github.com/metaplane/dbt-expectations.git"
+    revision: 008e783c0e5bb1b40e767eb5c60afedbc5d46dc8  # tag 0.10.9
 

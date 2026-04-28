@@ -1,8 +1,11 @@
 packages:
-  - package: dbt-labs/dbt_utils
-    version: 1.1.1
-  - package: metaplane/dbt_expectations
-    version: 0.10.9
-  - package: godatadriven/dbt_date
+  - git: https://github.com/dbt-labs/dbt-utils.git
+    name: dbt_utils
+    revision: 74a661ca00452da7d2b2811ff1e5a37f152c3ee2
+  - git: https://github.com/metaplane/dbt-expectations.git
+    name: dbt_expectations
+    revision: 008e783c0e5bb1b40e767eb5c60afedbc5d46dc8
+  - name: dbt_date
+    package: godatadriven/dbt_date
     version: 0.15.0
-sha1_hash: fb80447bc7304449d39efc5a34a24593d2b15816
+sha1_hash: 2e9b47dc832107d43d3fc84e7d63f313a5a447f1
