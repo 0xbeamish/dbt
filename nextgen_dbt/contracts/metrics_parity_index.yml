@@ -1,0 +1,764 @@
+# Metrics-mart parity index — canonical legacy ↔ nextgen extraction pairs.
+#
+# Purpose: drive the ETH-only parity gate (and broader chain rollouts after) by giving
+# any consumer-side runner the side-by-side legacy + nextgen SQL pair for each canonical
+# v1 stablecoin metric, plus the per-metric tolerance that gates pass / fail.
+#
+# Source provenance: lifted from
+#   joanna/planning/2026-04-27-eth-only-rollout-validation.md §F
+# per the synthesis doc §C1 (Phase 0 #2 sequencing). See
+# `nextgen_dbt/documentation/contracts/metrics_parity_index.md` for usage docs,
+# schema_caveat semantics, and the parity_status enum.
+#
+# Tolerances trace to:
+#   - nextgen_dbt/macros/tests/compare_stablecoin_volume_for_branch.sql (PR #3974) — branch-level
+#   - nextgen_dbt/models/metrics/seeds/metric_catalog_seed.csv (PR #3919/#3922/#3926) — metric-level
+# Where a tolerance differs from the macro defaults, the deviation is explicit in `notes`.
+#
+# Placeholder convention:
+#   <DATE_RANGE_START>   ISO date string, e.g. '2026-03-28'
+#   <DATE_RANGE_END>     ISO date string, e.g. '2026-04-26'
+#   <CONTRACT_LIST>      IN-list of lowercased stablecoin contract addresses for the chain;
+#                        resolve via `gold_protocol_contracts WHERE asset_class='stablecoin'
+#                        AND chain='<chain>' AND is_current=TRUE` to track the SCD2 universe.
+
+metric_pairs:
+
+  - metric_name: stablecoin_transfer_volume_all
+    description: Total USD-denominated stablecoin transfer volume per chain per day, excluding mint/burn rows.
+    grain: chain_date
+    branch: all
+    parity_status: parity_warn
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+      source_macro: dbt/macros/stablecoins/stablecoin_metrics_all.sql
+      query: |
+        SELECT date AS block_date,
+               SUM(stablecoin_transfer_volume) AS transfer_volume_usd
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(contract_address) IN (<CONTRACT_LIST>)
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql
+      query: |
+        SELECT block_date,
+               SUM(transfer_volume_usd) AS transfer_volume_usd
+        FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND labeled_transfer_type NOT IN ('mint', 'burn')
+        GROUP BY 1;
+    tolerance:
+      relative: 0.001
+      absolute_usd: 1000000000
+      direction: bidirectional
+      notes: |
+        Per compare_stablecoin_volume_for_branch.sql:51 (vol_rel_tol=0.001 for 'all' branch).
+        Add abs_diff_usd $1B floor for ETH headline-volume scale (USDT-Ethereum routinely
+        $50–100B/day during peak weeks).
+    owner_on_failure: peter (extraction + pricing chain)
+
+  - metric_name: stablecoin_transfer_volume_p2p
+    description: USD stablecoin transfer volume restricted to peer-to-peer (EOA-to-EOA, no contract intermediate).
+    grain: chain_date
+    branch: p2p
+    parity_status: parity_warn
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_p2p_stablecoin_transfers
+      source_macro: dbt/macros/p2p/p2p_stablecoin_transfers.sql
+      query: |
+        SELECT block_timestamp::DATE AS block_date,
+               SUM(amount_usd) AS transfer_volume_usd
+        FROM PC_DBT_DB.PROD.fact_ethereum_p2p_stablecoin_transfers
+        WHERE block_timestamp::DATE BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(token_address) IN (<CONTRACT_LIST>)
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql
+      query: |
+        SELECT block_date,
+               SUM(transfer_volume_usd) AS transfer_volume_usd
+        FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND labeled_transfer_type = 'p2p'
+        GROUP BY 1;
+    tolerance:
+      relative: 0.001
+      absolute_usd: 250000000
+      direction: bidirectional
+      notes: |
+        Same rel tolerance as 'all' branch; tighter abs_usd floor since p2p volumes are smaller.
+    owner_on_failure: peter
+
+  - metric_name: stablecoin_transfer_volume_artemis
+    description: USD stablecoin transfer volume filtered to organic-economic-activity — excludes MEV and intra-CEX/intra-MM, mint/burn excluded by labeled_transfer_type filter.
+    grain: chain_date
+    branch: artemis
+    parity_status: parity_drift_known
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_artemis
+      source_macro: dbt/macros/stablecoins/stablecoin_metrics_artemis.sql
+      query: |
+        SELECT date AS block_date,
+               SUM(stablecoin_transfer_volume) AS transfer_volume_usd
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_artemis
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(contract_address) IN (<CONTRACT_LIST>)
+        GROUP BY 1;
+    nextgen:
+      source_table: GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
+      source_model: vw_evm_token_transfers_labeled
+      query: |
+        SELECT block_date,
+               SUM(amount_usd) AS transfer_volume_usd
+        FROM GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND chain = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND labeled_transfer_type NOT IN ('mint', 'burn')
+          AND COALESCE(from_category_id, '') != 'mev'
+          AND COALESCE(to_category_id, '') != 'mev'
+          AND NOT (
+            COALESCE(from_sub_category_id, '') IN ('cex', 'market_maker')
+            AND COALESCE(to_sub_category_id, '') IN ('cex', 'market_maker')
+            AND from_application_id = to_application_id
+            AND from_application_id IS NOT NULL
+          )
+        GROUP BY 1;
+    tolerance:
+      relative: 0.30
+      absolute_usd: null
+      direction: nx_below_lg_only
+      notes: |
+        Per compare_stablecoin_volume_for_branch.sql:60-63 (artemis branch, 30% rel, directional only).
+        Nextgen > legacy is EXPECTED on ETH (non-max-collapse delta + MEV exclusion semantics differ).
+        Test only fires when nextgen < legacy by >30% — surprising direction.
+    owner_on_failure: peter (extraction + label resolution)
+
+  - metric_name: stablecoin_daily_txns
+    description: Count of distinct transactions containing at least one stablecoin transfer (excl. mint/burn).
+    grain: chain_date
+    branch: all
+    parity_status: parity_warn
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+      query: |
+        SELECT date AS block_date,
+               SUM(stablecoin_daily_txns) AS transfer_count
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(contract_address) IN (<CONTRACT_LIST>)
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+      query: |
+        SELECT block_date,
+               SUM(transfer_count) AS transfer_count
+        FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND labeled_transfer_type NOT IN ('mint', 'burn')
+        GROUP BY 1;
+    tolerance:
+      relative: 0
+      absolute: 1
+      direction: bidirectional
+      notes: |
+        Per compare_stablecoin_volume_for_branch.sql:53 the macro-side default is
+        count_abs_tol=0 — set for the daily-fired Dagster parity test where the lookback
+        and lag are bounded. The index is consumed by ad-hoc / on-demand runners that may
+        execute mid-day or against partially-loaded incremental refresh, so we widen to
+        ±1 row to absorb the legitimate midnight-cutoff drift between the two pipelines.
+        The macro's 0-absolute remains correct for its daily-fired context; this entry's
+        ±1 absolute is correct for the consumer-tool / skill context.
+    owner_on_failure: peter
+
+  - metric_name: stablecoin_dau
+    description: |
+      Distinct senders of stablecoin transfers per chain per day. The §1.3 chain-grain cube
+      counts senders across ALL transfer types incl. mint/burn rows; for consumer-meaningful
+      DAU excluding mint/burn senders, query the labeled view directly. See dim_metric_catalog
+      row for the canonical caveat.
+    grain: chain_date
+    branch: all
+    parity_status: parity_warn
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+      query: |
+        SELECT date AS block_date,
+               COUNT(DISTINCT from_address) AS unique_senders
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(contract_address) IN (<CONTRACT_LIST>)
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain.sql
+      query: |
+        SELECT block_date,
+               unique_senders
+        FROM CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin';
+    tolerance:
+      relative: 0.0001
+      absolute: 1
+      direction: bidirectional
+      notes: |
+        Per compare_stablecoin_volume_for_branch.sql:34-36 — MAX(0.01% rel, 1 abs) at the
+        macro level. Day-boundary dedup-timing across pipelines justifies the ±1 floor.
+        Two-knob (relative + absolute) pattern matches the macro contract; consuming tools
+        treat outside-rel-AND-outside-abs as a fail.
+    owner_on_failure: peter
+
+  - metric_name: stablecoin_unique_receivers
+    description: Distinct to_address recipients of stablecoin transfers per chain per day.
+    grain: chain_date
+    branch: all
+    parity_status: parity_warn
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_transfers
+      query: |
+        # Legacy fact_<chain>_stablecoin_metrics_all only stores from_address; recipients aren't
+        # aggregated. Derive from the base fact:
+        SELECT block_timestamp::DATE AS block_date,
+               COUNT(DISTINCT to_address) AS unique_receivers
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_transfers
+        WHERE block_timestamp::DATE BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(contract_address) IN (<CONTRACT_LIST>)
+          AND transfer_volume > 0
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain.sql
+      query: |
+        SELECT block_date,
+               unique_receivers
+        FROM CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin';
+    tolerance:
+      relative: 0.0001
+      absolute: 1
+      direction: bidirectional
+      notes: |
+        Mirror of unique_senders tolerance. Legacy is derived from the base fact (the per-address
+        legacy aggregate stores from_address only, so to_address has to come from the source
+        fact_*_stablecoin_transfers via the join shown in the legacy query). Promoted to
+        parity_warn because the entry ships a full legacy.query — the comparison is real, just
+        derived rather than pre-aggregated.
+    owner_on_failure: peter
+
+  - metric_name: stablecoin_unique_active_addresses
+    description: Distinct addresses (union of from + to) participating in stablecoin transfers per chain per day.
+    grain: chain_date
+    branch: all
+    parity_status: parity_warn
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_transfers
+      query: |
+        # Derive from base fact via from + to UNION:
+        SELECT block_timestamp::DATE AS block_date,
+               COUNT(DISTINCT addr) AS unique_active_addresses
+        FROM (
+          SELECT block_timestamp, from_address AS addr
+          FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_transfers
+          WHERE block_timestamp::DATE BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+            AND LOWER(contract_address) IN (<CONTRACT_LIST>)
+            AND transfer_volume > 0
+          UNION ALL
+          SELECT block_timestamp, to_address AS addr
+          FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_transfers
+          WHERE block_timestamp::DATE BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+            AND LOWER(contract_address) IN (<CONTRACT_LIST>)
+            AND transfer_volume > 0
+        )
+        GROUP BY 1;
+    nextgen:
+      source_table: GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
+      query: |
+        # Cube does not pre-compute unique_active_addresses; derive at read time from the
+        # labeled view (same source the cube reads from):
+        SELECT block_date,
+               COUNT(DISTINCT addr) AS unique_active_addresses
+        FROM (
+          SELECT block_date, from_address AS addr
+          FROM GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
+          WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+            AND chain = 'ethereum'
+            AND token_asset_class = 'stablecoin'
+          UNION ALL
+          SELECT block_date, to_address AS addr
+          FROM GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
+          WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+            AND chain = 'ethereum'
+            AND token_asset_class = 'stablecoin'
+        )
+        GROUP BY 1;
+    tolerance:
+      relative: 0.0001
+      absolute: 1
+      direction: bidirectional
+      notes: |
+        Cube doesn't pre-aggregate this; both sides hit the labeled-view-equivalent source.
+        Lower priority for the gate — informational metric, not in the canonical compare suite.
+        Two-knob tolerance (relative + absolute) matches the consuming tool's _classify
+        contract — outside-rel-AND-outside-abs is a fail.
+    owner_on_failure: peter
+
+  - metric_name: stablecoin_supply
+    description: Total USD-denominated supply of stablecoins per chain per day (sum of forward-filled per-address balances × stablecoin price).
+    grain: chain_contract_date
+    branch: all
+    parity_status: pending_phase_2
+    legacy:
+      source_table: PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
+      source_macro: dbt/macros/stablecoins/stablecoin_balances.sql + stablecoin_breakdown.sql
+      query: |
+        # Aggregate path consumers actually use today (Akhil's catalog, Stablecoin Breakdown view):
+        SELECT date AS block_date,
+               SUM(stablecoin_supply) AS stablecoin_supply
+        FROM PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND chain = 'ethereum'
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_STABLECOIN_SUPPLY
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_supply.sql
+      query: |
+        SELECT block_date,
+               SUM(supply_usd) AS stablecoin_supply
+        FROM CORE.METRICS.DAILY_STABLECOIN_SUPPLY
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+        GROUP BY 1;
+    tolerance:
+      relative: 0.0005
+      absolute_usd: 500000000
+      direction: bidirectional
+      notes: |
+        Tighter than transfer-volume tolerance (0.05% vs 0.1%) — both pipelines pull from the
+        same balances source (labeled balance view), so divergence is mostly pricing-waterfall
+        noise + forward-fill alignment. Supply is point-in-time, not cumulative — small drift
+        is hard to absorb visually on a chart.
+    owner_on_failure: peter (pricing) + bolton (balance source alignment)
+
+  - metric_name: p2p_stablecoin_supply
+    description: USD stablecoin supply restricted to wallet holders (is_wallet=TRUE).
+    grain: chain_contract_date
+    branch: p2p
+    parity_status: pending_phase_2
+    legacy:
+      source_table: PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
+      query: |
+        SELECT date AS block_date,
+               SUM(CASE WHEN is_wallet::NUMBER = 1 THEN stablecoin_supply ELSE 0 END) AS p2p_stablecoin_supply
+        FROM PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND chain = 'ethereum'
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_STABLECOIN_SUPPLY
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_supply.sql
+      query: |
+        # Cube exposes p2p_supply_usd as a pre-aggregated column (sum of balance_usd where
+        # is_wallet=TRUE inside the GROUP BY). is_wallet is NOT a column on the cube target —
+        # do not filter on it; read p2p_supply_usd directly.
+        SELECT block_date,
+               SUM(p2p_supply_usd) AS p2p_stablecoin_supply
+        FROM CORE.METRICS.DAILY_STABLECOIN_SUPPLY
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+        GROUP BY 1;
+    tolerance:
+      relative: 0.0005
+      absolute_usd: 200000000
+      direction: bidirectional
+      notes: |
+        Same rationale as stablecoin_supply tolerance. Cube pre-aggregates the wallet-filter
+        path so consumer queries read p2p_supply_usd directly.
+    owner_on_failure: peter + bolton
+
+  - metric_name: stablecoin_tokenholder_count
+    description: Count of distinct addresses holding non-zero stablecoin balance per chain per date.
+    grain: chain_date
+    branch: all
+    parity_status: pending_phase_2
+    legacy:
+      source_table: PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
+      source_macro: dbt/macros/stablecoins/stablecoin_breakdown.sql
+      query: |
+        SELECT date AS block_date,
+               COUNT(DISTINCT CASE WHEN stablecoin_supply > 0 THEN address END) AS stablecoin_tokenholder_count
+        FROM PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND chain = 'ethereum'
+        GROUP BY 1;
+    nextgen:
+      source_table: GOLD.EVM.VW_ADDRESS_BALANCES_LABELED
+      source_model: vw_evm_address_balances_labeled
+      query: |
+        # The supply cube exposes holder_count per (chain, contract); SUMming holder_count
+        # across (chain, contract) double-counts wallets holding multiple stablecoins on the
+        # same chain (e.g. one wallet holding both USDC + USDP both count as +1 per contract,
+        # but at chain grain it should be a single distinct holder). Read the labeled balance
+        # view directly for the correct chain-level COUNT(DISTINCT address):
+        SELECT block_date,
+               COUNT(DISTINCT address) AS stablecoin_tokenholder_count
+        FROM GOLD.EVM.VW_ADDRESS_BALANCES_LABELED
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND balance_native > 0
+        GROUP BY 1;
+    tolerance:
+      relative: 0.001
+      absolute: 100
+      direction: bidirectional
+      notes: |
+        Discrete count — small drift is dust-balance threshold disagreement. ETH USDT has
+        ~5M holders; 0.1% = 5000 holders, with absolute 100 floor for low-cap stablecoins.
+    owner_on_failure: peter (balance threshold semantics) + bolton (label alignment)
+
+  - metric_name: p2p_stablecoin_tokenholder_count
+    description: Count of distinct wallet (is_wallet=TRUE) addresses holding non-zero stablecoin balance.
+    grain: chain_date
+    branch: p2p
+    parity_status: pending_phase_2
+    legacy:
+      source_table: PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
+      query: |
+        SELECT date AS block_date,
+               COUNT(DISTINCT CASE WHEN is_wallet::NUMBER = 1 AND stablecoin_supply > 0 THEN address END)
+                 AS p2p_stablecoin_tokenholder_count
+        FROM PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND chain = 'ethereum'
+        GROUP BY 1;
+    nextgen:
+      source_table: GOLD.EVM.VW_ADDRESS_BALANCES_LABELED
+      source_model: vw_evm_address_balances_labeled
+      query: |
+        # Same chain-level COUNT(DISTINCT address) discipline as stablecoin_tokenholder_count;
+        # add is_wallet filter for the p2p subset. Cube's p2p_holder_count is per (chain,
+        # contract) and sums double-count cross-token wallets — read the labeled view direct.
+        SELECT block_date,
+               COUNT(DISTINCT address) AS p2p_stablecoin_tokenholder_count
+        FROM GOLD.EVM.VW_ADDRESS_BALANCES_LABELED
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND is_wallet = TRUE
+          AND balance_native > 0
+        GROUP BY 1;
+    tolerance:
+      relative: 0.001
+      absolute: 100
+      direction: bidirectional
+      notes: Same as stablecoin_tokenholder_count.
+    owner_on_failure: peter + bolton
+
+  - metric_name: mint_volume_usd
+    description: USD volume of supply minted into circulation (is_supply_increase_mint=TRUE at transfer grain). Nextgen-only metric — no legacy compare.
+    grain: chain_contract_date
+    branch: all
+    parity_status: nextgen_only
+    legacy:
+      source_table: null
+      query: |
+        # No legacy parity. Legacy fact_<chain>_stablecoin_metrics_all does not split mint flows
+        # from regular transfer flows — they aggregate into stablecoin_transfer_volume.
+        # See compare_stablecoin_volume_for_branch.sql:282-302 — legacy_value hard-zeroed.
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+      query: |
+        SELECT block_date,
+               SUM(mint_volume_usd) AS mint_volume_usd
+        FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+        GROUP BY 1;
+    tolerance:
+      type: sanity_only
+      notes: |
+        No parity — sanity check only. Validation:
+          (1) NULL/non-negative: mint_volume_usd IS NOT NULL AND mint_volume_usd >= 0.
+          (2) Cross-check against on-chain mint events independently (e.g., Tether's known
+              issuance announcements over the gate window — match daily mint_volume_usd against
+              Tether-Ethereum transparency reports).
+          (3) The macro fires mint/burn parity rows ONLY when legacy_value > 0
+              (compare_stablecoin_volume_for_branch.sql:302). If a row fires, legacy schema
+              changed — block until macro updated.
+    owner_on_failure: peter
+
+  - metric_name: burn_volume_usd
+    description: USD volume of supply burned out of circulation (is_supply_decrease_burn=TRUE). Nextgen-only.
+    grain: chain_contract_date
+    branch: all
+    parity_status: nextgen_only
+    legacy:
+      source_table: null
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+      query: |
+        SELECT block_date,
+               SUM(burn_volume_usd) AS burn_volume_usd
+        FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+        GROUP BY 1;
+    tolerance:
+      type: sanity_only
+      notes: Mirror of mint_volume_usd.
+    owner_on_failure: peter
+
+  - metric_name: stablecoin_fees_usd
+    description: Total USD gas fees paid on transactions containing at least one stablecoin transfer.
+    grain: chain_date
+    branch: all
+    parity_status: pending_phase_2
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
+      source_macro: dbt/macros/stablecoins/stablecoin_fees.sql
+      query: |
+        SELECT date AS block_date,
+               stablecoin_fees AS stablecoin_fees_usd
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_STABLECOIN_FEES
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_fees.sql
+      query: |
+        SELECT block_date,
+               SUM(fees_usd) AS stablecoin_fees_usd
+        FROM CORE.METRICS.DAILY_STABLECOIN_FEES
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+        GROUP BY 1;
+    tolerance:
+      relative: 0.001
+      absolute_usd: 100000
+      direction: bidirectional
+      notes: |
+        Both pipelines join stablecoin txs to transactions tables → similar pricing/extraction
+        dependencies. Diff is mostly pricing-waterfall noise on gas_usd computation.
+    owner_on_failure: peter (gas pricing)
+
+  - metric_name: avg_stablecoin_fees_usd
+    description: Mean USD gas fee per stablecoin-transferring transaction.
+    grain: chain_date
+    branch: all
+    parity_status: pending_phase_2
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
+      query: |
+        SELECT date AS block_date,
+               avg_stablecoin_fees AS avg_stablecoin_fees_usd
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_STABLECOIN_FEES
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_fees.sql
+      query: |
+        # Cube exposes avg_fee_usd pre-aggregated at chain grain — read directly, do not
+        # derive at consumer-side.
+        SELECT block_date,
+               avg_fee_usd AS avg_stablecoin_fees_usd
+        FROM CORE.METRICS.DAILY_STABLECOIN_FEES
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin';
+    tolerance:
+      relative: 0.001
+      absolute_usd: null
+      direction: bidirectional
+      notes: |
+        Tolerance same as fees_usd. AVG is sensitive to zero-count edge dates — exclude or
+        annotate dates where SUM(transfer_count)=0 on either side.
+    owner_on_failure: peter
+
+  - metric_name: median_stablecoin_fees_usd
+    description: Median USD gas fee per stablecoin-transferring transaction (PERCENTILE_CONT(0.5)).
+    grain: chain_date
+    branch: all
+    parity_status: pending_phase_2
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
+      query: |
+        SELECT date AS block_date,
+               median_stablecoin_fees AS median_stablecoin_fees_usd
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_STABLECOIN_FEES
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_fees.sql
+      query: |
+        # Cube grain is (block_date, artemis_chain_id, token_asset_class) — chain-only —
+        # so median_fee_usd is materialized at the consumer's grain. Median is non-additive,
+        # so this works only because consumer-grain == cube-grain. Do NOT attempt to
+        # aggregate median across rows.
+        SELECT block_date,
+               median_fee_usd AS median_stablecoin_fees_usd
+        FROM CORE.METRICS.DAILY_STABLECOIN_FEES
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin';
+    tolerance:
+      relative: 0.005
+      absolute_usd: null
+      direction: bidirectional
+      notes: |
+        Looser tolerance (0.5% rel) — median is sensitive to single-tx noise; pricing-waterfall
+        on the marginal transaction can flip the median by a small amount.
+    owner_on_failure: peter (median grain semantics)
+
+  - metric_name: artemis_stablecoin_dau
+    description: Distinct senders matching the artemis filter (MEV-excluded, intra-CEX-excluded, mint/burn-excluded).
+    grain: chain_date
+    branch: artemis
+    parity_status: parity_drift_known
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_artemis
+      query: |
+        SELECT date AS block_date,
+               COUNT(DISTINCT from_address) AS artemis_stablecoin_dau
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_artemis
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(contract_address) IN (<CONTRACT_LIST>)
+        GROUP BY 1;
+    nextgen:
+      source_table: GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
+      query: |
+        # Per metric_catalog_seed.csv: "labeled-view-direct read — the cube cannot serve this
+        # because it dropped the required label dims during the 10 → 5 grain collapse."
+        # IMPORTANT: use exact COUNT(DISTINCT), NOT APPROX_COUNT_DISTINCT — Snowflake's
+        # HLL-backed APPROX has ~2% relative error at the NDV scale of ETH USDT senders,
+        # which is the same magnitude as the macro-side legacy compute uses for its compare
+        # (compare_stablecoin_volume_for_branch.sql is exact COUNT DISTINCT). Determinism
+        # over performance for parity work — the labeled-view pre-filter keeps cardinality
+        # tractable.
+        SELECT block_date,
+               COUNT(DISTINCT from_address) AS artemis_stablecoin_dau
+        FROM GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND chain = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND labeled_transfer_type NOT IN ('mint', 'burn')
+          AND COALESCE(from_category_id, '') != 'mev'
+          AND COALESCE(to_category_id, '') != 'mev'
+          AND NOT (
+            COALESCE(from_sub_category_id, '') IN ('cex', 'market_maker')
+            AND COALESCE(to_sub_category_id, '') IN ('cex', 'market_maker')
+            AND from_application_id = to_application_id
+            AND from_application_id IS NOT NULL
+          )
+        GROUP BY 1;
+    tolerance:
+      relative: 0.0001
+      absolute: 1
+      direction: nx_below_lg_only
+      notes: |
+        Like artemis volume, directional — flagging only nx<lg (surprising direction).
+        Distinct-count floor of ±1 absolute applies. Exact COUNT(DISTINCT) discipline
+        required (no APPROX_COUNT_DISTINCT) per query comment — HLL's ~2% relative error
+        at high NDV would be the same magnitude as the macro tolerance and produce
+        non-deterministic gate verdicts.
+    owner_on_failure: peter (label resolution + filter alignment)
+
+  # ---- Top-10 EZ entity-grain anchors (Phase 1.10 entity cube). ----
+  # The §2.5 EZ generator is NOT YET BUILT. Under ETH-only, these cover only the ETH portion
+  # of each entity's volume — incomplete for entities with multi-chain presence (Tether on
+  # TRON, Circle on Solana, etc). Use these for ETH cube self-validation, NOT for headline
+  # EZ_*_METRICS readouts.
+  #
+  # Pattern is uniform: swap the legacy contract_address filter and the artemis_protocol_id
+  # filter for each (entity, chain) anchor. Skipped here for the remaining 8 entities to keep
+  # the seed focused — confirmation needed from Bolton on the canonical artemis_protocol_id
+  # set in dim_entity / gold_protocol_contracts before extending.
+
+  - metric_name: tether_eth_transfer_volume_all
+    description: Tether (USDT) USD transfer volume on Ethereum, all-branch — sanity check for entity-grain cube under ETH-only.
+    grain: entity_chain_date
+    branch: all
+    parity_status: parity_warn
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+      query: |
+        # Tether-Ethereum is contract 0xdac17f958d2ee523a2206206994597c13d831ec7.
+        SELECT date AS block_date,
+               SUM(stablecoin_transfer_volume) AS transfer_volume_usd
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(contract_address) = '0xdac17f958d2ee523a2206206994597c13d831ec7'
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_by_entity.sql
+      query: |
+        SELECT block_date,
+               SUM(transfer_volume_usd) AS transfer_volume_usd
+        FROM CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND artemis_protocol_id = 'tether'
+          AND labeled_transfer_type NOT IN ('mint', 'burn')
+        GROUP BY 1;
+    tolerance:
+      relative: 0.001
+      absolute_usd: 1000000000
+      direction: bidirectional
+      notes: |
+        Inherits stablecoin_transfer_volume_all tolerance. Important sanity check for the
+        entity-grain rollup logic (§A5 DIRECT path on distinct counts) under ETH-only.
+        parity_status=parity_warn is scoped to ETH-only — multi-chain entity totals are
+        incomplete until full chain coverage.
+    owner_on_failure: peter (entity rollup logic) + bolton (artemis_protocol_id alignment)
+
+  - metric_name: circle_eth_transfer_volume_all
+    description: Circle (USDC) USD transfer volume on Ethereum, all-branch.
+    grain: entity_chain_date
+    branch: all
+    parity_status: parity_warn
+    legacy:
+      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+      query: |
+        # USDC-Ethereum is 0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48.
+        SELECT date AS block_date,
+               SUM(stablecoin_transfer_volume) AS transfer_volume_usd
+        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_all
+        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND LOWER(contract_address) = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'
+        GROUP BY 1;
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY
+      query: |
+        SELECT block_date,
+               SUM(transfer_volume_usd) AS transfer_volume_usd
+        FROM CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND artemis_protocol_id = 'circle'
+          AND labeled_transfer_type NOT IN ('mint', 'burn')
+        GROUP BY 1;
+    tolerance:
+      relative: 0.001
+      absolute_usd: 500000000
+      direction: bidirectional
+      notes: |
+        Same as tether_eth_transfer_volume_all. USDC-Ethereum is #2 by volume.
+        parity_status scoped to ETH-only as for tether.
+    owner_on_failure: peter + bolton
