@@ -29,6 +29,15 @@
     propagate on the SCD2 cadence, not the daily-build cadence.
 #}
 
+{#- only_run_chains filter (Chris ratify msg 921, dispatch item 1; bounce msg 948 ITEM A
+    Bolton): when the var is set, BOTH legacy and nextgen sides scope to the named chains.
+    Symmetric scoping is critical — without filtering nextgen_stablecoin_universe below,
+    the FULL OUTER JOIN produces ~50-100 false-positive `nextgen_only` rows per non-target
+    chain (every stablecoin contract on those chains appears unmatched), drowning the
+    intended ETH signal. Same canonical pattern as the per-cube chain-scope vars from
+    Path A — see CLAUDE.md §"Chain-Scope Conventions". -#}
+{%- set only_run_chains = var('only_run_chains', []) %}
+
 with nextgen_stablecoin_universe as (
     select
         chain,
@@ -36,22 +45,23 @@ with nextgen_stablecoin_universe as (
     from {{ ref('gold_protocol_contracts') }}
     where asset_class = 'stablecoin'
       and is_current = true
+      {%- if only_run_chains|length > 0 %}
+      and {{ build_chain_in_clause(only_run_chains) }}
+      {%- endif %}
 ),
 
 {#- One UNION ALL per chain that has fact_<chain>_stablecoin_metrics_all in legacy_sources.yml.
     Hard-coded chain list: matches the §1.7 26-chain coverage. New legacy chains appended here
     in lockstep with the per-chain test files.
 
-    only_run_chains filter (Chris ratify msg 921, dispatch item 1): when the var is set, the
-    drift report scopes to the named chains only — same canonical pattern as the per-cube
-    chain-scope vars from Path A. With var=[], the report covers all 26 legacy chains as
-    before. Filter chains are lowercased to match the literal-list comparison shape. -#}
+    only_run_chains scope is applied symmetrically to both nextgen + legacy sides — see
+    the comment block at the top of this file. Filter chains are lowercased to match the
+    literal-list comparison shape. -#}
 {%- set legacy_chains = [
     'arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'hyperevm', 'kaia',
     'linea', 'monad', 'optimism', 'plasma', 'polygon', 'sei', 'sonic', 'tempo',
     'aptos', 'katana', 'mantle', 'near', 'ripple', 'solana', 'stellar', 'sui', 'ton', 'tron'
 ] %}
-{%- set only_run_chains = var('only_run_chains', []) %}
 {%- if only_run_chains|length > 0 %}
     {%- set legacy_chains = legacy_chains | select('in', only_run_chains | map('lower') | list) | list %}
 {%- endif %}

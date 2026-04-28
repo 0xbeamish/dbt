@@ -31,6 +31,21 @@
 {% macro run_svm_stablecoin_detection(consumer_model, bridge_table_name, log_header) %}
     {%- set enable_stablecoin_detection = var('enable_stablecoin_detection', false) -%}
     {%- set fully_backfill_contracts = var('fully_backfill_contracts', []) -%}
+    {#- only_run_chains scope (Slydell ITEM B / bounce msg 948): the bridge table feeds
+        both the CTE OR-clause AND the DELETE OR-clause. SQL precedence parses the DELETE
+        as `((date_range AND chain_filter) OR bridge)` — bridge OR is NOT chain-scoped at
+        the predicate layer. Fix at single-source-of-truth here, so every cube consuming
+        the bridge gets correct semantics for free; no per-cube edit needed. Mirrors
+        core/evm precedent in fact_evm_token_transfers.sql:110-118.
+
+        Uses `build_chain_in_clause` so chain-filter shape matches cube CTE + predicate
+        macros (LOWER(chain) wrap + lowercased input values per CLAUDE.md §"Chain-Scope
+        Conventions"). Unit-tested via test_build_chain_in_clause.sql. -#}
+    {%- set only_run_chains = var('only_run_chains', []) -%}
+    {%- set chain_filter = "" -%}
+    {%- if only_run_chains | length > 0 -%}
+        {%- set chain_filter = " AND " ~ build_chain_in_clause(only_run_chains) -%}
+    {%- endif -%}
     {%- set detected_contracts = [] -%}
     {%- set detection_skipped_reason = none -%}
     {%- set detected_count = 0 -%}
@@ -43,11 +58,17 @@
         ) -%}
 
         {%- if recency_relation is not none -%}
+            {#- Recency watermark MIN() must be chain-scoped: per-chain rows exist (some at
+                1970-01-01 epoch). MIN()ing across all chains during an only_run_chains
+                run pulls the epoch from non-target chains and over-detects. -#}
             {%- set recency_query -%}
                 SELECT COALESCE(MIN(synced_through_ts), '1970-01-01'::TIMESTAMP_NTZ)
                 FROM CORE.REGISTRY.metadata_recency
                 WHERE dimension_name = 'stablecoin_contracts'
                   AND consumer_model = '{{ consumer_model }}'
+                  {%- if only_run_chains | length > 0 %}
+                  AND {{ build_chain_in_clause(only_run_chains) }}
+                  {%- endif %}
             {%- endset -%}
             {%- set recency_result = run_query(recency_query) -%}
             {%- if recency_result | length > 0 -%}
@@ -60,9 +81,9 @@
             {%- set detection_check_query -%}
                 SELECT
                     COUNT(*) as detected_count,
-                    (SELECT COUNT(*) FROM {{ ref('gold_protocol_contracts') }} WHERE {{ stablecoin_filter }}) as total_dim_count
+                    (SELECT COUNT(*) FROM {{ ref('gold_protocol_contracts') }} WHERE {{ stablecoin_filter }}{{ chain_filter }}) as total_dim_count
                 FROM {{ ref('gold_protocol_contracts') }}
-                WHERE {{ stablecoin_filter }}
+                WHERE {{ stablecoin_filter }}{{ chain_filter }}
                   AND effective_start_ts > '{{ synced_through }}'::TIMESTAMP_NTZ
             {%- endset -%}
             {%- set check_result = run_query(detection_check_query) -%}
@@ -79,7 +100,7 @@
                 {%- set new_contracts_query -%}
                     SELECT contract_address
                     FROM {{ ref('gold_protocol_contracts') }}
-                    WHERE {{ stablecoin_filter }}
+                    WHERE {{ stablecoin_filter }}{{ chain_filter }}
                       AND effective_start_ts > '{{ synced_through }}'::TIMESTAMP_NTZ
                 {%- endset -%}
                 {%- set new_contracts_result = run_query(new_contracts_query) -%}
