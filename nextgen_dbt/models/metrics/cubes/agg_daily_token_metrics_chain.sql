@@ -35,7 +35,7 @@
 
 {{ config(
     alias="daily_token_metrics_chain",
-    enabled=false,
+    enabled=true,
     materialized="incremental",
     unique_key="metric_hash",
     incremental_strategy="delete+insert",
