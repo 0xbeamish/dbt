@@ -2,41 +2,55 @@
 
 **Owner:** data on-call (rotation TBD post-v1).
 **Channel:** `#data-platform`.
-**Trigger:** weekly Dagster asset `dbt_parity` (declared in `gokustats-back-end/artemis_dagster/assets/dbt_parity.py` — pending in a follow-up PR; this doc ships ahead so the failure-path text exists when the asset lands).
-**Test surface:** `nextgen_dbt/tests/metrics/compare_*_stablecoin_volume.sql` + `stablecoin_universe_drift.sql`. Severity `warn` during legacy dual-run, flips to `error` at legacy decommission per plan §1.7 step 7.
+**Trigger:** **daily** Dagster asset `dbt_parity` declared in `gokustats-back-end/artemis_dagster/assets/dbt_parity.py` (gokustats PR #5478, paired with the metric-pair index YAML in dbt PR #4089). Sensor-driven downstream of `daily_nextgen_metrics_job` so the asset reads cubes that have just been refreshed.
 
-This file is the operational completion of the test failure path per Joanna I5 (#3960). The test bodies and macros are shipped in PR 1.7; the Dagster wiring + Slack post is a follow-up PR — but the message text + escalation are crystallized here so whichever engineer wires Dagster has a turnkey reference.
+**Two parity surfaces** — they are distinct and have different cadence + triggers:
+
+1. **`dbt_parity` Dagster asset (this playbook's primary trigger).** YAML-index-driven; reads `nextgen_dbt/documentation/metrics_parity_index.yml`, substitutes `<DATE_RANGE_*>` and `<CONTRACT_LIST>` placeholders, runs both legacy + nextgen queries against Snowflake, posts the Slack message documented below. Daily, automatic, ETH-scoped first (broader chains as the rollout progresses).
+2. **dbt test surface** — `nextgen_dbt/tests/metrics/compare_*_stablecoin_volume.sql` (per-chain × branch) + `stablecoin_universe_drift.sql` + the new `compare_*_consumer_aggregate.sql` family (dbt PR #4090). Gated behind `var('run_legacy_comparison', false)`, so they run via ad-hoc `dbt test --select tag:metrics_parity --vars '{"run_legacy_comparison": true}'` rather than on the daily cube schedule. Severity `warn` during legacy dual-run, flips to `error` at legacy decommission per plan §1.7 step 7.
+
+The two surfaces overlap deliberately — the dbt-test surface gives test-CI coverage and dual-run blast-radius detection; the Dagster asset gives the daily Slack signal with `abs_diff_usd` context. **Universe-drift triage (§Triage decision tree §1) lives on the dbt-test surface, not on the asset** — `stablecoin_universe_drift.sql` is a dbt test, not a YAML index entry; if a numeric parity failure surfaces in the Slack post, the on-call has to run that dbt test separately to confirm whether the divergence is universe drift or a real numeric bug. Future iteration may fold universe drift into the Dagster asset; out of scope for v1.
+
+This file is the operational completion of the test failure path per Joanna I5 (#3960). The Dagster asset lands in gokustats PR #5478 alongside the YAML index in dbt PR #4089; this doc updates with the actual cadence + Slack format.
 
 ## Slack message template
 
-Posted as a single message per Dagster run. One row per failed comparison.
+Posted as a single message per Dagster run by `dbt_parity`. One row per failed comparison.
 
 ```
-:scales: *Stablecoin parity weekly run* — {{ run_started_ts }}
-{{ pass_count }} pass · {{ warn_count }} warn · {{ error_count }} error · {{ skipped_count }} skipped (no nextgen mart yet)
+:scales: *Stablecoin parity run* — chain=`{{ chain }}`, window={{ date_start }}..{{ date_end }}
+{{ pass_count }} pass · {{ warn_count }} warn · {{ fail_count }} fail · {{ skipped_count }} skipped
 
-{% if warn_count > 0 or error_count > 0 %}
+{% if warn_count > 0 or fail_count > 0 %}
 *Failures (warn = severity warn during dual-run, fail = severity error post-cutover):*
-| chain | branch | metric | rel diff | abs diff | severity | query |
+| metric | branch | severity | rel diff | abs diff | abs $ | owner |
 | --- | --- | --- | --- | --- | --- | --- |
 {% for row in failure_rows %}
-| `{{ row.chain }}` | `{{ row.branch }}` | `{{ row.metric }}` | {{ "%.2f"|format(row.rel_diff * 100) }}% | {{ row.abs_diff }} | {{ row.severity }} | <{{ row.snowflake_query_link }}|inspect> |
+| `{{ row.metric_name }}` | `{{ row.branch or '—' }}` | `{{ row.severity }}` | {{ "%.3f"|format(row.rel_diff * 100) }}% | {{ row.abs_diff }} | {{ row.abs_diff_usd_formatted }} | {{ row.owner_on_failure or '—' }} |
 {% endfor %}
 
-*Triage owner this week:* @{{ on_call_handle }}
+*Run:* <https://artemis.dagster.cloud/runs/{{ run_id }}|View Dagster run>
 *Playbook:* `nextgen_dbt/documentation/operations/parity_failures_slack_triage.md`
 {% endif %}
 ```
 
-Plain-text rules per Peter's CLAUDE.md (no `**bold**`, no backticks in identifiers): Slack-flavored MarkdownV1 is fine for the channel post (Slack does not have the underscore-escape pain Telegram has). The Dagster sender uses `slack_resource.chat_postMessage`; pass `text` (plain) and `blocks` (rich) so phone notifications surface even if the rich blocks fail to render.
+The `abs $` column (the asset emits as `abs_diff_usd`) is per Joanna §A3 — for ETH-scale headline volumes ($50–100B/day on USDT-Ethereum), a raw numeric `abs diff` like `1500000000` is hard to read at a glance. The asset formats it as `$X.YYB` / `$X.YYM` / `$X.YYK` for the table cell. USD-denominated metrics carry the column; count metrics (txns, DAU) render `—`.
+
+Plain-text rules per Peter's CLAUDE.md (no `**bold**`, no backticks in identifiers): Slack-flavored MarkdownV1 is fine for the channel post (Slack does not have the underscore-escape pain Telegram has). The Dagster sender uses `slack_sdk.WebClient.chat_postMessage`; pass `text` (plain) and `blocks` (rich) so phone notifications surface even if the rich blocks fail to render.
 
 ## Triage decision tree
 
-For each failure row:
+For each failure row in the Slack post:
 
-### 1. Universe drift first
+### 1. Universe drift first (run the dbt test)
 
-If `stablecoin_universe_drift` reports any (chain, set_origin, contract_address) for the same chain as a numeric-parity failure, the numeric divergence is **likely a symptom**, not the root cause. Resolve universe drift first.
+`stablecoin_universe_drift.sql` is a **dbt test, not part of the `dbt_parity` Dagster asset**. The asset uses the `<CONTRACT_LIST>` placeholder resolved from `gold_protocol_contracts WHERE asset_class='stablecoin' AND chain='<chain>' AND is_current=TRUE`, which mirrors the dim universe — but if the dim disagrees with legacy's `fact_<chain>_stablecoin_metrics_all` contract set, the asset's queries can return different totals than the dbt-test surface expects. Confirm by running:
+
+```bash
+cd nextgen_dbt && dbt test --select stablecoin_universe_drift --vars '{"run_legacy_comparison": true}' --target prod
+```
+
+If the test reports any (chain, set_origin, contract_address) for the same chain as a numeric-parity failure in the Slack post, the numeric divergence is **likely a symptom**, not the root cause. Resolve universe drift first.
 
 - `set_origin = 'legacy_only'` — contract is in legacy `fact_<chain>_stablecoin_metrics_all` but not in `gold_protocol_contracts WHERE asset_class='stablecoin' AND is_current=TRUE`. Either:
   - The dim deprecated a stablecoin and legacy hasn't caught up. **Action:** wait one week; re-check.
@@ -72,7 +86,15 @@ For pricing-drift suspects: the nextgen pricing chain is `vw_evm_token_transfers
 
 ## Operational notes
 
-- During dual-run all severities are `warn` — Dagster asset stays green; only the Slack message communicates state.
-- After legacy decommission (Phase 1 exit, see plan §"Phase 1 exit criteria"), severity flips to `error` in a separate PR. The Slack message format does not change; the asset starts failing.
-- The `pending_nextgen_mart` tag (on aptos, katana, mantle, near, ripple, solana, stellar, sui, ton — 9 chains shipped `enabled=false` in PR 1.7) excludes those tests from the run until their nextgen sibling cube ships. They appear in the Slack post as `skipped_count` so the surface is visible week-over-week.
-- `compare_polygon_stablecoin_volume` smoke-tested 2026-04-25 on dev: 129s on `NEXTGEN_EVM_MEDIUM`, 243 warn rows during dual-run (within the expected during-dual-run band; bulk are artemis-branch divergence per §A1 ratification, with the rest split across pricing-waterfall + same-block-source counts).
+- The `dbt_parity` asset itself **succeeds** even if individual metric pairs warn or fail — the Slack post is the signal, the Dagit asset run stays green during dual-run. Asset-run failure is reserved for infrastructure issues (Snowflake unreachable, index file missing, malformed YAML); those route through the existing `slack_on_run_failure_sensor` to `#data-alerts`.
+- During dual-run all severities surface as `warn` — failures with `parity_status: parity_warn` in the YAML render `warn`; only `parity_status: parity_error` renders `fail`. After legacy decommission (Phase 1 exit, see plan §"Phase 1 exit criteria"), entries flip to `parity_error` in a separate PR; the Slack message format does not change.
+- **`parity_status` enum** (per `documentation/metrics_parity_index.md`): `parity_warn` (compared, drift counted), `parity_drift_known` (informational, expected directional drift), `pending_phase_2` (skipped silently with reason `cube_not_enabled` until the per-phase enable-PR), `nextgen_only` (sanity-only, no legacy compare). The asset short-circuits `pending_phase_2` + `nextgen_only` at entry — they appear in the Slack post as `skipped_count`.
+- The `pending_nextgen_mart` tag on the **dbt-test surface** (aptos, katana, mantle, near, ripple, solana, stellar, sui, ton — 9 chains shipped `enabled=false` in PR 1.7) excludes those compare tests from `dbt test` runs until their nextgen sibling cube ships. The Dagster asset's analog is `parity_status: pending_phase_2` in the YAML index.
+- `compare_polygon_stablecoin_volume` smoke-tested 2026-04-25 on dev: 129s on `NEXTGEN_EVM_MEDIUM`, 243 warn rows during dual-run (within the expected during-dual-run band; bulk are artemis-branch divergence per §A1 ratification, with the rest split across pricing-waterfall + same-block-source counts). Asset queries on the same warehouse run sub-60s for the ETH-only window per dev smoke tests.
+
+## Cross-references
+
+- Index file: `documentation/metrics_parity_index.yml` (root-level dbt repo, dbt PR #4089).
+- Index docs: `documentation/metrics_parity_index.md` — placeholder convention, `parity_status` enum, behavior contract per status.
+- Asset code: `gokustats-back-end/artemis_dagster/assets/dbt_parity.py` (gokustats PR #5478).
+- Asset job + sensor: `gokustats-back-end/artemis_dagster/jobs/nextgen_transform_jobs/metrics_jobs.py` — `dbt_parity_job` triggered by `dbt_parity_sensor` after `daily_nextgen_metrics_job`.
