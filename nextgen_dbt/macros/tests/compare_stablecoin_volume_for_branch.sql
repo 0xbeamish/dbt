@@ -1,4 +1,4 @@
-{% macro compare_stablecoin_volume_for_branch(chain, branch, lookback_days=3) %}
+{% macro compare_stablecoin_volume_for_branch(chain, branch, lookback_days=none) %}
     {#-
         Templated parity compare for one (chain, branch) tuple per plan §1.7 step 3.
 
@@ -43,6 +43,14 @@
         legacy decommission per plan §1.7 step 7. Dagster weekly Slack triage owns the
         operational response — see documentation/operations/parity_failures_slack_triage.md.
     -#}
+
+    {#- lookback_days defaults to var('parity_lookback_days', 3) when caller passes none —
+        lets operators widen the window for all-time efficacy gates without code changes
+        (Chris ratify msg 925, dispatch item 2). Per-call override still works via the macro's
+        `lookback_days=` kwarg. -#}
+    {%- if lookback_days is none -%}
+        {%- set lookback_days = var('parity_lookback_days', 3) -%}
+    {%- endif -%}
 
     {%- set lookback_filter = "block_date >= dateadd(day, -" ~ lookback_days ~ ", current_date()) and block_date < current_date()" -%}
 

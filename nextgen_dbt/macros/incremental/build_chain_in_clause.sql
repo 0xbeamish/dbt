@@ -5,6 +5,20 @@
         only_run_chains AND-clause restrictions and fully_backfill_chains OR-clause widening
         consistently with the predicate-side semantic from `build_chain_date_range_pred_filter`.
 
+        SYMMETRY WITH PREDICATE-SIDE MACROS:
+          - This macro is the CTE-side companion to `build_chain_date_pred_filter` (Mode A
+            baseline) and `build_chain_date_range_pred_filter` (Mode A + Mode C wrapper).
+            The predicate macros emit `LOWER(dbt_internal_dest.chain) IN (...)` for the DELETE
+            predicate; this helper emits `LOWER(<prefix>chain) IN (...)` for the source CTE.
+            Same chain-name normalization (LOWER on column + lowercase on values), so caller
+            invocations with the same vars produce symmetric DELETE+INSERT scope.
+          - `build_stablecoin_contract_date_pred_filter` (bridge variant) wraps
+            `build_chain_date_range_pred_filter` and forwards both chain vars unchanged.
+          - Cube CTE composition pattern: only_run_chains AND-wrap goes OUTSIDE the bridge
+            OR-group (so bridge contracts respect chain scope); fully_backfill_chains OR-clause
+            goes INSIDE the OR-group (widens staging for those chains' history). See the
+            cubes for the canonical pattern.
+
         Path A discipline (Chris ratify msg 902 — synthesis §B1 / §D1):
           - LOWER() on the column matches the chain-name normalization the labeled views
             already use (Bronze guarantees lowercase chain names; the wrap is defensive).

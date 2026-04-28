@@ -81,7 +81,7 @@
 
         Example Output (Mode C, bounded range + only_run_chains partition prune):
             ((dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01')
-             AND dbt_internal_dest.chain IN ('ethereum')
+             AND LOWER(dbt_internal_dest.chain) IN ('ethereum')
              OR dbt_internal_dest.contract_address IN
                 (SELECT contract_address FROM _sc_detected_contracts))
 

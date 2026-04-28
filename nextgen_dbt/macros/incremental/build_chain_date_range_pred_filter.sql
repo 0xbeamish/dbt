@@ -23,6 +23,16 @@
         Ratified in documentation/plans/2026-04-22-metrics-mart-v1.md §Rollout plan §Phase 1.0.
         Superseded by the 3-mode consolidated build_date_filter dispatch tracked at #3917.
 
+        RELATED MACROS (same chain-scope contract):
+          - `build_chain_date_pred_filter` (Mode A baseline; delegated to here when start/end
+            dates are not provided).
+          - `build_chain_in_clause` (CTE-side companion — emits the
+            `LOWER(<prefix>chain) IN (...)` fragment used inline by cube CTEs).
+          - `build_stablecoin_contract_date_pred_filter` (bridge variant — wraps this macro
+            and OR-extends with the bridge-table contract IN-clause).
+        All four honor LOWER(chain) discipline so CTE staging and DELETE predicate scopes
+        are symmetric — see `nextgen_dbt/CLAUDE.md` §Chain-Scope Conventions for usage.
+
         H1 deprecation (2026-04-28): the prior `chains=` parameter (and the `backfill_chains`
         var that fed it) functionally duplicated two existing fleet vars depending on mode —
         in Mode A it was forwarded as `fully_backfill_chains` (OR-clause "force-backfill" semantics),
@@ -100,17 +110,17 @@
         Mode A examples (delegation — see build_chain_date_pred_filter):
             build_chain_date_range_pred_filter(7, fully_backfill_chains=['ethereum'])
               → (dbt_internal_dest.block_date >= dateadd(day, -8, sysdate()::date)
-                 OR dbt_internal_dest.chain IN ('ethereum'))
+                 OR LOWER(dbt_internal_dest.chain) IN ('ethereum'))
 
             build_chain_date_range_pred_filter(7, only_run_chains=['ethereum'])
               → (dbt_internal_dest.block_date >= dateadd(day, -8, sysdate()::date))
-                AND dbt_internal_dest.chain IN ('ethereum')
+                AND LOWER(dbt_internal_dest.chain) IN ('ethereum')
 
             build_chain_date_range_pred_filter(7,
                 fully_backfill_chains=['ethereum'], only_run_chains=['ethereum', 'kaia'])
               → (dbt_internal_dest.block_date >= dateadd(day, -8, sysdate()::date)
-                 OR dbt_internal_dest.chain IN ('ethereum'))
-                AND dbt_internal_dest.chain IN ('ethereum', 'kaia')
+                 OR LOWER(dbt_internal_dest.chain) IN ('ethereum'))
+                AND LOWER(dbt_internal_dest.chain) IN ('ethereum', 'kaia')
 
             build_chain_date_range_pred_filter(none)
               → 1=1
@@ -126,14 +136,14 @@
                 start_date='2024-01-01', end_date='2024-07-01'
             )
               → (dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01')
-                AND dbt_internal_dest.chain IN ('ethereum', 'polygon')
+                AND LOWER(dbt_internal_dest.chain) IN ('ethereum', 'polygon')
 
             build_chain_date_range_pred_filter(
                 7, fully_backfill_chains=['ethereum'],
                 start_date='2024-01-01', end_date='2024-07-01'
             )
               → ((dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01')
-                 OR dbt_internal_dest.chain IN ('ethereum'))
+                 OR LOWER(dbt_internal_dest.chain) IN ('ethereum'))
               -- Outer parens prevent caller's AND-binding from cutting between our OR
               -- via SQL precedence (Porter review #4081); bridge variant adds its own
               -- outer parens so direct vs bridge callers both behave correctly.
@@ -143,8 +153,8 @@
                 start_date='2024-01-01', end_date='2024-07-01'
             )
               → ((dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01')
-                 OR dbt_internal_dest.chain IN ('ethereum'))
-                AND dbt_internal_dest.chain IN ('ethereum', 'polygon')
+                 OR LOWER(dbt_internal_dest.chain) IN ('ethereum'))
+                AND LOWER(dbt_internal_dest.chain) IN ('ethereum', 'polygon')
 
             build_chain_date_range_pred_filter(7, start_date='2024-01-01')
               → dbt_internal_dest.block_date >= '2024-01-01'
@@ -247,19 +257,22 @@
             {%- set date_clause = date_expr ~ " <= '" ~ end_date ~ "'" -%}
         {%- endif -%}
 
-        {#- Build the inner predicate: date_clause [OR chain IN (fully_backfill_chains)]. -#}
+        {#- Build the inner predicate: date_clause [OR LOWER(chain) IN (fully_backfill_chains)].
+            LOWER() symmetric with build_chain_in_clause CTE side and the Mode A delegated baseline
+            (Milton polish 2, dispatch item 4). -#}
         {%- if fully_backfill_chains|length > 0 -%}
             {%- set fb_names = [] -%}
             {%- for chain in fully_backfill_chains -%}
                 {%- do fb_names.append("'" ~ chain|lower ~ "'") -%}
             {%- endfor -%}
-            {%- set inner_pred = "(" ~ date_clause ~ ") OR " ~ prefix ~ "chain IN (" ~ (fb_names|join(", ")) ~ ")" -%}
+            {%- set inner_pred = "(" ~ date_clause ~ ") OR LOWER(" ~ prefix ~ "chain) IN (" ~ (fb_names|join(", ")) ~ ")" -%}
         {%- else -%}
             {%- set inner_pred = date_clause -%}
         {%- endif -%}
 
-        {#- Wrap with only_run_chains AND clause for partition pruning. When only_run_chains is
-            empty but fully_backfill_chains is non-empty, the inner_pred is `(date_clause) OR chain IN (...)`
+        {#- Wrap with only_run_chains AND clause for partition pruning. LOWER() applied here
+            for symmetric chain-emit discipline. When only_run_chains is empty but
+            fully_backfill_chains is non-empty, the inner_pred is `(date_clause) OR LOWER(chain) IN (...)`
             — emit it inside outer parens so callers' AND-binding (e.g., MERGE WHEN MATCHED AND <pred>)
             doesn't bind tighter than our OR via SQL precedence (Porter review #4081). The bridge variant
             (build_stablecoin_contract_date_pred_filter) wraps the base in outer parens itself, so the
@@ -270,7 +283,7 @@
             {%- for chain in only_run_chains -%}
                 {%- do only_names.append("'" ~ chain|lower ~ "'") -%}
             {%- endfor -%}
-            {%- do return("(" ~ inner_pred ~ ") AND " ~ prefix ~ "chain IN (" ~ (only_names|join(", ")) ~ ")") -%}
+            {%- do return("(" ~ inner_pred ~ ") AND LOWER(" ~ prefix ~ "chain) IN (" ~ (only_names|join(", ")) ~ ")") -%}
         {%- elif fully_backfill_chains|length > 0 -%}
             {%- do return("(" ~ inner_pred ~ ")") -%}
         {%- else -%}

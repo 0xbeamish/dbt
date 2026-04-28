@@ -112,7 +112,7 @@
             start_date='2024-01-01',
             end_date='2024-07-01'
         ) %}
-        {% set expected_mode_c_chains = "(dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01') AND dbt_internal_dest.chain IN ('ethereum', 'polygon')" %}
+        {% set expected_mode_c_chains = "(dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01') AND LOWER(dbt_internal_dest.chain) IN ('ethereum', 'polygon')" %}
 
         {{ log("  actual:   " ~ actual_mode_c_chains, info=true) }}
         {{ log("  expected: " ~ expected_mode_c_chains, info=true) }}
@@ -135,7 +135,7 @@
             only_run_chains=['ethereum'],
             start_date='2024-01-01'
         ) %}
-        {% set expected_start_only = "(dbt_internal_dest.block_date >= '2024-01-01') AND dbt_internal_dest.chain IN ('ethereum')" %}
+        {% set expected_start_only = "(dbt_internal_dest.block_date >= '2024-01-01') AND LOWER(dbt_internal_dest.chain) IN ('ethereum')" %}
 
         {{ log("  actual:   " ~ actual_start_only, info=true) }}
         {{ log("  expected: " ~ expected_start_only, info=true) }}
@@ -225,7 +225,7 @@
         {# Outer parens are mandatory to prevent caller's AND-binding from cutting between our OR
            via SQL precedence (Porter review #4081). The bridge variant adds its own outer parens,
            so direct vs bridge callers both produce a fully self-contained predicate. #}
-        {% set expected_mode_c_fb = "((dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01') OR dbt_internal_dest.chain IN ('ethereum'))" %}
+        {% set expected_mode_c_fb = "((dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01') OR LOWER(dbt_internal_dest.chain) IN ('ethereum'))" %}
 
         {{ log("  actual:   " ~ actual_mode_c_fb, info=true) }}
         {{ log("  expected: " ~ expected_mode_c_fb, info=true) }}
@@ -270,7 +270,7 @@
             only_run_chains=['ethereum'],
             date_column='month_start_date'
         ) %}
-        {% set expected_mode_a_rollup = "(dbt_internal_dest.month_start_date >= dateadd(day, -93, sysdate()::date)) AND dbt_internal_dest.chain IN ('ethereum')" %}
+        {% set expected_mode_a_rollup = "(dbt_internal_dest.month_start_date >= dateadd(day, -93, sysdate()::date)) AND LOWER(dbt_internal_dest.chain) IN ('ethereum')" %}
 
         {{ log("  actual:   " ~ actual_mode_a_rollup, info=true) }}
         {{ log("  expected: " ~ expected_mode_a_rollup, info=true) }}

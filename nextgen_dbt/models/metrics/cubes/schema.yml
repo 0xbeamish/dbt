@@ -87,15 +87,10 @@ models:
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol from the current SCD2 dim row (e.g., 'USDT', 'USDC'). Display-only — NOT in the metric_hash per Bolton I6. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh."
+        description: "Token symbol from the price feed (CoinGecko `symbols` field via daily_token_prices_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NOT joinable to gold_protocol_contracts.token_symbol — the dim's token_symbol is case-preserved upstream (e.g. 'USDT'), and a small (~20-symbol) coverage gap also exists where price-feed symbols don't appear in the dim. Use contract_address + chain for FK joins to the protocol_contracts dim."
         data_type: varchar
         tests:
           - not_null
-          - relationships:
-              to: ref('gold_protocol_contracts')
-              field: token_symbol
-              config:
-                severity: warn
       - name: token_asset_class
         description: "Denormalized asset classification from gold_protocol_contracts (v1 pinned to 'stablecoin' via the cheat filter). IS in the metric_hash; serves as the genuine discriminator when Phase 3+ drops the cheat filter."
         data_type: varchar
@@ -104,23 +99,31 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification from vw_evm_token_transfers_labeled — p2p, cex_deposit, cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet."
+        description: "Transfer classification from vw_evm_token_transfers_labeled — emitted by classify_labeled_transfer_type macro. 14 possible values: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized (else branch — empty in steady state)."
         data_type: varchar
         tests:
           - not_null
           - accepted_values:
+              # Source-of-truth: macros/evm/classify_labeled_transfer_type.sql.
+              # 14 values: 11 mainline + cex_internal (cex→cex) + defi_internal
+              # (defi→defi) + uncategorized (else branch — should be empty in
+              # steady state, kept as a tripwire for label-coverage gaps that
+              # would otherwise silently fall through every CASE branch).
               values:
                 - p2p
                 - cex_deposit
                 - cex_withdrawal
+                - cex_internal
                 - defi_deposit
                 - defi_withdrawal
+                - defi_internal
                 - bridge_transfer
                 - mint
                 - burn
                 - contract_to_contract
                 - wallet_to_contract
                 - contract_to_wallet
+                - uncategorized
               config:
                 severity: warn
       - name: transfer_volume_usd
@@ -311,7 +314,7 @@ models:
         tests:
           - not_null
       - name: from_address
-        description: "Sender address (lowercased; Bronze-guaranteed). EOA for most transfer types; non-EOA for contract_to_contract and bridge/mint paths where the originator is a contract. Soft relationships test warns rather than errors for this reason."
+        description: "Sender address (lowercased; Bronze-guaranteed). EOA for transfer types where an EOA can be the originator (p2p, wallet_to_contract, cex_deposit, cex_withdrawal); structurally non-EOA for contract_to_*, defi_*, bridge_transfer, mint (zero address), burn (often treasury). Relationships test scoped via `where:` to EOA-emitting types only — a fail there is a real eoa_addresses dim staleness, not the documented 3M-row contract-sender baseline."
         data_type: varchar
         tests:
           - not_null
@@ -320,21 +323,17 @@ models:
               field: address
               config:
                 severity: warn
+                where: "labeled_transfer_type in ('p2p', 'wallet_to_contract', 'cex_deposit', 'cex_withdrawal')"
       - name: contract_address
         description: "Lowercased token contract address (Bronze-layer guaranteed-lowercase)."
         data_type: varchar
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol from the current SCD2 dim row (e.g., 'USDT', 'USDC'). Display-only — NOT in the metric_hash per Bolton I6. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh."
+        description: "Token symbol from the price feed (CoinGecko `symbols` field via daily_token_prices_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NOT joinable to gold_protocol_contracts.token_symbol — the dim's token_symbol is case-preserved upstream (e.g. 'USDT'), and a small (~20-symbol) coverage gap also exists where price-feed symbols don't appear in the dim. Use contract_address + chain for FK joins to the protocol_contracts dim."
         data_type: varchar
         tests:
           - not_null
-          - relationships:
-              to: ref('gold_protocol_contracts')
-              field: token_symbol
-              config:
-                severity: warn
       - name: token_asset_class
         description: "Denormalized asset classification from gold_protocol_contracts (v1 pinned to 'stablecoin' via the cheat filter). IS in the metric_hash; serves as the genuine discriminator when Phase 3+ drops the cheat filter."
         data_type: varchar
@@ -343,33 +342,39 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification from vw_evm_token_transfers_labeled — p2p, cex_deposit, cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet."
+        description: "Transfer classification from vw_evm_token_transfers_labeled — emitted by classify_labeled_transfer_type macro. 14 possible values: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized (else branch — empty in steady state)."
         data_type: varchar
         tests:
           - not_null
           - accepted_values:
+              # Source-of-truth: macros/evm/classify_labeled_transfer_type.sql.
+              # 14 values: 11 mainline + cex_internal (cex→cex) + defi_internal
+              # (defi→defi) + uncategorized (else branch — should be empty in
+              # steady state, kept as a tripwire for label-coverage gaps that
+              # would otherwise silently fall through every CASE branch).
               values:
                 - p2p
                 - cex_deposit
                 - cex_withdrawal
+                - cex_internal
                 - defi_deposit
                 - defi_withdrawal
+                - defi_internal
                 - bridge_transfer
                 - mint
                 - burn
                 - contract_to_contract
                 - wallet_to_contract
                 - contract_to_wallet
+                - uncategorized
               config:
                 severity: warn
       - name: transfer_volume_usd
         description: "USD-denominated sum of transfer amounts at this sender grain."
         data_type: float
       - name: transfer_volume_native
-        description: "Token-denominated (NOT chain-native-asset-denominated) sum of transfer amounts at this sender grain. `native` refers to the token's own denomination — the USDT amount pre-USD-conversion — not the chain's native asset (ETH on Ethereum, MATIC on Polygon). Schema.yml disambiguation; cold-reading analysts seeing naked SELECT output should prefer transfer_volume_usd. A NULL value signals a pricing gap — not all labeled transfers have resolved native prices on the view."
+        description: "Token-denominated (NOT chain-native-asset-denominated) sum of transfer amounts at this sender grain. `native` refers to the token's own denomination — the USDT amount pre-USD-conversion — not the chain's native asset (ETH on Ethereum, MATIC on Polygon). Schema.yml disambiguation; cold-reading analysts seeing naked SELECT output should prefer transfer_volume_usd. A NULL value signals a missing-decimals upstream gap (stablecoin contract present in gold_protocol_contracts but absent from coingecko_contract_metadata + chains_metadata enforced_token_decimals); surface as data signal rather than block, since the fix belongs in the dim, not the mart. Symmetric with transfer_volume_usd, which is also nullable."
         data_type: float
-        tests:
-          - not_null
       - name: transfer_count
         description: "Count of transfers at this sender grain."
         data_type: number(38,0)
@@ -498,10 +503,8 @@ models:
         description: "USD-denominated sum of transfer amounts at this grain (across all labeled_transfer_types)."
         data_type: float
       - name: transfer_volume_native
-        description: "Token-denominated sum of transfer amounts at this grain. NULL signals a pricing gap. `native` refers to the token's own denomination (USDT amount pre-USD-conversion), NOT the chain native asset (ETH on Ethereum)."
+        description: "Token-denominated sum of transfer amounts at this grain. NULL signals a missing-decimals upstream gap (stablecoin contract in gold_protocol_contracts but absent from coingecko_contract_metadata). `native` refers to the token's own denomination (USDT amount pre-USD-conversion), NOT the chain native asset (ETH on Ethereum)."
         data_type: float
-        tests:
-          - not_null
       - name: transfer_count
         description: "Count of transfers at this grain."
         data_type: number(38,0)
@@ -790,23 +793,31 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification from vw_evm_token_transfers_labeled — p2p, cex_deposit, cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet."
+        description: "Transfer classification from vw_evm_token_transfers_labeled — emitted by classify_labeled_transfer_type macro. 14 possible values: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized (else branch — empty in steady state)."
         data_type: varchar
         tests:
           - not_null
           - accepted_values:
+              # Source-of-truth: macros/evm/classify_labeled_transfer_type.sql.
+              # 14 values: 11 mainline + cex_internal (cex→cex) + defi_internal
+              # (defi→defi) + uncategorized (else branch — should be empty in
+              # steady state, kept as a tripwire for label-coverage gaps that
+              # would otherwise silently fall through every CASE branch).
               values:
                 - p2p
                 - cex_deposit
                 - cex_withdrawal
+                - cex_internal
                 - defi_deposit
                 - defi_withdrawal
+                - defi_internal
                 - bridge_transfer
                 - mint
                 - burn
                 - contract_to_contract
                 - wallet_to_contract
                 - contract_to_wallet
+                - uncategorized
               config:
                 severity: warn
       - name: transfer_volume_usd
@@ -944,33 +955,39 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification (p2p, cex_deposit, cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet)."
+        description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
         tests:
           - not_null
           - accepted_values:
+              # Source-of-truth: macros/evm/classify_labeled_transfer_type.sql.
+              # 14 values: 11 mainline + cex_internal (cex→cex) + defi_internal
+              # (defi→defi) + uncategorized (else branch — should be empty in
+              # steady state, kept as a tripwire for label-coverage gaps that
+              # would otherwise silently fall through every CASE branch).
               values:
                 - p2p
                 - cex_deposit
                 - cex_withdrawal
+                - cex_internal
                 - defi_deposit
                 - defi_withdrawal
+                - defi_internal
                 - bridge_transfer
                 - mint
                 - burn
                 - contract_to_contract
                 - wallet_to_contract
                 - contract_to_wallet
+                - uncategorized
               config:
                 severity: warn
       - name: transfer_volume_usd
         description: "USD-denominated sum of transfer amounts at this grain."
         data_type: float
       - name: transfer_volume_native
-        description: "Token-denominated sum of transfer amounts at this grain. NULL signals a pricing gap. `native` refers to the token's own denomination."
+        description: "Token-denominated sum of transfer amounts at this grain. NULL signals a missing-decimals upstream gap (stablecoin contract in gold_protocol_contracts but absent from coingecko_contract_metadata). `native` refers to the token's own denomination."
         data_type: float
-        tests:
-          - not_null
       - name: transfer_count
         description: "Count of transfers at this grain."
         data_type: number(38,0)
@@ -1116,10 +1133,8 @@ models:
         description: "USD-denominated sum of transfer amounts at this grain (across all transfer types)."
         data_type: float
       - name: transfer_volume_native
-        description: "Token-denominated sum of transfer amounts at this grain. NULL signals a pricing gap. `native` refers to the token's own denomination."
+        description: "Token-denominated sum of transfer amounts at this grain. NULL signals a missing-decimals upstream gap (stablecoin contract in gold_protocol_contracts but absent from coingecko_contract_metadata). `native` refers to the token's own denomination."
         data_type: float
-        tests:
-          - not_null
       - name: transfer_count
         description: "Count of transfers at this grain."
         data_type: number(38,0)
@@ -1300,7 +1315,7 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification (p2p, cex_deposit, cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet)."
+        description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
         tests:
           - not_null
@@ -1706,7 +1721,7 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification (p2p, cex_deposit, ...)."
+        description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
         tests:
           - not_null
@@ -1832,7 +1847,7 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification."
+        description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
         tests:
           - not_null
@@ -2118,7 +2133,7 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification (p2p, cex_deposit, ...)."
+        description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
         tests:
           - not_null
@@ -2516,7 +2531,7 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification."
+        description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
         tests:
           - not_null
@@ -2640,7 +2655,7 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: labeled_transfer_type
-        description: "Transfer classification."
+        description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
         tests:
           - not_null
@@ -2968,7 +2983,7 @@ models:
         tests:
           - not_null
       - name: labeled_transfer_type
-        description: "Transfer classification (p2p, cex_deposit, cex_withdrawal, defi_deposit, defi_withdrawal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet)."
+        description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
         tests:
           - not_null
@@ -3252,15 +3267,10 @@ models:
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol resolved via vw_evm_address_balances_enriched (joins coingecko daily_token_prices_by_chain). Display-only — NOT in the metric_hash per Bolton I6. The daily_supply CTE applies a `MAX(token_symbol)` tie-break so multi-symbol SCD2 churn for the same (date, chain, contract) collapses to one row deterministically. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NULL is permitted (warn-level) — a stablecoin contract may exist in gold_protocol_contracts without a matching daily_token_prices_by_chain row, leaving the symbol unresolved on that grain. Excluding NULL would silently drop those contracts; surfacing as a soft warn is preferred."
+        description: "Token symbol from the price feed (CoinGecko `symbols` field via daily_token_prices_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. The daily_supply CTE applies a `MAX(token_symbol)` tie-break so multi-symbol SCD2 churn for the same (date, chain, contract) collapses to one row deterministically. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NULL is permitted (warn-level) — a stablecoin contract may exist in gold_protocol_contracts without a matching daily_token_prices_by_chain row, leaving the symbol unresolved on that grain. Excluding NULL would silently drop those contracts; surfacing as a soft warn is preferred. NOT joinable to gold_protocol_contracts.token_symbol — the dim is case-preserved upstream and has a coverage gap; use contract_address + chain for FK joins."
         data_type: varchar
         tests:
           - not_null:
-              config:
-                severity: warn
-          - relationships:
-              to: ref('gold_protocol_contracts')
-              field: token_symbol
               config:
                 severity: warn
       - name: token_asset_class

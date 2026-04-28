@@ -33,7 +33,7 @@
             'stablecoin_contracts',
             'weekly_token_metrics_chain_transfer_type',
             'GOLD.PROTOCOLS_METADATA.protocol_contracts',
-            processed_chains=[],
+            processed_chains=only_run_chains,
             enable_var='enable_stablecoin_detection',
             cadence='weekly'
         )

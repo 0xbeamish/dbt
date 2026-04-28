@@ -58,7 +58,7 @@
             'stablecoin_contracts',
             'token_supply',
             'GOLD.PROTOCOLS_METADATA.protocol_contracts',
-            processed_chains=[],
+            processed_chains=only_run_chains,
             enable_var='enable_stablecoin_detection'
         )
     ],

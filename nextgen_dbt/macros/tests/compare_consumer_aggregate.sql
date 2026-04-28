@@ -1,4 +1,4 @@
-{% macro compare_consumer_aggregate(chain, lookback_days=3) %}
+{% macro compare_consumer_aggregate(chain, lookback_days=none) %}
     {#-
         Phase 0 #3 (synthesis §C4 / Joanna validation §C7) — consumer-aggregate parity test family.
 
@@ -78,6 +78,13 @@
         Tests are configured `severity='warn'` during dual-run. Flips to error at legacy
         decommission (plan §1.7 step 7). Slack triage owns operational response.
     -#}
+
+    {#- lookback_days defaults to var('parity_lookback_days', 3) when caller passes none —
+        lets operators widen the window for all-time efficacy gates without code changes
+        (Chris ratify msg 925, dispatch item 2). Mirrors compare_stablecoin_volume_for_branch. -#}
+    {%- if lookback_days is none -%}
+        {%- set lookback_days = var('parity_lookback_days', 3) -%}
+    {%- endif -%}
 
     {%- set lookback_filter = "block_date >= dateadd(day, -" ~ lookback_days ~ ", current_date()) and block_date < current_date()" -%}
     {%- set vol_rel_tol = 0.001 -%}

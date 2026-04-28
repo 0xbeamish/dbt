@@ -10,6 +10,15 @@
         SIMPLIFIED: No registry dependency or chain ID mapping. Filters directly on `chain` column.
         Source-side logic (build_evm_union_all_sql) handles new chain detection.
 
+        SYMMETRY WITH CTE-SIDE HELPER:
+          - This macro is the predicate-side (DELETE) end of the chain-scope contract.
+            CTE-side companion: `build_chain_in_clause(chains, chain_column, table_alias)`
+            in the same `macros/incremental/` directory — emits the
+            `LOWER(<prefix>chain) IN (...)` fragment used inline by metrics-mart cube CTEs.
+            Both honor LOWER(chain) discipline so DELETE scope matches CTE staging scope.
+          - Mode-A wrapper: `build_chain_date_range_pred_filter` delegates here when
+            start_date/end_date are not provided.
+
         When lookback_days is none (from get_lookback_days() on --full-refresh),
         returns 1=1 to scan all target data.
 
@@ -55,13 +64,13 @@
             dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date)
 
         Example Output (lookback_days=3, backfill chains=["ethereum"]):
-            dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date) OR dbt_internal_dest.chain IN ('ethereum')
+            dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date) OR LOWER(dbt_internal_dest.chain) IN ('ethereum')
 
         Example Output (lookback_days=3, only_run_chains=["ethereum", "kaia"]):
-            (dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date)) AND dbt_internal_dest.chain IN ('ethereum', 'kaia')
+            (dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date)) AND LOWER(dbt_internal_dest.chain) IN ('ethereum', 'kaia')
 
         Example Output (lookback_days=49, date_column='week_start_date', only_run_chains=['ethereum']):
-            (dbt_internal_dest.week_start_date >= dateadd(day, -50, sysdate()::date)) AND dbt_internal_dest.chain IN ('ethereum')
+            (dbt_internal_dest.week_start_date >= dateadd(day, -50, sysdate()::date)) AND LOWER(dbt_internal_dest.chain) IN ('ethereum')
 
         Example Output (lookback_days=none, i.e. --full-refresh):
             1=1
@@ -94,25 +103,29 @@
         {# Always include date-based filter #}
         {%- do clauses.append(prefix ~ date_column ~ " >= dateadd(day, -" ~ (lookback_days + 1) ~ ", sysdate()::date)") -%}
 
-        {# Add backfill chains if specified - filter directly on chain column #}
+        {# Add backfill chains if specified - filter directly on chain column.
+           LOWER(chain) wrap matches build_chain_in_clause CTE-side discipline (Milton polish 2,
+           dispatch item 4). Defensive against any source whose chain column isn't already
+           lowercased (Bronze normalization is the contract; LOWER() makes drift safe). #}
         {%- if fully_backfill_chains|length > 0 -%}
             {%- set chain_names = [] -%}
             {%- for chain in fully_backfill_chains -%}
                 {%- do chain_names.append("'" ~ chain|lower ~ "'") -%}
             {%- endfor -%}
-            {%- do clauses.append(prefix ~ "chain IN (" ~ (chain_names|join(", ")) ~ ")") -%}
+            {%- do clauses.append("LOWER(" ~ prefix ~ "chain) IN (" ~ (chain_names|join(", ")) ~ ")") -%}
         {%- endif -%}
 
         {# Build the base predicate from OR clauses #}
         {%- set base_pred = clauses|join(" OR ") -%}
 
-        {# Wrap with only_run_chains AND clause for partition pruning #}
+        {# Wrap with only_run_chains AND clause for partition pruning. LOWER() symmetric
+           with the fully_backfill emit above + with build_chain_in_clause on the CTE side. #}
         {%- if only_run_chains|length > 0 -%}
             {%- set only_names = [] -%}
             {%- for chain in only_run_chains -%}
                 {%- do only_names.append("'" ~ chain|lower ~ "'") -%}
             {%- endfor -%}
-            {%- do return("(" ~ base_pred ~ ") AND " ~ prefix ~ "chain IN (" ~ (only_names|join(", ")) ~ ")") -%}
+            {%- do return("(" ~ base_pred ~ ") AND LOWER(" ~ prefix ~ "chain) IN (" ~ (only_names|join(", ")) ~ ")") -%}
         {%- else -%}
             {%- do return("(" ~ base_pred ~ ")") -%}
         {%- endif -%}

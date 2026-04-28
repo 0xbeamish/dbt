@@ -47,6 +47,52 @@ Two levels of chain control:
 
 **Rollout order:** Enable in `evm_chains_config()` first → validate Gold models → run decoded_events (with `only_run_chains` for new chain) → validate → enable in `token_transfers_enabled_chains()`.
 
+## Chain-Scope Conventions (`only_run_chains` + `fully_backfill_chains`)
+
+The fleet uses two complementary chain-scope vars across core/evm models, metrics-mart cubes, and parity tests. Same names, same semantics, two different operational meanings:
+
+| Var | Semantic | What it does at runtime |
+|-----|----------|------------------------|
+| `only_run_chains` | **Restrict** — partition pruning AND-clause | Limits *both* CTE staging *and* DELETE predicate to the named chains. Output rows are scoped to that set; Snowflake prunes other chains' partitions. |
+| `fully_backfill_chains` | **Force-backfill** — OR-clause widening | Widens *both* CTE staging *and* DELETE predicate to pull *all history* for the named chains, in addition to the standard lookback window for the rest. Output replaces those chains' historical rows wholesale. |
+
+**Combined usage** (Chris validation msg 923 — works under incremental):
+
+```bash
+# All-time ETH-only rebuild — restricts to ETH AND force-backfills ETH history.
+# CTE: stages ETH rows from beginning of time. DELETE: removes existing ETH rows
+# (dbt's delete+insert bounds DELETE by unique_key IN staged, so non-ETH untouched).
+# INSERT: writes the full ETH history.
+dbt run --select <cube> --target prod \
+  --vars '{"only_run_chains": ["ethereum"], "fully_backfill_chains": ["ethereum"]}'
+```
+
+`fully_backfill_chains=['ethereum']` alone (without `only_run_chains`) widens staging to all-of-ETH-history, and the DELETE predicate widens correspondingly — but other chains' rows go through the standard lookback path. That's the "force-backfill ETH but keep stable cadence on other chains" shape.
+
+`only_run_chains=['ethereum']` alone produces ETH-only output for the lookback window (no other chains pulled into staging or the DELETE scope). Useful for chain-targeted catch-up runs after enabling a chain in `token_transfers_enabled_chains()`.
+
+### Where the implementation lives
+
+| Layer | File | What it does |
+|-------|------|--------------|
+| Predicate (DELETE) | `macros/incremental/build_chain_date_pred_filter.sql` + `build_chain_date_range_pred_filter.sql` | Emits `dbt_internal_dest.<date> ... [OR LOWER(chain) IN (fully_backfill)] AND LOWER(chain) IN (only_run)` for the `incremental_predicates` config. `date_column` configurable for rollup cubes (`week_start_date` / `month_start_date`). |
+| CTE (staging) | `macros/incremental/build_chain_in_clause.sql` (helper) + inline Jinja per cube | Emits `LOWER(<prefix>chain) IN (...)` for inline use. Cubes apply `fully_backfill_chains` as OR-clause inside the bridge OR-group, `only_run_chains` as AND-clause OUTSIDE the OR-group (so chain scope binds across lookback + bridge-detected contracts; AND-before-OR precedence trap avoided). |
+| Union construction (core/evm only) | `macros/evm/build_evm_union_all_sql.sql` | Filters chains at the per-chain Gold UNION ALL level. Path-A-equivalent for the core/evm fact stack. |
+| Per-chain dim test scope | `tests/metrics/stablecoin_universe_drift.sql` | `legacy_chains` list filtered by `only_run_chains` Jinja-conditionally — same canonical pattern. |
+
+### Var precedence with the cubes' macros
+
+Cubes apply `only_run_chains` AND-wrap *outside* the date+bridge OR-group. The macros emit symmetric SQL on the predicate side via outer parens. Bridge contracts respect `only_run_chains` because the AND-wrap is the outermost filter; `fully_backfill_chains` widens *inside* that wrap, so it's already chain-restricted by the outer AND when both are set.
+
+Both vars use `LOWER(chain)` on emit (predicate + CTE) and `chain | lower` on input values (defensive against case variance in Bronze upstream and case-insensitive caller usage). 
+
+### See also
+
+- `documentation/plans/2026-04-22-metrics-mart-v1.md` §1.0 + §"Phase 1.0 macro" — Path A spec.
+- `macros/tests/test_chain_date_range_pred_filter.sql` — predicate-side unit tests (10 cases).
+- `macros/tests/test_build_chain_in_clause.sql` — CTE-helper unit tests (6 cases).
+- Synthesis doc §B1 + §D1 (Path A reference): `~/farm-artemis-data/lumbergh/planning/2026-04-27-eth-only-rollout-synthesis.md`.
+
 ## Detection System
 
 Both `decoded_events` and `token_transfers` have detection that identifies and backfills new/changed dimension entries.

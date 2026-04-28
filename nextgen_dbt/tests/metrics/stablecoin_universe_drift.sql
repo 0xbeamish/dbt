@@ -40,14 +40,30 @@ with nextgen_stablecoin_universe as (
 
 {#- One UNION ALL per chain that has fact_<chain>_stablecoin_metrics_all in legacy_sources.yml.
     Hard-coded chain list: matches the §1.7 26-chain coverage. New legacy chains appended here
-    in lockstep with the per-chain test files. -#}
+    in lockstep with the per-chain test files.
+
+    only_run_chains filter (Chris ratify msg 921, dispatch item 1): when the var is set, the
+    drift report scopes to the named chains only — same canonical pattern as the per-cube
+    chain-scope vars from Path A. With var=[], the report covers all 26 legacy chains as
+    before. Filter chains are lowercased to match the literal-list comparison shape. -#}
 {%- set legacy_chains = [
     'arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'hyperevm', 'kaia',
     'linea', 'monad', 'optimism', 'plasma', 'polygon', 'sei', 'sonic', 'tempo',
     'aptos', 'katana', 'mantle', 'near', 'ripple', 'solana', 'stellar', 'sui', 'ton', 'tron'
 ] %}
+{%- set only_run_chains = var('only_run_chains', []) %}
+{%- if only_run_chains|length > 0 %}
+    {%- set legacy_chains = legacy_chains | select('in', only_run_chains | map('lower') | list) | list %}
+{%- endif %}
 
 legacy_stablecoin_universe as (
+    {%- if legacy_chains|length == 0 %}
+    -- only_run_chains filter resolved to empty intersection with the legacy chain list.
+    -- Emit a 0-row sentinel so the CTE shape stays valid; the FULL OUTER JOIN below treats
+    -- this as "legacy contributes no rows" and the drift report degenerates to nextgen-only.
+    select cast(null as varchar) as chain, cast(null as varchar) as contract_address
+    where 1=0
+    {%- else %}
     {%- for chain in legacy_chains %}
     select
         '{{ chain }}' as chain,
@@ -60,6 +76,7 @@ legacy_stablecoin_universe as (
     union all
     {%- endif %}
     {%- endfor %}
+    {%- endif %}
 ),
 
 drift as (
