@@ -101,8 +101,18 @@ with stablecoin_tx_hashes as (
         transaction_hash,
         token_asset_class
     from {{ ref("vw_evm_token_transfers_labeled") }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
+    )
       and token_asset_class = 'stablecoin'  -- v1 cheat filter; Phase 3+ drops via §"Expansion path"
+      {%- if only_run_chains|length > 0 %}
+      -- Path A: only_run_chains AND-wrap restricts the tx-hash universe to the named chains.
+      and {{ build_chain_in_clause(only_run_chains) }}
+      {%- endif %}
 ),
 
 stablecoin_transactions as (
@@ -118,7 +128,19 @@ stablecoin_transactions as (
         on t.transaction_hash = st.transaction_hash
         and t.artemis_chain_id = st.artemis_chain_id
         and t.block_date = st.block_date
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        or {{ build_chain_in_clause(fully_backfill_chains, table_alias='t') }}
+        {%- endif %}
+    )
+    {%- if only_run_chains|length > 0 %}
+    -- Path A: only_run_chains AND-wrap on the transactions side (also enforced via JOIN
+    -- to the chain-scoped tx-hashes CTE — belt-and-suspenders for partition pruning on
+    -- the transactions view's clustering key).
+    and {{ build_chain_in_clause(only_run_chains, table_alias='t') }}
+    {%- endif %}
 ),
 
 daily_fees as (

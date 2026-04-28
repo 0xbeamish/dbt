@@ -88,8 +88,21 @@ with stablecoin_transfers as (
         -- (create_stablecoin_detection_bridge) so a bare IN match is sufficient.
         or contract_address in (select contract_address from _sc_detected_contracts)
         {%- endif %}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widens staging to full history for the named
+        -- chains, mirroring the build_chain_date_pred_filter Mode A widening on the DELETE
+        -- side. Symmetric with core/evm. (Chris ratify msg 902 / synthesis §B1.)
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
     )
       and token_asset_class = 'stablecoin'  -- v1 cheat filter; Phase 3+ expansion drops this via §1.4 detection bridge + §Expansion path
+      {%- if only_run_chains|length > 0 %}
+      -- Path A: only_run_chains AND-wrap is OUTSIDE the bridge OR-group so it scopes both
+      -- the lookback window AND the bridge-detected contracts to the named chains. Composing
+      -- inside the OR-group would let bridge contracts leak across chains via SQL precedence
+      -- (AND-before-OR). Synthesis §D1 / §B1.
+      and {{ build_chain_in_clause(only_run_chains) }}
+      {%- endif %}
 ),
 
 daily_metrics as (

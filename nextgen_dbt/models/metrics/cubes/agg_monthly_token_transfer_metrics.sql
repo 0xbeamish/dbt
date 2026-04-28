@@ -1,5 +1,7 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=92) %}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+{% set only_run_chains = var('only_run_chains', []) %}
 
 {# --- Phase 1.9 monthly rollup of agg_daily_token_transfer_metrics (§1.1 sibling) ---
    Same shape as the weekly sibling (agg_weekly_token_transfer_metrics) — additive metrics
@@ -20,7 +22,12 @@
     unique_key="metric_hash",
     incremental_strategy="delete+insert",
     incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'month_start_date')
+        build_chain_date_range_pred_filter(
+            lookback_days,
+            fully_backfill_chains=fully_backfill_chains,
+            only_run_chains=only_run_chains,
+            date_column='month_start_date'
+        )
     ],
     cluster_by=["month_start_date", "artemis_chain_id", "token_asset_class"],
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
@@ -73,7 +80,17 @@ with additive as (
 
         max(block_date) as data_through_date
     from {{ ref('agg_daily_token_transfer_metrics') }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
+    )
+    {%- if only_run_chains|length > 0 %}
+    -- Path A: only_run_chains AND-wrap restricts staging to the named chains.
+    and {{ build_chain_in_clause(only_run_chains) }}
+    {%- endif %}
     group by 1, 2, 3, 4, 5, 6, 7
 ),
 
@@ -89,8 +106,18 @@ fresh_dau as (
         count(distinct from_address) as unique_senders,
         count(distinct to_address) as unique_receivers
     from {{ ref('vw_evm_token_transfers_labeled') }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
+    )
       and token_asset_class = 'stablecoin'
+      {%- if only_run_chains|length > 0 %}
+      -- Path A: only_run_chains AND-wrap restricts staging to the named chains.
+      and {{ build_chain_in_clause(only_run_chains) }}
+      {%- endif %}
     group by 1, 2, 3, 4, 5, 6
 ),
 

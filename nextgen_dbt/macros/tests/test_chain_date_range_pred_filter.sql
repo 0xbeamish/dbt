@@ -2,8 +2,8 @@
     {#-
         Unit tests for build_chain_date_range_pred_filter — Phase 1.0 macro.
 
-        Eight cases (original six + two added in the H1 deprecation refactor that
-        renamed `chains=` to `fully_backfill_chains=` / `only_run_chains=`):
+        Ten cases (original six + two from H1 deprecation refactor + two added in Path A
+        for the `date_column` parameter passthrough on the Mode A delegation path):
           1. Mode A (no start/end): output matches
              build_chain_date_pred_filter(lookback_days=7, fully_backfill_chains=['ethereum'])
              baseline — regression safety for the delegation path.
@@ -20,6 +20,13 @@
              — verifies the AND-wrap delegation path through build_chain_date_pred_filter.
           8. Mode C + fully_backfill_chains: bounded BETWEEN OR-extended with chain IN (...)
              force-backfill clause — symmetric with Mode A.
+          9. Mode A + date_column='week_start_date': lookback predicate references
+             week_start_date instead of the default block_date — verifies the Path A
+             date_column passthrough into build_chain_date_pred_filter (closes #4080
+             rollup-cube hardcoded-block_date footgun).
+         10. Mode A + date_column + only_run_chains: rollup-cube shape end-to-end —
+             week_start_date lookback + AND chain IN (...) partition pruning. Confirms
+             rollups can chain-scope without emitting the wrong date column.
 
         Raise-path validations (reversed-range from PR #3918 review N4 + date_column
         rejection from claude[bot] review bot-5) are NOT unit-tested here — raising a
@@ -44,7 +51,7 @@
     {% if execute %}
         {{ log("", info=true) }}
         {{ log("=" * 80, info=true) }}
-        {{ log("test_chain_date_range_pred_filter — 8 unit tests", info=true) }}
+        {{ log("test_chain_date_range_pred_filter — 10 unit tests", info=true) }}
         {{ log("=" * 80, info=true) }}
         {{ log("", info=true) }}
 
@@ -230,6 +237,51 @@
             {{ log("  FAIL — Mode C fully_backfill_chains output mismatch", info=true) }}
         {% endif %}
         {% do results.append({"test": "mode_c_fully_backfill_chains_or_widening", "passed": test8_passed}) %}
+        {{ log("", info=true) }}
+
+        {# ----- Test 9: Mode A + date_column='week_start_date' (Path A — closes #4080) ----- #}
+        {{ log("TEST 9: Mode A + date_column='week_start_date' — verify rollup-cube date_column passthrough", info=true) }}
+        {{ log("-" * 80, info=true) }}
+
+        {% set actual_mode_a_dc = build_chain_date_range_pred_filter(
+            lookback_days=49,
+            date_column='week_start_date'
+        ) %}
+        {% set expected_mode_a_dc = build_chain_date_pred_filter(49, date_column='week_start_date') %}
+
+        {{ log("  actual:   " ~ actual_mode_a_dc, info=true) }}
+        {{ log("  expected: " ~ expected_mode_a_dc, info=true) }}
+
+        {% set test9_passed = (actual_mode_a_dc == expected_mode_a_dc) and ('week_start_date' in actual_mode_a_dc) and ('block_date' not in actual_mode_a_dc) %}
+        {% if test9_passed %}
+            {{ log("  PASS — Mode A delegation honors date_column override (no block_date leakage)", info=true) }}
+        {% else %}
+            {{ log("  FAIL — Mode A date_column did not propagate to delegated baseline", info=true) }}
+        {% endif %}
+        {% do results.append({"test": "mode_a_date_column_passthrough", "passed": test9_passed}) %}
+        {{ log("", info=true) }}
+
+        {# ----- Test 10: Mode A + date_column + only_run_chains (rollup-cube end-to-end) ----- #}
+        {{ log("TEST 10: Mode A + date_column='month_start_date' + only_run_chains — rollup-cube shape", info=true) }}
+        {{ log("-" * 80, info=true) }}
+
+        {% set actual_mode_a_rollup = build_chain_date_range_pred_filter(
+            lookback_days=92,
+            only_run_chains=['ethereum'],
+            date_column='month_start_date'
+        ) %}
+        {% set expected_mode_a_rollup = "(dbt_internal_dest.month_start_date >= dateadd(day, -93, sysdate()::date)) AND dbt_internal_dest.chain IN ('ethereum')" %}
+
+        {{ log("  actual:   " ~ actual_mode_a_rollup, info=true) }}
+        {{ log("  expected: " ~ expected_mode_a_rollup, info=true) }}
+
+        {% set test10_passed = (actual_mode_a_rollup == expected_mode_a_rollup) %}
+        {% if test10_passed %}
+            {{ log("  PASS — rollup-cube shape (month_start_date + chain partition prune) renders correctly", info=true) }}
+        {% else %}
+            {{ log("  FAIL — rollup-cube shape mismatch", info=true) }}
+        {% endif %}
+        {% do results.append({"test": "mode_a_rollup_shape_e2e", "passed": test10_passed}) %}
         {{ log("", info=true) }}
 
         {# ----- Summary ----- #}

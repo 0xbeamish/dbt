@@ -77,8 +77,20 @@
 with stablecoin_transfers as (
     select *
     from {{ ref("vw_evm_token_transfers_labeled") }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        -- Chain-grain cube — no bridge OR-clause, but the same widening pattern keeps the
+        -- vars symmetric with the predicate side and the labeled-view-direct cubes.
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
+    )
       and token_asset_class = 'stablecoin'
+      {%- if only_run_chains|length > 0 %}
+      -- Path A: only_run_chains AND-wrap restricts staging to the named chains.
+      and {{ build_chain_in_clause(only_run_chains) }}
+      {%- endif %}
 ),
 
 daily_metrics as (

@@ -61,25 +61,29 @@
                            (partition-pruning). Mode A + Mode C: wraps the predicate with
                            `AND chain IN (...)`. Names are lowercased.
 
-                           OPERATOR WARNING (Bolton review #4081): only_run_chains affects the
-                           DELETE PREDICATE ONLY. The source CTEs in the consuming cubes do NOT
-                           honor it — every cube reads all enabled chains' rows into staging.
-                           Under `delete+insert`, this means: invoking `--vars
-                           '{"only_run_chains": ["ethereum"]}'` from non-empty state stages all
-                           26 chains' rows but DELETEs only ETH rows from the target. The
-                           non-ETH staged rows then INSERT alongside the existing non-ETH
-                           target rows — producing duplicate metric_hash collisions that the
-                           `unique` test will catch post-build but only after the data is
-                           already wrong. Use only_run_chains for FIRST builds (target empty)
-                           or paired with a CTE chain filter (Path A in the rollout synthesis,
-                           not implemented in v1). Single-chain steady-state operator runs
-                           against existing target tables: don't use this var alone.
+                           Path A update (Chris ratify msg 902): only_run_chains now ALSO
+                           scopes the source CTEs in metrics-mart cubes via inline
+                           `AND LOWER(chain) IN (...)` applied OUTSIDE the bridge OR-group.
+                           Predicate-level (DELETE) and CTE-level (staging) chain scope are
+                           now symmetric — `dbt run --vars '{"only_run_chains": ["ethereum"]}'`
+                           against any cube produces ETH-only rows in the target.
+
+                           Predecessor note (Bolton review #4081, pre-Path A): only_run_chains
+                           used to affect the DELETE PREDICATE ONLY; source CTEs read all
+                           enabled chains' rows into staging, producing duplicate metric_hash
+                           rows on excluded chains under delete+insert. Path A closes this gap
+                           — see synthesis §B1 / §D1 + the cube CTE pattern.
+                           After Path A: cube CTEs apply `AND LOWER(chain) IN (...)` outside
+                           their bridge OR-group, so staging is chain-scoped and DELETE+INSERT
+                           round-trip is duplicate-free.
             start_date: str | none — ISO date string 'YYYY-MM-DD' for the lower bound.
             end_date: str | none — ISO date string 'YYYY-MM-DD' for the upper bound.
-            date_column: str — defaults 'block_date'. Honored in Mode C. In Mode A, the
-                               delegated baseline macro hardcodes 'block_date'; callers passing
-                               a non-default date_column in Mode A get 'block_date' regardless.
-                               #3917 will consolidate this inconsistency.
+            date_column: str — defaults 'block_date'. Honored in Mode A and Mode C alike
+                               (Path A — closes #4080 macro-internals concern). Rollup cubes
+                               (Phase 1.9) pass 'week_start_date' / 'month_start_date' so
+                               their predicate references the correct target column. The
+                               delegated `build_chain_date_pred_filter` was extended to accept
+                               date_column with default 'block_date' for backward compat.
 
         Reversed-range validation:
             If both start_date and end_date are provided with start_date > end_date (ISO string
@@ -192,11 +196,15 @@
     {%- if start_date is none and end_date is none -%}
         {#- Mode A: delegate verbatim to preserve baseline semantics.
             Both fully_backfill_chains (OR-clause force-backfill) and only_run_chains
-            (AND-clause partition-pruning wrap) are first-class and forwarded directly. -#}
+            (AND-clause partition-pruning wrap) are first-class and forwarded directly.
+            date_column threads through to honor rollup-cube columns ('week_start_date' /
+            'month_start_date') — closes the Mode A hardcoded-block_date footgun documented
+            on issue #4080 and the impl-lens audit §A1. -#}
         {%- set delegated = build_chain_date_pred_filter(
             lookback_days,
             fully_backfill_chains=fully_backfill_chains,
-            only_run_chains=only_run_chains
+            only_run_chains=only_run_chains,
+            date_column=date_column
         ) -%}
         {%- do return(delegated) -%}
     {%- else -%}

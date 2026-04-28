@@ -120,7 +120,18 @@ additive as (
     join contract_to_entity e
         on c.artemis_chain_id = e.artemis_chain_id
        and lower(c.contract_address) = e.contract_address
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        or {{ build_chain_in_clause(fully_backfill_chains, table_alias='c') }}
+        {%- endif %}
+    )
+    {%- if only_run_chains|length > 0 %}
+    -- Path A: only_run_chains AND-wrap restricts the additive read to the named chains.
+    -- Mirrors fresh_dau below — both source CTEs see the same chain scope.
+    and {{ build_chain_in_clause(only_run_chains, table_alias='c') }}
+    {%- endif %}
     group by 1, 2, 3, 4, 5, 6, 7
 ),
 
@@ -146,7 +157,17 @@ fresh_dau as (
         on tt.artemis_chain_id = e.artemis_chain_id
        and lower(tt.contract_address) = e.contract_address
     where tt.token_asset_class = 'stablecoin'
-      and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+      and (
+          {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+          {%- if fully_backfill_chains|length > 0 %}
+          -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+          or {{ build_chain_in_clause(fully_backfill_chains, table_alias='tt') }}
+          {%- endif %}
+      )
+      {%- if only_run_chains|length > 0 %}
+      -- Path A: only_run_chains AND-wrap restricts fresh_dau staging — mirrors additive above.
+      and {{ build_chain_in_clause(only_run_chains, table_alias='tt') }}
+      {%- endif %}
     group by 1, 2, 3, 4
 ),
 

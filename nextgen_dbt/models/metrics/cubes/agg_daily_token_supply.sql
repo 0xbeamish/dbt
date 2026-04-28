@@ -113,8 +113,16 @@ with stablecoin_balances as (
         -- addresses on the labeled view.
         or contract_address in (select contract_address from _sc_detected_contracts)
         {%- endif %}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
     )
       and token_asset_class = 'stablecoin'  -- v1 cheat filter; Phase 3+ expansion drops this via §1.4 detection bridge + §Expansion path
+      {%- if only_run_chains|length > 0 %}
+      -- Path A: only_run_chains AND-wrap outside the bridge OR-group.
+      and {{ build_chain_in_clause(only_run_chains) }}
+      {%- endif %}
 ),
 
 daily_supply as (

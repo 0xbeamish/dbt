@@ -1106,15 +1106,46 @@ Scope: minimal interim macro supporting bounded date-range backfill for the Phas
 
 Runtime override to invoke bounded backfill: `dbt run --select <cube> --vars '{"only_run_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'` — the predicate becomes `(dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01') AND dbt_internal_dest.chain IN ('ethereum')` for the DELETE step; the CTE filter mirrors it via a sibling `build_chain_date_range_cte_filter` macro (also ships in PR 1.0). Staging CTAS reads the bounded window; DELETE scopes to same window + unique_key IN staging; INSERT writes only the bounded rows.
 
-**Tests:** dbt unit tests mirroring the `test_incremental_pred_cte_buffer_parity` pattern (see `nextgen_dbt/tests/unit/`). Eight cases (six original + two added in H1 deprecation refactor):
+**Tests:** dbt unit tests mirroring the `test_incremental_pred_cte_buffer_parity` pattern (see `nextgen_dbt/tests/unit/`). Ten cases (six original + two added in H1 deprecation refactor + two added in Path A for `date_column` Mode A passthrough):
 - **Mode A** (no backfill vars): output matches `build_chain_date_pred_filter(lookback_days, fully_backfill_chains=...)` baseline behavior (regression safety).
 - **Mode C — bounded range only** (start+end, no chain args): output is exactly `dbt_internal_dest.<col> BETWEEN '<start>' AND '<end>'`.
 - **Mode C — bounded range + only_run_chains**: output combines absolute BETWEEN + `AND dbt_internal_dest.chain IN (...)` pruning.
 - **Mode C — half-bounded variants + Mode A full-refresh passthrough**: see test file for the full case list.
 - **Mode A + only_run_chains** (H1 addition): verifies AND-wrap delegation.
 - **Mode C + fully_backfill_chains** (H1 addition): verifies OR-clause widening symmetry with Mode A.
+- **Mode A + date_column='week_start_date'** (Path A addition): rollup-cube date_column passthrough; closes #4080's hardcoded-block_date footgun in the Mode A delegated baseline.
+- **Mode A + date_column + only_run_chains** (Path A addition): rollup-cube end-to-end shape — month_start_date lookback + chain partition prune emit correctly.
 
-**Acceptance criterion:** macro ships; three unit-test cases pass; Phase 1.1+ cubes adopt it from the first commit of each cube's PR (not as a follow-up). The `get_lookback_days()` invocation convention stays intact — backfill vars are additive, not replacement for the lookback-only Mode A path.
+**Acceptance criterion:** macro ships; ten unit-test cases pass; Phase 1.1+ cubes adopt it from the first commit of each cube's PR (not as a follow-up). The `get_lookback_days()` invocation convention stays intact — backfill vars are additive, not replacement for the lookback-only Mode A path.
+
+**Path A — chain-scope parity at CTE level (Chris ratify msg 902, post Phase 0 merges):**
+After Phase 0 #1 (H1 deprecation, PR #4081) the chain-scope vars work at the predicate level
+but the source CTEs still read all-chain rows from the labeled view, so `--vars
+'{"only_run_chains": ["ethereum"]}'` against an existing-table cube would stage non-ETH rows
+that the chain-scoped DELETE wouldn't reach — producing duplicate `metric_hash` rows on
+excluded chains under `delete+insert`. Path A closes this gap by adding inline CTE-level
+chain filters across all 22 cubes (10 daily + 12 rollup):
+
+- `fully_backfill_chains` widens staging via `OR LOWER(chain) IN (...)` *inside* the
+  date-filter OR-group (mirrors core/evm `build_chain_date_cte_filter` semantic).
+- `only_run_chains` restricts staging via `AND LOWER(chain) IN (...)` *outside* the
+  date+bridge OR-group, so chain scope binds across the lookback window AND
+  bridge-detected contracts (AND-before-OR precedence trap avoided by lifting the AND
+  clause out of the inner wrap).
+
+A small helper macro `build_chain_in_clause(chains, chain_column='chain', table_alias=none)`
+formats the `LOWER(chain) IN (...)` fragment uniformly across cubes; cubes apply the inline
+`{% if ... %}` Jinja conditional pattern documented in the helper's docstring. Per-cube
+inline rather than a single chain-CTE-filter macro, because cube CTE structure varies
+(with/without bridge, with/without asset_class filter, single-CTE vs entity/fees
+multi-CTE) — the inline pattern composes cleanly with each variant.
+
+Rollup cubes (Phase 1.9 — twelve weekly+monthly) also gain proper chain-scoping in this
+PR. Pre-Path A, rollups called `build_date_pred_filter(lookback_days, 'week_start_date')`
+which had no chain-handling at all (vars were declared at top of file but threaded into
+nothing). Path A swaps to `build_chain_date_range_pred_filter(... date_column='week_start_date')`
+and adds the same CTE-level chain filter to both source CTEs (additive read from daily
+sibling cube + fresh_dau read from labeled view). Closes follow-up issue #4080.
 
 ### Pre-rollout chain readiness gate
 

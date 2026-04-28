@@ -1,5 +1,7 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=49) %}
+{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+{% set only_run_chains = var('only_run_chains', []) %}
 
 {# --- Phase 1.9 weekly rollup of agg_daily_token_metrics_chain (§1.3 sibling) ---
    Additive metrics SUM from the daily sibling cube; distinct-count metrics recompute
@@ -9,7 +11,12 @@
    §1.4 detection bridge OMITTED (rollup cubes — see agg_weekly_token_transfer_metrics).
    Native-denominated metrics OMITTED — at chain-only grain the SUM aggregates across
    multiple tokens (USDT + USDC + DAI + ...) and a single "native" value would mix
-   denominations. Same rationale as the daily chain-grain sibling. #}
+   denominations. Same rationale as the daily chain-grain sibling.
+
+   Path A (Chris ratify msg 902, closes #4080): chain-scope + chain-widening at predicate
+   AND CTE level via fully_backfill_chains + only_run_chains. date_column='week_start_date'
+   threads through Mode A delegation in build_chain_date_range_pred_filter (closes the
+   pre-Path A hardcoded-block_date bug). Synthesis §B1 / §D1. #}
 
 {{ config(
     alias="weekly_token_metrics_chain",
@@ -18,7 +25,12 @@
     unique_key="metric_hash",
     incremental_strategy="delete+insert",
     incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'week_start_date')
+        build_chain_date_range_pred_filter(
+            lookback_days,
+            fully_backfill_chains=fully_backfill_chains,
+            only_run_chains=only_run_chains,
+            date_column='week_start_date'
+        )
     ],
     cluster_by=["week_start_date", "artemis_chain_id"],
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
@@ -63,7 +75,17 @@ with additive as (
 
         max(block_date) as data_through_date
     from {{ ref('agg_daily_token_metrics_chain') }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
+    )
+    {%- if only_run_chains|length > 0 %}
+    -- Path A: only_run_chains AND-wrap restricts the additive read to the named chains.
+    and {{ build_chain_in_clause(only_run_chains) }}
+    {%- endif %}
     group by 1, 2, 3, 4
 ),
 
@@ -76,8 +98,18 @@ fresh_dau as (
         count(distinct from_address) as unique_senders,
         count(distinct to_address) as unique_receivers
     from {{ ref('vw_evm_token_transfers_labeled') }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
+    )
       and token_asset_class = 'stablecoin'
+      {%- if only_run_chains|length > 0 %}
+      -- Path A: only_run_chains AND-wrap restricts fresh_dau staging to the named chains.
+      and {{ build_chain_in_clause(only_run_chains) }}
+      {%- endif %}
     group by 1, 2, 3
 ),
 
