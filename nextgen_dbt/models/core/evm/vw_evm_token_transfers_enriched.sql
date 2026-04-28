@@ -71,6 +71,7 @@ select
     pc_token.contract_type as token_contract_type,
     pc_token.contract_subtype as token_contract_subtype,
     pc_token.asset_class as token_asset_class,
+    pc_token.peg_currency as token_peg_currency,
 
     -- FROM ADDRESS CLASSIFICATION (protocol_contracts on from_address)
     pc_from.contract_type as from_address_type,

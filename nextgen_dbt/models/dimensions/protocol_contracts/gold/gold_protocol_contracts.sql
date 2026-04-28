@@ -45,6 +45,7 @@ select
     contract_type,
     contract_subtype,
     asset_class,
+    peg_currency,
     description,
 
     -- ============================================================================

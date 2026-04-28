@@ -77,6 +77,7 @@ select
     nullif(pc.contract_type, '') as contract_type,
     nullif(pc.contract_subtype, '') as contract_subtype,
     nullif(pc.asset_class, '') as asset_class,
+    nullif(pc.peg_currency, '') as peg_currency,
     nullif(pc.description, '') as description,
 
     -- ============================================================================

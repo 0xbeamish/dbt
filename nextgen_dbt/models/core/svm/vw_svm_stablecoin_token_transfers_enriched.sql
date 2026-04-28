@@ -56,6 +56,7 @@ select
     pc.contract_type as token_contract_type,
     pc.contract_subtype as token_contract_subtype,
     pc.asset_class as token_asset_class,
+    pc.peg_currency as token_peg_currency,
 
     -- Flipside pre-decimal-adjusts amounts, so `amount` IS the human-readable
     -- value. Emit amount_native as a passthrough to match the EVM enriched

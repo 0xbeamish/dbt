@@ -81,6 +81,13 @@ models:
         description: "Level 2 classification - How it's IMPLEMENTED. For tokens: erc20/erc721/erc1155/spl_token. For bridges: wormhole/layerzero_oft/circle_cctp/stargate/axelar. For treasuries: reserve/primary_reserve/minter/protocol_owned_liquidity."
       - name: asset_class
         description: "Level 3 classification - Economic FUNCTION (tokens only). Values: stablecoin, governance_token, lp_token, wrapped_token, yield_bearing, rwa, utility_token, memecoin, synthetic, rebasing, nft_token. NULL for non-tokens."
+      - name: peg_currency
+        description: "Peg target currency for stablecoin contracts (e.g., USD, EUR, GBP, JPY, AUD, BRL, IDR). Used to filter to USD-pegged stablecoins in metric branches and to compute peg-aware depeg detection. NULL for non-stablecoin contracts."
+        tests:
+          - accepted_values:
+              values: ['USD','EUR','GBP','JPY','AUD','BRL','IDR','MXN','CAD','CHF','ZAR','NGN','KES','GHS','KZT','TRY','SGD','RUB','AZN','PHP','XAU']
+              config:
+                where: "peg_currency is not null"
       - name: token_symbol
         description: "Token symbol (for token contracts)"
       - name: token_name

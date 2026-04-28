@@ -50,3 +50,10 @@ models:
         description: "MD5 hash of mutable attributes for change detection"
         tests:
           - not_null
+      - name: peg_currency
+        description: "Peg target currency for stablecoin contracts (e.g., USD, EUR, GBP, JPY, AUD, BRL, IDR, MXN, CAD, CHF, ZAR, NGN, KES, GHS, KZT, TRY, SGD, RUB, AZN, PHP). NULL for non-stablecoin contracts. Included in attribute_hash for SCD2 change tracking."
+        tests:
+          - accepted_values:
+              values: ['USD','EUR','GBP','JPY','AUD','BRL','IDR','MXN','CAD','CHF','ZAR','NGN','KES','GHS','KZT','TRY','SGD','RUB','AZN','PHP','XAU']
+              config:
+                where: "peg_currency is not null"

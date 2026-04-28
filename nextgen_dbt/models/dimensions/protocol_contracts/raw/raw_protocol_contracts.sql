@@ -14,6 +14,7 @@ select
     contract_type::varchar as contract_type,
     contract_subtype::varchar as contract_subtype,
     asset_class::varchar as asset_class,
+    peg_currency::varchar as peg_currency,
     token_symbol::varchar as token_symbol,
     token_name::varchar as token_name,
     decimals::number as decimals,
