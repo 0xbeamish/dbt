@@ -5,6 +5,7 @@
     materialized="incremental",
     unique_key=["artemis_protocol_contract_id", "observed_at"],
     incremental_strategy="merge",
+    on_schema_change="append_new_columns",
     database="BRONZE",
     schema="PROTOCOLS_METADATA",
     snowflake_warehouse="NEXT_GEN_XL"

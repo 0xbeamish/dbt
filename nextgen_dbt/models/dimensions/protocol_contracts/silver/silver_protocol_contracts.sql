@@ -5,6 +5,7 @@
     materialized="incremental",
     unique_key="change_id",
     incremental_strategy="merge",
+    on_schema_change="append_new_columns",
     database="SILVER",
     schema="PROTOCOLS_METADATA",
     snowflake_warehouse="NEXT_GEN_XL",
