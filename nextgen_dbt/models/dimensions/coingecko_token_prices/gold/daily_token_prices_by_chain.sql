@@ -5,6 +5,7 @@
 {% set _protected = flags.FULL_REFRESH and not var("allow_full_refresh_dimensions", false) %}
 {% set lookback_days = 3 if (_protected and _raw_lookback is none) else _raw_lookback %}
 
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="daily_token_prices_by_chain",
     materialized="incremental",

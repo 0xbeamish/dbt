@@ -25,6 +25,10 @@ models:
     # =============================================================================
     dimensions:
       +tags: ["dimension"]
+      # Default for all dim incrementals. Prevents the schema-drift trap where new
+      # seed columns silently disappear at downstream incrementals (default ignore).
+      # See PR #4134 (peg_currency outage) and PR #4136 (project-level rollout).
+      +on_schema_change: append_new_columns
       # Per-subdomain +group overrides align each dim subtree with its Dagster job group.
       # Asymmetry: chains dir → group chains_metadata (matches daily_nextgen_chains_metadata_job).
       chains:

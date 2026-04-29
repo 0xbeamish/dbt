@@ -1,9 +1,9 @@
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{
     config(
         materialized="incremental",
         incremental_strategy="merge",
         unique_key="artemis_metric_id",
-        on_schema_change="append_new_columns",
         database="GOLD",
         schema="EQUITIES",
         tags=["nextgen_equities", "ai_agent_enabled"],

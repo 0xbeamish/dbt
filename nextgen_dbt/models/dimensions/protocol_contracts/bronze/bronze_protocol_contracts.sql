@@ -1,11 +1,11 @@
 {% set lookback_days = get_lookback_days() %}
 
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="protocol_contracts",
     materialized="incremental",
     unique_key=["artemis_protocol_contract_id", "observed_at"],
     incremental_strategy="merge",
-    on_schema_change="append_new_columns",
     database="BRONZE",
     schema="PROTOCOLS_METADATA",
     snowflake_warehouse="NEXT_GEN_XL"

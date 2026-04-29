@@ -1,3 +1,4 @@
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="daily_token_prices_by_id",
     materialized="incremental",

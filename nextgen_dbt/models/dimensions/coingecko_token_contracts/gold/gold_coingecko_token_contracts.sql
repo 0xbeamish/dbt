@@ -1,3 +1,4 @@
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="token_contracts",
     materialized="incremental",
@@ -8,8 +9,7 @@
     schema="COINGECKO_TOKEN_CONTRACTS",
     tags=["protect_from_full_refresh"],
     full_refresh=var("allow_full_refresh_coingecko", false),
-    contract={"enforced": true},
-    on_schema_change="append_new_columns"
+    contract={"enforced": true}
 ) }}
 
 {#

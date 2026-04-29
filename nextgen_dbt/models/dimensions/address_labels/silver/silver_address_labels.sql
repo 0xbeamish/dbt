@@ -1,5 +1,6 @@
 {% set lookback_days = get_lookback_days() %}
 
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="address_labels",
     materialized="incremental",

@@ -1,9 +1,9 @@
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="token_profile",
     materialized="incremental",
     unique_key="change_id",
     incremental_strategy="merge",
-    on_schema_change="append_new_columns",
     snowflake_warehouse="NEXT_GEN_XL",
     database="GOLD",
     schema="COINGECKO_TOKEN_CONTRACTS",

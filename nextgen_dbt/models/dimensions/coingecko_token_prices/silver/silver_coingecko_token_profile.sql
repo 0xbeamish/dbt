@@ -1,5 +1,6 @@
 {% set lookback_days = get_lookback_days() %}
 
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="coingecko_token_profile",
     materialized="incremental",

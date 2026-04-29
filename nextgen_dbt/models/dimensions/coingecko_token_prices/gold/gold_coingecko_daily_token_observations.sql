@@ -1,5 +1,6 @@
 {% set lookback_days = get_lookback_days() %}
 
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="daily_token_observations",
     materialized="incremental",
@@ -12,7 +13,6 @@
     tags=["protect_from_full_refresh"],
     full_refresh=var("allow_full_refresh_coingecko", false),
     contract={"enforced": true},
-    on_schema_change="append_new_columns",
     pre_hook="CREATE TEMPORARY TABLE IF NOT EXISTS _cg_correction_bridge (coingecko_token_id VARCHAR, price_date DATE)",
     incremental_predicates=[
         "(" ~ build_date_pred_filter(lookback_days, 'price_date') ~

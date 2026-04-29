@@ -1,3 +1,4 @@
+-- on_schema_change=append_new_columns set globally in dbt_project.yml (dimensions:)
 {{ config(
     alias="coingecko_token_unified_by_chain",
     materialized="incremental",
