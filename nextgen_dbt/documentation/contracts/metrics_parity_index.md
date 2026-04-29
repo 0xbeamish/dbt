@@ -48,6 +48,40 @@ Values match `nextgen_dbt/models/metrics/seeds/metric_catalog_seed.csv`:
 | `pending_phase_2` | Cube ships in Phase 2; legacy compare not yet wired into the formal compare-test surface. Index entry gives the side-by-side query pair so a runner can still produce a verdict. |
 | `nextgen_only` | No legacy parity for this metric. Validation is sanity-only (NULL / non-negative / cross-check against external truth like Tether transparency reports). |
 
+## Tolerance shape variants
+
+Across the 21 entries the YAML uses 6 distinct tolerance shapes. A consuming tool's `_classify` step needs to dispatch on the shape, since each maps to a different pass/warn/fail evaluation. Enumerated here so the next consumer doesn't reinvent the dispatch.
+
+| # | Shape | Where used | Pass/warn/fail logic |
+|---|---|---|---|
+| 1 | `{relative, absolute_usd, direction, notes}` | USD-denominated volumes — `stablecoin_transfer_volume_all/p2p`, `stablecoin_supply`, `p2p_stablecoin_supply`, `stablecoin_fees_usd`, the entity volume anchors. | Outside-rel-AND-outside-abs is **fail**; either-within is **pass**. The two-knob OR-floor matches the macro contract in `compare_stablecoin_volume_for_branch.sql`. `direction: bidirectional` flags both directions; `direction: nx_below_lg_only` flags only the surprising direction (artemis branch). |
+| 2 | `{relative, absolute, direction, notes}` | Count metrics — `stablecoin_dau`, `stablecoin_unique_receivers`, `stablecoin_unique_active_addresses`, `stablecoin_tokenholder_count`, `p2p_stablecoin_tokenholder_count`, `artemis_stablecoin_dau`. | Same OR-floor logic as shape 1, but `absolute` is an integer count tolerance (e.g., `1` for the day-boundary dedup-timing floor on distinct counts). |
+| 3 | `{relative, absolute_usd: null, direction, notes}` | Per-row metrics where an absolute USD floor doesn't apply — `avg_stablecoin_fees_usd`, `median_stablecoin_fees_usd`. | Relative-only check. Outside-rel is **fail**; within-rel is **pass**. The `absolute_usd: null` is explicit (not omitted) so downstream parsers don't infer a default. |
+| 4 | `{absolute: 1, relative: 0, direction, notes}` | Exact-count expectations — `stablecoin_daily_txns` under the macro's daily-fired context. | Treats `absolute=1` as a ±1 floor for midnight-cutoff drift between independent pipelines; relative=0 means no proportional band. |
+| 5 | `{type: sanity_only, notes}` | Nextgen-only metrics — `mint_volume_usd`, `burn_volume_usd`, `cex_deposit_volume_usd`, `cex_internal_volume_usd`. | Do **not** run the legacy query. Run the nextgen query and apply: `IS NOT NULL`, `>= 0`, plus any cross-check assertions in the entry's notes. Emit `pass` / `sanity_fail` (no warn band). |
+| 6 | (no `tolerance` block) | Reserved — currently unused, but consumers should treat as informational-only. | Implicit nextgen-only path with no validation contract. A consuming tool should refuse to run a metric pair whose tolerance is unspecified, rather than guess. |
+
+A consuming tool should dispatch on `tolerance.type` first (catches shape 5), then on the presence of `tolerance.relative` / `tolerance.absolute` / `tolerance.absolute_usd` (shapes 1–4). Unknown shape = fail-loud.
+
+## Skipped behavior — entries that reference not-yet-populated cubes
+
+Several index entries point at cubes that ship `enabled=false` initially and only flip on via wave-enable PRs. The compiled SQL and `Snowflake.METRICS.<table>` FQN exists in the YAML before the cube is enabled — but the table won't exist (or will be empty) in Snowflake until the cube has been materialized in prod.
+
+Affected entries (as of 2026-04-29):
+
+| Entry | Source cube | Status |
+|---|---|---|
+| `stablecoin_dau` | `agg_daily_token_metrics_chain` (Phase 1.3) | Wave 1 enabled (#4100); populated on next prod run |
+| `stablecoin_unique_receivers` | `agg_daily_token_metrics_chain` (Phase 1.3) | same |
+| `tether_eth_transfer_volume_all` | `agg_daily_token_metrics_by_entity` (Phase 1.10) | not yet in any wave |
+| `circle_eth_transfer_volume_all` | `agg_daily_token_metrics_by_entity` (Phase 1.10) | not yet in any wave |
+
+`stablecoin_unique_active_addresses` reads the labeled view directly (`vw_evm_token_transfers_labeled`, always available), so it is not subject to this consideration even though listed in #4097.
+
+A consuming tool (the `parity-check` skill, the `dbt_parity` Dagster asset per PR #5478) **should catch the "table does not exist" / "0 rows for the (chain, date_range) slice" error and emit `skipped` with reason `cube_not_populated`** — counted as a skipped metric in the run summary, NOT as a failure. The `dbt_parity` asset implements this catch-and-skip pattern; ad-hoc analysts running the queries by hand should expect the same and not page on the absence.
+
+Once a referenced cube has been enabled AND its first prod refresh has landed, a re-run of the parity-check produces real comparisons. The YAML does not need to be edited as cubes enable — the entries are declarative, not gated.
+
 ## Behavior on `parity_status` (consumer / skill spec)
 
 A consuming tool (the `parity-check` skill, a Dagster sensor, or a hand-run analyst script) should branch on `parity_status` per this table. **The index does not encode pass/fail logic — only the data + tolerances; this section binds them to behavior.**
@@ -98,6 +132,6 @@ The skill should refuse to run a metric pair whose `schema_caveat` is unresolved
 
 ## Coverage and extension
 
-Current seed: **19 metric pairs** total — 17 stablecoin canonical metrics + 2 entity-grain anchors (Tether-Ethereum, Circle-Ethereum) as proof-of-pattern. The 17 stablecoin canonical metrics break down as: 3 transfer_volume variants (all / p2p / artemis) + 1 daily_txns + 1 dau + 1 unique_receivers + 1 unique_active_addresses + 2 supply (all + p2p) + 2 tokenholder_count (all + p2p) + 1 mint_volume_usd + 1 burn_volume_usd + 3 fees (total / avg / median) + 1 artemis_dau = 17.
+Current seed: **21 metric pairs** total — 17 stablecoin canonical metrics + 2 entity-grain anchors (Tether-Ethereum, Circle-Ethereum) as proof-of-pattern + 2 CEX-flow nextgen-only sanity entries (cex_deposit_volume_usd, cex_internal_volume_usd) added post-PR #4125 to surface the formerly-misclassified intra-CEX traffic. The 17 stablecoin canonical metrics break down as: 3 transfer_volume variants (all / p2p / artemis) + 1 daily_txns + 1 dau + 1 unique_receivers + 1 unique_active_addresses + 2 supply (all + p2p) + 2 tokenholder_count (all + p2p) + 1 mint_volume_usd + 1 burn_volume_usd + 3 fees (total / avg / median) + 1 artemis_dau = 17.
 
 Extension to the full 31 catalog rows (`metric_catalog_seed.csv`) and the remaining top-10 EZ entities (Paxos, MakerDAO, FraxFinance, PayPal-PYUSD, BinanceUSD, FirstDigital, Ondo, Sky) is mechanical — swap the legacy contract-address filter and the `artemis_protocol_id` filter, inherit the tolerance pattern from the closest existing entry. Confirmation needed from Bolton on the canonical id-set in `dim_entity` / `gold_protocol_contracts` before adding the remaining entities.

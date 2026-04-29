@@ -525,6 +525,88 @@ metric_pairs:
       notes: Mirror of mint_volume_usd.
     owner_on_failure: peter
 
+  - metric_name: cex_deposit_volume_usd
+    description: USD volume of stablecoin transfers from a wallet to a CEX (deposits into CEX custody). Nextgen-only — legacy lumps CEX deposit flow into stablecoin_transfer_volume without a per-type split.
+    grain: chain_date
+    branch: all
+    parity_status: nextgen_only
+    legacy:
+      source_table: null
+      query: |
+        # No legacy parity. Legacy fact_<chain>_stablecoin_metrics_all aggregates CEX-deposit
+        # flow into the headline stablecoin_transfer_volume column without splitting by
+        # transfer-type. The legacy p2p macro EXCLUDES cex-side transfers via
+        # artemis_sub_category_id IN ('cex','market_maker') (dbt/macros/p2p/p2p_stablecoin_transfers.sql:88-90),
+        # but no legacy column surfaces cex_deposit volume in isolation.
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql
+      query: |
+        SELECT block_date,
+               SUM(transfer_volume_usd) AS cex_deposit_volume_usd
+        FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND labeled_transfer_type = 'cex_deposit'
+        GROUP BY 1;
+    tolerance:
+      type: sanity_only
+      notes: |
+        No parity — sanity check only. Validation:
+          (1) NULL/non-negative: cex_deposit_volume_usd IS NOT NULL AND cex_deposit_volume_usd >= 0.
+          (2) Post-PR-#4125 (CEX CASE branches now read artemis_sub_category_id, not
+              artemis_category_id), this column should populate with non-zero values on
+              ETH — pre-fix it was 0 rows on a day with billions in CEX flow (Bolton
+              empirical verification 2026-01-01).
+          (3) Magnitude bound: cex_deposit_volume_usd ≤ stablecoin_transfer_volume_all
+              (cex_deposit is a subset of all non-mint/burn transfers).
+          (4) After cube rebuild with the fixed macro, the cex_* breakdown should account
+              for the +20.65% nextgen-over-legacy p2p drift Joanna's first-pass observed
+              (validation/2026-04-28-eth-parity-validation-firstpass.md).
+    owner_on_failure: peter (label resolution + classify_labeled_transfer_type macro)
+
+  - metric_name: cex_internal_volume_usd
+    description: USD volume of stablecoin transfers between two CEXes (intra-CEX rebalancing). Nextgen-only — was misclassified as p2p in the cube prior to PR #4125 (Bolton's p2p parity deep-dive root cause).
+    grain: chain_date
+    branch: all
+    parity_status: nextgen_only
+    legacy:
+      source_table: null
+      query: |
+        # No legacy parity. Legacy stack does not surface intra-CEX flow as a separate
+        # column. The legacy p2p macro EXCLUDES intra-CEX flow via
+        # artemis_sub_category_id IN ('cex','market_maker') sender-OR-receiver — these
+        # transfers disappear from the legacy p2p surface entirely; nothing else captures
+        # them at chain-grain.
+    nextgen:
+      source_table: CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+      source_model: nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql
+      query: |
+        SELECT block_date,
+               SUM(transfer_volume_usd) AS cex_internal_volume_usd
+        FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
+        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
+          AND artemis_chain_id = 'ethereum'
+          AND token_asset_class = 'stablecoin'
+          AND labeled_transfer_type = 'cex_internal'
+        GROUP BY 1;
+    tolerance:
+      type: sanity_only
+      notes: |
+        No parity — sanity check only. Validation:
+          (1) NULL/non-negative: cex_internal_volume_usd IS NOT NULL AND cex_internal_volume_usd >= 0.
+          (2) Post-PR-#4125 only. Pre-fix: 0 rows. Post-fix: expected to be the largest of
+              the cex_* breakdown on ETH (intra-CEX rebalancing dominates external CEX
+              traffic — Bolton measured $15.14B on a single USDT-Ethereum day, ~90% of
+              cube p2p volume on that day).
+          (3) After cube rebuild with the fixed macro, this column + cex_deposit +
+              cex_withdrawal should account for the ~$2T excess that Joanna's first-pass
+              p2p observed (+20.65% nextgen-over-legacy across 848 days). If they don't,
+              residual misclassification remains (likely market_maker traffic — see follow-up
+              note in PR #4125).
+    owner_on_failure: peter (label resolution + classify_labeled_transfer_type macro)
+
   - metric_name: stablecoin_fees_usd
     description: Total USD gas fees paid on transactions containing at least one stablecoin transfer.
     grain: chain_date
