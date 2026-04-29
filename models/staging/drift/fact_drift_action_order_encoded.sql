@@ -1,3 +1,14 @@
+{# Resolve the table's max(block_date) at parse time so the delete+insert
+   predicate doesn't embed a self-referential subquery against the target,
+   which Snowflake's DELETE parser rejects. #}
+{% set max_block_date = '1970-01-01' %}
+{% if execute and is_incremental() %}
+    {% set max_date_rs = run_query("select coalesce(max(block_date)::varchar, '1970-01-01') from " ~ this) %}
+    {% if max_date_rs and max_date_rs.rows[0][0] %}
+        {% set max_block_date = max_date_rs.rows[0][0] %}
+    {% endif %}
+{% endif %}
+
 {{
     config(
         materialized="incremental",
@@ -7,7 +18,7 @@
         cluster_by=['block_date'],
         incremental_strategy='delete+insert',
         incremental_predicates = [
-            "DBT_INTERNAL_DEST.block_date >= dateadd(day, -2, (select max(block_date) from {{ this }}))"
+            "DBT_INTERNAL_DEST.block_date >= dateadd(day, -2, '" ~ max_block_date ~ "'::date)"
         ]
     )
 }}
