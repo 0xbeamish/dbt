@@ -4,7 +4,7 @@
         alias='ez_base_metrics',
         database="ARTEMIS_ICEBERG_UNITY_CATALOG_US_EAST_1",
         schema="prod",
-        snowflake_warehouse='MEDIUM',
+        snowflake_warehouse='ICEBERG_SHARING',
         incremental_key='DATE',
         partition_by="date",
     )

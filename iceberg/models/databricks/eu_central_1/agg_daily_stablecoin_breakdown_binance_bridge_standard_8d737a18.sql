@@ -4,7 +4,7 @@
         alias='agg_daily_stablecoin_breakdown_binance_bridge_standard_8d737a18',
         database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1",
         schema="tether",
-        snowflake_warehouse='MEDIUM',
+        snowflake_warehouse='ICEBERG_SHARING',
         incremental_key="DATE",
         partition_by="DATE",
     )

@@ -4,7 +4,7 @@
         alias='ez_optimism_stablecoin_transfers',
         database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_WEST_1",
         schema="prod",
-        snowflake_warehouse='MEDIUM',
+        snowflake_warehouse='ICEBERG_SHARING',
         incremental_key='DATE',
         partition_by="date",
     )

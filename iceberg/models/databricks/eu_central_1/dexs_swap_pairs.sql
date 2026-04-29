@@ -4,7 +4,7 @@
         alias='dexs_swap_pairs',
         database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1",
         schema="tether",
-        snowflake_warehouse='MEDIUM',
+        snowflake_warehouse='ICEBERG_SHARING',
         incremental_key="DATE_DAY",
         partition_by="DATE_DAY",
     )

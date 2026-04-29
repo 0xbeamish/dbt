@@ -12,7 +12,8 @@
             'order_by': 'date, namespace, LEFT(contract_address, 3)',
             'partitioned_order_by': 'chain',
             'partitioned_order_by_breakdown': 'discrete'
-        }) }}"
+        }) }}",
+        snowflake_warehouse='ICEBERG_SHARING'
     )
 }}
 

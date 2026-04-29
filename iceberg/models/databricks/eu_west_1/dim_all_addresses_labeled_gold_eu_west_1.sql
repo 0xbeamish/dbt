@@ -4,7 +4,7 @@
         alias='dim_all_addresses_labeled_gold',
         database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_WEST_1",
         schema="prod",
-        snowflake_warehouse='MEDIUM',
+        snowflake_warehouse='ICEBERG_SHARING',
         incremental_key='LAST_UPDATED',
         partition_by="chain",
     )

@@ -9,7 +9,8 @@
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
             'order_by': 'date, user_category'
-        }) }}"
+        }) }}",
+        snowflake_warehouse='ICEBERG_SHARING'
     )
 }}
 

@@ -11,7 +11,8 @@
             'order_by': 'pool',
             'partitioned_order_by': 'date',
             'partitioned_order_by_breakdown': 'chunk'
-        }) }}"
+        }) }}",
+        snowflake_warehouse='ICEBERG_SHARING'
     )
 }}
 

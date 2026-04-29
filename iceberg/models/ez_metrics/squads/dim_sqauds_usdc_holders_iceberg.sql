@@ -8,7 +8,8 @@
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
             'order_by': 'usdc_supply'
-        }) }}"
+        }) }}",
+        snowflake_warehouse='ICEBERG_SHARING'
 )}}
 
 select *

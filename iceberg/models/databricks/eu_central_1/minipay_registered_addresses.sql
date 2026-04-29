@@ -4,7 +4,7 @@
         alias='minipay_registered_addresses',
         database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1",
         schema="tether",
-        snowflake_warehouse='MEDIUM',
+        snowflake_warehouse='ICEBERG_SHARING',
         incremental_key="FIRST_TX",
         partition_by="FIRST_TX",
     )

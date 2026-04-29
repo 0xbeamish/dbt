@@ -4,7 +4,7 @@
         alias='fact_plasma_stablecoin_transfers_standard_8d737a18',
         database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_CENTRAL_1",
         schema="plasma",
-        snowflake_warehouse='MEDIUM',
+        snowflake_warehouse='ICEBERG_SHARING',
         incremental_key="DATE_DAY",
         partition_by="DATE_DAY",
     )

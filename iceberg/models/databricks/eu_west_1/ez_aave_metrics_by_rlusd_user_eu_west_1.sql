@@ -4,7 +4,7 @@
         alias='ez_aave_metrics_by_rlusd_user',
         database="ARTEMIS_ICEBERG_UNITY_CATALOG_EU_WEST_1",
         schema="prod",
-        snowflake_warehouse='MEDIUM',
+        snowflake_warehouse='ICEBERG_SHARING',
         incremental_key='DATE',
         backfill_date='2020-01-01',
     )
