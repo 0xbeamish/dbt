@@ -39,7 +39,7 @@
         )
     ],
     cluster_by=["week_start_date", "artemis_chain_id", "token_asset_class"],
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')],
     post_hook=[
         update_metadata_recency(
             'stablecoin_contracts',

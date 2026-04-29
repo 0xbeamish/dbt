@@ -34,6 +34,16 @@
   ) }}
 {% endif %}
 
+{# --- Full-refresh warehouse: NEXTGEN_EVM_4XL (canonical for the cube family) ---
+   Empirical sizing from the 2026-04-28 prod full-refresh (Chris ratify msg 1053):
+   the all-chains all-time CTAS over `vw_evm_token_transfers_labeled` filtered to
+   stablecoin universe spilled 6.91 TB to local storage on 2XL. 2XL ships with
+   ~256 GB RAM; the join state exceeded that and Snowflake spilled to remote
+   storage, ballooning wall-clock. 4XL has ~512 GB RAM, fits the working set.
+
+   Canonical for all 22 cubes in this directory — see the bump PR for the full
+   sizing rationale. Daily incremental scans stay on NEXTGEN_EVM_LARGE (first
+   prehook arg); only --full-refresh paths get the 4XL bump. #}
 {{ config(
     alias="daily_token_transfer_metrics",
     materialized="incremental",
@@ -50,7 +60,7 @@
         )
     ],
     cluster_by=["block_date", "artemis_chain_id", "token_asset_class"],
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')],
     post_hook=[
         update_metadata_recency(
             'stablecoin_contracts',
