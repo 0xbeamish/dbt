@@ -14,6 +14,17 @@ The parity index is the **input to the ETH-only parity gate** (and broader chain
 
 Lifted from `joanna/planning/2026-04-27-eth-only-rollout-validation.md §F` per the synthesis-doc §C1 (Phase 0 #2 sequencing).
 
+## Chain filter convention — use the `chain` slug
+
+When filtering cube tables (and labeled views) by chain, reach for the `chain` column. The two chain-related columns look interchangeable in a column list but they're semantically distinct:
+
+- **`chain`** — readable slug (`'ethereum'`, `'arbitrum'`, `'polygon'`). The canonical filter + display column. Consistent with `vw_evm_token_transfers_labeled` and the parity test macros.
+- **`artemis_chain_id`** — deterministic hash of `(chain, vm_type)`, computed in `silver_chains_metadata.sql`. Hash-opaque values like `'73a93f37027f1e0ef...'`. Immutable surrogate FK for joins to `dim_chains_metadata` (the hash survives SCD2 churn — chain renames in the dim don't break fact-table FKs). Filtering on it requires the literal hash, not the slug.
+
+`metric_pair.nextgen.query` strings in this index all use `WHERE chain = 'ethereum'` for ETH-only gating. The trap to avoid: `WHERE artemis_chain_id = 'ethereum'` *parses cleanly and runs* — it just returns zero rows, because the string `'ethereum'` never matches a hash like `'73a93f37027f1e0ef...'`. Under the gate window, that silently shows up as "all metrics drift to zero" rather than a query error, which makes the misuse hard to spot.
+
+If you're authoring a new `metric_pair` query, mirror the existing pattern: filter on `chain` with the readable slug. The `artemis_chain_id` column also appears in cube grain (e.g. as part of `metric_hash`) — that's an internal grain artifact and consumers can treat it as opaque. Use `artemis_chain_id` for filters only when you already hold a resolved hash (e.g. one carried through from `dim_chains_metadata`).
+
 ## How to use
 
 1. Pick a metric_pair entry by `metric_name`.

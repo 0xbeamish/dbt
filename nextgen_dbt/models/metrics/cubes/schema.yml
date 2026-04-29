@@ -72,12 +72,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier (e.g., 'ethereum', 'polygon', 'arbitrum')."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id; carried for downstream join compatibility)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon', 'arbitrum'). Canonical filter + display column for downstream consumers. NOT an alias of artemis_chain_id — that column carries the deterministic-hash surrogate FK; this carries the readable string. Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -304,12 +304,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier (e.g., 'ethereum', 'polygon', 'arbitrum')."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id; carried for downstream join compatibility)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon', 'arbitrum'). Canonical filter + display column for downstream consumers. NOT an alias of artemis_chain_id — that column carries the deterministic-hash surrogate FK; this carries the readable string. Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -473,12 +473,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier (e.g., 'ethereum', 'polygon', 'arbitrum')."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id; carried for downstream join compatibility)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon', 'arbitrum'). Canonical filter + display column for downstream consumers. NOT an alias of artemis_chain_id — that column carries the deterministic-hash surrogate FK; this carries the readable string. Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -640,12 +640,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -776,12 +776,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -1288,12 +1288,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -1441,12 +1441,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -1585,12 +1585,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -1704,12 +1704,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -2106,12 +2106,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -2256,12 +2256,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -2397,12 +2397,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -2514,12 +2514,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). Consistent with vw_evm_token_transfers_labeled.chain."
         data_type: varchar
         tests:
           - not_null
@@ -2888,7 +2888,7 @@ models:
       **Hash-key tuple** (input to metric_hash):
         (block_date, artemis_chain_id, artemis_protocol_id, labeled_transfer_type)
         protocol_code / protocol_name excluded — SCD2 display columns per Bolton I6.
-        chain excluded — denormalized 1-to-1 derivative of artemis_chain_id.
+        chain excluded — readable slug carried alongside artemis_chain_id (1-to-1 with it via the chain seed); the hash is the canonical grain key.
 
       **Lookback:** 7-day incremental — captures recent SCD2 reclassifications naturally;
       older asset_class or protocol-entity reclassifications follow the chain-grain
@@ -2952,12 +2952,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (denormalized 1-to-1 from artemis_chain_id; carried for build_chain_date_range_pred_filter chain-shard partition pruning)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK); both columns derive from the chain seed, not from each other. Carried for build_chain_date_range_pred_filter chain-shard partition pruning."
         data_type: varchar
         tests:
           - not_null
@@ -3252,12 +3252,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier (e.g., 'ethereum', 'polygon', 'arbitrum')."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id; carried for downstream join compatibility and build_chain_date_range_pred_filter chain-shard partition pruning)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). The build_chain_date_range_pred_filter chain-shard partition pruning operates on this readable column."
         data_type: varchar
         tests:
           - not_null
@@ -3509,12 +3509,12 @@ models:
         tests:
           - not_null
       - name: artemis_chain_id
-        description: "Artemis-canonical chain identifier (e.g., 'ethereum', 'polygon', 'arbitrum')."
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK for joins to dim_chains_metadata. Hash-opaque values; for human-readable filters use the `chain` column. Part of the cube's metric_hash grain."
         data_type: varchar
         tests:
           - not_null
       - name: chain
-        description: "Chain name (alias of artemis_chain_id; carried for downstream join compatibility and build_chain_date_range_pred_filter chain-shard partition pruning)."
+        description: "Readable chain name (e.g. 'ethereum', 'polygon'). Canonical filter + display column. NOT an alias of artemis_chain_id (that's the hash-keyed surrogate FK). The build_chain_date_range_pred_filter chain-shard partition pruning operates on this readable column."
         data_type: varchar
         tests:
           - not_null

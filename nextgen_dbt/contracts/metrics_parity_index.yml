@@ -47,7 +47,7 @@ metric_pairs:
                SUM(transfer_volume_usd) AS transfer_volume_usd
         FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
           AND labeled_transfer_type NOT IN ('mint', 'burn')
         GROUP BY 1;
@@ -84,7 +84,7 @@ metric_pairs:
                SUM(transfer_volume_usd) AS transfer_volume_usd
         FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
           AND labeled_transfer_type = 'p2p'
         GROUP BY 1;
@@ -162,7 +162,7 @@ metric_pairs:
                SUM(transfer_count) AS transfer_count
         FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
           AND labeled_transfer_type NOT IN ('mint', 'burn')
         GROUP BY 1;
@@ -206,7 +206,7 @@ metric_pairs:
                unique_senders
         FROM CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin';
     tolerance:
       relative: 0.0001
@@ -244,7 +244,7 @@ metric_pairs:
                unique_receivers
         FROM CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin';
     tolerance:
       relative: 0.0001
@@ -339,7 +339,7 @@ metric_pairs:
                SUM(supply_usd) AS stablecoin_supply
         FROM CORE.METRICS.DAILY_STABLECOIN_SUPPLY
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
         GROUP BY 1;
     tolerance:
@@ -378,7 +378,7 @@ metric_pairs:
                SUM(p2p_supply_usd) AS p2p_stablecoin_supply
         FROM CORE.METRICS.DAILY_STABLECOIN_SUPPLY
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
         GROUP BY 1;
     tolerance:
@@ -418,7 +418,7 @@ metric_pairs:
                COUNT(DISTINCT address) AS stablecoin_tokenholder_count
         FROM GOLD.EVM.VW_ADDRESS_BALANCES_LABELED
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
           AND balance_native > 0
         GROUP BY 1;
@@ -457,7 +457,7 @@ metric_pairs:
                COUNT(DISTINCT address) AS p2p_stablecoin_tokenholder_count
         FROM GOLD.EVM.VW_ADDRESS_BALANCES_LABELED
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
           AND is_wallet = TRUE
           AND balance_native > 0
@@ -487,7 +487,7 @@ metric_pairs:
                SUM(mint_volume_usd) AS mint_volume_usd
         FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
         GROUP BY 1;
     tolerance:
@@ -517,7 +517,7 @@ metric_pairs:
                SUM(burn_volume_usd) AS burn_volume_usd
         FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
         GROUP BY 1;
     tolerance:
@@ -628,7 +628,7 @@ metric_pairs:
                SUM(fees_usd) AS stablecoin_fees_usd
         FROM CORE.METRICS.DAILY_STABLECOIN_FEES
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
         GROUP BY 1;
     tolerance:
@@ -662,7 +662,7 @@ metric_pairs:
                avg_fee_usd AS avg_stablecoin_fees_usd
         FROM CORE.METRICS.DAILY_STABLECOIN_FEES
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin';
     tolerance:
       relative: 0.001
@@ -697,7 +697,7 @@ metric_pairs:
                median_fee_usd AS median_stablecoin_fees_usd
         FROM CORE.METRICS.DAILY_STABLECOIN_FEES
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin';
     tolerance:
       relative: 0.005
@@ -795,7 +795,7 @@ metric_pairs:
                SUM(transfer_volume_usd) AS transfer_volume_usd
         FROM CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND artemis_protocol_id = 'tether'
           AND labeled_transfer_type NOT IN ('mint', 'burn')
         GROUP BY 1;
@@ -832,7 +832,7 @@ metric_pairs:
                SUM(transfer_volume_usd) AS transfer_volume_usd
         FROM CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND artemis_protocol_id = 'circle'
           AND labeled_transfer_type NOT IN ('mint', 'burn')
         GROUP BY 1;

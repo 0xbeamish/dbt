@@ -86,6 +86,15 @@ Cubes apply `only_run_chains` AND-wrap *outside* the date+bridge OR-group. The m
 
 Both vars use `LOWER(chain)` on emit (predicate + CTE) and `chain | lower` on input values (defensive against case variance in Bronze upstream and case-insensitive caller usage). 
 
+### `chain` vs `artemis_chain_id` — filter convention
+
+Cubes (and the labeled views feeding them) carry two chain-related columns:
+
+- **`chain`** — readable slug (`'ethereum'`, `'polygon'`, `'arbitrum'`). **The canonical filter + display column.** Reach for this whenever you want to filter or group by a specific chain.
+- **`artemis_chain_id`** — deterministic hash of `(chain, vm_type)`, computed in `silver_chains_metadata.sql`. Hash-opaque values (e.g. `'73a93f37027f1e0ef...'`). Immutable surrogate FK for joins to `dim_chains_metadata`. Filtering requires the literal hash — `WHERE artemis_chain_id = 'ethereum'` returns zero rows because the string `'ethereum'` is not what's stored, the hash is. Use `chain` for human-readable filters; use `artemis_chain_id` only when you already hold a resolved hash (e.g. carried through from `dim_chains_metadata`).
+
+This convention is consistent with `vw_evm_token_transfers_labeled.chain` and the parity-test macros. The `metric_pair.nextgen.query` strings in `contracts/metrics_parity_index.yml` follow the same pattern.
+
 ### See also
 
 - `documentation/plans/2026-04-22-metrics-mart-v1.md` §1.0 + §"Phase 1.0 macro" — Path A spec.
