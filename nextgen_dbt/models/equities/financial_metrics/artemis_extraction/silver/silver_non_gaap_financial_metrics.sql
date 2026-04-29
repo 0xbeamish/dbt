@@ -150,7 +150,7 @@ mapped as (
         document_name as source_document
 
     from scaled
-),
+)
 
 /*
     Dedup: multiple extractions can produce the same metric for the same period.
