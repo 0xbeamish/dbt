@@ -183,19 +183,23 @@ enriched as (
             end
         ) as resolved_period_start_date,
 
+        {# -- XBRL convention: period_instant for a balance sheet is the day AFTER
+             period_end (e.g., Q1 ending 2026-03-31 has period_instant = 2026-04-01).
+             The gold model's instant-fact join keys on period_end_date + 1 day,
+             so 8-K instants must follow the same convention or they silently miss. -- #}
         coalesce(
             p.period_instant,
             case
                 when s.period_type = 'instant' and s.fiscal_quarter_number is not null
-                then last_day(
+                then dateadd('day', 1, last_day(
                     dateadd('month', (s.fiscal_quarter_number * 3) - 1,
                         date_from_parts(s.fiscal_year, (s.fiscal_year_end::int % 12) + 1, 1)
                     )
-                )
+                ))
                 when s.period_type = 'instant'
-                then last_day(
+                then dateadd('day', 1, last_day(
                     try_to_date(s.fiscal_year::varchar || '-' || lpad(s.fiscal_year_end, 2, '0') || '-01', 'YYYY-MM-DD')
-                )
+                ))
                 else null
             end
         ) as resolved_period_instant,
