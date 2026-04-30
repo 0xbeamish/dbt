@@ -154,11 +154,17 @@
     -- against legacy all-branch fact). See planning/2026-04-30-eth-parity-deepdive.md
     -- §Q1 for empirical evidence (post-rebuild p2p drift was ~-65% nx-under-lg with
     -- this mismatch; switches to apples-to-apples here).
-    {%- if branch == 'p2p' -%}
+    {# Whitespace control: outer if/else/endif use plain {% ... %} (no trim) so the
+       newline before/after this block is preserved — earlier {%- ... -%} on these
+       outer tags collapsed the comment block + the next CTE start onto one line,
+       making the comment swallow `legacy_agg as (` (introduced in #4163, fixed
+       here). Inner {%- set -%} keep trim-both so the set statements themselves
+       don't leave blank lines in the rendered SQL. #}
+    {% if branch == 'p2p' %}
     {%- set legacy_source_relation = source('LEGACY_PROD', 'fact_' ~ chain ~ '_stablecoin_metrics_p2p') -%}
-    {%- else -%}
+    {% else %}
     {%- set legacy_source_relation = source('LEGACY_PROD', 'fact_' ~ chain ~ '_stablecoin_metrics_all') -%}
-    {%- endif -%}
+    {% endif %}
     legacy_agg as (
         select
             date as block_date,
