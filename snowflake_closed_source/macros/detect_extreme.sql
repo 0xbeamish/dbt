@@ -1,24 +1,30 @@
-{% macro detect_ath(source_cte, group_cols, value_col, date_col, metric_type_col, horizons, cmp_date_expr='CURRENT_DATE() - 1') %}
+{% macro detect_extreme(source_cte, group_cols, value_col, date_col, metric_type_col, horizons, direction='high', cmp_date_expr='CURRENT_DATE() - 1') %}
 {#
-    Detects all-time-high values across multiple time horizons in a single pass.
-    Outputs CTE definitions (no leading WITH, no trailing SELECT) to be embedded
-    in a model's existing CTE chain. The final CTE is named `ath_results`.
+    Detects all-time extreme values (highs or lows) across multiple time horizons.
+    Replaces the separate detect_ath and detect_atl macros.
 
     Args:
-        source_cte: Name of the CTE containing the source data
-        group_cols: List of columns that identify an entity+metric (e.g., ['domain', 'entity_id', 'metric_name'])
-        value_col: Column containing the metric value
-        date_col: Column containing the date
+        source_cte:     Name of the CTE containing the source data
+        group_cols:     List of columns that identify an entity+metric
+        value_col:      Column containing the metric value
+        date_col:       Column containing the date
         metric_type_col: Column containing 'flow', 'snapshot', 'weekly_native', or 'monthly_native'
-        horizons: List of horizons to compute (e.g., ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'])
-        cmp_date_expr: SQL expression for the comparison date
+        horizons:       List of horizons to compute (e.g., ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'])
+        direction:      'high' for ATH, 'low' for ATL
+        cmp_date_expr:  SQL expression for the comparison date
 #}
+
+{% set is_high = direction == 'high' %}
+{% set prefix = 'ath' if is_high else 'atl' %}
+{% set agg_func = 'MAX' if is_high else 'MIN' %}
+{% set compare_op = '>' if is_high else '<' %}
+{% set pct_col = 'percent_above_previous' if is_high else 'percent_below_previous' %}
 
 {% set group_cols_str = group_cols | join(', ') %}
 {% set has_periodic = horizons | reject('equalto', 'daily') | list | length > 0 %}
-{% set select_cols = group_cols_str ~ ', ' ~ metric_type_col ~ ', period_value, period_start, horizon, day_count, max_date, period_end, expected_count' %}
+{% set select_cols = group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, period_value, period_start, horizon, day_count, max_date, period_end, expected_count' %}
 
-ath_params AS (
+{{ prefix }}_params AS (
     SELECT
         {{ cmp_date_expr }} as cmp_date,
         DAYOFWEEKISO({{ cmp_date_expr }}) = 7 as is_end_of_week,
@@ -33,6 +39,7 @@ flow_periods AS (
     SELECT
         {{ group_cols_str }},
         {{ metric_type_col }},
+        unit,
         DATE_TRUNC('week', {{ date_col }}) as week_start,
         DATE_TRUNC('month', {{ date_col }}) as month_start,
         DATE_TRUNC('quarter', {{ date_col }}) as quarter_start,
@@ -44,17 +51,17 @@ flow_periods AS (
     WHERE {{ metric_type_col }} = 'flow'
     GROUP BY GROUPING SETS (
         {% set gs_entries = [] %}
-        {% if 'weekly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', week_start)') %}{% endif %}
-        {% if 'monthly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', month_start)') %}{% endif %}
-        {% if 'quarterly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', quarter_start)') %}{% endif %}
-        {% if 'yearly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', year_start)') %}{% endif %}
+        {% if 'weekly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, week_start)') %}{% endif %}
+        {% if 'monthly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, month_start)') %}{% endif %}
+        {% if 'quarterly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, quarter_start)') %}{% endif %}
+        {% if 'yearly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, year_start)') %}{% endif %}
         {{ gs_entries | join(',\n        ') }}
     )
 ),
 
 flow_with_horizon AS (
     SELECT
-        {{ group_cols_str }}, {{ metric_type_col }}, period_value, day_count, max_date,
+        {{ group_cols_str }}, {{ metric_type_col }}, unit, period_value, day_count, max_date,
         CASE
             WHEN week_start IS NOT NULL AND month_start IS NULL THEN 'weekly'
             WHEN month_start IS NOT NULL AND quarter_start IS NULL THEN 'monthly'
@@ -94,7 +101,7 @@ flow_with_horizon AS (
 {# ===== WEEKLY NATIVE: values are already weekly aggregates ===== #}
 weekly_native_periods AS (
     SELECT
-        {{ group_cols_str }}, {{ metric_type_col }},
+        {{ group_cols_str }}, {{ metric_type_col }}, unit,
         {{ value_col }} as period_value,
         {{ date_col }} as period_start,
         'weekly' as horizon,
@@ -107,7 +114,7 @@ weekly_native_periods AS (
     UNION ALL
 
     SELECT
-        {{ group_cols_str }}, {{ metric_type_col }},
+        {{ group_cols_str }}, {{ metric_type_col }}, ANY_VALUE(unit) as unit,
         SUM({{ value_col }}) as period_value,
         period_start,
         horizon,
@@ -119,7 +126,7 @@ weekly_native_periods AS (
             WHEN 'Y_START' THEN CEIL(DATEDIFF('day', period_start, DATEADD('year', 1, period_start)) / 7.0)
         END as expected_count
     FROM (
-        SELECT {{ group_cols_str }}, {{ metric_type_col }}, {{ value_col }}, {{ date_col }},
+        SELECT {{ group_cols_str }}, {{ metric_type_col }}, unit, {{ value_col }}, {{ date_col }},
             DATE_TRUNC('month', {{ date_col }}) as m_start,
             DATE_TRUNC('quarter', {{ date_col }}) as q_start,
             DATE_TRUNC('year', {{ date_col }}) as y_start
@@ -133,7 +140,7 @@ weekly_native_periods AS (
 ),
 
 weekly_native_labeled AS (
-    SELECT {{ group_cols_str }}, {{ metric_type_col }}, period_value, period_start, day_count, max_date, expected_count,
+    SELECT {{ group_cols_str }}, {{ metric_type_col }}, unit, period_value, period_start, day_count, max_date, expected_count,
         CASE horizon
             WHEN 'weekly' THEN 'weekly'
             WHEN 'M_START' THEN 'monthly'
@@ -154,7 +161,7 @@ weekly_native_labeled AS (
 {# ===== MONTHLY NATIVE: values are already monthly aggregates ===== #}
 monthly_native_periods AS (
     SELECT
-        {{ group_cols_str }}, {{ metric_type_col }},
+        {{ group_cols_str }}, {{ metric_type_col }}, unit,
         {{ value_col }} as period_value,
         {{ date_col }} as period_start,
         'monthly' as horizon,
@@ -168,7 +175,7 @@ monthly_native_periods AS (
     UNION ALL
 
     SELECT
-        {{ group_cols_str }}, {{ metric_type_col }},
+        {{ group_cols_str }}, {{ metric_type_col }}, ANY_VALUE(unit) as unit,
         SUM({{ value_col }}) as period_value,
         DATE_TRUNC('quarter', {{ date_col }}) as period_start,
         'quarterly' as horizon,
@@ -183,7 +190,7 @@ monthly_native_periods AS (
     UNION ALL
 
     SELECT
-        {{ group_cols_str }}, {{ metric_type_col }},
+        {{ group_cols_str }}, {{ metric_type_col }}, ANY_VALUE(unit) as unit,
         SUM({{ value_col }}) as period_value,
         DATE_TRUNC('year', {{ date_col }}) as period_start,
         'yearly' as horizon,
@@ -201,7 +208,7 @@ monthly_native_periods AS (
 {# ===== SNAPSHOT METRICS: daily only ===== #}
 snapshot_periods AS (
     SELECT
-        {{ group_cols_str }}, {{ metric_type_col }},
+        {{ group_cols_str }}, {{ metric_type_col }}, unit,
         {{ value_col }} as period_value,
         {{ date_col }} as period_start,
         'daily' as horizon,
@@ -216,7 +223,7 @@ snapshot_periods AS (
 {# ===== FLOW DAILY: individual daily values for flow metrics ===== #}
 flow_daily AS (
     SELECT
-        {{ group_cols_str }}, {{ metric_type_col }},
+        {{ group_cols_str }}, {{ metric_type_col }}, unit,
         {{ value_col }} as period_value,
         {{ date_col }} as period_start,
         'daily' as horizon,
@@ -246,33 +253,33 @@ all_periods AS (
     {% endif %}
 ),
 
-{# ===== WINDOW FUNCTION: compute running ATH ===== #}
-with_ath AS (
+{# ===== WINDOW FUNCTION: compute running extreme ===== #}
+with_extreme AS (
     SELECT *,
-        MAX(period_value) OVER (
+        {{ agg_func }}(period_value) OVER (
             PARTITION BY {{ group_cols_str }}, {{ metric_type_col }}, horizon
             ORDER BY period_start
             ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
-        ) as previous_ath_value
+        ) as previous_{{ prefix }}_value
     FROM all_periods
-    WHERE period_end < (SELECT cmp_date FROM ath_params)
-       OR (horizon = 'daily' AND period_start = (SELECT cmp_date FROM ath_params))
-       OR (horizon = 'weekly' AND period_start = DATE_TRUNC('week', (SELECT cmp_date FROM ath_params)))
-       OR (horizon = 'monthly' AND period_start = DATE_TRUNC('month', (SELECT cmp_date FROM ath_params)))
-       OR (horizon = 'quarterly' AND period_start = DATE_TRUNC('quarter', (SELECT cmp_date FROM ath_params)))
-       OR (horizon = 'yearly' AND period_start = DATE_TRUNC('year', (SELECT cmp_date FROM ath_params)))
+    WHERE period_end < (SELECT cmp_date FROM {{ prefix }}_params)
+       OR (horizon = 'daily' AND period_start = (SELECT cmp_date FROM {{ prefix }}_params))
+       OR (horizon = 'weekly' AND period_start = DATE_TRUNC('week', (SELECT cmp_date FROM {{ prefix }}_params)))
+       OR (horizon = 'monthly' AND period_start = DATE_TRUNC('month', (SELECT cmp_date FROM {{ prefix }}_params)))
+       OR (horizon = 'quarterly' AND period_start = DATE_TRUNC('quarter', (SELECT cmp_date FROM {{ prefix }}_params)))
+       OR (horizon = 'yearly' AND period_start = DATE_TRUNC('year', (SELECT cmp_date FROM {{ prefix }}_params)))
 ),
 
-{# ===== Resolve ATH date ===== #}
-with_ath_date AS (
+{# ===== Resolve extreme date ===== #}
+with_extreme_date AS (
     SELECT w.*,
-        hist.period_start as previous_ath_date
-    FROM with_ath w
+        hist.period_start as previous_{{ prefix }}_date
+    FROM with_extreme w
     LEFT JOIN all_periods hist
       ON {% for col in group_cols %}w.{{ col }} = hist.{{ col }} AND {% endfor %}
          w.{{ metric_type_col }} = hist.{{ metric_type_col }}
       AND w.horizon = hist.horizon
-      AND hist.period_value = w.previous_ath_value
+      AND hist.period_value = w.previous_{{ prefix }}_value
       AND hist.period_start < w.period_start
     QUALIFY ROW_NUMBER() OVER (
         PARTITION BY {% for col in group_cols %}w.{{ col }}, {% endfor %}w.horizon, w.period_start
@@ -280,43 +287,51 @@ with_ath_date AS (
     ) = 1
 ),
 
-{# ===== Final ATH results ===== #}
-ath_results AS (
+{# ===== Final results ===== #}
+{{ prefix }}_results AS (
     SELECT
         {{ group_cols_str }},
         {{ metric_type_col }} as metric_type,
+        unit,
         horizon,
         period_value as new_value,
         period_start as new_date,
-        previous_ath_value,
-        previous_ath_date,
-        CASE WHEN previous_ath_value > 0
-             THEN ROUND(((period_value - previous_ath_value) / previous_ath_value) * 100, 2)
-             ELSE NULL END as percent_above_previous,
+        previous_{{ prefix }}_value,
+        previous_{{ prefix }}_date,
+        CASE WHEN previous_{{ prefix }}_value > 0
+             THEN ROUND((
+                 {% if is_high %}
+                 (period_value - previous_{{ prefix }}_value)
+                 {% else %}
+                 (previous_{{ prefix }}_value - period_value)
+                 {% endif %}
+                 / previous_{{ prefix }}_value) * 100, 2)
+             ELSE NULL END as {{ pct_col }},
         CASE
             WHEN horizon = 'daily' THEN TRUE
-            ELSE max_date >= (SELECT cmp_date FROM ath_params)
+            ELSE max_date >= (SELECT cmp_date FROM {{ prefix }}_params)
         END as is_complete,
         CASE
             WHEN horizon = 'daily' THEN FALSE
             WHEN {{ metric_type_col }} IN ('weekly_native', 'monthly_native') AND horizon IN ('weekly', 'monthly') THEN FALSE
-            ELSE day_count = expected_count - 1 AND max_date < (SELECT cmp_date FROM ath_params)
+            ELSE day_count = expected_count - 1 AND max_date < (SELECT cmp_date FROM {{ prefix }}_params)
         END as missing_only_last_day
-    FROM with_ath_date
+    FROM with_extreme_date
     WHERE (
-           (horizon = 'daily' AND period_start = (SELECT cmp_date FROM ath_params))
-        OR (horizon = 'weekly' AND period_start = DATE_TRUNC('week', (SELECT cmp_date FROM ath_params)))
-        OR (horizon = 'monthly' AND period_start = DATE_TRUNC('month', (SELECT cmp_date FROM ath_params)))
-        OR (horizon = 'quarterly' AND period_start = DATE_TRUNC('quarter', (SELECT cmp_date FROM ath_params)))
-        OR (horizon = 'yearly' AND period_start = DATE_TRUNC('year', (SELECT cmp_date FROM ath_params)))
+           (horizon = 'daily' AND period_start = (SELECT cmp_date FROM {{ prefix }}_params))
+        OR (horizon = 'weekly' AND period_start = DATE_TRUNC('week', (SELECT cmp_date FROM {{ prefix }}_params)))
+        OR (horizon = 'monthly' AND period_start = DATE_TRUNC('month', (SELECT cmp_date FROM {{ prefix }}_params)))
+        OR (horizon = 'quarterly' AND period_start = DATE_TRUNC('quarter', (SELECT cmp_date FROM {{ prefix }}_params)))
+        OR (horizon = 'yearly' AND period_start = DATE_TRUNC('year', (SELECT cmp_date FROM {{ prefix }}_params)))
       )
-      AND (previous_ath_value IS NULL OR period_value > previous_ath_value)
+      AND previous_{{ prefix }}_value IS NOT NULL
+      AND period_value {{ compare_op }} previous_{{ prefix }}_value
       AND (
           horizon = 'daily'
-          OR (horizon = 'weekly' AND (SELECT is_end_of_week FROM ath_params))
-          OR (horizon = 'monthly' AND (SELECT is_end_of_month FROM ath_params))
-          OR (horizon = 'quarterly' AND (SELECT is_end_of_quarter FROM ath_params))
-          OR (horizon = 'yearly' AND (SELECT is_end_of_year FROM ath_params))
+          OR (horizon = 'weekly' AND (SELECT is_end_of_week FROM {{ prefix }}_params))
+          OR (horizon = 'monthly' AND (SELECT is_end_of_month FROM {{ prefix }}_params))
+          OR (horizon = 'quarterly' AND (SELECT is_end_of_quarter FROM {{ prefix }}_params))
+          OR (horizon = 'yearly' AND (SELECT is_end_of_year FROM {{ prefix }}_params))
       )
 )
 {% endmacro %}

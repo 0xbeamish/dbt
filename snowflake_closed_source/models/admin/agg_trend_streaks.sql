@@ -17,24 +17,24 @@ params AS (
 ),
 
 all_period_data AS (
-    SELECT domain, entity_id, METRIC_NAME, metric_type, period_start, period_value, horizon
-    FROM {{ ref('stg_trend_period_data') }}
+    SELECT domain, entity_id, METRIC_NAME, metric_type, unit, period_start, period_value, horizon
+    FROM {{ ref('agg_trend_period_data') }}
 ),
 
 weekly_data AS (
-    SELECT domain, entity_id, METRIC_NAME, metric_type, period_start, period_value
+    SELECT domain, entity_id, METRIC_NAME, metric_type, unit, period_start, period_value
     FROM all_period_data
     WHERE horizon = 'weekly'
 ),
 
 monthly_data AS (
-    SELECT domain, entity_id, METRIC_NAME, metric_type, period_start, period_value
+    SELECT domain, entity_id, METRIC_NAME, metric_type, unit, period_start, period_value
     FROM all_period_data
     WHERE horizon = 'monthly'
 ),
 
 quarterly_data AS (
-    SELECT domain, entity_id, METRIC_NAME, metric_type, period_start, period_value
+    SELECT domain, entity_id, METRIC_NAME, metric_type, unit, period_start, period_value
     FROM all_period_data
     WHERE horizon = 'quarterly'
 ),
@@ -70,8 +70,9 @@ all_flags AS (
 SELECT
     domain,
     entity_id,
-    METRIC_NAME as metric,
+    METRIC_NAME,
     metric_type,
+    unit,
     flag,
     CASE
         WHEN flag LIKE '%weekly'    THEN streak_length || ' weeks'
@@ -80,5 +81,7 @@ SELECT
     END as duration,
     ROUND(start_value, 2) as start_value,
     ROUND(end_value, 2) as end_value,
+    period_start_date,
+    period_end_date,
     date_range
 FROM all_flags
