@@ -1,4 +1,4 @@
-{{ config(materialized = 'table') }}
+{{ config(materialized = 'table', snowflake_warehouse='COMMON') }}
 
 
 select parquet_raw:address::string as address, parquet_raw:reduce_label::string as cluster_id

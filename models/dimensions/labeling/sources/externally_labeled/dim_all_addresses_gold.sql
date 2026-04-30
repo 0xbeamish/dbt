@@ -1,6 +1,7 @@
 {{
     config(
         materialized="view",
+        snowflake_warehouse='LABELING'
     )
 }}
 

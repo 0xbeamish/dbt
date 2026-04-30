@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='COMMON') }}
+
 with
     latest_source_jsons as (
         select

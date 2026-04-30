@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='PERPETUAL_PROTOCOL') }}
 
 WITH perp_v2_staking_rewards AS (
     SELECT

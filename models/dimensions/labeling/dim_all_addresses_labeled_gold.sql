@@ -2,7 +2,8 @@
 {{
     config(
         materialized="table",
-        on_schema_change="append_new_columns"
+        on_schema_change="append_new_columns",
+        snowflake_warehouse='LABELING'
     )
 }}
 

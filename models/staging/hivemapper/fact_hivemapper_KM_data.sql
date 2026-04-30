@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='HIVEMAPPER') }}
 
 with all_extracted_values as (
     SELECT

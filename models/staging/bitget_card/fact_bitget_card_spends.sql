@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="SMALL",
+        snowflake_warehouse='BITGET',
         incremental_strategy="merge",
         unique_key=["tx_hash", "event_index"],
     )

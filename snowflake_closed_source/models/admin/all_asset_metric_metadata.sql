@@ -2,7 +2,8 @@
     config(
         materialized="table",
         schema="core",
-        database="COMMON"
+        database="COMMON",
+        snowflake_warehouse='PRODUCT_ANALYTICS'
     )
 }}
 SELECT

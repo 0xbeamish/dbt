@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='COMMON') }}
 with
     existing_chains as (
         select

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='METEORA') }}
 
 with artemis_tvl as (
   select

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='DRIFT') }}
 
 SELECT 
     value:block_date::date AS block_date,

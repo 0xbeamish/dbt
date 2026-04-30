@@ -2,7 +2,8 @@
     alias="events_metadata",
     materialized="view",
     database="RAW",
-    schema="EVENTS_METADATA"
+    schema="EVENTS_METADATA",
+    snowflake_warehouse='COMMON'
 ) }}
 
 -- Raw passthrough from legacy dim_events_silver

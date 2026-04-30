@@ -1,5 +1,5 @@
 -- depends_on: {{ source("PROD_LANDING", "raw_bedrock_restaked_unieth") }}
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='BEDROCK') }}
 with
     dates as (
         select

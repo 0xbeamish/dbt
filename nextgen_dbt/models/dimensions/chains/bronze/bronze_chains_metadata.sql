@@ -7,7 +7,8 @@
     unique_key=["chain", "vm_type", "observed_at"],
     incremental_strategy="merge",
     database="BRONZE",
-    schema="CHAINS_METADATA"
+    schema="CHAINS_METADATA",
+    snowflake_warehouse='COMMON'
 ) }}
 
 with source_seed as (

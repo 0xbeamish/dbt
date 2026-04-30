@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='BALANCES_LG')}}
 
 select lower(address) as address, 'BOOMER' as category, symbols as reason
 from {{ ref('agg_base_stablecoin_classification')}}

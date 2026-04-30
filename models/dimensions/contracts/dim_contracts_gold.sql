@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='TRON') }}
 
 select address, name, friendly_name, app, chain, category, sub_category
 from {{ ref("dim_contracts_silver") }}

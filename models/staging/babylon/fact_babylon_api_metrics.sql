@@ -2,6 +2,7 @@
     config(
         materialized="table",
         alias="fact_babylon_api_metrics",
+        snowflake_warehouse='BABYLON'
     )
 }}
 

@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='CHILIZ') }}
+
 
 with prices as (
     select

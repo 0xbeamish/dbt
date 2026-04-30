@@ -1,4 +1,4 @@
-{{config(materialized="incremental", unique_key=["namespace"])}}
+{{config(materialized="incremental", unique_key=["namespace"], snowflake_warehouse='SUI')}}
 
 select 
     namespace,

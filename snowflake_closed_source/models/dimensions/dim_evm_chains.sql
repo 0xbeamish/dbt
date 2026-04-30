@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='COMMON') }}
+
 select chain
 from
     (

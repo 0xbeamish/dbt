@@ -2,7 +2,8 @@
     materialized='table',
     database='CONVEX',
     schema='raw',
-    alias='fact_convex_combined_tvl'
+    alias='fact_convex_combined_tvl',
+    snowflake_warehouse='CONVEX'
 ) }}
 
 with agg as (

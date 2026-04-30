@@ -1,5 +1,5 @@
 
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='GRAPH') }}
 
 select
     block_timestamp::date as date,

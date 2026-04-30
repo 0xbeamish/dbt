@@ -1,4 +1,4 @@
-{{ config(tags=["deprecated"], group="deprecated") }}
+{{ config(tags=["deprecated"], group="deprecated", snowflake_warehouse='CENTRIFUGE') }}
 with
     transactions as (
         {{ parse_parity_parquets("centrifuge", "transactions") }}

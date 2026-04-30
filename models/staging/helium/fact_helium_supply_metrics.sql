@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='HELIUM') }}
 
 with date_spine as (
     select date

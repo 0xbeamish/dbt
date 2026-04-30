@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='EQUITIES_XS') }}
 select 
     source_json:"security_id"::string as ticker
     , max_by(source_json:"adj_close"::float, extraction_date) as adj_close

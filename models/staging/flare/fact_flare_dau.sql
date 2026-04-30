@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='FLARE') }}
+
 {{
     convert_routescan_api_daus_for_chain(chain="flare")
 }}

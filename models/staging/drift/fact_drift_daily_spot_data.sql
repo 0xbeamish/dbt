@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='DRIFT') }}
 SELECT 
     DATE_TRUNC('DAY', TO_TIMESTAMP(value:timestamp::string, 'YYYY/MM/DD HH24:MI:SS'))::date AS date,
     value:market_name::varchar as market,

@@ -3,7 +3,8 @@
     materialized="view",
     database="CORE",
     schema="DISCOVERY",
-    group="address_label_sources"
+    group="address_label_sources",
+    snowflake_warehouse='CORE'
 ) }}
 
 -- Master union of all evidence types and providers.

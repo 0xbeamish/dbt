@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='GMX') }}
 with
     gmx_v2_by_chain as (
         select

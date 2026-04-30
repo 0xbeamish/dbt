@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='M0')}}
 with mints as (
 select 
     block_timestamp::timestamp::date as date

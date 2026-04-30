@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='NEUROWEB') }}
+
 with
     transactions as (
         {{ parse_parity_parquets("neuroweb", "transactions") }}

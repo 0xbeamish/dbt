@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key=["package_id", "timestamp", "version"]) }}
+{{ config(materialized="incremental", unique_key=["package_id", "timestamp", "version"], snowflake_warehouse='SUI') }}
 
 with
     max_extraction as (

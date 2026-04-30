@@ -2,6 +2,7 @@
     config(
         materialized="table",
         alias="fact_meteora_lbpair_vaults",
+        snowflake_warehouse='METEORA'
     )
 }}
 

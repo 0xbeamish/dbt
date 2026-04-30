@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='MYTHOS') }}
+
 with
     transactions as (
         {{ parse_parity_parquets("mythos", "transactions") }}

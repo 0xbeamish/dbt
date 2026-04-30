@@ -2,7 +2,8 @@
     alias="coingecko_daily_attributes_rollup",
     materialized="view",
     database="BRONZE",
-    schema="COINGECKO_TOKEN_PRICES"
+    schema="COINGECKO_TOKEN_PRICES",
+    snowflake_warehouse='NEXT_GEN_XL'
 ) }}
 
 {#

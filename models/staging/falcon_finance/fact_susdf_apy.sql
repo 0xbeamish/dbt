@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='FALCON_FINANCE') }}
 
 with base as (
   select

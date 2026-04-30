@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="INK",
-    group="ink"
+    group="ink",
+    snowflake_warehouse='INK'
 ) }}
 
 select

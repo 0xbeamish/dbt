@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='DEBRIDGE') }}
+
 with
     protocol_volume_and_fees as (
         select date, source_chain as chain, sum(fee_usd) as fees

@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="BSC",
-    group="bsc"
+    group="bsc",
+    snowflake_warehouse='BSC'
 ) }}
 
 select

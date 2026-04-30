@@ -1,5 +1,5 @@
 
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='POLYMARKET') }}
 WITH base AS(
     SELECT 
         parquet_raw:amount::FLOAT as amount, 

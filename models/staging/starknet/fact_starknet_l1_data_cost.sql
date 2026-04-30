@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="date") }}
+{{ config(materialized="incremental", unique_key="date", snowflake_warehouse='STARKNET') }}
 with
     starknet_data as (
         select raw_date as date, sum(tx_fee) as fees_native, sum(gas_usd) as fees

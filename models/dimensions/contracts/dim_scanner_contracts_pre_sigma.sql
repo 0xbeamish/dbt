@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='TRON') }}
+
 with
     pathfinder as (
         select

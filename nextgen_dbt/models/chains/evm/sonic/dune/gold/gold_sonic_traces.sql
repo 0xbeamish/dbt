@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="SONIC",
-    group="sonic"
+    group="sonic",
+    snowflake_warehouse='SONIC'
 ) }}
 
 select

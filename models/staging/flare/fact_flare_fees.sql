@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='FLARE') }}
+
 with prices as (
     select 
         date,

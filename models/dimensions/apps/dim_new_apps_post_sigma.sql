@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='LABELING') }}
+
 with sigma_apps as (
     select
         namespace,

@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key=["ticker", "fiscal_year", "fiscal_period", "metric"]) }}
+{{ config(materialized="incremental", unique_key=["ticker", "fiscal_year", "fiscal_period", "metric"], snowflake_warehouse='EQUITIES_XS') }}
 with
     {% if is_incremental() %}
     max_extraction as (

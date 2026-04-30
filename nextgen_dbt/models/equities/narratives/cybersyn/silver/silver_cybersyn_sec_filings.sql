@@ -6,7 +6,8 @@
         cluster_by=["cik", "event_date"],
         database="SILVER",
         schema="CYBERSYN",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities"],
+        snowflake_warehouse='EQUITIES_XS'
     )
 }}
 

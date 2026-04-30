@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='LITECOIN') }}
+
 WITH block_rewards AS (
   SELECT 
     distinct

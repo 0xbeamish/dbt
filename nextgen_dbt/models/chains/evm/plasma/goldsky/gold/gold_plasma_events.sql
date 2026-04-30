@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="PLASMA",
-    group="plasma"
+    group="plasma",
+    snowflake_warehouse='PLASMA'
 ) }}
 
 select

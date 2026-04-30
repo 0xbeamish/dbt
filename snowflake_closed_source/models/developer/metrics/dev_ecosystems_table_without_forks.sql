@@ -1,4 +1,4 @@
-{{ config(indexes=[{"columns": ["date"]}]) }}
+{{ config(indexes=[{"columns": ["date"]}], snowflake_warehouse='DEVELOPER') }}
 
 select
     devs.date,

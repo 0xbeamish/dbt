@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="ARBITRUM",
-    group="arbitrum"
+    group="arbitrum",
+    snowflake_warehouse='ARBITRUM'
 ) }}
 
 select

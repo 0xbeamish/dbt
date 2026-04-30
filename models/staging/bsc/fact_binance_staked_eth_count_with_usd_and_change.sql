@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='BINANCE') }}
 
 select *, 'ethereum' as chain, 'binance-staked-eth' as app, 'DeFi' as category 
 from (

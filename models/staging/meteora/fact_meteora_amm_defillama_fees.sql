@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="date") }}
+{{ config(materialized="incremental", unique_key="date", snowflake_warehouse='METEORA') }}
 
 with defillama_meteora_amm_fees as (
     SELECT

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='PERPETUAL_PROTOCOL') }}
 
 with
     max_extraction as (

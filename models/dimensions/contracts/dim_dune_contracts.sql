@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='TRON') }}
 select
     source_json:address::string as address,
     max_by(source_json:namespace::string, extraction_date) as namespace,

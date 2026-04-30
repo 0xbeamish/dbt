@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='KAMINO') }}
+
 with reserve_addresses as (
     select reserve_address
     from (values

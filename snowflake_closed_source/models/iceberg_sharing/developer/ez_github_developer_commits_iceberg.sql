@@ -6,6 +6,7 @@
         schema="DEVELOPER",
         external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
         alias="EZ_GITHUB_DEVELOPER_COMMITS",
+        snowflake_warehouse='developer'
     )
 }}
 

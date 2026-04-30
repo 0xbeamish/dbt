@@ -1,5 +1,5 @@
 -- depends_on: {{ source("PROD_LANDING", "raw_kelp_dao_restaked_eth_count") }}
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='KELP_DAO') }}
 with
 extracted_raw_data as (
     {{raw_partitioned_array_to_fact_table_many_columns(

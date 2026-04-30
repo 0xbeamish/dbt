@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='COMMON') }}
+
 -- Should be run directly in the Snowflake Editor as an Account Admin! 
 -- Used to recreate private sharing views
 -- __________                 

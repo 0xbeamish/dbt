@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='WORMHOLE') }}
+
 with
     daily_addresses as (
         select date_trunc('day', src_timestamp) as date, count(distinct user) as bridge_daa

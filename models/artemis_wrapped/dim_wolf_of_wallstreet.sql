@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='BALANCES_LG')}}
 
 select lower(address) as address, 'WOLF_OF_WALL_STREET' as category, array_agg(distinct symbol) as reason
 from {{ ref('agg_base_tokens_held') }}

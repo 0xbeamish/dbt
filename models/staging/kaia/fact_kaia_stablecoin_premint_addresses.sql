@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='KAIA') }}
 -- Premint addresses for ethereum are representative of USDT that has been bridged to other L2s
 select contract_address, premint_address
 from

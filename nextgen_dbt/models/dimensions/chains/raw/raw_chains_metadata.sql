@@ -2,7 +2,8 @@
     alias="chains",
     materialized="view",
     database="RAW",
-    schema="CHAINS_METADATA"
+    schema="CHAINS_METADATA",
+    snowflake_warehouse='COMMON'
 ) }}
 
 select

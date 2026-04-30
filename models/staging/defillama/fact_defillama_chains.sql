@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='defillama') }}
 with
     -- Chains that come up in /chains but all of the other endpoints return no data
     black_listed_chains as (

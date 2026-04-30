@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='OSTIUM') }}
 
 WITH closure_fees AS (
   -- Funding/rollover fees are handled as aggregates on closures and not continuously

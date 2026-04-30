@@ -3,7 +3,8 @@
     materialized="view",
     database="RAW",
     schema="SOLANA",
-    group="solana"
+    group="solana",
+    snowflake_warehouse='SOLANA'
 ) }}
 
 {# RAW layer: 1:1 view over Flipside's fact_sol_daily_balances (native SOL

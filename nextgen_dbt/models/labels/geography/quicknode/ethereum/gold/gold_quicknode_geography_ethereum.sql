@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="PROVIDER_LABELS",
-    group="address_label_sources"
+    group="address_label_sources",
+    snowflake_warehouse='QUICKNODE'
 ) }}
 
 -- Gold collapses across stablecoin observations to one row per (address, chain, evidence_label).

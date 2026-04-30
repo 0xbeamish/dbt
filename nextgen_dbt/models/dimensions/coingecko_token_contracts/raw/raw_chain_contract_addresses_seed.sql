@@ -2,7 +2,8 @@
     alias="chain_contract_addresses_seed",
     materialized="view",
     database="RAW",
-    schema="COINGECKO_TOKEN_CONTRACTS"
+    schema="COINGECKO_TOKEN_CONTRACTS",
+    snowflake_warehouse='NEXT_GEN_XL'
 ) }}
 
 -- RAW layer: Pass-through view over dim_chain_contract_addresses seed

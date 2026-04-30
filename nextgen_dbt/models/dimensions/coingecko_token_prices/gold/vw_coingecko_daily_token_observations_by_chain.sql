@@ -2,7 +2,8 @@
     alias="vw_coingecko_daily_token_observations_by_chain",
     materialized="view",
     database="GOLD",
-    schema="COINGECKO_TOKEN_PRICES"
+    schema="COINGECKO_TOKEN_PRICES",
+    snowflake_warehouse='NEXT_GEN_XL'
 ) }}
 
 {#

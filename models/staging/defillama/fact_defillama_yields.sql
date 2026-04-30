@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='defillama') }}
 
 WITH max_extraction AS (
         SELECT max(extraction_date) AS max_date

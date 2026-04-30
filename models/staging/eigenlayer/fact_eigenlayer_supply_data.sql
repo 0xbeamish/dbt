@@ -2,6 +2,7 @@
     config(
         materialized="table",
         alias="fact_eigenlayer_supply_data",
+        snowflake_warehouse='EIGENLAYER'
     )
 }}
 

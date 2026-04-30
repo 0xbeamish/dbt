@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='LABELING') }}
+
 select
     namespace,
     friendly_name,

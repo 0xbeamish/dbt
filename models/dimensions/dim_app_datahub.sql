@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='COMMON') }}
 
 
 WITH filtered_labeled_addresses AS (

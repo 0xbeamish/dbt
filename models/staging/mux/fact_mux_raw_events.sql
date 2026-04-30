@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key=["tx_hash", "chain"]) }}
+{{ config(materialized="incremental", unique_key=["tx_hash", "chain"], snowflake_warehouse='MUX') }}
 
 {{ mux_decoding("arbitrum", "0x3e0199792Ce69DC29A0a36146bFa68bd7C8D6633") }}
 union all

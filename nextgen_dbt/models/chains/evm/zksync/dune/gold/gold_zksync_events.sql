@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="ZKSYNC",
-    group="zksync"
+    group="zksync",
+    snowflake_warehouse='ZKSYNC'
 ) }}
 
 select

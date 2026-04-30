@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="SVM",
-    group="svm_core"
+    group="svm_core",
+    snowflake_warehouse='SOLANA'
 ) }}
 
 -- GOLD.SVM: Labeled token transfers view — entity classification + P2P detection

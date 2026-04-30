@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='AEVO') }}
+
 with
     latest_source_json as (
         select extraction_date, source_url, source_json

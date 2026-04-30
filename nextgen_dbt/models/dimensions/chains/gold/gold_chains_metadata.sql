@@ -9,7 +9,8 @@
     database="GOLD",
     schema="CHAINS_METADATA",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_chains", false)
+    full_refresh=var("allow_full_refresh_chains", false),
+    snowflake_warehouse='COMMON'
 ) }}
 
 -- Gold layer: Unified Type 2 SCD dimension table for chains

@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='MOONBEAM') }}
+
 with
     transactions as (
         {{ parse_parity_parquets("moonbeam", "transactions") }}

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='BRIDGE_FLOWS') }}
 
 with
     daily_data as (

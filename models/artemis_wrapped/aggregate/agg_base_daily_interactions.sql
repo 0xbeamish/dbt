@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='BALANCES_LG')}}
 
 -- BOTEMUS PRIME
 select block_timestamp::date as date, from_address as address, count(distinct tx_hash) as daily_interactions

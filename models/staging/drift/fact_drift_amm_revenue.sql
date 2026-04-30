@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='DRIFT') }}
 
 WITH fact_drift_daily_perp_data AS (
     SELECT

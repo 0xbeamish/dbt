@@ -1,4 +1,4 @@
-{{ config(materialized="view") }}
+{{ config(materialized="view", snowflake_warehouse='LEVEL_FINANCE') }}
 
 with
     level_finance_by_chain as (

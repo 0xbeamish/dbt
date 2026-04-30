@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='MUX') }}
 
 select
     date_trunc('day', block_timestamp) as date,

@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="LINEA",
-    group="linea"
+    group="linea",
+    snowflake_warehouse='LINEA'
 ) }}
 
 select

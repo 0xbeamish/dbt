@@ -1,4 +1,4 @@
-{{ config(materialized='table') }}
+{{ config(materialized='table', snowflake_warehouse='HYPERLIQUID') }}
 
 -- Including all base assets here, not just stablecoins
 

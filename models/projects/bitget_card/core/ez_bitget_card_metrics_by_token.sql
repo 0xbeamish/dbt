@@ -1,7 +1,7 @@
 {{
     config(
         materialized="incremental",
-        snowflake_warehouse="SMALL",
+        snowflake_warehouse='BITGET',
         database="RESULTS",
         schema="EZ_METRICS_BY_DIMENSION",
         incremental_strategy="merge",

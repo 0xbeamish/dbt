@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="SVM",
-    group="svm_core"
+    group="svm_core",
+    snowflake_warehouse='SOLANA'
 ) }}
 
 {# GOLD.SVM: Unified SVM stablecoin-scoped transfers (token + native).

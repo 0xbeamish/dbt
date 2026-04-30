@@ -5,7 +5,8 @@
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
     database="RAW",
     schema="PROVIDER_LABELS",
-    group="address_label_sources"
+    group="address_label_sources",
+    snowflake_warehouse='LABELING'
 ) }}
 
 with source as (

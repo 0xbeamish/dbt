@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='EQUITIES_XS') }}
 select 
     source_json:"unique_id"::string as unique_id
     , lower(source_json:"ticker"::string) as ticker

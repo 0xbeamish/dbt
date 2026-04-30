@@ -1,5 +1,6 @@
 {{ config(
-    materialized="table"
+    materialized="table",
+    snowflake_warehouse='PERPETUAL_PROTOCOL'
 ) }}
 
 with optimism_balances as (

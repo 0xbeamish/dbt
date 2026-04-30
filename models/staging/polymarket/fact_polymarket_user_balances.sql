@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='POLYMARKET') }}
 WITH base AS (
     SELECT 
         parquet_raw:user_id::STRING as user_id,

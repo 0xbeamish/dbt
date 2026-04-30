@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='M0')}}
 
 select date, yield_to_maturity * 100 as yield_to_maturity, remaining_term
 from {{source('dlt_landing', '_dlt_loads')}} loads 

@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="EVM",
-    group="evm_core"
+    group="evm_core",
+    snowflake_warehouse='NEXTGEN_EVM_LARGE'
 ) }}
 
 -- Enriched token transfers view — decimals + pricing + event classification + protocol contracts

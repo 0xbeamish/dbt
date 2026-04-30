@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="PROVIDER_LABELS",
-    group="address_label_sources"
+    group="address_label_sources",
+    snowflake_warehouse='LABELING'
 ) }}
 
 -- Current slice of silver_dune_application SCD2 history.

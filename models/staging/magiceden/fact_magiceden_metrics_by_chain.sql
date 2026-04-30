@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='MAGICEDEN') }}
+
 SELECT
     date
     , 'ethereum' AS chain

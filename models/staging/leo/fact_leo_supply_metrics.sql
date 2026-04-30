@@ -1,4 +1,4 @@
-{{config(materialized = 'table')}}
+{{config(materialized = 'table', snowflake_warehouse='LEO')}}
 
 with date_spine as (
     SELECT * 

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='NEXTGEN_TEMPO_SMALL') }}
 select premint_address
 from
     (

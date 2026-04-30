@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="AVALANCHE",
-    group="avalanche"
+    group="avalanche",
+    snowflake_warehouse='AVALANCHE'
 ) }}
 
 select

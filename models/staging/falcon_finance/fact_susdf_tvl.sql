@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key=["date"]) }}
+{{ config(materialized="incremental", unique_key=["date"], snowflake_warehouse='FALCON_FINANCE') }}
 
 select
   date,

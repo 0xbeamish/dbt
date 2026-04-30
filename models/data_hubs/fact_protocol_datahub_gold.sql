@@ -1,5 +1,6 @@
 {{ config(
     materialized="table",
+    snowflake_warehouse='COMMON'
 ) }}
 
 SELECT 

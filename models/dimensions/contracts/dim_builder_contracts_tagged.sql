@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='TRON') }}
 select name, address, censors, entity, category, 'ethereum' as chain
 from
     (

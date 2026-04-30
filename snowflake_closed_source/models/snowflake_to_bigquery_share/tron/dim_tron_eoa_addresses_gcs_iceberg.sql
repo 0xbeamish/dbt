@@ -14,7 +14,8 @@
         partition_by=["DAY(last_updated_at)"],
         unique_key=["address"],
         alias="DIM_TRON_EOA_ADDRESSES_GCS",
-        group="snowflake_to_bigquery_share_dbt"
+        group="snowflake_to_bigquery_share_dbt",
+        snowflake_warehouse='MEDIUM'
     )
 }}
 

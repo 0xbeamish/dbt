@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="TEMPO",
-    group="tempo"
+    group="tempo",
+    snowflake_warehouse='NEXTGEN_TEMPO_SMALL'
 ) }}
 
 select

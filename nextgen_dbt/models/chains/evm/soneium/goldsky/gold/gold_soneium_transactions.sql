@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="SONEIUM",
-    group="soneium"
+    group="soneium",
+    snowflake_warehouse='SONEIUM'
 ) }}
 
 select

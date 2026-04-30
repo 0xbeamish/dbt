@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="ETHEREUM",
-    group="ethereum"
+    group="ethereum",
+    snowflake_warehouse='ETHEREUM'
 ) }}
 
 -- Sources from silver_ethereum_traces (re-enabled 2026-04) to include synthetic genesis traces.

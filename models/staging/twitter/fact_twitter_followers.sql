@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='COMMON') }}
 select
     regexp_replace(
         regexp_substr(source_url, 'usernames=[^&]*'), 'usernames=', ''

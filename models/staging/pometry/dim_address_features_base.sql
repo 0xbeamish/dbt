@@ -1,4 +1,4 @@
-{{ config(materialized = 'table') }}
+{{ config(materialized = 'table', snowflake_warehouse='COMMON') }}
 select 
     parquet_raw:address::string as address,
     parquet_raw:application_id::string as application_id,

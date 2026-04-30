@@ -2,7 +2,8 @@
     config(
         materialized='incremental',
         incremental_strategy='merge',
-        unique_key=['block_timestamp', 'tx_hash', 'event_index']
+        unique_key=['block_timestamp', 'tx_hash', 'event_index'],
+        snowflake_warehouse='AERODROME'
     )
 }}
 

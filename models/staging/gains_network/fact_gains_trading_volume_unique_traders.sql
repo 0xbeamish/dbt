@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="UNIQUE_KEY") }}
+{{ config(materialized="incremental", unique_key="UNIQUE_KEY", snowflake_warehouse='GAINS_NETWORK') }}
 with
     arbitrum as (
         select

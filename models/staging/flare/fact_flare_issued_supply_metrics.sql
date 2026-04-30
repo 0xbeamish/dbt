@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='FLARE') }}
 
 -- Step 1: Compute true cumulative metrics (no lag yet)
 WITH raw_base_data AS (

@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='RENZO_PROTOCOL') }}
+
 with
 extracted_raw_data as (
     {{

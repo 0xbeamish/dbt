@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='BALANCES_LG')}}
 
 select lower(address) as address, 'THE_BLOCKBUSTER' as category, count(distinct app) as reason
 from {{ ref('agg_base_app_interactions') }}

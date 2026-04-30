@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='LABELING') }}
+
 select 
     namespace,
     max(last_updated) as last_updated

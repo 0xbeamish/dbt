@@ -1,4 +1,4 @@
-{{ config(materialized="table", snowflake_warehouse="SMALL") }}
+{{ config(materialized="table", snowflake_warehouse='TRON') }}
 
 {#
     Calculates TRON issued supply and floating supply by tracking:

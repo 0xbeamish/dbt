@@ -14,7 +14,8 @@
         unique_key=["address"],
         partition_by=["last_tx_date"],
         alias="DIM_SOLANA_EOA_ADDRESSES_GCS",
-        group="snowflake_to_bigquery_share_dbt"
+        group="snowflake_to_bigquery_share_dbt",
+        snowflake_warehouse='MEDIUM'
     )
 }}
 

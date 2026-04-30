@@ -1,7 +1,8 @@
 {{
     config(
         materialized='view',
-        tags=['coinglass', 'etf']
+        tags=['coinglass', 'etf'],
+        snowflake_warehouse='COMMON'
     )
 }}
 

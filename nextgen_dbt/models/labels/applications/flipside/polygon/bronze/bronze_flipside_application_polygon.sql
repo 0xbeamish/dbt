@@ -8,7 +8,8 @@
     post_hook=["{{ set_clustering_key(['address']) }}"],
     database="BRONZE",
     schema="PROVIDER_LABELS",
-    group="address_label_sources"
+    group="address_label_sources",
+    snowflake_warehouse='POLYGON'
 ) }}
 
 with raw_source as (

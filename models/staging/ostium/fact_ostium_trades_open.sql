@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='OSTIUM') }}
 
 with opening_fees as (
   SELECT

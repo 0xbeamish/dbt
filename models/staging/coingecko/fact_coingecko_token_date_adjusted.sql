@@ -5,7 +5,7 @@ This is because CG considers ETH price for March 14 to be ETH price at 12:01am U
 Instead users typically conceptualize ETH price on Mar 14 at 12:01am UTC to actually
 be the end-of-day price of Mar 13 (not Mar 14). We want to reflect what users expect.
 */
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='X_SMALL') }}
 select
     t1.date,
     t1.coingecko_id,

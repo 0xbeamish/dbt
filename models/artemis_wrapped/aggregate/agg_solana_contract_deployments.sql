@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='BALANCES_LG')}}
 
 select instruction:parsed:info:account::string as address, count(*) as contract_deployments
 from {{ source('SOLANA_FLIPSIDE', 'fact_events') }} 

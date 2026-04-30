@@ -2,6 +2,7 @@
     config(
         partition_by='date', 
         materialized='incremental',
+        snowflake_warehouse='COMMON'
 ) }}
 
 select *

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='TRON') }}
 with
     flipside_contract as (
         select address, name, namespace, sub_category, category, 'arbitrum' as chain, last_updated

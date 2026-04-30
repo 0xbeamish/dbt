@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='M0')}}
 
 select block_timestamp::date as date, amount::float/1e6 as amount
 from {{source('dlt_landing', '_dlt_loads')}} loads 

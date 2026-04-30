@@ -1,4 +1,4 @@
-{{config(materialized="table")}}
+{{config(materialized="table", snowflake_warehouse='STARGATE_MD')}}
 select token_messaging_address, stargate_implementation_pool, token_address, symbol, decimals, coingecko_id
 from (
     values

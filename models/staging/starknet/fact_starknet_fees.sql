@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='STARKNET') }}
+
 with fees_data as (
     select
     date_trunc('day', raw_date) as date

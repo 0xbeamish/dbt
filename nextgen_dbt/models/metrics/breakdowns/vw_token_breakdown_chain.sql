@@ -3,7 +3,8 @@
     materialized="view",
     database="CORE",
     schema="METRICS",
-    group="metrics"
+    group="metrics",
+    snowflake_warehouse='NEXTGEN_EVM_XS'
 ) }}
 
 -- Thin-slice breakdown by chain — rolled up from agg_daily_token_transfer_metrics.

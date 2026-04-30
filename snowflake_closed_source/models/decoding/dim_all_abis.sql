@@ -2,6 +2,7 @@
     config(
         materialized="incremental",
         unique_key=["chain", "contract_address"],
+        snowflake_warehouse='COMMON'
     )
 }}
 with

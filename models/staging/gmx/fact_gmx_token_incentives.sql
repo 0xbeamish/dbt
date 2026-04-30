@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='GMX') }}
 
 WITH claimed AS (
   SELECT

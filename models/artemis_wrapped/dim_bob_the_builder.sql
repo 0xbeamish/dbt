@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='BOB')}}
 
 select lower(address) as address, 'BOB_THE_BUIDLER' as category, contract_deployments as reason
 from {{ ref('agg_base_contract_deployments') }}

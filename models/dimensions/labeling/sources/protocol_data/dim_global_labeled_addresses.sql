@@ -3,7 +3,8 @@
 -- If confused, please reach out to Horace.
 {{
     config( 
-        materialized="table"
+        materialized="table",
+        snowflake_warehouse='LABELING'
     )
 }}
 

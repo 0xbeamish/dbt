@@ -3,7 +3,8 @@
     materialized="view",
     database="CORE",
     schema="METRICS",
-    group="metrics"
+    group="metrics",
+    snowflake_warehouse='NEXTGEN_EVM_XS'
 ) }}
 
 -- Thick-slice breakdown by from/to application — reads vw_evm_token_transfers_labeled

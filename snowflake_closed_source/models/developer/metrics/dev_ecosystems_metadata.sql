@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='DEVELOPER') }}
 
 with recursive
     ecosystemrepositorieswithname as (

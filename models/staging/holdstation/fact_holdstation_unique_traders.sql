@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='HOLDSTATION') }}
+
 with
     max_extraction as (
         select max(extraction_date) as max_date

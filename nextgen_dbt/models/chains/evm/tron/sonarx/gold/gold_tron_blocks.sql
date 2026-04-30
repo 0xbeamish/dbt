@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="TRON",
-    group="tron"
+    group="tron",
+    snowflake_warehouse='TRON'
 ) }}
 
 select

@@ -9,7 +9,8 @@
     database="SILVER",
     schema="CHAINS_METADATA",
     tags=["protect_from_full_refresh"],
-    full_refresh=var("allow_full_refresh_chains", false)
+    full_refresh=var("allow_full_refresh_chains", false),
+    snowflake_warehouse='COMMON'
 ) }}
 
 -- Type 2 Slowly Changing Dimension (SCD) for chains from seed source

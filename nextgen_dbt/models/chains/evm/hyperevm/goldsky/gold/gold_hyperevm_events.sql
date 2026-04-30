@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="HYPEREVM",
-    group="hyperevm"
+    group="hyperevm",
+    snowflake_warehouse='HYPEREVM'
 ) }}
 
 select

@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="UNICHAIN",
-    group="unichain"
+    group="unichain",
+    snowflake_warehouse='UNICHAIN'
 ) }}
 
 select

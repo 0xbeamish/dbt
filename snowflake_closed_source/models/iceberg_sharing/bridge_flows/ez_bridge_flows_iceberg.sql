@@ -6,6 +6,7 @@
         schema="BRIDGE_FLOWS",
         external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
         alias="EZ_FLOWS",
+        snowflake_warehouse='BRIDGE_FLOWS'
     )
 }}
 

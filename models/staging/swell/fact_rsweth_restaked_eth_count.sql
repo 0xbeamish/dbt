@@ -1,5 +1,5 @@
 -- depends_on: {{ source("PROD_LANDING", "raw_swell_restaked_eth_count") }}
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='SWELL') }}
 with
     dates as (
         select

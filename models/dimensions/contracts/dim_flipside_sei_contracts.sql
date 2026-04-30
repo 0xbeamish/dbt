@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='TRON') }}
 
 -- SEI Flipside sources deprecated - migrated to Dune
 -- This model preserves existing labels from the prod table

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='SUI') }}
 -- Premint address can be an account owner or a token account
 select contract_address, premint_address
 from

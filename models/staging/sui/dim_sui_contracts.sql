@@ -1,4 +1,4 @@
-{{config(materialized="incremental", unique_key=["address"])}}
+{{config(materialized="incremental", unique_key=["address"], snowflake_warehouse='SUI')}}
 with 
 sui_contracts_sigma_over as (
     select 

@@ -1,7 +1,7 @@
 {{ 
     config(
         materialized="table",
-        snowflake_warehouse="SMALL",
+        snowflake_warehouse='COMMON',
         database="market_data",
         schema="core",
         alias="ez_metrics",

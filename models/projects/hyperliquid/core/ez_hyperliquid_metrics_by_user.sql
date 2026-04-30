@@ -5,7 +5,8 @@
         schema='CORE',
         alias='ez_metrics_by_user',
         group="ez_metrics",
-        tags=['ez_metrics', 'ai_agent_enabled', 'production']
+        tags=['ez_metrics', 'ai_agent_enabled', 'production'],
+        snowflake_warehouse='HYPERLIQUID'
     )
 }}
 

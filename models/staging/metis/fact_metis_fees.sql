@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='METIS') }}
+
 
 with prices as (
     select

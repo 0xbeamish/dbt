@@ -2,7 +2,8 @@
     alias="events",
     materialized="view",
     database="GOLD",
-    schema="EVENTS_METADATA"
+    schema="EVENTS_METADATA",
+    snowflake_warehouse='COMMON'
 ) }}
 
 -- Gold layer: Published view of events metadata dimension

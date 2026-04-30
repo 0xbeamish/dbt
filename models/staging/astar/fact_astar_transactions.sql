@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='ASTAR') }}
+
 with
     transactions as (
         {{ parse_parity_parquets("astar", "transactions") }}

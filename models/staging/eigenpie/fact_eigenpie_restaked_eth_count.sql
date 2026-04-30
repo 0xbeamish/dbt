@@ -1,5 +1,5 @@
 -- depends_on: {{ source("PROD_LANDING", "raw_eigenpie_restaked_eth_count") }}
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='EIGENPIE') }}
 SELECT
     a.value:date::date as date,
     a.value:mLRT_address::string as contract_address,

@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="address") }}
+{{ config(materialized="incremental", unique_key="address", snowflake_warehouse='AVALANCHE') }}
 
 with
     contract_standard as (

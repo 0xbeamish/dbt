@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='WORMHOLE') }}
 
 -- note source and destination chain may be null if not provided above
 select

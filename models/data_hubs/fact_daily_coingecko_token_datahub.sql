@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='COMMON') }}
 with
     tagged_coingecko_id as (
         select distinct coingecko_id

@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='STARKNET') }}
+
 with
     daily_addresses as (
         select

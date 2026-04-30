@@ -1,4 +1,4 @@
-{{ config(materialized="incremental") }}
+{{ config(materialized="incremental", snowflake_warehouse='BABYLON') }}
 
 with tvl as (
     select

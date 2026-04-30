@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='BINANCE') }}
 -- depends_on: {{ source("PROD_LANDING", "raw_beth_staked_count_ethereum") }}
 -- depends_on: {{ source("PROD_LANDING", "raw_beth_staked_count_bsc") }}
 with raw_eth_supply as (

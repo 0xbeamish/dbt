@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='COMMON') }}
+
 with chain_ids as (
     select 
         chain as chain_name,

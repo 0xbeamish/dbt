@@ -1,5 +1,6 @@
 {{ config(
-    materialized='table'
+    materialized='table',
+    snowflake_warehouse='COMMON'
 ) }}
 
 with historical_json_data as (

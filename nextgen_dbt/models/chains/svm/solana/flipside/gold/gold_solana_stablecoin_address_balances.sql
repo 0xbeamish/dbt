@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="SOLANA",
-    group="solana"
+    group="solana",
+    snowflake_warehouse='SOLANA'
 ) }}
 
 {# Gold layer: Simple view pass-through from Bronze (no Silver layer for SVM). #}

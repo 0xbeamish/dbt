@@ -1,4 +1,4 @@
-{{config(materialized='view')}}
+{{config(materialized='view', snowflake_warehouse='BALANCES_LG')}}
 
 select 
     address

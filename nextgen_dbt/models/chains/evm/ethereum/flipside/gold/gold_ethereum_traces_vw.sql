@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="ETHEREUM",
-    group="ethereum"
+    group="ethereum",
+    snowflake_warehouse='ETHEREUM'
 ) }}
 
 select

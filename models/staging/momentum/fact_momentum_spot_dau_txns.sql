@@ -1,6 +1,7 @@
 {{config(
     materialized = 'table',
-    database = 'momentum'
+    database = 'momentum',
+    snowflake_warehouse='MOMENTUM'
 )}}
 
 WITH daily_dau_txns AS (

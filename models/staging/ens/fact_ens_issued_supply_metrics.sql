@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='MEDIUM') }}
 
 with foundation_addresses as (
     select lower('0xFe89cc7aBB2C4183683ab71653C4cdc9B02D44b7') as user_address -- DAO wallet

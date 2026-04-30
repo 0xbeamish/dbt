@@ -3,7 +3,8 @@
     materialized="view",
     database="CORE",
     schema="METRICS",
-    group="metrics"
+    group="metrics",
+    snowflake_warehouse='NEXTGEN_EVM_XS'
 ) }}
 
 -- Thin-slice breakdown by transfer type per chain × symbol × labeled_transfer_type.

@@ -3,7 +3,8 @@
         materialized="view",
         database="GOLD",
         schema="CYBERSYN",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities"],
+        snowflake_warehouse='EQUITIES_XS'
     )
 }}
 

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='PUFFER_FINANCE') }}
 with
 extracted_raw_data as (
     {{

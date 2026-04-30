@@ -1,5 +1,6 @@
 {{ config(
-    materialized="table"
+    materialized="table",
+    snowflake_warehouse='OPTIMISM'
 ) }}
 SELECT 
     DATE(transfers.block_timestamp) as date,

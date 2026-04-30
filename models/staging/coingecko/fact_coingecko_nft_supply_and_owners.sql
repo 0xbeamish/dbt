@@ -1,4 +1,4 @@
-{{ config(materialized="view") }}
+{{ config(materialized="view", snowflake_warehouse='X_SMALL') }}
 select
     date,
     coingecko_nft_id,

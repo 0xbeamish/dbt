@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='RIPPLE') }}
+
 with a as (
     SELECT
         a.value:date::date as date

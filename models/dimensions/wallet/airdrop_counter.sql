@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='LABELING') }}
+
 with
     optimism_airdrop as (
         select

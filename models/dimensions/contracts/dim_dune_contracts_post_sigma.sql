@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='TRON') }}
 select
     dune.address,
     coalesce(sigma.override_namespace, dune.namespace) as namespace,

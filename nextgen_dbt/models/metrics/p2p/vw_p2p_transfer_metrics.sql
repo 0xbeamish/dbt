@@ -3,7 +3,8 @@
     materialized="view",
     database="CORE",
     schema="METRICS",
-    group="metrics"
+    group="metrics",
+    snowflake_warehouse='NEXTGEN_EVM_XS'
 ) }}
 
 -- METRICS: Cross-chain daily P2P transfer metrics

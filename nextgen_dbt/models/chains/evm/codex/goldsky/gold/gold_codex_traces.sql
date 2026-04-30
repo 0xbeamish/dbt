@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="CODEX",
-    group="codex"
+    group="codex",
+    snowflake_warehouse='CODEX'
 ) }}
 
 select

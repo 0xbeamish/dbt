@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="BERACHAIN",
-    group="berachain"
+    group="berachain",
+    snowflake_warehouse='BERACHAIN'
 ) }}
 
 select

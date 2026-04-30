@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='TRON') }}
+
 with
     existing as (
         select old.address, old.name, pn.namespace, chain.artemis_id

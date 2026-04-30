@@ -2,6 +2,7 @@
     config(
         materialized="table",
         alias="fact_meteora_amm_api_metrics",
+        snowflake_warehouse='METEORA'
     )
 }}
 

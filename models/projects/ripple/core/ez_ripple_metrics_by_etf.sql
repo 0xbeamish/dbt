@@ -6,6 +6,7 @@
         alias="ez_metrics_by_etf",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
+        snowflake_warehouse='RIPPLE'
     )
 }}
 

@@ -3,7 +3,8 @@
         materialized="table",
         database="GOLD",
         schema="EQUITIES",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities"],
+        snowflake_warehouse='EQUITIES_XS'
     )
 }}
 

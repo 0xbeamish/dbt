@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="STABLE",
-    group="stable"
+    group="stable",
+    snowflake_warehouse='NEXTGEN_STABLE_SMALL'
 ) }}
 
 select

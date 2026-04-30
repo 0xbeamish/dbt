@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='SOLANA')}}
 
 
 select lower(address) as address, 'SOLANA_TRENCH_WARRIOR' as category, sum(interactions) as reason

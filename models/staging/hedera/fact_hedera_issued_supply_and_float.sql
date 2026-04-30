@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='HEDERA') }}
 
 -- Step 1: Define the date spine
 WITH wallet_categories AS (

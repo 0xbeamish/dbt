@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='BIFROST') }}
+
 select 
     parquet_raw:"chain"::string as chain
     , parquet_raw:"data" as data

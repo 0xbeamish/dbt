@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='EQUITIES_XS') }}
 with
     data as (
         select 

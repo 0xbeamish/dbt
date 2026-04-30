@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="PROVIDER_LABELS",
-    group="address_label_sources"
+    group="address_label_sources",
+    snowflake_warehouse='LABELING'
 ) }}
 
 -- Static UNION of per-chain gold views.

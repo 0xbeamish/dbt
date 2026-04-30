@@ -3,6 +3,7 @@
         materialized = 'incremental',
         unique_key = ['date', 'token'],
         incremental_strategy = 'merge',
+        snowflake_warehouse='HYPERLIQUID'
     )
 }}
 

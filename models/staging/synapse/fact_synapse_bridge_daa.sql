@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='SYNAPSE') }}
+
 with
     daily_addresses as (
         select

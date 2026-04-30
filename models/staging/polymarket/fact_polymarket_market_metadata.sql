@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='POLYMARKET') }}
 
 WITH market_metadata AS (
     SELECT 

@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='WORMHOLE') }}
+
 with
     protocol_volume_and_fees as (
         select date, sum(amount_usd) as bridge_volume, sum(fee_usd) as fees

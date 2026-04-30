@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="CELO",
-    group="celo"
+    group="celo",
+    snowflake_warehouse='CELO'
 ) }}
 
 select

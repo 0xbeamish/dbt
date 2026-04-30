@@ -4,7 +4,8 @@
     database="RAW",
     schema="SOLANA",
     group="solana",
-    tags=["svm_disabled_raw"]
+    tags=["svm_disabled_raw"],
+    snowflake_warehouse='SOLANA'
 ) }}
 
 {# RAW layer: 1:1 view over Flipside source with type casting only.

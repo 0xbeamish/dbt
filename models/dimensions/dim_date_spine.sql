@@ -1,7 +1,8 @@
 {{
     config(
         materialized='view',
-        unique_key=["date"]
+        unique_key=["date"],
+        snowflake_warehouse='COMMON'
     )
 }}
 

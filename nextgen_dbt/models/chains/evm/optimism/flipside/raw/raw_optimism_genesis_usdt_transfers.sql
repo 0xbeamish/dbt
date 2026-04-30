@@ -3,7 +3,8 @@
     materialized="table",
     database="RAW",
     schema="OPTIMISM",
-    group="optimism"
+    group="optimism",
+    snowflake_warehouse='NEXTGEN_OPTIMISM_SMALL'
 ) }}
 
 -- RAW layer: Genesis USDT balances from Optimism regenesis event

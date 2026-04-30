@@ -2,7 +2,8 @@
     config(
         materialized='incremental',
         unique_key=['asset', 'ticker', 'date'],
-        incremental_strategy='merge'
+        incremental_strategy='merge',
+        snowflake_warehouse='COMMON'
     )
 }}
 

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='COMMON') }}
 
 select 
     concat(coalesce(artemis_category_id, '_this_is_null_'), '|', coalesce(artemis_sub_category_id, '_this_is_null_')) as unique_id,

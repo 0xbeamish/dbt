@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='HELIUM') }}
 
 with gross_emissions as (
     SELECT

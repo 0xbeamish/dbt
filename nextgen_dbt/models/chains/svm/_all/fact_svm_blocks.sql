@@ -4,7 +4,8 @@
     database="GOLD",
     schema="SVM",
     tags=["svm_facts"],
-    group="svm_all"
+    group="svm_all",
+    snowflake_warehouse='SOLANA'
 ) }}
 
 {# Unified SVM blocks. UNION ALL generated from svm_chains_config() via

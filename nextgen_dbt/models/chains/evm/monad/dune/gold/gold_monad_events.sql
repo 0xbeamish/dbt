@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="MONAD",
-    group="monad"
+    group="monad",
+    snowflake_warehouse='MONAD'
 ) }}
 
 select

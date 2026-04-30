@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='FREQUENCY') }}
+
 with
     transactions as (
         {{ parse_parity_parquets("frequency", "transactions") }}

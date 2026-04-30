@@ -1,5 +1,6 @@
 {{ config(
     materialized="table",
+    snowflake_warehouse='ARBITRUM'
 ) }}
 SELECT 
     DATE(transfers.block_timestamp) as date,

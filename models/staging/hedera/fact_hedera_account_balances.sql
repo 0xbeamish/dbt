@@ -1,5 +1,5 @@
 
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='HEDERA') }}
 
 WITH raw_parsed AS (
   SELECT

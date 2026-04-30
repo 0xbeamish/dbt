@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='LABELING')}}
 select
     --lower all hex addresses
     case when substr(address, 1, 2) = '0x' then lower(address) else address end as address

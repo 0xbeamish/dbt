@@ -1,4 +1,4 @@
-{{config(materialized='table')}}
+{{config(materialized='table', snowflake_warehouse='BALANCES_LG')}}
 
 select lower(address) as address, 'BOTIMUS_PRIME' as category, count(distinct date) as reason
 from {{ref('agg_base_daily_interactions')}}

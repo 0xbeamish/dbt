@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="OPTIMISM",
-    group="optimism"
+    group="optimism",
+    snowflake_warehouse='OPTIMISM'
 ) }}
 
 select

@@ -1,7 +1,8 @@
 {{
     config(
         materialized = 'incremental',
-        unique_key = ['tx_hash', 'event_index']
+        unique_key = ['tx_hash', 'event_index'],
+        snowflake_warehouse='GMX'
     )
 }}
 with arbitrum_v1 as (

@@ -3,7 +3,8 @@
     materialized="view",
     database="GOLD",
     schema="EVM",
-    group="evm_core"
+    group="evm_core",
+    snowflake_warehouse='NEXTGEN_EVM_LARGE'
 ) }}
 
 -- AUDIT/TIME-TRAVEL VIEW: Labeled transfers at any past system time

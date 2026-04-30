@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='BIFROST') }}
+
 with
     transactions as (
         {{ parse_parity_parquets("bifrost", "transactions") }}

@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", snowflake_warehouse='RENZO_PROTOCOL') }}
 
 select *, 'bsc' as chain, 'renzo_protocol' as app, 'DeFi' as category 
 from (

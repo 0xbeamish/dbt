@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='APEX') }}
+
 with
     pro_latest_source_json as (
         select

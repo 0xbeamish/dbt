@@ -1,3 +1,5 @@
+{{ config(snowflake_warehouse='STARKNET') }}
+
 with
     protocol_volume_and_fees as (
         select date, sum(coalesce(amount_usd, 0)) as bridge_volume, sum(coalesce(fee_usd, 0)) as fees
