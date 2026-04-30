@@ -3,9 +3,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="VERTEX",
-        database="vertex",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
         enabled=false,
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],

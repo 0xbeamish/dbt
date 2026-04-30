@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM x402.prod_core.ez_metrics_by_protocol
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_x402_metrics_by_protocol

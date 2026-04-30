@@ -17,4 +17,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from titan.prod_core.ez_metrics_by_token
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_titan_metrics_by_token

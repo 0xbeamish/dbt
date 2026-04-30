@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="TULIP",
-        database="tulip",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
         incremental_strategy="merge",
         unique_key=["date"],
         merge_update_columns=var("backfill_columns", []),

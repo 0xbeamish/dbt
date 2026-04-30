@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="SQUADS",
-        database="squads",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
     )
 }}
 

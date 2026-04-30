@@ -1,9 +1,8 @@
 {{ config(
     materialized="table",
     snowflake_warehouse="MEDIUM",
-    schema="core",
-    alias="ez_metrics_by_chain",
-    database="tulip",
+    schema='EZ_METRICS_BY_DIMENSION',
+    database='RESULTS',
     group="ez_metrics",
     tags=["ai_agent_enabled", "ez_metrics", "production"]
 ) }}

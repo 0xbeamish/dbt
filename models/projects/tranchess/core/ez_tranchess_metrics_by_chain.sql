@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="X_SMALL",
-        database="tranchess",
-        schema="core",
-        alias="ez_metrics_by_chain",
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         tags=["ez_metrics", "lending", "ai_agent_enabled", "production"],
 
         group="ez_metrics",
