@@ -141,12 +141,24 @@
     ),
     {%- endif %}
 
-    -- Legacy: fact_<chain>_stablecoin_metrics_all is per (date, from_address, contract_address)
-    -- with stablecoin_transfer_volume in USD and stablecoin_daily_txns as a 1-per-row indicator.
-    -- The legacy semantic does not split mints/burns from transfers (all flow into one volume),
-    -- and the artemis branch was a separate downstream collapse. This compare lines up the
-    -- nextgen branches against the broadest legacy aggregate; mint/burn legacy values are 0
-    -- (no legacy split) and the tolerance accommodates the difference.
+    -- Legacy: per-branch fact at (date, from_address, contract_address) grain.
+    -- For each branch, read the corresponding legacy aggregate so the compare is
+    -- apples-to-apples (per branch semantic):
+    --   - 'all'     → fact_<chain>_stablecoin_metrics_all     (broadest, mint/burn excluded upstream via transfer_volume>0)
+    --   - 'p2p'     → fact_<chain>_stablecoin_metrics_p2p     (legacy p2p applies tx-level cex_filter + contract-address exclusion)
+    --   - 'artemis' → fact_<chain>_stablecoin_metrics_all     (legacy artemis branch's curated rank-1-collapse is intentionally
+    --                                                          deprecated by nextgen per plan §A1; loose 30% directional
+    --                                                          tolerance absorbs the structural divergence)
+    -- Pre-fix the macro read fact_<chain>_stablecoin_metrics_all for ALL branches —
+    -- the p2p comparison was a structural mismatch (comparing nextgen p2p subset
+    -- against legacy all-branch fact). See planning/2026-04-30-eth-parity-deepdive.md
+    -- §Q1 for empirical evidence (post-rebuild p2p drift was ~-65% nx-under-lg with
+    -- this mismatch; switches to apples-to-apples here).
+    {%- if branch == 'p2p' -%}
+    {%- set legacy_source_relation = source('LEGACY_PROD', 'fact_' ~ chain ~ '_stablecoin_metrics_p2p') -%}
+    {%- else -%}
+    {%- set legacy_source_relation = source('LEGACY_PROD', 'fact_' ~ chain ~ '_stablecoin_metrics_all') -%}
+    {%- endif -%}
     legacy_agg as (
         select
             date as block_date,
@@ -156,7 +168,7 @@
             count(distinct from_address) as unique_senders,
             0::float as mint_volume_usd,
             0::float as burn_volume_usd
-        from {{ source('LEGACY_PROD', 'fact_' ~ chain ~ '_stablecoin_metrics_all') }}
+        from {{ legacy_source_relation }}
         where date >= dateadd(day, -{{ lookback_days }}, current_date())
           and date < current_date()
           and lower(contract_address) in (select contract_address from stablecoin_universe)

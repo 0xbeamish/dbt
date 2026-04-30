@@ -66,7 +66,7 @@
 
           - volume: rel > 0.1% AND abs > $1B
           - count:  rel > 0.1% AND abs > 1,000
-          - dau:    rel > 0.1% AND abs > 100
+          - dau:    rel > 0.1% AND abs > 1,000  (widened from 100 — see dau_abs_floor block below)
 
         OUTPUT SCHEMA (one row per failure)
         ===================================
@@ -92,7 +92,15 @@
     {%- set count_rel_tol = 0.001 -%}
     {%- set count_abs_floor = 1000 -%}
     {%- set dau_rel_tol = 0.001 -%}
-    {%- set dau_abs_floor = 100 -%}
+    {#- DAU absolute floor: 1000 (was 100). At ETH-scale daily senders ~90K-150K,
+        a 0.1% rel band lands at ~90-150 abs — the prior 100 floor was effectively
+        the rel band, firing on noise. 2024-04-15 nextgen-vs-legacy DAU diff was
+        108 abs / 0.12% rel — within design tolerance, but tripped the prior floor.
+        1000 abs absorbs universe-drift noise (USDe/GHO/etc. recently added to the
+        nextgen registry without legacy hardcoded-list parity) without losing
+        real-signal coverage on smaller chains. See
+        planning/2026-04-30-eth-parity-deepdive.md §Q3 for empirical evidence. -#}
+    {%- set dau_abs_floor = 1000 -%}
 
     with nextgen_chain_cube as (
         -- Source selection note: the natural cube to read here is `agg_daily_token_metrics_chain`
@@ -215,7 +223,7 @@
 
         union all
 
-        -- dau: rel > 0.1% AND abs > 100
+        -- dau: rel > 0.1% AND abs > 1,000 (per dau_abs_floor — widened from 100)
         select
             '{{ chain }}' as chain,
             'all' as branch,

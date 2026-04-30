@@ -173,6 +173,8 @@ sources:
         description: "Legacy Arbitrum stablecoin transfers table"
       - name: fact_arbitrum_stablecoin_metrics_all
         description: "Legacy Arbitrum stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_arbitrum_stablecoin_metrics_p2p
+        description: "Legacy Arbitrum stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Avalanche
       - name: fact_avalanche_token_transfers
         description: "Legacy Avalanche token transfers table"
@@ -180,6 +182,8 @@ sources:
         description: "Legacy Avalanche stablecoin transfers table"
       - name: fact_avalanche_stablecoin_metrics_all
         description: "Legacy Avalanche stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_avalanche_stablecoin_metrics_p2p
+        description: "Legacy Avalanche stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Base
       - name: fact_base_token_transfers
         description: "Legacy Base token transfers table"
@@ -187,6 +191,8 @@ sources:
         description: "Legacy Base stablecoin transfers table"
       - name: fact_base_stablecoin_metrics_all
         description: "Legacy Base stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_base_stablecoin_metrics_p2p
+        description: "Legacy Base stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Berachain
       - name: fact_berachain_token_transfers
         description: "Legacy Berachain token transfers table"
@@ -195,6 +201,8 @@ sources:
         description: "Legacy BSC stablecoin transfers table"
       - name: fact_bsc_stablecoin_metrics_all
         description: "Legacy BSC stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_bsc_stablecoin_metrics_p2p
+        description: "Legacy BSC stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Celo
       - name: fact_celo_token_transfers
         description: "Legacy Celo token transfers table"
@@ -202,6 +210,8 @@ sources:
         description: "Legacy Celo stablecoin transfers table"
       - name: fact_celo_stablecoin_metrics_all
         description: "Legacy Celo stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_celo_stablecoin_metrics_p2p
+        description: "Legacy Celo stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Codex
       - name: fact_codex_token_transfers
         description: "Legacy Codex token transfers table"
@@ -212,6 +222,8 @@ sources:
         description: "Legacy Ethereum stablecoin transfers table"
       - name: fact_ethereum_stablecoin_metrics_all
         description: "Legacy Ethereum stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_ethereum_stablecoin_metrics_p2p
+        description: "Legacy Ethereum stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # HyperEVM
       - name: fact_hyperevm_token_transfers
         description: "Legacy HyperEVM token transfers table"
@@ -219,6 +231,8 @@ sources:
         description: "Legacy HyperEVM stablecoin transfers table"
       - name: fact_hyperevm_stablecoin_metrics_all
         description: "Legacy HyperEVM stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_hyperevm_stablecoin_metrics_p2p
+        description: "Legacy HyperEVM stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Ink
       - name: fact_ink_token_transfers
         description: "Legacy Ink token transfers table"
@@ -229,6 +243,8 @@ sources:
         description: "Legacy Kaia stablecoin transfers table"
       - name: fact_kaia_stablecoin_metrics_all
         description: "Legacy Kaia stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_kaia_stablecoin_metrics_p2p
+        description: "Legacy Kaia stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Linea
       - name: fact_linea_token_transfers
         description: "Legacy Linea token transfers table"
@@ -236,6 +252,8 @@ sources:
         description: "Legacy Linea stablecoin transfers table"
       - name: fact_linea_stablecoin_metrics_all
         description: "Legacy Linea stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_linea_stablecoin_metrics_p2p
+        description: "Legacy Linea stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Monad
       - name: fact_monad_token_transfers
         description: "Legacy Monad token transfers table"
@@ -243,6 +261,8 @@ sources:
         description: "Legacy Monad stablecoin transfers table"
       - name: fact_monad_stablecoin_metrics_all
         description: "Legacy Monad stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_monad_stablecoin_metrics_p2p
+        description: "Legacy Monad stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Optimism
       - name: fact_optimism_token_transfers
         description: "Legacy Optimism token transfers table"
@@ -250,6 +270,8 @@ sources:
         description: "Legacy Optimism stablecoin transfers table"
       - name: fact_optimism_stablecoin_metrics_all
         description: "Legacy Optimism stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_optimism_stablecoin_metrics_p2p
+        description: "Legacy Optimism stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Plasma
       - name: fact_plasma_token_transfers
         description: "Legacy Plasma token transfers table"
@@ -257,6 +279,8 @@ sources:
         description: "Legacy Plasma stablecoin transfers table"
       - name: fact_plasma_stablecoin_metrics_all
         description: "Legacy Plasma stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_plasma_stablecoin_metrics_p2p
+        description: "Legacy Plasma stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Plume
       - name: fact_plume_token_transfers
         description: "Legacy Plume token transfers table"
@@ -265,6 +289,8 @@ sources:
         description: "Legacy Polygon stablecoin transfers table"
       - name: fact_polygon_stablecoin_metrics_all
         description: "Legacy Polygon stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_polygon_stablecoin_metrics_p2p
+        description: "Legacy Polygon stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Sei
       - name: fact_sei_token_transfers
         description: "Legacy Sei token transfers table"
@@ -272,6 +298,8 @@ sources:
         description: "Legacy Sei stablecoin transfers table"
       - name: fact_sei_stablecoin_metrics_all
         description: "Legacy Sei stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_sei_stablecoin_metrics_p2p
+        description: "Legacy Sei stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Sonic
       - name: fact_sonic_token_transfers
         description: "Legacy Sonic token transfers table"
@@ -279,6 +307,8 @@ sources:
         description: "Legacy Sonic stablecoin transfers table"
       - name: fact_sonic_stablecoin_metrics_all
         description: "Legacy Sonic stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_sonic_stablecoin_metrics_p2p
+        description: "Legacy Sonic stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Tempo
       - name: fact_tempo_decoded_events
         description: "Legacy Tempo decoded events table"
@@ -288,6 +318,8 @@ sources:
         description: "Legacy Tempo stablecoin transfers table"
       - name: fact_tempo_stablecoin_metrics_all
         description: "Legacy Tempo stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_tempo_stablecoin_metrics_p2p
+        description: "Legacy Tempo stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Tron
       - name: fact_tron_token_transfers
         description: "Legacy Tron token transfers table"
@@ -295,6 +327,8 @@ sources:
         description: "Legacy Tron stablecoin transfers table"
       - name: fact_tron_stablecoin_metrics_all
         description: "Legacy Tron stablecoin metrics (all transfers, per address/contract/date)"
+      - name: fact_tron_stablecoin_metrics_p2p
+        description: "Legacy Tron stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       # Unichain
       - name: fact_unichain_token_transfers
         description: "Legacy Unichain token transfers table"
@@ -320,14 +354,24 @@ sources:
       # contract-set parity report. Re-enable a chain's per-chain test when the nextgen sibling lands.
       - name: fact_aptos_stablecoin_metrics_all
         description: "Legacy Aptos stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_aptos_stablecoin_metrics_p2p
+        description: "Legacy Aptos stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       - name: fact_katana_stablecoin_metrics_all
         description: "Legacy Katana stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_katana_stablecoin_metrics_p2p
+        description: "Legacy Katana stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       - name: fact_mantle_stablecoin_metrics_all
         description: "Legacy Mantle stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_mantle_stablecoin_metrics_p2p
+        description: "Legacy Mantle stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       - name: fact_near_stablecoin_metrics_all
         description: "Legacy Near stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_near_stablecoin_metrics_p2p
+        description: "Legacy Near stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       - name: fact_ripple_stablecoin_metrics_all
         description: "Legacy Ripple stablecoin metrics (per-address per-contract per-date)"
+      - name: fact_ripple_stablecoin_metrics_p2p
+        description: "Legacy Ripple stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
       - name: fact_solana_stablecoin_metrics_all
         description: "Legacy Solana stablecoin metrics (per-address per-contract per-date)"
       - name: fact_stellar_stablecoin_metrics_all
