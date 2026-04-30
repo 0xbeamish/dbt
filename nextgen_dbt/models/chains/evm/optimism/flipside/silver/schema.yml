@@ -43,7 +43,10 @@ models:
     description: 'UTC timestamp when the block was produced (genesis: 2021-11-11 00:00:00)'
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_OPTIMISM_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date
@@ -53,7 +56,10 @@ models:
     description: Unique 66-character identifier for the transaction (synthetic for genesis events)
     data_type: varchar(16777216)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_OPTIMISM_SMALL
   - name: transaction_index
     description: Zero-indexed position of transaction within its block
     data_type: number(38,0)
@@ -64,7 +70,10 @@ models:
     description: Smart contract address that emitted this event (normalized to lowercase)
     data_type: varchar(16777216)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_OPTIMISM_SMALL
   - name: topics
     description: Array containing all indexed parameters of the event
     data_type: variant
@@ -108,7 +117,10 @@ models:
     description: Immutable Artemis chain ID for PK/FK relationships
     data_type: varchar(16777216)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_OPTIMISM_SMALL
   - name: chain
     description: Chain name for filtering - always 'optimism'
     data_type: varchar(16777216)
@@ -116,7 +128,10 @@ models:
     description: Chain-defined VM type - always 'evm' for Optimism
     data_type: varchar(16777216)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_OPTIMISM_SMALL
   - name: additional_chain_metadata
     description: VARIANT containing chain-specific event metadata. For genesis transfers, contains decoded_event_data with
       pre-computed decoded Transfer structures enabling UDF bypass in downstream decoding. NULL for regular events.

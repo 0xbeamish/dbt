@@ -17,22 +17,47 @@ models:
     columns:
       - name: block_number
         data_type: number(38,0)
-        tests: [not_null, unique]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
+          - unique:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: block_hash
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: block_timestamp
         data_type: timestamp_ntz
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: block_date
         data_type: date
-        tests: [not_null]
+        tests:
+          - not_null
       - name: artemis_chain_id
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: source_row_hash
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: additional_chain_metadata
         description: "VARIANT containing tendermint domain: block_version, chain_id, next_validators_hash, evidence_hash, last_results_hash, last_commit_hash, block_parts, is_reorg"
 
@@ -52,22 +77,47 @@ models:
     columns:
       - name: transaction_hash
         data_type: varchar
-        tests: [not_null, unique]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
+          - unique:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: block_number
         data_type: number(38,0)
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: block_date
         data_type: date
-        tests: [not_null]
+        tests:
+          - not_null
       - name: tx_succeeded
         data_type: boolean
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: artemis_chain_id
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: source_row_hash
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: additional_chain_metadata
         description: "VARIANT containing encoded_transaction, data, info, codespace, fee_token_name, block_hash, is_from_block_results, proof fields"
 
@@ -87,27 +137,51 @@ models:
     columns:
       - name: block_number
         data_type: number(38,0)
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: transaction_hash
         description: "NULL for begin_block/end_block events — these are block-level events with no associated transaction."
       - name: transaction_index
         data_type: number(38,0)
         description: "Transaction position within the block. -1 for begin_block/end_block events (sentinel for NULL, avoids merge key issues)."
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: event_index
         data_type: number(38,0)
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: event_type
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: attributes
         data_type: variant
       - name: artemis_chain_id
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: source_row_hash
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: additional_chain_metadata
         description: "VARIANT containing block_hash"
 
@@ -116,18 +190,35 @@ models:
     columns:
       - name: block_number
         data_type: number(38,0)
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: transaction_hash
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: event_index
         data_type: number(38,0)
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: block_date
         data_type: date
-        tests: [not_null]
+        tests:
+          - not_null
       - name: source_row_hash
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - name: additional_chain_metadata
         description: "VARIANT containing decoded_event_data.decoded_log with from, to, token_address, token_name, token_symbol, amount_raw, amount, usd_value"

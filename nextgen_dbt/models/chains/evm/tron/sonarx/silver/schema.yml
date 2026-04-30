@@ -29,7 +29,10 @@ models:
     description: UTC timestamp of the event
     data_type: timestamp_ntz
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date
@@ -39,7 +42,10 @@ models:
     description: Transaction hash (normalized to lowercase)
     data_type: varchar(16777216)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
   - name: transaction_index
     description: Zero-indexed position of transaction within its block
     data_type: number(38,0)
@@ -47,7 +53,10 @@ models:
     description: Event index within the transaction (from SonarX log_index)
     data_type: number(38,0)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
   - name: contract_address
     description: Token contract address in EVM 0x format
     data_type: varchar(16777216)

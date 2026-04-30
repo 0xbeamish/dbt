@@ -26,7 +26,10 @@ models:
   - name: block_timestamp
     description: UTC timestamp when the block was produced by validators
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_PLASMA_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     tests:
@@ -104,7 +107,10 @@ models:
     description: UTC timestamp when the block was produced by validators/miners
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_PLASMA_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date

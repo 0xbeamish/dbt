@@ -45,7 +45,10 @@ models:
   - name: block_timestamp
     description: Timestamp of the block
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_HYPEREVM_SMALL
   - name: block_date
     description: Date of the block (for clustering and optimized joins)
     tests:
@@ -121,7 +124,10 @@ models:
   - name: block_timestamp
     description: Timestamp of the block
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_HYPEREVM_SMALL
   - name: block_date
     description: Date of the block (for clustering and optimized joins)
     tests:

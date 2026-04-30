@@ -24,7 +24,10 @@ models:
         to: ref('raw_celo_blocks')
         field: block_number
         name: bronze_blocks_fk_to_raw
-    - unique
+    - unique:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_CELO_SMALL
   - name: block_hash
     description: Block hash (hex string)
     data_type: varchar(16777216)

@@ -35,12 +35,18 @@ models:
         description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
         data_type: varchar(16777216)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_ETHEREUM_SMALL
       - name: from_address
         description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
         data_type: varchar(16777216)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_ETHEREUM_SMALL
       - name: to_address
         description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
         data_type: varchar(16777216)
@@ -127,12 +133,18 @@ models:
         description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
         data_type: varchar(16777216)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_ETHEREUM_SMALL
       - name: vm_type
         description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
         data_type: varchar(16777216)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_ETHEREUM_SMALL
       - name: source_system
         description: "Source system identifier - 'flipside' for regular transactions, 'genesis_parquet' for genesis"
         data_type: varchar(16777216)

@@ -281,6 +281,39 @@ Provisioned 2026-04-15 under `PC_DBT_ROLE`. All auto-suspend 60s, auto-resume en
 
 Per-chain warehouses (`NEXTGEN_<CHAIN>_<SIZE>`) plus chain-agnostic pool (`NEXTGEN_EVM_<SIZE>`). Used via `dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')` by default. Chain-specific warehouses are used by per-chain models where the compute needs diverge from the EVM default. See `SHOW WAREHOUSES LIKE 'NEXTGEN_%'` for the current fleet.
 
+## Tests on Chain Tables
+
+Chain tables (bronze/silver/gold under `models/chains/`) are billions of rows. Bare `- unique` and `- not_null` tests on them do full-table scans on the default warehouse — both wasteful and slow.
+
+**Rule:** never write a bare `- unique` or `- not_null` test on a chain model. Always include both:
+
+- `config.where: "<date_col> >= dateadd('day', -30, current_date)"` — scope to the recent partition. **The filter column must be the model's cluster key** (`set_clustering_key([...])` / `cluster_by`) or, if no cluster key is set, its `unique_key`. Otherwise Snowflake won't prune micro-partitions and the `where` is cosmetic. Almost always `block_date`; falls back to `block_timestamp` or `datetime` only when the model truly has no `block_date`.
+- `config.snowflake_warehouse: <model's warehouse>` — pin the test to the same per-chain warehouse the model itself uses (read it from the model's `.sql` `config()` block).
+
+```yaml
+# WRONG — full-table scan, runs on the default warehouse
+- name: transaction_hash
+  tests:
+    - unique
+    - not_null
+
+# RIGHT — 30-day window, pinned to the model's warehouse
+- name: transaction_hash
+  tests:
+    - unique:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_BASE_SMALL
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_BASE_SMALL
+```
+
+Exception: `not_null` on the date column itself can stay bare — Snowflake metadata satisfies it cheaply, and the `where` filter would short-circuit the check anyway.
+
+The same rule applies when introducing inline tests via `tests: [not_null, unique]` — expand to multi-line block form so each test carries its own `config.where` and `config.snowflake_warehouse`.
+
 ## Long-Running Prod Runs
 
 Snowflake external browser auth sessions can timeout during multi-hour runs. For runs expected to take >1 hour:

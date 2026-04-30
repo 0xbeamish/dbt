@@ -8,7 +8,10 @@ models:
         description: "Sequential block number on Tron (from genesis)"
         data_type: number(38,0)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "datetime >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_TRON_MEDIUM
       - name: timestamp
         description: "Unix epoch timestamp in milliseconds (raw SonarX format)"
         data_type: number(38,0)
@@ -91,7 +94,10 @@ models:
         description: "Unique hash identifier for the transaction"
         data_type: varchar(16777216)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "datetime >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_TRON_MEDIUM
       - name: contract_type
         description: "Tron contract type (TransferContract, TriggerSmartContract, DelegateResourceContract, etc.)"
         data_type: varchar(16777216)
@@ -279,12 +285,18 @@ models:
         description: "Transaction hash containing this transfer"
         data_type: varchar(16777216)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "datetime >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_TRON_MEDIUM
       - name: log_index
         description: "Log index of the transfer within the transaction"
         data_type: number(38,0)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "datetime >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_TRON_MEDIUM
       - name: internal_transaction_index
         description: "Index for internal transaction transfers"
         data_type: number(38,0)

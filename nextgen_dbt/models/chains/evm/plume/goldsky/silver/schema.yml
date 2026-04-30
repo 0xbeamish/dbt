@@ -24,7 +24,10 @@ models:
     description: UTC timestamp when the block was produced
     data_type: timestamp_ntz
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_PLUME_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date

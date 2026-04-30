@@ -16,8 +16,14 @@ models:
     description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
     data_type: number(38,0)
     tests:
-    - not_null
-    - unique
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
+    - unique:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
   - name: block_hash
     description: Hash of the block
     data_type: varchar(16777216)
@@ -25,7 +31,10 @@ models:
     description: UTC timestamp when the block was produced by the Super Representative
     data_type: timestamp_ntz
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date
@@ -122,7 +131,10 @@ models:
     description: UTC timestamp of the transaction
     data_type: timestamp_ntz
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date
@@ -132,7 +144,10 @@ models:
     description: Unique transaction hash (normalized to lowercase)
     data_type: varchar(16777216)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
     - unique:
         config:
           snowflake_warehouse: NEXTGEN_TRON_2XL
@@ -256,7 +271,10 @@ models:
     description: Transaction hash containing this transfer (normalized to lowercase)
     data_type: varchar(16777216)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
   - name: transaction_index
     description: Zero-indexed position of the parent transaction within its block
     data_type: number(38,0)
@@ -264,7 +282,10 @@ models:
     description: Log index of the transfer within the transaction (mapped from SonarX log_index)
     data_type: number(38,0)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_TRON_MEDIUM
   - name: contract_address
     description: 'Token contract address in EVM 0x format. Hex-only filter: only 0x-prefixed evm_token_address values are
       used (TRC20/TRC721), falling back to evm_contract_address (Internal). TRC10 tokens have numeric TokenIds, not hex addresses,

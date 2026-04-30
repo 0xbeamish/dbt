@@ -16,7 +16,10 @@ models:
     tests:
     - not_null:
         name: silver_transactions_tx_hash_not_null
-    - unique
+    - unique:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_CELO_SMALL
   - name: block_timestamp
     tests:
     - not_null:
@@ -51,7 +54,10 @@ models:
     description: UTC timestamp when the block was produced
     data_type: timestamp_ntz
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_CELO_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date
@@ -83,7 +89,10 @@ models:
     description: UTC timestamp when the block was produced
     data_type: timestamp_ntz
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_CELO_LARGE
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date

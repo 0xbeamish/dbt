@@ -20,7 +20,10 @@ models:
         description: "UTC timestamp when the slot was produced"
         data_type: timestamp_ntz(9)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: block_date
         description: "Date extracted from block_timestamp for clustering"
         data_type: date
@@ -33,7 +36,10 @@ models:
         description: "Solana transaction signature"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: event_index
         description: "Position of the transfer/action within the transaction"
         data_type: number(38,0)
@@ -41,22 +47,34 @@ models:
         description: "Sender address. For mints from mint_actions: incinerator address"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: to_address
         description: "Receiver address. For burns from burn_actions: incinerator address"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: amount
         description: "Transfer amount in human-readable units (decimal-adjusted)"
         data_type: float
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: contract_address
         description: "SPL token mint address"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: transfer_category
         description: "Classification: 'mint', 'burn', or 'transfer'"
         data_type: varchar
@@ -67,7 +85,10 @@ models:
         description: "Immutable Artemis chain ID"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: chain
         description: "Chain name — always 'solana'"
         data_type: varchar
@@ -84,7 +105,10 @@ models:
         description: "Source system unique identifier"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: source_row_hash
         description: "MD5 hash of mutable content fields for change detection"
         data_type: varchar
@@ -111,7 +135,10 @@ models:
         description: "UTC timestamp when the slot was produced"
         data_type: timestamp_ntz(9)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: block_date
         description: "Date extracted from block_timestamp for clustering"
         data_type: date
@@ -124,7 +151,10 @@ models:
         description: "Solana transaction signature"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: event_index
         description: "Position of the transfer within the transaction"
         data_type: number(38,0)
@@ -132,22 +162,34 @@ models:
         description: "Sender account address (extracted from System Program instruction JSON)"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: to_address
         description: "Receiver account address (extracted from System Program instruction JSON)"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: amount
         description: "SOL amount transferred (decimal-adjusted from lamports / 1e9)"
         data_type: float
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: artemis_chain_id
         description: "Immutable Artemis chain ID"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: chain
         description: "Chain name — always 'solana'"
         data_type: varchar
@@ -164,7 +206,10 @@ models:
         description: "Source system unique identifier"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: additional_chain_metadata
         description: "Solana-specific fields packed as VARIANT (expand as data sources grow)"
         data_type: variant
@@ -233,7 +278,10 @@ models:
         description: "Immutable Artemis chain ID"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: chain
         description: "Chain name — always 'solana'"
         data_type: varchar
@@ -250,7 +298,10 @@ models:
         description: "Source system unique identifier (Flipside fact_token_balances_id of the last-tx-of-day row)"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_SMALL
       - name: source_row_hash
         description: "MD5 hash of mutable content fields for change detection"
         data_type: varchar
@@ -276,7 +327,10 @@ models:
         description: "UTC timestamp when the slot was produced"
         data_type: timestamp_ntz(9)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: block_date
         description: "Date extracted from block_timestamp for clustering"
         data_type: date
@@ -289,7 +343,10 @@ models:
         description: "Solana transaction signature"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: signers
         description: "Array of transaction signers"
         data_type: variant
@@ -315,7 +372,10 @@ models:
         description: "Immutable Artemis chain ID"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: chain
         description: "Chain name — always 'solana'"
         data_type: varchar
@@ -332,7 +392,10 @@ models:
         description: "Source system unique identifier"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: additional_chain_metadata
         description: "Solana-specific fields packed as VARIANT (expand as data sources grow)"
         data_type: variant
@@ -375,7 +438,10 @@ models:
         description: "UTC timestamp when the slot was produced"
         data_type: timestamp_ntz(9)
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_LARGE
       - name: block_date
         description: "Date extracted from block_timestamp for clustering"
         data_type: date
@@ -397,7 +463,10 @@ models:
         description: "Immutable Artemis chain ID"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_LARGE
       - name: chain
         description: "Chain name — always 'solana'"
         data_type: varchar
@@ -414,7 +483,10 @@ models:
         description: "Source system unique identifier"
         data_type: varchar
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_SOLANA_LARGE
       - name: additional_chain_metadata
         description: "Solana-specific fields packed as VARIANT (expand as data sources grow)"
         data_type: variant

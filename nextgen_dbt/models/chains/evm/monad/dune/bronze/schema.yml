@@ -31,7 +31,10 @@ models:
     description: UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_MONAD_SMALL
   - name: block_date
     description: Date provided directly by Dune for clustering and optimized joins
     data_type: date
@@ -139,7 +142,10 @@ models:
     description: UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_MONAD_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)
     data_type: date
@@ -149,8 +155,14 @@ models:
     description: Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)
     data_type: varchar(16777216)
     tests:
-    - unique
-    - not_null
+    - unique:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_MONAD_SMALL
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_MONAD_SMALL
   - name: from_address
     description: The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)
     data_type: varchar(16777216)
@@ -279,7 +291,10 @@ models:
     description: UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_MONAD_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)
     data_type: date
@@ -391,7 +406,10 @@ models:
     description: UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_MONAD_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins (provided directly by Dune)
     data_type: date

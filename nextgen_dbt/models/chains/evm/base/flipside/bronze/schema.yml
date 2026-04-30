@@ -14,7 +14,10 @@ models:
     description: Sequential counter representing the position of a block in the blockchain since genesis (block 0)
     data_type: number(38,0)
     tests:
-    - unique
+    - unique:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_BASE_SMALL
   - name: block_hash
     description: The unique 32-byte Keccak-256 hash of the block header, prefixed with '0x'
     data_type: varchar(16777216)
@@ -22,7 +25,10 @@ models:
     description: UTC timestamp when the block was produced by validators/miners
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_BASE_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date
@@ -123,7 +129,10 @@ models:
     description: UTC timestamp when the block was produced by validators/miners
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_BASE_SMALL
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date
@@ -133,7 +142,10 @@ models:
     description: Unique 66-character identifier for the transaction (0x + 64 hex chars)
     data_type: varchar(16777216)
     tests:
-    - unique
+    - unique:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_BASE_SMALL
   - name: from_address
     description: The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)
     data_type: varchar(16777216)
@@ -262,7 +274,10 @@ models:
     description: UTC timestamp when the block was produced by validators/miners
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_BASE_MEDIUM
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date
@@ -367,7 +382,10 @@ models:
     description: UTC timestamp when the block was produced by validators/miners
     data_type: timestamp_ntz(9)
     tests:
-    - not_null
+    - not_null:
+        config:
+          where: "block_date >= dateadd('day', -30, current_date)"
+          snowflake_warehouse: NEXTGEN_BASE_MEDIUM
   - name: block_date
     description: Date extracted from block_timestamp for clustering and optimized joins
     data_type: date

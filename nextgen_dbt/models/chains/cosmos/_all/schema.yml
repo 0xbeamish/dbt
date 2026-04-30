@@ -9,13 +9,22 @@ models:
     columns:
       - name: artemis_chain_id
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_COSMOS_MEDIUM
       - name: block_date
         data_type: date
-        tests: [not_null]
+        tests:
+          - not_null
       - name: block_number
         data_type: number(38,0)
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_COSMOS_MEDIUM
       - name: _dbt_load_type
         description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"
 
@@ -27,13 +36,22 @@ models:
     columns:
       - name: artemis_chain_id
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_COSMOS_MEDIUM
       - name: block_date
         data_type: date
-        tests: [not_null]
+        tests:
+          - not_null
       - name: transaction_hash
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_COSMOS_MEDIUM
       - name: _dbt_load_type
         description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"
 
@@ -45,20 +63,37 @@ models:
     columns:
       - name: artemis_chain_id
         data_type: varchar
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_COSMOS_MEDIUM
       - name: block_date
         data_type: date
-        tests: [not_null]
+        tests:
+          - not_null
       - name: block_number
         data_type: number(38,0)
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_COSMOS_MEDIUM
       - name: transaction_index
         data_type: number(38,0)
         description: "Transaction position within the block. -1 for begin_block/end_block events (sentinel for NULL)."
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_COSMOS_MEDIUM
       - name: event_index
         data_type: number(38,0)
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_COSMOS_MEDIUM
       - name: transaction_hash
         description: "NULL for begin_block/end_block events — these are block-level events with no associated transaction."
       - name: _dbt_load_type
