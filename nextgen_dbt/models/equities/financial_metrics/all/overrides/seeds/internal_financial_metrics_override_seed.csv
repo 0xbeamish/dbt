@@ -282,3 +282,8 @@ NFLX,2018,Q2,basic_shares_outstanding,4350970000,share
 NFLX,2018,FY,basic_shares_outstanding,4353740000,share
 NFLX,2017,FY,basic_shares_outstanding,4318850000,share
 HOOD,2026,Q1,trading_volume,704000000000,currency
+HOOD,2026,Q1,securities_lending_net,4000000,currency
+HOOD,2025,Q4,securities_lending_net,26000000,currency
+HOOD,2026,Q1,credit_card_net_revenue,32000000,currency
+HOOD,2026,Q1,annualized_robinhood_gold_subscription_revenue,200000000,currency
+
