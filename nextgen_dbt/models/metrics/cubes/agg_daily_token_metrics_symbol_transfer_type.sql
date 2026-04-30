@@ -36,7 +36,8 @@
             fully_backfill_chains=fully_backfill_chains,
             only_run_chains=only_run_chains,
             start_date=backfill_start_date,
-            end_date=backfill_end_date
+            end_date=backfill_end_date,
+            target_has_chain_column=false
         )
     ],
     cluster_by=["block_date", "contract_address"],

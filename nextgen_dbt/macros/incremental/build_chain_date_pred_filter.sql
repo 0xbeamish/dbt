@@ -1,4 +1,4 @@
-{% macro build_chain_date_pred_filter(lookback_days, fully_backfill_chains=[], only_run_chains=[], date_column='block_date') %}
+{% macro build_chain_date_pred_filter(lookback_days, fully_backfill_chains=[], only_run_chains=[], date_column='block_date', target_has_chain_column=true) %}
     {#-
         Builds incremental predicate for MERGE operations on EVM fact tables.
         Uses dbt_internal_dest alias required for incremental_predicates config.
@@ -34,6 +34,17 @@
             only_run_chains: When non-empty, adds AND chain IN (...) to enable partition pruning
             date_column: Date column name on the target table (default 'block_date'; rollup
                          cubes pass 'week_start_date' / 'month_start_date')
+            target_has_chain_column: When True (default), emits chain references in the
+                         predicate — the standard path for chain-bearing cube grains.
+                         When False, suppresses BOTH the fully_backfill_chains OR clause
+                         AND the only_run_chains AND clause to keep the predicate valid
+                         on chainless target tables (symbol-grain cubes whose grain is
+                         (block_date, contract_address[, transfer_type]) — chain dropped
+                         at GROUP BY because contract_address disambiguates cross-chain).
+                         Chain scoping for chainless cubes happens at the CTE level via
+                         the labeled view; the DELETE predicate doesn't need it because
+                         metric_hash incorporates contract_address. Closes the chainless
+                         predicate footgun surfaced by the 2026-04-30 ETH first-build.
 
         Returns:
             SQL predicate string with dbt_internal_dest prefix for use in incremental_predicates
@@ -80,6 +91,12 @@
             It refers to the target (destination) table during MERGE operations.
             The AND chain IN (...) clause enables Snowflake partition pruning on the clustering key.
 
+        Chainless-target example (target_has_chain_column=false, lookback_days=3,
+        only_run_chains=['ethereum'], fully_backfill_chains=['ethereum']):
+            (dbt_internal_dest.block_date >= dateadd(day, -4, sysdate()::date))
+        — chain references suppressed because the target table has no chain column.
+        Chain scoping is enforced upstream at the CTE-filter level via the labeled view.
+
         Input validation: date_column must be a plain SQL identifier (alphanumeric +
         underscore, non-digit first char). Same discipline as build_chain_date_range_pred_filter.
     -#}
@@ -106,8 +123,13 @@
         {# Add backfill chains if specified - filter directly on chain column.
            LOWER(chain) wrap matches build_chain_in_clause CTE-side discipline (Milton polish 2,
            dispatch item 4). Defensive against any source whose chain column isn't already
-           lowercased (Bronze normalization is the contract; LOWER() makes drift safe). #}
-        {%- if fully_backfill_chains|length > 0 -%}
+           lowercased (Bronze normalization is the contract; LOWER() makes drift safe).
+           Suppressed when target_has_chain_column=false (chainless cube grains — symbol
+           cubes whose target table has no chain column). Without the suppression,
+           Snowflake parses the chain reference and raises 904 'invalid identifier
+           DBT_INTERNAL_DEST.CHAIN' at MERGE time — the bug surfaced by the
+           2026-04-30 ETH first-build. #}
+        {%- if target_has_chain_column and fully_backfill_chains|length > 0 -%}
             {%- set chain_names = [] -%}
             {%- for chain in fully_backfill_chains -%}
                 {%- do chain_names.append("'" ~ chain|lower ~ "'") -%}
@@ -119,8 +141,9 @@
         {%- set base_pred = clauses|join(" OR ") -%}
 
         {# Wrap with only_run_chains AND clause for partition pruning. LOWER() symmetric
-           with the fully_backfill emit above + with build_chain_in_clause on the CTE side. #}
-        {%- if only_run_chains|length > 0 -%}
+           with the fully_backfill emit above + with build_chain_in_clause on the CTE side.
+           Suppressed when target_has_chain_column=false — same rationale as above. #}
+        {%- if target_has_chain_column and only_run_chains|length > 0 -%}
             {%- set only_names = [] -%}
             {%- for chain in only_run_chains -%}
                 {%- do only_names.append("'" ~ chain|lower ~ "'") -%}

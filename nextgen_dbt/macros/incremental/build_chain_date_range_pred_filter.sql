@@ -15,7 +15,8 @@
     only_run_chains=[],
     start_date=none,
     end_date=none,
-    date_column='block_date'
+    date_column='block_date',
+    target_has_chain_column=true
 ) %}
     {#-
         Phase 1.0 interim macro — bounded date-range backfill support for metrics-mart v1 cubes.
@@ -94,6 +95,15 @@
                                their predicate references the correct target column. The
                                delegated `build_chain_date_pred_filter` was extended to accept
                                date_column with default 'block_date' for backward compat.
+            target_has_chain_column: bool — defaults True. When False, suppresses the
+                               fully_backfill_chains OR clause AND the only_run_chains AND
+                               clause to keep the predicate valid on chainless cube grains
+                               (symbol-grain cubes whose target table has no chain column).
+                               Forwarded to build_chain_date_pred_filter in Mode A.
+                               Closes the chainless predicate footgun surfaced by the
+                               2026-04-30 ETH first-build (Database Error 904 'invalid
+                               identifier DBT_INTERNAL_DEST.CHAIN' on
+                               daily_token_metrics_symbol[_transfer_type]).
 
         Reversed-range validation:
             If both start_date and end_date are provided with start_date > end_date (ISO string
@@ -214,7 +224,8 @@
             lookback_days,
             fully_backfill_chains=fully_backfill_chains,
             only_run_chains=only_run_chains,
-            date_column=date_column
+            date_column=date_column,
+            target_has_chain_column=target_has_chain_column
         ) -%}
         {%- do return(delegated) -%}
     {%- else -%}
@@ -259,8 +270,10 @@
 
         {#- Build the inner predicate: date_clause [OR LOWER(chain) IN (fully_backfill_chains)].
             LOWER() symmetric with build_chain_in_clause CTE side and the Mode A delegated baseline
-            (Milton polish 2, dispatch item 4). -#}
-        {%- if fully_backfill_chains|length > 0 -%}
+            (Milton polish 2, dispatch item 4).
+            Chain OR-clause suppressed when target_has_chain_column=false (chainless cube
+            grain — same rationale as Mode A). -#}
+        {%- if target_has_chain_column and fully_backfill_chains|length > 0 -%}
             {%- set fb_names = [] -%}
             {%- for chain in fully_backfill_chains -%}
                 {%- do fb_names.append("'" ~ chain|lower ~ "'") -%}
@@ -277,14 +290,15 @@
             doesn't bind tighter than our OR via SQL precedence (Porter review #4081). The bridge variant
             (build_stablecoin_contract_date_pred_filter) wraps the base in outer parens itself, so the
             6 bridge cubes are unaffected — but the 4 direct callers (fees, by_entity, chain, chain_transfer_type)
-            need the parens here. -#}
-        {%- if only_run_chains|length > 0 -%}
+            need the parens here.
+            Chain AND-clause suppressed when target_has_chain_column=false. -#}
+        {%- if target_has_chain_column and only_run_chains|length > 0 -%}
             {%- set only_names = [] -%}
             {%- for chain in only_run_chains -%}
                 {%- do only_names.append("'" ~ chain|lower ~ "'") -%}
             {%- endfor -%}
             {%- do return("(" ~ inner_pred ~ ") AND LOWER(" ~ prefix ~ "chain) IN (" ~ (only_names|join(", ")) ~ ")") -%}
-        {%- elif fully_backfill_chains|length > 0 -%}
+        {%- elif target_has_chain_column and fully_backfill_chains|length > 0 -%}
             {%- do return("(" ~ inner_pred ~ ")") -%}
         {%- else -%}
             {%- do return(inner_pred) -%}

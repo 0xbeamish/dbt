@@ -5,7 +5,8 @@
     only_run_chains=[],
     start_date=none,
     end_date=none,
-    date_column='block_date'
+    date_column='block_date',
+    target_has_chain_column=true
 ) %}
     {#-
         Metrics-mart Phase 1.4 — asset_class reclassification detection bridge pred filter.
@@ -55,6 +56,14 @@
             start_date: ISO 'YYYY-MM-DD' lower bound (Mode C).
             end_date: ISO 'YYYY-MM-DD' upper bound (Mode C).
             date_column: Column to filter on (default 'block_date').
+            target_has_chain_column: bool — defaults True. Forwarded to
+                                      build_chain_date_range_pred_filter. Set to False
+                                      on the 2 chainless symbol-grain cubes
+                                      (daily_token_metrics_symbol[_transfer_type]) whose
+                                      grain drops chain at GROUP BY because contract_address
+                                      uniquely identifies a token cross-chain. The bridge
+                                      contract_address OR-clause is unaffected — it works on
+                                      both chain-bearing and chainless grains.
 
         Returns:
             SQL predicate string with dbt_internal_dest prefix, OR-extended with the
@@ -104,7 +113,8 @@
         only_run_chains=only_run_chains,
         start_date=start_date,
         end_date=end_date,
-        date_column=date_column
+        date_column=date_column,
+        target_has_chain_column=target_has_chain_column
     ) -%}
 
     {%- if base == "1=1" -%}
