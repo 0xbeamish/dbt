@@ -15,12 +15,17 @@
 
 -- §1.4 detection bridge coverage
 --
--- Asserts that every contract newly-classified as stablecoin in the prior 30 days
--- (gold_protocol_contracts.asset_class='stablecoin' AND is_current=TRUE AND
--- effective_start_ts > current_date - 30) has agg_daily_token_transfer_metrics
--- coverage at every (block_date, artemis_chain_id, contract_address) where
--- vw_evm_token_transfers_labeled shows stablecoin transfers since the contract's
--- effective_start_ts — scoped to dates the cube is expected to cover.
+-- Asserts that every contract that ACTUALLY TRANSITIONED to asset_class='stablecoin'
+-- in the prior 30 days has agg_daily_token_transfer_metrics coverage at every
+-- (block_date, artemis_chain_id, contract_address) where vw_evm_token_transfers_labeled
+-- shows stablecoin transfers since the transition — scoped to dates the cube is
+-- expected to cover.
+--
+-- A "transition" here is the SCD2 boundary where asset_class crosses from
+-- non-stablecoin (or no prior version) to 'stablecoin'. Cosmetic SCD2 refreshes
+-- (a new is_current=TRUE row whose asset_class equals the immediately-prior row's
+-- asset_class) are NOT transitions — the bridge has no work to do for those, and
+-- flagging them here false-positives on every dim re-stamp.
 --
 -- Scope bound (per Porter C1 refinement):
 --   block_date >= greatest(rc.classified_from_date, cube_min_date) and block_date < current_date
@@ -44,14 +49,27 @@ with cube_window as (
 ),
 
 recently_classified as (
+    -- Detects ACTUAL asset_class transitions to 'stablecoin', not cosmetic SCD2
+    -- refreshes. The LEFT JOIN finds the immediately-prior SCD2 version via
+    -- prev.effective_end_ts = cur.effective_start_ts (SCD2 boundary semantic).
+    -- A row qualifies when:
+    --   (a) prev is NULL                    -- first-time classification (no prior version)
+    --   (b) prev.asset_class <> 'stablecoin' -- real transition into stablecoin
+    -- Cosmetic refresh (prev.asset_class = 'stablecoin') is correctly excluded —
+    -- the bridge has no backfill work to do for a no-op asset_class change.
     select distinct
-        artemis_chain_id,
-        contract_address,
-        effective_start_ts::date as classified_from_date
-    from {{ ref('gold_protocol_contracts') }}
-    where asset_class = 'stablecoin'
-      and is_current = true
-      and effective_start_ts > dateadd(day, -30, current_date)
+        cur.artemis_chain_id,
+        cur.contract_address,
+        cur.effective_start_ts::date as classified_from_date
+    from {{ ref('gold_protocol_contracts') }} cur
+    left join {{ ref('gold_protocol_contracts') }} prev
+        on prev.artemis_chain_id = cur.artemis_chain_id
+        and prev.contract_address = cur.contract_address
+        and prev.effective_end_ts = cur.effective_start_ts
+    where cur.asset_class = 'stablecoin'
+      and cur.is_current = true
+      and cur.effective_start_ts > dateadd(day, -30, current_date)
+      and (prev.asset_class is null or prev.asset_class <> 'stablecoin')
 ),
 
 labeled_transfers as (
