@@ -546,7 +546,7 @@ metric_pairs:
                SUM(transfer_volume_usd) AS cex_deposit_volume_usd
         FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
           AND labeled_transfer_type = 'cex_deposit'
         GROUP BY 1;
@@ -587,7 +587,7 @@ metric_pairs:
                SUM(transfer_volume_usd) AS cex_internal_volume_usd
         FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND artemis_chain_id = 'ethereum'
+          AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
           AND labeled_transfer_type = 'cex_internal'
         GROUP BY 1;
