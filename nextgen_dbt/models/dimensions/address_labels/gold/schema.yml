@@ -60,9 +60,21 @@ models:
 
       - name: artemis_category_id
         description: "Category identifier (e.g., 'defi', 'cex', 'bridge', 'market_maker')"
+        tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              regex: "^[a-z][a-z_]*$"
+              config:
+                where: "artemis_category_id is not null"
+                severity: error
 
       - name: artemis_sub_category_id
         description: "Sub-category identifier (e.g., 'lending', 'dex', 'derivatives')"
+        tests:
+          - dbt_expectations.expect_column_values_to_match_regex:
+              regex: "^[a-z][a-z_]*$"
+              config:
+                where: "artemis_sub_category_id is not null"
+                severity: error
 
       - name: is_wallet
         description: "Whether this is a wallet (EOA) vs contract"
