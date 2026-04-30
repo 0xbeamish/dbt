@@ -1,5 +1,6 @@
 {{
     config(
+        materialized="table",
         snowflake_warehouse="TYDRO",
         database='RESULTS',
         schema='EZ_METRICS_BY_DIMENSION',
