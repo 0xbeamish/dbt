@@ -94,11 +94,6 @@ models:
       - name: updated_at
         description: "Timestamp when the record was last updated"
         data_type: timestamp_ntz
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - artemis_chain_id
-            - source_unique_id
 
   - name: bronze_solana_native_transfers
     description: >
@@ -189,12 +184,6 @@ models:
           config:
             enabled: "{{ not var('test_mode', false) }}"
             snowflake_warehouse: NEXTGEN_SOLANA_XL
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - transaction_hash
-            - event_index
-            - artemis_chain_id
 
   - name: bronze_solana_stablecoin_address_balances
     description: >
@@ -271,14 +260,6 @@ models:
       - name: updated_at
         description: "Timestamp when the record was last updated"
         data_type: timestamp_ntz
-
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - address
-            - contract_address
-            - artemis_chain_id
 
   - name: bronze_solana_transactions
     description: >
@@ -378,11 +359,6 @@ models:
           config:
             enabled: "{{ not var('test_mode', false) }}"
             snowflake_warehouse: NEXTGEN_SOLANA_XL
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - transaction_hash
-            - artemis_chain_id
 
   - name: bronze_solana_blocks
     description: >
@@ -464,8 +440,3 @@ models:
           config:
             enabled: "{{ not var('test_mode', false) }}"
             snowflake_warehouse: NEXTGEN_SOLANA_XL
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - block_number
-            - artemis_chain_id

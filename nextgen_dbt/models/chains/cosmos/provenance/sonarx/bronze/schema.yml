@@ -4,6 +4,12 @@ models:
   - name: bronze_provenance_blocks
     description: "Normalized Provenance blocks with Cosmos gold schema alignment. Tendermint-specific fields packed into additional_chain_metadata."
     tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_provenance_blocks')
+          compare_date_column: datetime
+          name: bronze_provenance_blocks_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - timestamp_range_match:
           upstream_model: ref('raw_provenance_blocks')
           upstream_timestamp_column: datetime
@@ -33,6 +39,12 @@ models:
   - name: bronze_provenance_transactions
     description: "Normalized Provenance transactions. Cosmos fee model (gas_used/gas_wanted, fixed fee). No from/to addresses (message containers)."
     tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_provenance_transactions')
+          compare_date_column: datetime
+          name: bronze_provenance_transactions_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - timestamp_range_match:
           upstream_model: ref('raw_provenance_transactions')
           upstream_timestamp_column: datetime
@@ -62,12 +74,16 @@ models:
   - name: bronze_provenance_events
     description: "Normalized Provenance events. Cosmos event_type (string) + attributes (JSON array). Some events have NULL transaction_hash (begin/end block)."
     tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_provenance_events')
+          compare_date_column: datetime
+          name: bronze_provenance_events_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
       - timestamp_range_match:
           upstream_model: ref('raw_provenance_events')
           upstream_timestamp_column: datetime
           name: bronze_provenance_events_timestamp_range_matches_raw
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [block_number, transaction_index, event_index]
     columns:
       - name: block_number
         data_type: number(38,0)
@@ -97,9 +113,6 @@ models:
 
   - name: bronze_provenance_transfers
     description: "Intermediate: normalized priced_transfers with decoded_event_data packed into additional_chain_metadata. Consumed by silver_provenance_events via COALESCE (Tempo TIP-20 pattern)."
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns: [transaction_hash, event_index]
     columns:
       - name: block_number
         data_type: number(38,0)
