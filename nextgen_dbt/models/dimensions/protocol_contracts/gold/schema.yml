@@ -82,7 +82,12 @@ models:
       - name: asset_class
         description: "Level 3 classification - Economic FUNCTION (tokens only). Values: stablecoin, governance_token, lp_token, wrapped_token, yield_bearing, rwa, utility_token, memecoin, synthetic, rebasing, nft_token. NULL for non-tokens."
       - name: peg_currency
-        description: "Peg target currency for stablecoin contracts (e.g., USD, EUR, GBP, JPY, AUD, BRL, IDR). Used to filter to USD-pegged stablecoins in metric branches and to compute peg-aware depeg detection. NULL for non-stablecoin contracts."
+        description: |
+          Peg target currency for stablecoin contracts:
+          - ISO 4217 codes for fiat-pegged stablecoins (USD, EUR, BRL, ...).
+          - ISO 4217 commodity codes for asset-backed: XAU (gold).
+          Used to filter to USD-pegged stablecoins in metric branches and to
+          compute peg-aware depeg detection. NULL only when asset_class is not 'stablecoin'.
         tests:
           - accepted_values:
               values: ['USD','EUR','GBP','JPY','AUD','BRL','IDR','MXN','CAD','CHF','ZAR','NGN','KES','GHS','KZT','TRY','SGD','RUB','AZN','PHP','XAU']
