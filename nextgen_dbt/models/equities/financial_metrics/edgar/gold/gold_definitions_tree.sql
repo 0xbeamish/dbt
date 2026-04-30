@@ -72,6 +72,14 @@ statement_roles as (
     {% if is_incremental() %}
     where accession_number in (select distinct accession_number from tree)
     {% endif %}
+    {# -- Source can have duplicate (accession_number, role_uri) rows for some
+         filings (observed in Workiva/Donnelley-prepared FedEx 10-Ks). Without
+         this dedup, the LEFT JOIN below fans out tree rows that match multiple
+         identical role descriptions, violating the unique_key on structure_id. -- #}
+    qualify row_number() over (
+        partition by accession_number, role_uri
+        order by description nulls last
+    ) = 1
 ),
 
 final as (

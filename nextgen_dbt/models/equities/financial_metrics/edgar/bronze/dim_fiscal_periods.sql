@@ -428,3 +428,15 @@ left join actual_period_dates ap
     and ce.fiscal_year = ap.fiscal_year
     and ce.fiscal_period = ap.fiscal_period
     and ce.fiscal_year_end = ap.fiscal_year_end
+{# -- Two non-adjacent regimes can produce the same canonical fye_month
+     (via mode()) with overlapping fiscal_year ranges, generating duplicate
+     unique_key rows. Observed for CSGP (CIK 0001057352): three 2021 10-Qs
+     misreported dei:CurrentFiscalYearEndDate as the period_end_date
+     (--03-31, --06-30, --09-30) instead of --12-31, splitting one '12'
+     regime into five (12 → 03 → 06 → 09 → 12), where the bookend regimes
+     both canonicalize to '12' and overlap on FY 2018-2022.
+     Most-recent regime wins (latest ingested_at). -- #}
+qualify row_number() over (
+    partition by ce.cik, ce.fiscal_year, ce.fiscal_period, ce.fiscal_year_end
+    order by ce.ingested_at desc
+) = 1
