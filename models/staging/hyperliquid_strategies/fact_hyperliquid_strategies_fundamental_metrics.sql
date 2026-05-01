@@ -5,7 +5,7 @@
     group="dat_fundamental_metrics",
 ) }}
 
-with source_data as (
+with seed_data as (
     select
         date::date as report_date,
         convertible_debt,
@@ -14,12 +14,58 @@ with source_data as (
         warrants as eq_warrants,
         warrant_shares as eq_warrant_shares,
         num_of_shares,
-        num_of_tokens,
-        latest_cash,
+        num_of_tokens as seed_num_of_tokens,
+        latest_cash as seed_latest_cash,
         eq_token_acquisition_price,
         deferred_tax_liability,
         other_adjustments
     from {{ ref('purr_datadump') }}
+)
+{# Daily-updating metrics (HYPE token holdings, cash) come from the DAT scraper
+   which lands daily into raw_dat_treasury. Static fields (debt, warrants, deferred
+   tax, other adjustments) and num_of_shares stay in the seed.
+   Seed values win on date conflicts — the seed is manually curated and its
+   numbers are authoritative; landing fills only the gap after the last seed row. #}
+, landing_data as (
+    select
+        date::date as report_date,
+        num_of_tokens as landing_num_of_tokens,
+        latest_cash as landing_latest_cash
+    from {{ source('dlt_landing', 'raw_dat_treasury') }}
+    where lower(ticker) = 'purr'
+      and date::date > (select max(date::date) from {{ ref('purr_datadump') }})
+    qualify row_number() over (partition by date::date order by scraped_at desc) = 1
+)
+, source_data as (
+    select
+        report_date,
+        convertible_debt,
+        convertible_debt_shares,
+        non_convertible_debt,
+        eq_warrants,
+        eq_warrant_shares,
+        num_of_shares,
+        seed_num_of_tokens as num_of_tokens,
+        seed_latest_cash as latest_cash,
+        eq_token_acquisition_price,
+        deferred_tax_liability,
+        other_adjustments
+    from seed_data
+    union all
+    select
+        report_date,
+        null::float as convertible_debt,
+        null::float as convertible_debt_shares,
+        null::float as non_convertible_debt,
+        null::float as eq_warrants,
+        null::float as eq_warrant_shares,
+        null::float as num_of_shares,
+        landing_num_of_tokens as num_of_tokens,
+        landing_latest_cash as latest_cash,
+        null::float as eq_token_acquisition_price,
+        null::float as deferred_tax_liability,
+        null::float as other_adjustments
+    from landing_data
 )
 -- Historical prices under old ticker (sonn), up to day before rename (SONN → PURR on 2025-12-03)
 , sonn_equity as (
