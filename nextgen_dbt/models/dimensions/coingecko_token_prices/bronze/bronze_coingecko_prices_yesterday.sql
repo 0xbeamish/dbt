@@ -13,10 +13,10 @@
 ) }}
 
 -- Bronze layer: Assign yesterday's date to latest snapshot pricing data
--- 
+--
 -- This model takes deduplicated snapshot data and assigns yesterday's date to it.
 -- This is a date transformation (business logic) and belongs in Bronze per layer rules.
--- 
+--
 -- PURPOSE:
 -- Latest snapshot data represents current prices, but we need to assign them to specific dates
 -- for time-series analysis. Yesterday's snapshot price is used for yesterday's date.
@@ -33,23 +33,63 @@
 --   - Unique Key: ["coingecko_id", "date"] - one row per token for yesterday
 --   - Merge Strategy: Uses unique_key to merge new rows, updating existing rows if they match
 --   - Rationale: Date assignment is a transformation and belongs in Bronze. Silver will just union this with today's data.
+--
+-- DAILY-EXTRACTION FALLBACK (issue #4170):
+-- CoinGecko's realtime endpoint (/coins/markets) silently dropped ~423 bridged-variant
+-- coingecko_ids on 2026-02-04, leaving silver max(date) for those IDs frozen at today-2.
+-- Daily endpoint (/coins/{id}/market_chart) still returns full coverage. To rescue bridged
+-- variants without new API load, we UNION ALL a fallback branch that pulls yesterday's row
+-- from bronze_coingecko_historical_metrics for any coingecko_id NOT present in the realtime
+-- dedup table at its latest snapshot date. See Samir's investigation:
+-- ~/farm-artemis-data/samir/planning/2026-04-30-bridged-coingecko-cadence.md (Option 1).
 
-select
-    dateadd('day', -1, to_date(sysdate())) as date,  -- Assign yesterday's date
-    lower(coingecko_id) as coingecko_id,
-    token_current_price as price,
-    -- Propagate metadata columns from bronze snapshot
-    extraction_date,
-    coingecko_timestamp_ms,
-    source_system,
-    source_table,
-    row_created_at,
-    current_timestamp::timestamp_ntz as row_updated_at
-from {{ ref("bronze_coingecko_latest_metrics_deduplicated") }}
-where date = (select max(date) from {{ ref("bronze_coingecko_latest_metrics_deduplicated") }})
+with realtime_path as (
+    select
+        dateadd('day', -1, to_date(sysdate())) as date,
+        lower(coingecko_id) as coingecko_id,
+        token_current_price as price,
+        extraction_date,
+        coingecko_timestamp_ms,
+        source_system,
+        source_table,
+        row_created_at,
+        current_timestamp::timestamp_ntz as row_updated_at
+    from {{ ref("bronze_coingecko_latest_metrics_deduplicated") }}
+    where date = (select max(date) from {{ ref("bronze_coingecko_latest_metrics_deduplicated") }})
+),
+
+daily_fallback as (
+    select
+        dateadd('day', -1, to_date(sysdate())) as date,
+        lower(h.coingecko_id) as coingecko_id,
+        h.token_price_usd as price,
+        h.extraction_date,
+        h.coingecko_timestamp_ms,
+        h.source_system,
+        h.source_table,
+        h.row_created_at,
+        current_timestamp::timestamp_ntz as row_updated_at
+    from {{ ref("bronze_coingecko_historical_metrics") }} h
+    -- NOT EXISTS (vs NOT IN): NULL-safe set-difference. A NULL coingecko_id in
+    -- realtime_path would make a NOT IN evaluate to NULL for every row and silently
+    -- zero the fallback.
+    where h.date = dateadd('day', -1, to_date(sysdate()))::date
+      and not exists (
+          select 1 from realtime_path rp
+          where rp.coingecko_id = lower(h.coingecko_id)
+      )
+),
+
+unioned as (
+    select * from realtime_path
+    union all
+    select * from daily_fallback
+)
+
+select *
+from unioned
 {% if is_incremental() %}
-    and (coingecko_id, dateadd('day', -1, to_date(sysdate()))) not in (
-        select coingecko_id, date from {{ this }}
-    )
+where (coingecko_id, date) not in (
+    select coingecko_id, date from {{ this }}
+)
 {% endif %}
-
