@@ -12,7 +12,7 @@
 -- Joins fact_evm_token_transfers to:
 --   1. gold_chains_metadata → enforced_token_decimals (chain-level override)
 --   2. coingecko_contract_metadata → per-contract decimals, used for amount_native
---   3. daily_token_prices_by_chain → amount_usd, price_usd, token_symbol
+--   3. vw_coingecko_daily_token_observations_by_chain → amount_usd, price_usd, token_symbol (#4200; was daily_token_prices_by_chain pre-#4200)
 --   4. gold_events_metadata (via artemis_event_id) → event_type, event_category
 --   5. gold_protocol_contracts on contract_address → token identity (USDC, stablecoin, etc.)
 --   6. gold_protocol_contracts on from_address → reserve detection (treasury/bridge sender)
@@ -56,9 +56,9 @@ select
     -- mandates a fixed value (e.g., Tempo TIP-20 = 6). For most chains it's NULL,
     -- falling through to per-contract decimals from CoinGecko contract metadata.
     tt.amount_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as amount_native,
-    amount_native * p.price as amount_usd,
-    p.price as price_usd,
-    p.symbol as token_symbol,
+    amount_native * p.price_usd as amount_usd,
+    p.price_usd as price_usd,
+    p.token_symbol,
     tt.source_system,
     tt.ingested_at,
     tt.source_row_hash,
@@ -132,8 +132,8 @@ left join {{ ref("gold_chains_metadata") }} c
 left join {{ ref("coingecko_contract_metadata") }} cm
     on tt.chain = cm.chain
     and tt.contract_address = cm.contract_address
-left join {{ ref("daily_token_prices_by_chain") }} p
-    on tt.block_date = p.date
+left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
+    on tt.block_date = p.price_date
     and tt.chain = p.chain
     and tt.contract_address = p.contract_address
 left join {{ ref("gold_events_metadata") }} ed

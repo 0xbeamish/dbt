@@ -11,7 +11,7 @@
 
    Joins fact_svm_stablecoin_token_transfers to:
      1. gold_protocol_contracts -> symbol, decimals, asset_class, protocol_code
-     2. daily_token_prices_by_chain -> price_usd
+     2. vw_coingecko_daily_token_observations_by_chain -> price_usd (#4200; was daily_token_prices_by_chain pre-#4200)
 
    Uses lower() on contract_address for the protocol_contracts join because
    that dim lowercases all addresses at Bronze. SVM addresses are Base58
@@ -63,9 +63,9 @@ select
     -- value. Emit amount_native as a passthrough to match the EVM enriched
     -- view column shape (amount_raw → amount_native → amount_usd).
     tt.amount as amount_native,
-    tt.amount * p.price as amount_usd,
-    p.price as price_usd,
-    p.symbol as token_symbol,
+    tt.amount * p.price_usd as amount_usd,
+    p.price_usd as price_usd,
+    p.token_symbol,
 
     -- Reserve detection (from protocol_contracts dim on from/to addresses)
     pc_from.contract_type as from_address_type,
@@ -101,8 +101,8 @@ left join {{ ref("gold_protocol_contracts") }} pc
     on lower(tt.contract_address) = pc.contract_address
     and tt.artemis_chain_id = pc.artemis_chain_id
     and pc.is_current = true
-left join {{ ref("daily_token_prices_by_chain") }} p
-    on tt.block_date = p.date
+left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
+    on tt.block_date = p.price_date
     and tt.chain = p.chain
     and lower(tt.contract_address) = p.contract_address
 left join {{ ref('gold_protocol_contracts') }} pc_from

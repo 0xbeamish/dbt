@@ -12,7 +12,7 @@
 -- Joins fact_evm_address_balances to:
 --   1. gold_chains_metadata → enforced_token_decimals (chain-level override)
 --   2. coingecko_contract_metadata → per-contract decimals
---   3. daily_token_prices_by_chain → price_usd, token_symbol
+--   3. vw_coingecko_daily_token_observations_by_chain → price_usd, token_symbol (#4200; was daily_token_prices_by_chain pre-#4200)
 --   4. gold_protocol_contracts on contract_address → token identity (stablecoin, wrapped, etc.)
 --   5. gold_protocol_contracts on address → address dim flags (is_reserve_for_this_token)
 --
@@ -40,17 +40,17 @@ select
     -- mandates a fixed value (e.g., Tempo TIP-20 = 6). For most chains it's NULL,
     -- falling through to per-contract decimals from CoinGecko contract metadata.
     ab.balance_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as balance_native,
-    balance_native * p.price as balance_usd,
+    balance_native * p.price_usd as balance_usd,
     ab.daily_credits_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_credits_native,
     ab.daily_debits_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_debits_native,
     ab.daily_net_flow_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_net_flow_native,
-    daily_credits_native * p.price as daily_credits_usd,
-    daily_debits_native * p.price as daily_debits_usd,
-    daily_net_flow_native * p.price as daily_net_flow_usd,
+    daily_credits_native * p.price_usd as daily_credits_usd,
+    daily_debits_native * p.price_usd as daily_debits_usd,
+    daily_net_flow_native * p.price_usd as daily_net_flow_usd,
 
     -- PRICING
-    p.price as price_usd,
-    p.symbol as token_symbol,
+    p.price_usd as price_usd,
+    p.token_symbol,
 
     -- TOKEN IDENTITY (what token is this?)
     pc_token.protocol_code,
@@ -74,8 +74,8 @@ left join {{ ref("gold_chains_metadata") }} c
 left join {{ ref("coingecko_contract_metadata") }} cm
     on ab.chain = cm.chain
     and ab.contract_address = cm.contract_address
-left join {{ ref("daily_token_prices_by_chain") }} p
-    on ab.block_date = p.date
+left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
+    on ab.block_date = p.price_date
     and ab.chain = p.chain
     and ab.contract_address = p.contract_address
 left join {{ ref("gold_protocol_contracts") }} pc_token

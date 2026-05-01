@@ -11,7 +11,7 @@
 
    Joins fact_svm_stablecoin_address_balances to:
      1. gold_protocol_contracts -> symbol, decimals, asset_class, protocol_code
-     2. daily_token_prices_by_chain -> price_usd
+     2. vw_coingecko_daily_token_observations_by_chain -> price_usd (#4200; was daily_token_prices_by_chain pre-#4200)
 
    Uses lower() on contract_address for the protocol_contracts join
    (dim lowercases addresses; #3873). SVM preserves original address case
@@ -59,18 +59,18 @@ select
 
     -- Flipside pre-decimal-adjusts balances and flow amounts — native = passthrough.
     ab.balance as balance_native,
-    ab.balance * p.price as balance_usd,
-    ab.daily_credits_native  * p.price as daily_credits_usd,
-    ab.daily_debits_native   * p.price as daily_debits_usd,
-    ab.daily_net_flow_native * p.price as daily_net_flow_usd,
-    p.price as price_usd
+    ab.balance * p.price_usd as balance_usd,
+    ab.daily_credits_native  * p.price_usd as daily_credits_usd,
+    ab.daily_debits_native   * p.price_usd as daily_debits_usd,
+    ab.daily_net_flow_native * p.price_usd as daily_net_flow_usd,
+    p.price_usd as price_usd
 
 from {{ ref("fact_svm_stablecoin_address_balances") }} ab
 left join {{ ref("gold_protocol_contracts") }} pc
     on lower(ab.contract_address) = pc.contract_address
     and ab.artemis_chain_id = pc.artemis_chain_id
     and pc.is_current = true
-left join {{ ref("daily_token_prices_by_chain") }} p
-    on ab.block_date = p.date
+left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
+    on ab.block_date = p.price_date
     and ab.chain = p.chain
     and lower(ab.contract_address) = p.contract_address
