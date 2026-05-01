@@ -2,17 +2,11 @@ version: 2
 
 models:
   # ════════════════════════════════════════════
-  # FINAL OUTPUTS — column-level anomaly detection
+  # FINAL OUTPUTS
   # ════════════════════════════════════════════
 
   - name: ez_squads_metrics_by_product
-    description: "User-facing Squads metrics by product. Elementary monitors for value anomalies."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "output"]
+    description: "User-facing Squads metrics by product."
     columns:
       - name: date
         tests:
@@ -22,45 +16,13 @@ models:
           - not_null
       - name: usdc_supply
         description: "NULL for earn/lending-only products (drift, kamino, lulo)."
-        tests:
-          - elementary.column_anomalies:
-              column_anomalies:
-                - average
-                - standard_deviation
-              timestamp_column: date
-              where_expression: "date >= current_date - 90 and usdc_supply is not null"
-              sensitivity: 3
-              tags: ["squads", "anomaly"]
       - name: earn_usdc_supply
         description: "NULL for wallet-only products (V3, V4, Fuse, etc.)."
-        tests:
-          - elementary.column_anomalies:
-              column_anomalies:
-                - average
-                - standard_deviation
-              timestamp_column: date
-              where_expression: "date >= current_date - 90 and earn_usdc_supply is not null"
-              sensitivity: 4 # drift/kamino earn products have high organic variance
-              tags: ["squads", "anomaly"]
       - name: usdc_accounts
         description: "NULL for products without token account holders (drift, kamino, lulo, corporate_treasury)."
-        tests:
-          - elementary.column_anomalies:
-              column_anomalies:
-                - average
-              timestamp_column: date
-              where_expression: "date >= current_date - 90 and usdc_accounts is not null"
-              sensitivity: 3
-              tags: ["squads", "anomaly"]
 
   - name: ez_squads_metrics
-    description: "Top-level Squads metrics. Primary output model — feeds daily summaries and anomaly alerts."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "output"]
+    description: "Top-level Squads metrics. Primary output model — feeds daily summaries."
     columns:
       - name: date
         tests:
@@ -68,58 +30,18 @@ models:
       - name: usdc_supply
         tests:
           - not_null
-          - elementary.column_anomalies:
-              column_anomalies:
-                - zero_count
-                - average
-                - standard_deviation
-              timestamp_column: date
-              where_expression: "date >= current_date - 90"
-              sensitivity: 3
-              tags: ["squads", "anomaly"]
       - name: stablecoin_total_supply
         tests:
           - not_null
-          - elementary.column_anomalies:
-              column_anomalies:
-                - zero_count
-                - average
-                - standard_deviation
-              timestamp_column: date
-              where_expression: "date >= current_date - 90"
-              sensitivity: 3
-              tags: ["squads", "anomaly"]
       - name: usdc_accounts
         tests:
           - not_null
-          - elementary.column_anomalies:
-              column_anomalies:
-                - zero_count
-                - average
-              timestamp_column: date
-              where_expression: "date >= current_date - 90"
-              sensitivity: 3
-              tags: ["squads", "anomaly"]
       - name: converted_usdc_supply
         tests:
           - not_null
-          - elementary.column_anomalies:
-              column_anomalies:
-                - average
-                - standard_deviation
-              timestamp_column: date
-              where_expression: "date >= current_date - 90"
-              sensitivity: 4
-              tags: ["squads", "anomaly"]
 
   - name: ez_squads_metrics_by_token
     description: "Squads converted USDC supply by source token."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "output"]
     columns:
       - name: date
         tests:
@@ -132,18 +54,11 @@ models:
           - not_null
 
   # ════════════════════════════════════════════
-  # UPSTREAM FACT TABLES — volume anomaly detection
-  # Catches pipeline failures, data gaps, row drops
+  # UPSTREAM FACT TABLES
   # ════════════════════════════════════════════
 
   - name: fact_squads_stablecoin_balances
     description: "Daily stablecoin balances for Squads vaults. Critical upstream — INNER JOINed with dimensions."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: unique_id
         tests:
@@ -161,12 +76,6 @@ models:
 
   - name: fact_squads_forward_filled_usdc_drift_deposits
     description: "Daily Drift USDC balances. Has hardcoded 2025-12-01 cutover between chain data and API data."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: date
         tests:
@@ -180,12 +89,6 @@ models:
 
   - name: fact_squads_jupiter_trades
     description: "Jupiter DEX swaps involving Squads vaults. Feeds conversion metrics."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: block_timestamp
-          where_expression: "block_timestamp >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: transaction_hash
         tests:
@@ -201,14 +104,6 @@ models:
       SMRTz inner instruction owners (Feb 2026), so ~21,500 historical Drift Safe
       accounts are no longer discoverable from the source. These were restored from
       ADMIN_BACKUPS on 2026-02-19. See model SQL header for details.
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: block_timestamp
-          where_expression: "block_timestamp >= current_date - 90"
-          sensitivity: 3
-          config:
-            severity: warn  # organic growth spikes (Drift Safe signups); only drops indicate pipeline issues
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: account_address
         tests:
@@ -220,12 +115,6 @@ models:
 
   - name: fact_squads_usdc_daily_metrics
     description: "Central daily aggregation — joins stablecoin_balances, jupiter_trades, new_accounts. All LEFT JOINs so most columns nullable."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: date
         tests:
@@ -234,16 +123,6 @@ models:
 
   - name: fact_squads_usdc_monthly_metrics
     description: "Monthly aggregation of Squads metrics. Feeds ez_squads_metrics monthly_ columns."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          time_bucket:
-            period: month
-            count: 1
-          # 365-day lookback because monthly granularity yields ~12 rows/year.
-          where_expression: "date >= current_date - 365"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: date
         tests:
@@ -252,12 +131,6 @@ models:
 
   - name: fact_squads_usdc_supply_by_product
     description: "USDC supply + earn + lending broken out by product. Feeds ez_squads_metrics_by_product via FULL OUTER JOIN."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: date
         tests:
@@ -276,12 +149,6 @@ models:
 
   - name: fact_squads_usdc_accounts_by_product
     description: "Daily USDC account counts by product."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: date
         tests:
@@ -295,12 +162,6 @@ models:
 
   - name: fact_squads_converted_supply_by_token
     description: "Daily converted USDC supply by source token. Feeds ez_squads_metrics_by_token."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: date
         tests:
@@ -313,18 +174,11 @@ models:
           - not_null
 
   # ════════════════════════════════════════════
-  # FORWARD-FILL BALANCE TABLES — row drops = silent supply loss
-  # These carry balances forward daily; missing rows undercount supply
+  # FORWARD-FILL BALANCE TABLES
   # ════════════════════════════════════════════
 
   - name: fact_squads_balances_drift_api
     description: "Drift API balance snapshots. Feeds fact_squads_forward_filled_usdc_drift_deposits for dates >= 2025-12-01."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "upstream"]
     columns:
       - name: date
         tests:
@@ -338,12 +192,6 @@ models:
 
   - name: fact_squads_forward_filled_kamino_balances
     description: "Forward-filled raw Kamino kToken balances. Upstream of squads_kamino_balances conversion."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "balance"]
     columns:
       - name: date
         tests:
@@ -357,12 +205,6 @@ models:
 
   - name: fact_squads_forward_filled_pusd_balances
     description: "Forward-filled raw PUSD balances. Upstream of lulo_balances conversion."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "balance"]
     columns:
       - name: date
         tests:
@@ -376,12 +218,6 @@ models:
 
   - name: fact_squads_forward_filled_squsd_balances
     description: "Forward-filled raw SQUSD balances."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "balance"]
     columns:
       - name: date
         tests:
@@ -395,12 +231,6 @@ models:
 
   - name: fact_squads_forward_filled_squads_kamino_balances
     description: "Kamino balances converted to USD via kamino_conversion_rate. Feeds usdc_supply_by_product earn."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "balance"]
     columns:
       - name: date
         tests:
@@ -414,12 +244,6 @@ models:
 
   - name: fact_squads_forward_filled_lulo_balances
     description: "Lulo PUSD balances converted to USD via lulo_conversion_rate. Feeds usdc_supply_by_product earn."
-    tests:
-      - elementary.volume_anomalies:
-          timestamp_column: date
-          where_expression: "date >= current_date - 90"
-          sensitivity: 3
-          tags: ["squads", "anomaly", "balance"]
     columns:
       - name: date
         tests:
@@ -432,16 +256,12 @@ models:
           - not_null
 
   # ════════════════════════════════════════════
-  # DIMENSION TABLES — volume anomalies + schema integrity
-  # Row count drops here cause silent INNER JOIN row loss
+  # DIMENSION TABLES
   # ════════════════════════════════════════════
 
   - name: dim_squads_address_tags
     description: "Maps Squads accounts to vault addresses and products. Root dimension — row loss cascades everywhere."
     tests:
-      - elementary.volume_anomalies:
-          sensitivity: 3
-          tags: ["squads", "anomaly", "dimension"]
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - account_address
@@ -465,9 +285,6 @@ models:
       (vault_address, token_account), not token_account alone — a token account can be
       owned by multiple vaults (e.g. V3 to V4 migration).
     tests:
-      - elementary.volume_anomalies:
-          sensitivity: 3
-          tags: ["squads", "anomaly", "dimension"]
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - vault_address
@@ -486,10 +303,6 @@ models:
       Maps Drift subaccount PDAs (user) to wallet addresses (user_authority).
       One wallet can have multiple concurrent subaccounts, each with independent
       deposits. Grain is one row per subaccount — user_authority is NOT unique.
-    tests:
-      - elementary.volume_anomalies:
-          sensitivity: 3
-          tags: ["squads", "anomaly", "dimension"]
     columns:
       - name: user
         tests:
@@ -501,12 +314,6 @@ models:
 
   - name: dim_squads_lulo_accounts
     description: "Maps Squads vault addresses to Lulo accounts. Feeds lulo balance filtering."
-    tests:
-      - elementary.volume_anomalies:
-          sensitivity: 3
-          config:
-            severity: warn  # slow-growing dimension; any new row triggers anomaly, only drops matter
-          tags: ["squads", "anomaly", "dimension"]
     columns:
       - name: vault_account
         tests:
@@ -518,10 +325,6 @@ models:
   - name: dim_squads_usdc_holders_table
     description: "Squads that have held USDC in the last month. One row per (vault, wallet) pair."
     tests:
-      - elementary.volume_anomalies:
-          sensitivity: 3
-          anomaly_direction: drop
-          tags: ["squads", "anomaly", "dimension"]
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - vault_address

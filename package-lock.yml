@@ -5,12 +5,9 @@ packages:
   - git: https://github.com/metaplane/dbt-expectations.git
     name: dbt_expectations
     revision: 8d39e126b8d4888d931883007273ee36ecd1dc30
-  - git: https://github.com/elementary-data/dbt-data-reliability.git
-    name: elementary
-    revision: a24aa38f5a391edf4d3411265b7cc58d9a083a80
   - local: iceberg/
     name: artemis_dbt_iceberg
   - name: dbt_date
     package: godatadriven/dbt_date
-    version: 0.17.1
-sha1_hash: b8bc443420ccf6a17be32356f15268be3332ef86
+    version: 0.17.2
+sha1_hash: 158b26b5e487f1a567785d543b4be7b3b1d9dce6

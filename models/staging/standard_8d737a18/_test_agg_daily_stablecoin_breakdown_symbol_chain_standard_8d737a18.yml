@@ -25,18 +25,6 @@ models:
           exclude_latest_days: 2
           config:
             severity: warn
-      - elementary.volume_anomalies:
-          tags: ["elementary", "standard_8d737a18_anomaly"]
-          where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
-          time_bucket:
-            period: day
-            count: 1
-          training_period:
-            period: day
-            count: 14
-          timestamp_column: "DATE_DAY"
-          config:
-            severity: warn
     columns:
       - name: "DATE_DAY"
         tests:

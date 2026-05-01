@@ -2,7 +2,4 @@ packages:
   - name: dbt_utils
     package: dbt-labs/dbt_utils
     version: 1.1.0
-  - git: https://github.com/elementary-data/dbt-data-reliability.git
-    name: elementary
-    revision: c51f5b657fb03a046e69072a93e5696ff3e0fe88
-sha1_hash: 329722fa439da813dd20db95648c80afa56ab96b
+sha1_hash: 316af48f21d207f09de32817af43d49aeb2e023e

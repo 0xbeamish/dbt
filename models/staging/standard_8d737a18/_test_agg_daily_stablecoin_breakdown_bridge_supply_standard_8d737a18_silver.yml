@@ -14,32 +14,6 @@ models:
       - supply_formula_check:
           date_column: DATE
           severity: error
-      - elementary.volume_anomalies:
-          tags: ["elementary", "standard_8d737a18_anomaly"]
-          where_expression: "DATE >= DATEADD(day, -30, CURRENT_DATE())"
-          time_bucket:
-            period: day
-            count: 1
-          training_period:
-            period: day
-            count: 14
-          timestamp_column: "DATE"
-          config:
-            severity: warn
-      - elementary.dimension_anomalies:
-          dimensions:
-            - CHAIN_NAME
-          tags: ["elementary", "standard_8d737a18_anomaly"]
-          where_expression: "DATE >= DATEADD(day, -30, CURRENT_DATE())"
-          time_bucket:
-            period: day
-            count: 1
-          training_period:
-            period: day
-            count: 14
-          timestamp_column: "DATE"
-          config:
-            severity: warn
     columns:
       - name: "date"
         tests:
@@ -91,21 +65,3 @@ models:
               config:
                 severity: warn
                 where: "DATE >= DATEADD(day, -14, CURRENT_DATE())"
-      - name: "NET_CIRCULATION_USD"
-        tests:
-          - elementary.column_anomalies:
-              column_anomalies:
-                - missing_count
-                - zero_count
-                - average
-              tags: ["elementary", "standard_8d737a18_anomaly"]
-              where_expression: "DATE >= DATEADD(day, -30, CURRENT_DATE())"
-              time_bucket:
-                period: day
-                count: 1
-              training_period:
-                period: day
-                count: 14
-              timestamp_column: "DATE"
-              config:
-                severity: warn

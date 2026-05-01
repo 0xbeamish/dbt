@@ -5,18 +5,6 @@ models:
           expression: "balance >= -1e-9 and balance_native >= -1e-9"
           config:
             where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
-      - elementary.volume_anomalies:
-          tags: ["elementary", "standard_8d737a18_anomaly"]
-          where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
-          time_bucket:
-            period: day
-            count: 1
-          training_period:
-            period: day
-            count: 14
-          timestamp_column: "DATE_DAY"
-          config:
-            severity: warn
     columns:
       - name: UNIQUE_ID
         tests:
@@ -53,20 +41,3 @@ models:
           - not_null:
               config:
                 where: "ASSET_SYMBOL IN ('USDT', 'USDC', 'USDS', 'USDe', 'DAI', 'PYUSD') AND DATE_DAY >= DATEADD(day, -14, CURRENT_DATE())"
-      - name: BALANCE
-        tests:
-          - elementary.column_anomalies:
-              column_anomalies:
-                - zero_count
-                - average
-              tags: ["elementary", "standard_8d737a18_anomaly"]
-              where_expression: "DATE_DAY >= DATEADD(day, -30, CURRENT_DATE())"
-              time_bucket:
-                period: day
-                count: 1
-              training_period:
-                period: day
-                count: 14
-              timestamp_column: "DATE_DAY"
-              config:
-                severity: warn

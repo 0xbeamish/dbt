@@ -34,8 +34,6 @@ models:
     columns: true
   +post_hook:
     - "{{ create_latest_ez_metrics_version_view() }}"
-  elementary:
-    +schema: "elementary"
   artemis_dbt:
     metrics:
       +tags: ["production", "metrics"]
@@ -184,8 +182,16 @@ models:
         +snowflake_warehouse: "ZKSYNC"
       zora:
         +snowflake_warehouse: "ZORA"
+tests:
+  # Route only the anomaly_truths singular tests (under tests/standard_8d737a18/)
+  # to a dedicated warehouse. Daily generic tests (not_null / dbt_utils / etc.)
+  # stay on the connection default.
+  artemis_dbt:
+    standard_8d737a18:
+      +snowflake_warehouse: NEXTGEN_TESTING_MEDIUM
+
 vars:
   dbt_date:time_zone: "Etc/UTC"
-  # Suppress Elementary artifact uploads to reduce storage and avoid duplicate logging in Dagster
-  disable_run_results: true
-  disable_dbt_invocation_autoupload: true
+  # Anomaly truth-tests are gated by this var. Daily builds default false (skip).
+  # Sunday Dagster job sets it to true via --vars.
+  run_anomaly_truths: false

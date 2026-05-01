@@ -59,11 +59,11 @@ jobs:
           if [ "${{ matrix.project-path }}" = "." ]; then
             . ./venv-artemis/bin/activate
             dbt deps
-            dbt compile --threads 16 --target prod --exclude package:elementary
+            dbt compile --threads 16 --target prod
           else
             . ../venv-artemis/bin/activate
             dbt deps
-            dbt compile --threads 16 --target prod --exclude package:elementary --profiles-dir ..
+            dbt compile --threads 16 --target prod --profiles-dir ..
           fi
 
       - name: Upload manifest artifact
