@@ -28,8 +28,9 @@
      3d. COMMIT
 
    Phase 4 — POST-HOOKS (sequential, outside transaction)
-     4a. cleanup_orphan_token_transfers: EXECUTE IMMEDIATE with its own
-         watermark lookup + DELETE (independent of Phase 1b variables)
+     4a. cleanup_orphan_token_transfers: EXECUTE IMMEDIATE; reads the
+         pre-update watermark from `_tt_pre_run_recency` (snapshotted in
+         Phase 1b) so it's order-independent vs update_metadata_recency.
      4b. set_clustering_key: ALTER TABLE CLUSTER BY
      4c. update_metadata_recency: advances synced_through_ts watermark
    ============================================================================ #}
@@ -271,6 +272,12 @@
        When detection is disabled, detected_event_topics=[] so only manual
        fully_backfill_events flow through. #}
     {{ create_detected_events_bridge('_tt_detected_events', fully_backfill_events, detected_event_topics) }}
+
+    {# Bridge: snapshot pre-update watermark into temp table so cleanup_orphan_token_transfers
+       reads the SAME value detection used, regardless of post-hook order relative to
+       update_metadata_recency. See create_pre_run_recency_bridge.sql + issue #4193.
+       Gated by enable_event_detection — same flag that gates the cleanup macro. #}
+    {{ create_pre_run_recency_bridge('_tt_pre_run_recency', 'events_metadata', 'token_transfers', only_run_chains) }}
 {% endif %}
 
 {# --- Phase 1c→1d: Bridge + render config --- #}

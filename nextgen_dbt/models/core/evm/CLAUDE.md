@@ -8,7 +8,7 @@ dbt renders a model file **twice**. Understanding which code runs when is critic
 
 dbt renders the full Jinja template to extract config and build the manifest. `{% if execute %}` blocks are skipped. All runtime variables (`detected_event_topics`, `orphan_events`) hold their initialization values (`[]`). Post-hook strings are compiled and stored in the manifest at this point.
 
-**Consequence:** Post-hooks cannot use variables set in execute blocks. They see `[]`, not the runtime values. This is why `cleanup_orphan_token_transfers` uses EXECUTE IMMEDIATE with its own SQL queries instead of reading from Jinja variables.
+**Consequence:** Post-hooks cannot use variables set in execute blocks. They see `[]`, not the runtime values. This is why `cleanup_orphan_token_transfers` uses EXECUTE IMMEDIATE — and reads its inputs (orphan list, pre-update watermark) from session **bridge temp tables** populated in Phase 1b. Same idiom as the detected-events bridge.
 
 ### Run phase (execute=True)
 
@@ -59,7 +59,8 @@ PHASE 4 — POST-HOOKS (sequential, outside transaction)
 │
 ├─ 4a. cleanup_orphan_token_transfers (EXECUTE IMMEDIATE)
 │      ├─ GATED by enable_event_detection (skipped when false — emits SELECT no-op)
-│      ├─ Own watermark lookup (cannot read Phase 1b variables)
+│      ├─ Reads pre-update watermark from `_tt_pre_run_recency` bridge temp
+│      │  table (snapshotted in Phase 1b) — order-independent vs update_metadata_recency
 │      ├─ DELETE WHERE artemis_event_id IN (reclassified) AND chain IN (...)
 │      └─ No-op when subquery returns empty set (<1s)
 │
@@ -86,7 +87,7 @@ PHASE 4 — POST-HOOKS (sequential, outside transaction)
 ### Other key timing implications
 
 - **Post-hooks run AFTER the transaction commits.** If a post-hook fails, the incremental data is already written. The orphan cleanup and watermark update are not transactional with the main model.
-- **Post-hook order matters.** Orphan cleanup reads the watermark BEFORE `update_metadata_recency` advances it. This ensures it uses the same baseline as detection.
+- **Post-hook order is no longer load-bearing for orphan cleanup correctness (#4193 fix).** The pre-update watermark is snapshotted into `_tt_pre_run_recency` in Phase 1b and read from there by the cleanup macro. Order-independent vs `update_metadata_recency`. Keep the existing list order anyway — explicit is better than implicit.
 - **The CTE new-chain check (`SELECT DISTINCT chain FROM target`) runs during Phase 1** — takes ~35-50s against the 66B-row target. Gated by `needs_model_build()` so it only fires during `dbt run`/`dbt build`, not `dbt compile` or `dbt test`.
 
 ## Validation Ethos
@@ -152,6 +153,7 @@ A normal incremental run produces this query chain:
 | | `SELECT COUNT(*) ... NOT EXISTS ...` (detection count w/ tt_output_hash) | <1s |
 | | `SELECT DISTINCT prev.artemis_event_id ...` (orphan detection) | <1s |
 | | `CREATE OR REPLACE TEMPORARY TABLE _tt_detected_events ...` (bridge) | <1s |
+| | `CREATE OR REPLACE TEMPORARY TABLE _tt_pre_run_recency ...` (recency bridge, #4193) | <1s |
 | **CTE Filter** | `SELECT DISTINCT chain FROM token_transfers` (new chain check) | ~35-50s |
 | | `SELECT DISTINCT chain, artemis_chain_id FROM decoded_events` | <1s |
 | **Pre-hook** | `USE WAREHOUSE NEXTGEN_EVM_LARGE` (dynamic_warehouse_prehook) | <1s |
@@ -340,7 +342,7 @@ The compile-time detection CANNOT feed into the post-hook because dbt compiles p
 `synced_through_ts` = `MAX(effective_start_ts) FROM gold_events_metadata WHERE is_current = TRUE`. This tracks the dim's latest entry, not the clock. It only advances when new ABI signatures are added or reclassified in the dim.
 
 Post-hooks execute in order:
-1. `cleanup_orphan_token_transfers` — reads watermark (still pre-run value)
+1. `cleanup_orphan_token_transfers` — reads watermark from `_tt_pre_run_recency` bridge (#4193); order-independent
 2. `set_clustering_key`
 3. `update_metadata_recency` — advances watermark to current `MAX(effective_start_ts)`
 

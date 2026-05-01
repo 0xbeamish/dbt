@@ -13,6 +13,21 @@
     variables from execute blocks aren't available. Same pattern as
     update_metadata_recency.
 
+    PRE-RUN WATERMARK (issue #4193):
+      The orphan window depends on the watermark from BEFORE this run — the
+      same value detection used. Reading metadata_recency at post-hook time
+      is order-dependent: if `update_metadata_recency` runs first in the
+      post_hook list, it advances synced_through_ts and this macro reads the
+      AFTER value, computing the wrong window. (Functionally OK today because
+      the orphan filter only widens across watermark advances, but semantically
+      wrong relative to documented intent.)
+
+      Fix: the consuming model materializes a session temp table
+      (`_tt_pre_run_recency` by default) in Phase 1b that snapshots the
+      pre-update watermark. This macro reads the snapshot, not metadata_recency
+      directly. Decouples correctness from post-hook ordering. See
+      `create_pre_run_recency_bridge` for the writer side.
+
     CRITICAL: The DELETE uses artemis_event_id (not topic_0) because a single
     topic_zero can map to multiple artemis_event_ids via indexed_topic_count.
     For example, 0xddf252... (Transfer) has variants for indexed_topic_count
@@ -33,32 +48,34 @@
 
     Args:
         consumer_model: Consumer model name in metadata_recency (e.g., 'token_transfers')
-        processed_chains: List of chain names processed in this run (for watermark lookup
-            AND DELETE scoping)
+            — kept for symmetry with update_metadata_recency, even though the
+            watermark is now read from the bridge temp table.
+        processed_chains: List of chain names processed in this run (for DELETE
+            scoping; bridge already pre-filtered the watermark by chain).
+        pre_run_recency_table: Session temp table written by
+            `create_pre_run_recency_bridge`. Default '_tt_pre_run_recency'.
 
-    See issue #3581 Finding 3.
+    See issues #3581 Finding 3, #4193.
 #}
 
-{% macro cleanup_orphan_token_transfers(consumer_model, processed_chains=[]) %}
+{% macro cleanup_orphan_token_transfers(consumer_model, processed_chains=[], pre_run_recency_table='_tt_pre_run_recency') %}
 
 {#- Orphan cleanup is gated behind enable_event_detection. Orphans arise from dim
     reclassifications, which are only acted on during detection runs. When detection
-    is off, orphan cleanup is skipped to stay consistent with the frozen watermark. -#}
+    is off, orphan cleanup is skipped to stay consistent with the frozen watermark.
+    The pre-run recency bridge is gated by the same flag, so the temp table only
+    exists when this branch fires. -#}
 {%- if var('enable_event_detection', false) -%}
 
 EXECUTE IMMEDIATE $$
 DECLARE
     recency_ts TIMESTAMP_NTZ;
 BEGIN
-    -- Get the watermark from BEFORE this run (same one detection used)
-    SELECT COALESCE(MIN(synced_through_ts), '1970-01-01'::TIMESTAMP_NTZ) INTO :recency_ts
-    FROM CORE.REGISTRY.metadata_recency
-    WHERE dimension_name = 'events_metadata'
-      AND consumer_model = '{{ consumer_model }}'
-      AND synced_through_ts > '1970-01-01'::TIMESTAMP_NTZ
-      {%- if processed_chains | length > 0 %}
-      AND chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
-      {%- endif %};
+    -- Read the pre-run watermark from the bridge temp table populated by
+    -- create_pre_run_recency_bridge in the consuming model's Phase 1b. This is
+    -- the same value detection used, regardless of where this post-hook sits
+    -- relative to update_metadata_recency in the post_hook list.
+    SELECT recency_ts INTO :recency_ts FROM {{ pre_run_recency_table }};
 
     -- Epoch guard: if this consumer has never synced, there's no meaningful baseline
     -- to detect reclassifications against. Skip to avoid matching ALL historical rows.
