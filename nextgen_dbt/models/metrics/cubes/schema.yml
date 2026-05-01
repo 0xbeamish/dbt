@@ -3,6 +3,12 @@ version: 2
 models:
   - name: agg_daily_token_transfer_metrics
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS — Phase 1.1 of metrics-mart v1.
 
       Agnostic-family transfer-metrics cube with v1 cheat filter scoping to stablecoins.
@@ -202,6 +208,12 @@ models:
 
   - name: agg_daily_token_address_metrics
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_ADDRESS_METRICS — Phase 1.2 of metrics-mart v1.
 
       Address-grain (sender-level) stablecoin cube — one row per
@@ -415,6 +427,12 @@ models:
 
   - name: agg_daily_token_metrics_chain_token
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.3 of metrics-mart v1.
 
       Chain+token-grain stablecoin cube — drops labeled_transfer_type from the §1.1 grain so
@@ -575,6 +593,12 @@ models:
 
   - name: agg_daily_token_metrics_chain
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN — Phase 1.3 of metrics-mart v1.
 
       Chain-grain stablecoin cube — chain-level totals per asset class. unique_senders is
@@ -717,6 +741,12 @@ models:
 
   - name: agg_daily_token_metrics_chain_transfer_type
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.3 of metrics-mart v1.
 
       Chain + transfer-type grain stablecoin cube — "Ethereum cex_deposit DAU across all
@@ -881,6 +911,12 @@ models:
 
   - name: agg_daily_token_metrics_symbol_transfer_type
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.3 of metrics-mart v1.
 
       Per-contract per-transfer-type cube — "USDC p2p DAU per chain" shape (chain disambiguation
@@ -1058,6 +1094,12 @@ models:
 
   - name: agg_daily_token_metrics_symbol
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_METRICS_SYMBOL — Phase 1.3 of metrics-mart v1.
 
       Per-contract daily totals across all transfer types — "USDC daily volume across chains"
@@ -2868,6 +2910,12 @@ models:
 
   - name: agg_daily_token_metrics_by_entity
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_METRICS_BY_ENTITY — Phase 1.10 of metrics-mart v1.
 
       Entity-grain spatial rollup of agg_daily_token_transfer_metrics (§1.1) up to
@@ -3063,6 +3111,12 @@ models:
 
   - name: agg_daily_token_supply
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_SUPPLY — Phase 2.2 of metrics-mart v1.
 
       Agnostic-family supply cube with v1 cheat filter scoping to stablecoins.
@@ -3344,6 +3398,12 @@ models:
 
   - name: agg_daily_token_fees
     description: |
+      **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
+      dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
+      those (token, date) tuples from `SUM(amount_usd)`; charts will show missing days. See
+      `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
+      consumer-side interpretation guide. (#4223)
+
       CORE.METRICS.DAILY_TOKEN_FEES — Phase 2.3 of metrics-mart v1 (FINAL Phase 2 cube).
 
       Agnostic-family fees cube with v1 cheat filter scoping to stablecoin transactions.
