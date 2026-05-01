@@ -129,6 +129,74 @@ override_rows as (
     {% endif %}
 ),
 
+realtime_yesterday_today as (
+    {#
+        Realtime UNION-fallback for yesterday + today (#4229).
+
+        `bronze_coingecko_daily_observations` reads `bronze_coingecko_historical_metrics_date_adjusted`,
+        which is structurally capped at today − 2 because of CoinGecko's T+1 daily-endpoint
+        convention plus this project's date-shift. The realtime path
+        (`bronze_coingecko_prices_yesterday` / `_today`) carries the missing dates by
+        snapshotting `/coins/markets` at extraction time and assigning the snapshot to
+        yesterday or today — same pattern PR #4190 used to rescue bridged-variant
+        coverage on the OLD silver (`silver_coingecko_token_unified`).
+
+        Column-name adapters (Bolton-strict per F2): `date` -> `price_date`,
+        `coingecko_id` -> `coingecko_token_id`, `price` -> `price_usd`,
+        `coingecko_timestamp_ms` -> `coingecko_observed_at` (TIMESTAMP_NTZ via the
+        same `to_timestamp_ntz(... / 1000)` cast `bronze_coingecko_daily_observations`
+        applies).
+
+        Dedup: each underlying realtime bronze accumulates one row per
+        `(coingecko_id, target_date)` pair, but the same target date can appear in
+        BOTH `_yesterday` (today's run assigns date=today−1) AND `_today` (yesterday's
+        run assigned date=today−1 too). UNION ALL produces duplicates; QUALIFY picks
+        the row with the most recent `coingecko_timestamp_ms` per `(token, price_date)`
+        — preserves the freshest snapshot.
+
+        Coalesce order in `joined` is historical -> realtime -> override: historical
+        wins when CG's daily endpoint covers the date; realtime fills the T+1 gap for
+        yesterday + today; override fills genuinely-uncovered dates (e.g. ETH 2015
+        genesis). The realtime price feed is gap-fill only, never overrides a
+        present historical value — preserving the raw-daily principle that the
+        decision doc 2026-05-01 ratified.
+    #}
+    select
+        coingecko_token_id,
+        price_date,
+        price_usd,
+        extraction_at,
+        coingecko_observed_at,
+        source_table
+    from (
+        select
+            lower(coingecko_id)                                  as coingecko_token_id,
+            date                                                 as price_date,
+            price                                                as price_usd,
+            extraction_date::timestamp_ntz                       as extraction_at,
+            to_timestamp_ntz(coingecko_timestamp_ms / 1000)      as coingecko_observed_at,
+            coingecko_timestamp_ms,
+            source_table
+        from {{ ref("bronze_coingecko_prices_yesterday") }}
+
+        union all
+
+        select
+            lower(coingecko_id),
+            date,
+            price,
+            extraction_date::timestamp_ntz,
+            to_timestamp_ntz(coingecko_timestamp_ms / 1000),
+            coingecko_timestamp_ms,
+            source_table
+        from {{ ref("bronze_coingecko_prices_today") }}
+    )
+    qualify row_number() over (
+        partition by coingecko_token_id, price_date
+        order by coingecko_timestamp_ms desc nulls last
+    ) = 1
+),
+
 date_spine_full as (
     {{ dbt_utils.date_spine(
         datepart="day",
@@ -140,9 +208,16 @@ date_spine_full as (
 token_date_bounds as (
     {#
         Per-token spine bounds — earliest observation date per token across the
-        price feed and override seed. Attribute-only rows (no corresponding
-        price) are deliberately excluded; they'd produce spine rows that the
-        terminal `where price_usd is not null` filter drops anyway.
+        price feed, override seed, and realtime UNION-fallback. Attribute-only
+        rows (no corresponding price) are deliberately excluded; they'd produce
+        spine rows that the terminal `where price_usd is not null` filter drops
+        anyway.
+
+        Including `realtime_yesterday_today` in the bounds covers tokens that
+        have ONLY realtime coverage (e.g. bridged variants present in
+        `/coins/markets` but absent from the daily endpoint, post-#4190).
+        Without this, those tokens would never enter the spine and their
+        yesterday/today realtime rows would be dropped.
     #}
     select
         coingecko_token_id,
@@ -151,6 +226,8 @@ token_date_bounds as (
         select coingecko_token_id, price_date as earliest_date from bronze_price
         union all
         select coingecko_token_id, price_date as earliest_date from override_rows
+        union all
+        select coingecko_token_id, price_date as earliest_date from realtime_yesterday_today
     )
     group by 1
 ),
@@ -177,7 +254,20 @@ joined as (
     select
         s.coingecko_token_id,
         s.price_date,
-        coalesce(bp.price_usd, o.price_usd)            as price_usd,
+        {#
+            Coalesce order: historical -> realtime -> override.
+              - historical (bronze_price) wins when CG's daily endpoint covers the date.
+              - realtime fills the T+1-cap gap for yesterday + today (#4229).
+              - override fills genuinely-uncovered dates (e.g. ETH 2015 genesis).
+            Realtime is gap-fill only and never overrides a present historical value
+            — preserving the raw-daily principle from the decision doc 2026-05-01.
+            Attributes (market_cap_usd, total_volume_usd, circulating_supply,
+            FDV/ATH/ATL/etc.) come from historical + attribute_rollup only — the
+            realtime bronze does not carry per-attribute breakdowns. NULL on
+            yesterday + today for those columns is the honest answer until the
+            daily endpoint catches up.
+        #}
+        coalesce(bp.price_usd, rt.price_usd, o.price_usd)            as price_usd,
         bp.market_cap_usd,
         bp.total_volume_usd,
         bp.circulating_supply,
@@ -194,19 +284,22 @@ joined as (
         ar.low_24h_usd,
         bp.price_feed_hash,
         ar.rollup_hash,
-        bp.extraction_at,
-        bp.coingecko_observed_at,
+        coalesce(bp.extraction_at, rt.extraction_at)                 as extraction_at,
+        coalesce(bp.coingecko_observed_at, rt.coingecko_observed_at) as coingecko_observed_at,
         {#
-            Two arms only — gap-day spine rows (neither price nor override) get
-            NULL here and are dropped by the terminal `where price_usd is not null`.
+            Three arms — gap-day spine rows (none of historical / realtime /
+            override) get NULL here and are dropped by the terminal
+            `where price_usd is not null`.
         #}
         case
             when o.coingecko_token_id is not null then 'override_seed'
             when bp.coingecko_token_id is not null then bp.source_system
+            when rt.coingecko_token_id is not null then 'coingecko_api'
         end                                            as source_system,
         case
             when o.coingecko_token_id is not null then o.source_table
             when bp.coingecko_token_id is not null then bp.source_table
+            when rt.coingecko_token_id is not null then rt.source_table
         end                                            as source_table
     from token_date_spine s
     left join bronze_price bp
@@ -215,6 +308,9 @@ joined as (
     left join attribute_rollup ar
         on s.coingecko_token_id = ar.coingecko_token_id
         and s.price_date         = ar.observation_date
+    left join realtime_yesterday_today rt
+        on s.coingecko_token_id = rt.coingecko_token_id
+        and s.price_date         = rt.price_date
     left join override_rows o
         on s.coingecko_token_id = o.coingecko_token_id
         and s.price_date         = o.price_date
