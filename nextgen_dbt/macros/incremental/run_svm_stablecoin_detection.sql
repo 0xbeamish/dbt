@@ -31,20 +31,25 @@
 {% macro run_svm_stablecoin_detection(consumer_model, bridge_table_name, log_header) %}
     {%- set enable_stablecoin_detection = var('enable_stablecoin_detection', false) -%}
     {%- set fully_backfill_contracts = var('fully_backfill_contracts', []) -%}
-    {#- only_run_chains scope (Slydell ITEM B / bounce msg 948): the bridge table feeds
-        both the CTE OR-clause AND the DELETE OR-clause. SQL precedence parses the DELETE
-        as `((date_range AND chain_filter) OR bridge)` — bridge OR is NOT chain-scoped at
-        the predicate layer. Fix at single-source-of-truth here, so every cube consuming
-        the bridge gets correct semantics for free; no per-cube edit needed. Mirrors
-        core/evm precedent in fact_evm_token_transfers.sql:110-118.
+    {#- only_run_chains scope: the bridge table feeds both the CTE OR-clause AND the DELETE
+        OR-clause. SQL precedence parses the DELETE as `((date_range AND chain_filter) OR bridge)`
+        — bridge OR is NOT chain-scoped at the predicate layer. Fix at single-source-of-truth
+        here, so every cube consuming the bridge gets correct semantics for free; no per-cube
+        edit needed. Mirrors core/evm precedent in fact_evm_token_transfers.
 
         Uses `build_chain_in_clause` so chain-filter shape matches cube CTE + predicate
         macros (LOWER(chain) wrap + lowercased input values per CLAUDE.md §"Chain-Scope
-        Conventions"). Unit-tested via test_build_chain_in_clause.sql. -#}
+        Conventions"). Unit-tested via test_build_chain_in_clause.sql.
+
+        Two aliased variants are emitted: `chain_filter` for unaliased queries (the watermark
+        lookup + the dim-rebuild denominator subquery) and `chain_filter_cur` for queries that
+        join cur/prev SCD2 versions and must qualify column references against the `cur` alias. -#}
     {%- set only_run_chains = var('only_run_chains', []) -%}
     {%- set chain_filter = "" -%}
+    {%- set chain_filter_cur = "" -%}
     {%- if only_run_chains | length > 0 -%}
         {%- set chain_filter = " AND " ~ build_chain_in_clause(only_run_chains) -%}
+        {%- set chain_filter_cur = " AND " ~ build_chain_in_clause(only_run_chains, table_alias='cur') -%}
     {%- endif -%}
     {%- set detected_contracts = [] -%}
     {%- set detection_skipped_reason = none -%}
@@ -77,14 +82,31 @@
         {%- endif -%}
 
         {%- if synced_through != '1970-01-01' and synced_through | string != '1970-01-01 00:00:00' -%}
+            {#- Detection scoped to ACTUAL additive transitions to asset_class='stablecoin'.
+                The LEFT JOIN pairs each current SCD2 row with its immediately-prior version via
+                the SCD2 boundary semantic (prev.effective_end_ts = cur.effective_start_ts).
+                Two qualifying conditions:
+                  - prev IS NULL                     -- first-time classification
+                  - prev.asset_class != 'stablecoin' -- real transition into stablecoin
+                Cosmetic SCD2 refreshes (prev.asset_class = 'stablecoin') are excluded — the
+                bridge has no backfill work to do for a no-op asset_class change. The dim-rebuild
+                guard (>50% changed) and 10K cap stay in place; they protect against pathological
+                detection counts independent of the prior-version filter. -#}
             {%- set stablecoin_filter = "asset_class = 'stablecoin' AND is_current = TRUE" -%}
+            {%- set cur_stablecoin_filter = "cur.asset_class = 'stablecoin' AND cur.is_current = TRUE" -%}
+            {%- set transition_filter = "(prev.asset_class IS NULL OR prev.asset_class != 'stablecoin')" -%}
             {%- set detection_check_query -%}
                 SELECT
                     COUNT(*) as detected_count,
                     (SELECT COUNT(*) FROM {{ ref('gold_protocol_contracts') }} WHERE {{ stablecoin_filter }}{{ chain_filter }}) as total_dim_count
-                FROM {{ ref('gold_protocol_contracts') }}
-                WHERE {{ stablecoin_filter }}{{ chain_filter }}
-                  AND effective_start_ts > '{{ synced_through }}'::TIMESTAMP_NTZ
+                FROM {{ ref('gold_protocol_contracts') }} cur
+                LEFT JOIN {{ ref('gold_protocol_contracts') }} prev
+                    ON prev.artemis_chain_id = cur.artemis_chain_id
+                   AND prev.contract_address = cur.contract_address
+                   AND prev.effective_end_ts = cur.effective_start_ts
+                WHERE {{ cur_stablecoin_filter }}{{ chain_filter_cur }}
+                  AND cur.effective_start_ts > '{{ synced_through }}'::TIMESTAMP_NTZ
+                  AND {{ transition_filter }}
             {%- endset -%}
             {%- set check_result = run_query(detection_check_query) -%}
             {%- set detected_count = check_result.columns[0].values()[0] | int -%}
@@ -98,10 +120,15 @@
                 {%- set detection_skipped_reason = 'too_many' -%}
             {%- else -%}
                 {%- set new_contracts_query -%}
-                    SELECT contract_address
-                    FROM {{ ref('gold_protocol_contracts') }}
-                    WHERE {{ stablecoin_filter }}{{ chain_filter }}
-                      AND effective_start_ts > '{{ synced_through }}'::TIMESTAMP_NTZ
+                    SELECT cur.contract_address
+                    FROM {{ ref('gold_protocol_contracts') }} cur
+                    LEFT JOIN {{ ref('gold_protocol_contracts') }} prev
+                        ON prev.artemis_chain_id = cur.artemis_chain_id
+                       AND prev.contract_address = cur.contract_address
+                       AND prev.effective_end_ts = cur.effective_start_ts
+                    WHERE {{ cur_stablecoin_filter }}{{ chain_filter_cur }}
+                      AND cur.effective_start_ts > '{{ synced_through }}'::TIMESTAMP_NTZ
+                      AND {{ transition_filter }}
                 {%- endset -%}
                 {%- set new_contracts_result = run_query(new_contracts_query) -%}
                 {%- if new_contracts_result | length > 0 -%}

@@ -49,6 +49,11 @@
             'GOLD.PROTOCOLS_METADATA.protocol_contracts',
             processed_chains=only_run_chains,
             enable_var='enable_stablecoin_detection'
+        ),
+        cleanup_orphan_stablecoin_contracts(
+            consumer_model='token_metrics_chain_token',
+            target_fqn='CORE.METRICS.daily_token_metrics_chain_token',
+            processed_chains=only_run_chains
         )
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
