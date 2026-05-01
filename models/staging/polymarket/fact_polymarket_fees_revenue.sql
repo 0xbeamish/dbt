@@ -3,58 +3,103 @@
         materialized="incremental",
         snowflake_warehouse="POLYMARKET",
         unique_key="date",
-        incremental_strategy="merge"
+        incremental_strategy="delete+insert",
+        incremental_predicates=["DBT_INTERNAL_DEST.date >= dateadd(day, -14, sysdate())"]
     )
 }}
 
 with transfers as (
     select
         trunc(block_timestamp, 'day') as date,
-        lower(from_address) as from_address,
-        lower(to_address) as to_address,
+        from_address,
+        to_address,
         amount_usd
     from {{ source('POLYGON_FLIPSIDE', 'ez_token_transfers') }}
+    -- Address comparisons rely on Flipside's contract/from/to address columns being lowercase.
+    -- Verified empirically; if Flipside ever changes casing, fees here would silently drop to 0
+    -- (the existing dbt_utils.recency / not_null tests on ez_polymarket_metrics would catch it).
     where
-        lower(contract_address) = lower('0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174') -- USDC
-        and (
-            lower(from_address) in (
-                lower('0xE3f18aCc55091e2c48d883fc8C8413319d4Ab7b0'), -- FeeModule
-                lower('0x78769D50Be1763ed1CA0D5E878D93f05aabff29e'), -- NegRiskFeeModule
-                lower('0x4D97DCd97eC945f40cF65F87097ACe5EA0476045'), -- Ctf
-                lower('0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296'), -- NegRiskCtf
-                lower('0xc288480574783BD7615170660d71753378159c47'), -- Liquidity Rewards
-                lower('0xC536633Ff12ee52e280b2aF2594031060C5aAf41')  -- Holding Rewards
-            )
+        contract_address = '0x2791bca1f2de4661ed88a30c99a7a9449aa84174' -- USDC
+        and from_address in (
+            '0xe3f18acc55091e2c48d883fc8c8413319d4ab7b0', -- FeeModule
+            '0x78769d50be1763ed1ca0d5e878d93f05aabff29e', -- NegRiskFeeModule
+            '0x4d97dcd97ec945f40cf65f87097ace5ea0476045', -- Ctf
+            '0xd91e80cf2e7be2e162c6513ced06f1dd0da35296', -- NegRiskCtf
+            '0xc288480574783bd7615170660d71753378159c47', -- Liquidity Rewards
+            '0xc536633ff12ee52e280b2af2594031060c5aaf41'  -- Holding Rewards
         )
         {% if is_incremental() %}
             and block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
         {% endif %}
 )
 
-, daily as (
+, v1_daily as (
     select
         date,
         sum(case
             when from_address in (
-                lower('0xE3f18aCc55091e2c48d883fc8C8413319d4Ab7b0'),
-                lower('0x78769D50Be1763ed1CA0D5E878D93f05aabff29e'),
-                lower('0x4D97DCd97eC945f40cF65F87097ACe5EA0476045'),
-                lower('0xd91E80cF2E7be2e162c6513ceD06f1dD0dA35296')
+                '0xe3f18acc55091e2c48d883fc8c8413319d4ab7b0',
+                '0x78769d50be1763ed1ca0d5e878d93f05aabff29e',
+                '0x4d97dcd97ec945f40cf65f87097ace5ea0476045',
+                '0xd91e80cf2e7be2e162c6513ced06f1dd0da35296'
             ) and to_address in (
-                lower('0xf21a25DD01ccA63A96adF862F4002d1A186DecB2'),
-                lower('0xd4AA6F8E91cFEa29B66A48ebfF523AaFBdbbd40c')
+                '0xf21a25dd01cca63a96adf862f4002d1a186decb2',
+                '0xd4aa6f8e91cfea29b66a48ebff523aafbdbbd40c'
             )
             then amount_usd else 0
         end) as taker_fees,
         sum(case
-            when from_address = lower('0xc288480574783BD7615170660d71753378159c47')
+            when from_address = '0xc288480574783bd7615170660d71753378159c47'
             then amount_usd else 0
         end) as liquidity_rewards,
         sum(case
-            when from_address = lower('0xC536633Ff12ee52e280b2aF2594031060C5aAf41')
+            when from_address = '0xc536633ff12ee52e280b2af2594031060c5aaf41'
             then amount_usd else 0
         end) as holding_rewards
     from transfers
+    group by 1
+)
+
+-- v2 fees come from the FeeCharged event emitted by the v2 exchange contracts directly,
+-- so we sum amounts from on-chain decoded events rather than tracing USDC transfers.
+-- No receiver filter (unlike v1) — every FeeCharged emission from the exchange contract
+-- IS a protocol fee by definition. v1 needed the receiver filter because USDC transfers
+-- from the CTF contracts could be settlements/redemptions, not fees; v2 has explicit
+-- semantic events so we can sum unconditionally.
+, v2_daily as (
+    select
+        date(block_timestamp) as date,
+        sum(decoded_log:amount::NUMBER / 1e6) as taker_fees,
+        0 as liquidity_rewards,
+        0 as holding_rewards
+    from {{ ref("fact_polygon_decoded_events") }}
+    where contract_address in (
+            '0xe111180000d2663c0091e4f400237545b87b996b',
+            '0xe2222d279d744050d28e00520010520000310f59'
+        )
+        and event_name = 'FeeCharged'
+        and decoded_log_status = TRUE
+        -- v2 contracts went live on 2026-04-28; this floor lets the first full-refresh
+        -- skip pre-launch micropartitions. Stays in place under incremental too — it's
+        -- AND-ed with the trailing-window filter below, not replaced by it.
+        and block_timestamp >= '2026-04-28'
+        {% if is_incremental() %}
+        and block_timestamp >= (select dateadd('day', -3, max(date)) from {{ this }})
+        {% endif %}
+    group by 1
+)
+
+, daily as (
+    select
+        date,
+        sum(taker_fees) as taker_fees,
+        sum(liquidity_rewards) as liquidity_rewards,
+        sum(holding_rewards) as holding_rewards
+    from (
+        select * from v1_daily
+        union all
+        select * from v2_daily
+    )
     group by 1
 )
 

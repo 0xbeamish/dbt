@@ -1,55 +1,110 @@
+{#
+    Daily forward-filled token prices for Polymarket outcome tokens.
+    Two notable design decisions (see PR description for full rationale):
+    1. INNER JOIN gamma_token_lookup to upgrade lossy DOUBLE::VARCHAR token_id
+       → precise 78-digit string, so downstream fact_polymarket_oi_by_market
+       can join on fact_polymarket_positions.token_id without silent drops.
+    2. Self-referential incremental: known_tokens read from {{ this }} so the
+       token universe doesn't shrink under incremental schedules.
+#}
+
 {{
     config(
         materialized="incremental",
         snowflake_warehouse="POLYMARKET",
         unique_key=["date", "clob_token_id"],
-        incremental_strategy="merge"
+        incremental_strategy="delete+insert",
+        incremental_predicates=["DBT_INTERNAL_DEST.date >= dateadd(day, -14, sysdate())"]
     )
 }}
 
-WITH raw_fills AS (
+WITH
+
+{% if is_incremental() %}
+-- Existing token universe + last-known price, sourced from this table itself.
+-- Avoids re-scanning fact_polygon_decoded_events (1.2B rows) on every incremental run.
+known_tokens AS (
     SELECT
-        DATE(block_timestamp) AS date,
-        block_timestamp,
-        decoded_log:makerAssetId::VARCHAR AS maker_asset_id,
-        decoded_log:makerAmountFilled::NUMBER AS maker_amount,
-        decoded_log:takerAmountFilled::NUMBER AS taker_amount
-    FROM {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
-    WHERE LOWER(contract_address) IN (
-        LOWER('0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e'),
-        LOWER('0xc5d563a36ae78145c45a50134d48a1215220f80a')
-    )
-    AND event_name = 'OrderFilled'
-    AND decoded_log:makerAssetId::VARCHAR != '0'
-    AND block_timestamp >= '2024-01-01'
-    {% if is_incremental() %}
-    AND block_timestamp >= (SELECT DATEADD('day', -7, MAX(date)) FROM {{ this }})
-    {% endif %}
+        clob_token_id,
+        token_price AS last_known_price,
+        date AS last_known_date
+    FROM {{ this }}
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY clob_token_id ORDER BY date DESC) = 1
+),
+{% endif %}
+
+-- Raw SELL fills for the lookback window (full history on first refresh).
+raw_fills AS (
+    SELECT
+        DATE(fill_timestamp) AS date,
+        fill_timestamp,
+        token_id AS lossy_token_id,
+        maker_amount_filled AS maker_amount,
+        taker_amount_filled AS taker_amount
+    FROM {{ ref("fact_polymarket_order_filled") }}
+    WHERE side = 'SELL'
+        AND maker_amount_filled > 0
+        AND fill_timestamp >= '2024-01-01'
+        {% if is_incremental() %}
+        AND fill_timestamp >= (SELECT DATEADD('day', -7, MAX(date)) FROM {{ this }})
+        {% endif %}
 ),
 
-daily_last_trade AS (
+-- Upgrade lossy DOUBLE::VARCHAR token_id → precise 78-digit string via gamma_token_lookup.
+-- Tokens not in gamma are dropped. ~99.997% coverage observed; the dropped tail is
+-- typically tokens for markets never registered in the gamma API feed.
+gamma_token_lookup AS (
     SELECT
-        date,
-        maker_asset_id AS token_id,
-        taker_amount / NULLIF(maker_amount, 0) AS token_price
-    FROM raw_fills
-    WHERE maker_amount > 0
+        TRY_TO_DOUBLE(clob_token_id)::VARCHAR AS token_id_lossy,
+        clob_token_id
+    FROM {{ ref("fact_polymarket_gamma_token_lookup") }}
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY date, maker_asset_id
-        ORDER BY block_timestamp DESC
+        PARTITION BY TRY_TO_DOUBLE(clob_token_id)::VARCHAR
+        ORDER BY clob_token_id
     ) = 1
 ),
 
-token_first_last AS (
+new_fills_precise AS (
     SELECT
-        token_id,
-        MIN(date) AS first_date,
-        MAX(date) AS last_date
-    FROM daily_last_trade
+        rf.date,
+        rf.fill_timestamp,
+        g.clob_token_id,
+        rf.taker_amount / NULLIF(rf.maker_amount, 0) AS token_price
+    FROM raw_fills rf
+    INNER JOIN gamma_token_lookup g
+        ON rf.lossy_token_id = g.token_id_lossy
+),
+
+-- One row per (date, token) for the lookback window: the most recent SELL fill of the day.
+new_daily_last_trade AS (
+    SELECT date, clob_token_id, token_price
+    FROM new_fills_precise
     WHERE token_price BETWEEN 0 AND 1
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY date, clob_token_id ORDER BY fill_timestamp DESC
+    ) = 1
+),
+
+-- Token universe to forward-fill across the date spine.
+-- On first refresh: tokens that have at least one in-range SELL since 2024-01-01.
+-- On incremental: existing known tokens (from {{ this }}) ∪ any newly-seen tokens in lookback.
+all_tokens AS (
+    SELECT clob_token_id, MIN(first_date) AS first_date
+    FROM (
+        SELECT clob_token_id, MIN(date) AS first_date
+        FROM new_daily_last_trade
+        GROUP BY 1
+        {% if is_incremental() %}
+        UNION ALL
+        -- Carry forward every token already in the table; first_date pinned to its
+        -- last_known_date so this token participates in every new date spine row.
+        SELECT clob_token_id, last_known_date AS first_date FROM known_tokens
+        {% endif %}
+    )
     GROUP BY 1
 ),
 
+-- Date spine: full history on first refresh, trailing 7 days on incremental.
 date_spine AS (
     SELECT date
     FROM {{ ref("dim_date_spine") }}
@@ -61,30 +116,52 @@ date_spine AS (
 ),
 
 token_dates AS (
-    SELECT d.date, t.token_id
+    SELECT d.date, t.clob_token_id
     FROM date_spine d
-    INNER JOIN token_first_last t
+    INNER JOIN all_tokens t
         ON d.date >= t.first_date
 ),
 
+-- Forward-fill priority:
+--   1. New SELL price on this exact date (new_daily_last_trade)
+--   2. Most recent new SELL price within the current run's date window (LAST_VALUE)
+--   3. Last known price carried from {{ this }} (incremental only — full-refresh has
+--      nothing to carry from, but step 2 covers the entire history then)
 forward_filled AS (
     SELECT
         td.date,
-        td.token_id,
-        LAST_VALUE(dlt.token_price IGNORE NULLS) OVER (
-            PARTITION BY td.token_id
+        td.clob_token_id,
+        {% if is_incremental() %}
+        -- Incremental: forward-fill within window first, fall back to last_known_price.
+        COALESCE(
+            LAST_VALUE(ndlt.token_price IGNORE NULLS) OVER (
+                PARTITION BY td.clob_token_id
+                ORDER BY td.date
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            ),
+            kt.last_known_price
+        ) AS token_price
+        {% else %}
+        -- Full refresh: window covers full history, no fallback needed.
+        LAST_VALUE(ndlt.token_price IGNORE NULLS) OVER (
+            PARTITION BY td.clob_token_id
             ORDER BY td.date
             ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
         ) AS token_price
+        {% endif %}
     FROM token_dates td
-    LEFT JOIN daily_last_trade dlt
-        ON td.date = dlt.date
-       AND td.token_id = dlt.token_id
+    LEFT JOIN new_daily_last_trade ndlt
+        ON td.date = ndlt.date AND td.clob_token_id = ndlt.clob_token_id
+    {% if is_incremental() %}
+    LEFT JOIN known_tokens kt
+        ON td.clob_token_id = kt.clob_token_id
+    {% endif %}
 )
 
+-- Final: pin closed/resolved markets to their winning outcome (1 or 0) past end_date.
 SELECT
     f.date,
-    f.token_id AS clob_token_id,
+    f.clob_token_id,
     CASE
         WHEN m.closed = TRUE
          AND m.winner IS NOT NULL
@@ -95,7 +172,7 @@ SELECT
     END AS token_price
 FROM forward_filled f
 LEFT JOIN {{ ref("fact_polymarket_market_metadata") }} m
-    ON f.token_id = m.token_id
+    ON f.clob_token_id = m.token_id
 WHERE CASE
         WHEN m.closed = TRUE
          AND m.winner IS NOT NULL

@@ -5,28 +5,30 @@
         database="polymarket",
         schema="raw",
         unique_key="trade_id",
-        incremental_strategy="merge",
+        incremental_strategy="delete+insert",
+        incremental_predicates=["DBT_INTERNAL_DEST.trade_timestamp >= dateadd(day, -14, sysdate())"],
     )
 }}
 
-WITH exchange_contracts AS (
-    SELECT '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e' AS address
-    UNION ALL
-    SELECT '0xc5d563a36ae78145c45a50134d48a1215220f80a'
-),
-
-taker_events AS (
+WITH taker_events AS (
     SELECT *
     FROM {{ ref("fact_polymarket_order_filled") }}
-    WHERE LOWER(taker_address) IN (SELECT address FROM exchange_contracts)
+    WHERE taker_address IN (
+        '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',  -- CTF Exchange v1
+        '0xc5d563a36ae78145c45a50134d48a1215220f80a',  -- NegRisk CTF Exchange v1
+        '0xe111180000d2663c0091e4f400237545b87b996b',  -- CTF Exchange v2
+        '0xe2222d279d744050d28e00520010520000310f59'   -- NegRisk CTF Exchange v2
+    )
     {% if is_incremental() %}
-    AND fill_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
+    -- Dynamic lookback so multi-day gaps catch up; the wider sysdate-based
+    -- incremental_predicate in config handles the DELETE side without duplicates.
+    AND fill_timestamp >= (SELECT DATEADD('day', -3, MAX(trade_timestamp)) FROM {{ this }})
     {% endif %}
 ),
 
-maker_metadata AS (
-    SELECT DISTINCT
-        transaction_hash,
+token_metadata AS (
+    SELECT
+        TRY_TO_DOUBLE(token_id)::VARCHAR AS token_id_lossy,
         condition_id,
         question,
         description,
@@ -34,46 +36,37 @@ maker_metadata AS (
         market_slug,
         tags,
         winner
-    FROM {{ ref("fact_polymarket_order_filled") }}
-    WHERE maker_asset_id NOT IN ('0', '0x0')
-      AND condition_id IS NOT NULL
-    {% if is_incremental() %}
-    AND fill_timestamp > (SELECT MAX(trade_timestamp) FROM {{ this }})
-    {% endif %}
+    FROM {{ ref("fact_polymarket_market_metadata") }}
+    WHERE token_id IS NOT NULL AND token_id != ''
     QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY transaction_hash
-        ORDER BY fill_timestamp
+        PARTITION BY TRY_TO_DOUBLE(token_id)::VARCHAR
+        ORDER BY extraction_timestamp DESC
     ) = 1
 ),
 
-flipside_token_ids AS (
+gamma_token_lookup AS (
     SELECT
-        decoded_log:orderHash::VARCHAR AS order_hash,
-        CASE
-            WHEN decoded_log:makerAssetId::VARCHAR = '0' THEN decoded_log:takerAssetId::VARCHAR
-            ELSE decoded_log:makerAssetId::VARCHAR
-        END AS token_id
-    FROM {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
-    WHERE LOWER(contract_address) IN (
-        LOWER('0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e'),
-        LOWER('0xc5d563a36ae78145c45a50134d48a1215220f80a')
-    )
-    AND event_name = 'OrderFilled'
-    AND LOWER(decoded_log:taker::VARCHAR) IN (SELECT address FROM exchange_contracts)
-    {% if is_incremental() %}
-    AND block_timestamp > (SELECT DATEADD('day', -1, MAX(trade_timestamp)) FROM {{ this }})
-    {% endif %}
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY decoded_log:orderHash::VARCHAR ORDER BY block_timestamp) = 1
+        TRY_TO_DOUBLE(clob_token_id)::VARCHAR AS token_id_lossy,
+        condition_id,
+        event_id,
+        category,
+        event_title,
+        question
+    FROM {{ ref("fact_polymarket_gamma_token_lookup") }}
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY TRY_TO_DOUBLE(clob_token_id)::VARCHAR
+        ORDER BY clob_token_id
+    ) = 1
 )
 
 SELECT
     t.order_id AS trade_id,
     t.fill_timestamp AS trade_timestamp,
     'polymarket' AS platform,
-    COALESCE(t.condition_id, mm.condition_id, g.condition_id) AS market_id,
-    COALESCE(t.question, mm.question, g.question) AS market_question,
-    COALESCE(t.description, mm.description) AS market_description,
-    CASE LOWER(COALESCE(g.category, COALESCE(t.tags, mm.tags)[0]::VARCHAR, 'Other'))
+    COALESCE(t.condition_id, tm.condition_id, g.condition_id) AS market_id,
+    COALESCE(t.question, tm.question, g.question) AS market_question,
+    COALESCE(t.description, tm.description) AS market_description,
+    CASE LOWER(COALESCE(g.category, COALESCE(t.tags, tm.tags)[0]::VARCHAR, 'Other'))
         WHEN 'weather' THEN 'Climate and Weather'
         WHEN 'climate' THEN 'Climate and Weather'
         WHEN 'climate and weather' THEN 'Climate and Weather'
@@ -166,22 +159,28 @@ SELECT
         WHEN '-' THEN 'Other'
         WHEN 'all' THEN 'Other'
         WHEN 'other' THEN 'Other'
-        ELSE COALESCE(g.category, COALESCE(t.tags, mm.tags)[0]::VARCHAR, 'Other')
+        ELSE COALESCE(g.category, COALESCE(t.tags, tm.tags)[0]::VARCHAR, 'Other')
     END AS category,
-    COALESCE(t.outcome, mm.outcome) AS outcome,
-    LOWER(COALESCE(t.outcome, mm.outcome)) AS side,
+    COALESCE(t.outcome, tm.outcome) AS outcome,
+    LOWER(COALESCE(t.outcome, tm.outcome)) AS side,
+    -- price = USDC per outcome token
     CASE
-        WHEN t.maker_asset_id IN ('0', '0x0')
+        WHEN t.side = 'BUY'
         THEN t.maker_amount_filled / NULLIF(t.taker_amount_filled, 0)
         ELSE t.taker_amount_filled / NULLIF(t.maker_amount_filled, 0)
     END AS price,
+    -- num_contracts = outcome token count, 1e6 scale
     CASE
-        WHEN t.maker_asset_id IN ('0', '0x0')
+        WHEN t.side = 'BUY'
         THEN t.taker_amount_filled / 1e6
         ELSE t.maker_amount_filled / 1e6
     END AS num_contracts,
+    -- volume is intentionally identical to num_contracts. Polymarket's existing
+    -- aggregations treat "volume" as notional contract count (≈ max payout, since
+    -- each outcome share pays $0 or $1), not USDC dollars exchanged. Keep the
+    -- duplicate column for downstream schema compatibility with the prior table.
     CASE
-        WHEN t.maker_asset_id IN ('0', '0x0')
+        WHEN t.side = 'BUY'
         THEN t.taker_amount_filled / 1e6
         ELSE t.maker_amount_filled / 1e6
     END AS volume,
@@ -189,15 +188,12 @@ SELECT
     t.transaction_hash AS tx_hash,
     t.maker_address,
     t.taker_address,
-    COALESCE(t.market_slug, mm.market_slug) AS market_slug,
-    COALESCE(t.tags, mm.tags) AS tags,
-    COALESCE(t.winner, mm.winner) AS winner
+    COALESCE(t.market_slug, tm.market_slug) AS market_slug,
+    COALESCE(t.tags, tm.tags) AS tags,
+    COALESCE(t.winner, tm.winner) AS winner
 FROM taker_events t
-LEFT JOIN maker_metadata mm
-    ON t.transaction_hash = mm.transaction_hash
-    AND t.condition_id IS NULL
-LEFT JOIN flipside_token_ids f
-    ON t.order_hash = f.order_hash
-LEFT JOIN {{ ref("fact_polymarket_gamma_token_lookup") }} g
-    ON f.token_id = g.clob_token_id
+LEFT JOIN token_metadata tm
+    ON t.token_id = tm.token_id_lossy
+LEFT JOIN gamma_token_lookup g
+    ON t.token_id = g.token_id_lossy
 QUALIFY ROW_NUMBER() OVER (PARTITION BY t.transaction_hash ORDER BY t.fill_timestamp) = 1

@@ -1,4 +1,10 @@
-{{ config(materialized="incremental", snowflake_warehouse="POLYMARKET", unique_key=["date", "condition_id"], ) }}
+{{ config(
+    materialized="incremental",
+    snowflake_warehouse="POLYMARKET",
+    unique_key=["date", "condition_id"],
+    incremental_strategy="delete+insert",
+    incremental_predicates=["DBT_INTERNAL_DEST.date >= dateadd(day, -14, sysdate())"]
+) }}
 
 WITH date_spine AS (
     SELECT date
@@ -9,48 +15,57 @@ WITH date_spine AS (
     {% endif %}
 ),
 
-raw_fills AS (
-    SELECT
-        DATE(block_timestamp) AS date,
-        decoded_log:orderHash::VARCHAR AS order_hash,
-        LOWER(decoded_log:taker::VARCHAR) AS taker_address,
-        decoded_log:makerAssetId::VARCHAR AS maker_asset_id,
-        decoded_log:takerAssetId::VARCHAR AS taker_asset_id,
-        decoded_log:makerAmountFilled::NUMBER AS maker_amount,
-        decoded_log:takerAmountFilled::NUMBER AS taker_amount
-    FROM {{ source('POLYGON_FLIPSIDE', 'ez_decoded_event_logs') }}
-    WHERE LOWER(contract_address) IN (
-        LOWER('0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e'),
-        LOWER('0xc5d563a36ae78145c45a50134d48a1215220f80a')
-    )
-    AND event_name = 'OrderFilled'
-    {% if is_incremental() %}
-    AND DATE(block_timestamp) >= (SELECT MIN(date) FROM date_spine)
-    {% endif %}
-),
-
 per_order AS (
-    SELECT *
-    FROM raw_fills
+    SELECT
+        DATE(fill_timestamp) AS date,
+        order_hash,
+        side,
+        token_id,
+        maker_amount_filled,
+        taker_amount_filled
+    FROM {{ ref("fact_polymarket_order_filled") }}
     WHERE taker_address IN (
         '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
-        '0xc5d563a36ae78145c45a50134d48a1215220f80a'
+        '0xc5d563a36ae78145c45a50134d48a1215220f80a',
+        '0xe111180000d2663c0091e4f400237545b87b996b',
+        '0xe2222d279d744050d28e00520010520000310f59'
     )
-    QUALIFY ROW_NUMBER() OVER (PARTITION BY order_hash ORDER BY date) = 1
+    {% if is_incremental() %}
+    AND DATE(fill_timestamp) >= (SELECT MIN(date) FROM date_spine)
+    {% endif %}
+    -- Keep one fill per (order_hash, date). Polymarket emits OrderFilled twice per match (taker side + maker side);
+    -- the taker_address filter above keeps only the exchange-as-taker side, but a single order can still fill multiple
+    -- times on the same day across different events, and we count each order at most once per day to mirror the existing
+    -- prod incremental behavior. Partitioning by date is necessary because under full-refresh the cross-day partition
+    -- would over-deduplicate orders that filled across multiple days.
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY order_hash, DATE(fill_timestamp) ORDER BY fill_timestamp) = 1
 ),
 
 order_fills AS (
     SELECT
         date,
+        -- notional volume = number of outcome tokens (shares) traded, in 1e6 units
         CASE
-            WHEN maker_asset_id = '0' THEN taker_amount / 1e6
-            ELSE maker_amount / 1e6
+            WHEN side = 'BUY' THEN taker_amount_filled / 1e6
+            ELSE maker_amount_filled / 1e6
         END AS notional_volume,
-        CASE
-            WHEN maker_asset_id = '0' THEN taker_asset_id
-            ELSE maker_asset_id
-        END AS token_id
+        token_id
     FROM per_order
+),
+
+gamma_token_lookup AS (
+    SELECT
+        TRY_TO_DOUBLE(clob_token_id)::VARCHAR AS token_id_lossy,
+        condition_id,
+        category,
+        event_id,
+        event_title,
+        question
+    FROM {{ ref("fact_polymarket_gamma_token_lookup") }}
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY TRY_TO_DOUBLE(clob_token_id)::VARCHAR
+        ORDER BY clob_token_id
+    ) = 1
 ),
 
 aggregated AS (
@@ -145,8 +160,8 @@ aggregated AS (
         SUM(o.notional_volume) AS spot_volume,
         COUNT(*) AS num_trades
     FROM order_fills o
-    INNER JOIN {{ ref("fact_polymarket_gamma_token_lookup") }} l
-        ON o.token_id = l.clob_token_id
+    INNER JOIN gamma_token_lookup l
+        ON o.token_id = l.token_id_lossy
     GROUP BY 1, 2, 3, 4, 5, 6
 )
 

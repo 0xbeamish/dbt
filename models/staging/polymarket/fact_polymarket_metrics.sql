@@ -25,8 +25,8 @@ per_order AS (
   SELECT
       ORDER_ID,
       DATE_TRUNC('day', FILL_TIMESTAMP) AS date,
-      LOWER(TO_VARCHAR(TAKER_ADDRESS))     AS taker_address,
-      LOWER(TO_VARCHAR(MAKER_ASSET_ID))    AS maker_asset_id,
+      TAKER_ADDRESS AS taker_address,
+      SIDE,
       MAKER_AMOUNT_FILLED,
       TAKER_AMOUNT_FILLED
   FROM (
@@ -42,23 +42,24 @@ volume AS (
   SELECT
       date,
       SUM(
-        CASE  
+        CASE
           WHEN taker_address IN (
             '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
-            '0xc5d563a36ae78145c45a50134d48a1215220f80a'
+            '0xc5d563a36ae78145c45a50134d48a1215220f80a',
+            '0xe111180000d2663c0091e4f400237545b87b996b',
+            '0xe2222d279d744050d28e00520010520000310f59'
           ) THEN
             CASE
-              WHEN maker_asset_id IN ('0','0x0') THEN TAKER_AMOUNT_FILLED / 1e6
-              ELSE                                   MAKER_AMOUNT_FILLED / 1e6
+              WHEN side = 'BUY' THEN TAKER_AMOUNT_FILLED / 1e6
+              ELSE                  MAKER_AMOUNT_FILLED / 1e6
             END
           ELSE NULL
         END
       ) AS volume_notional,
       SUM(
         CASE
-          WHEN maker_asset_id IN ('0','0x0')
-            THEN MAKER_AMOUNT_FILLED / 1e6
-          ELSE       TAKER_AMOUNT_FILLED / 1e6
+          WHEN side = 'BUY' THEN MAKER_AMOUNT_FILLED / 1e6
+          ELSE                  TAKER_AMOUNT_FILLED / 1e6
         END
       ) AS volume_usdc,
       COUNT(*) AS unique_orders
