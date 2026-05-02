@@ -1,10 +1,9 @@
 {{
     config(
         materialized="table",
-        database="TRADEXYZ",
+        database="RESULTS",
         snowflake_warehouse="TRADEXYZ",
-        schema="core",
-        alias="ez_metrics_by_token",
+        schema="EZ_METRICS_BY_DIMENSION",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
     )
