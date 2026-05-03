@@ -129,7 +129,7 @@ override_rows as (
     {% endif %}
 ),
 
-realtime_yesterday_today as (
+realtime_yesterday_today_unioned as (
     {#
         Realtime UNION-fallback for yesterday + today (#4229).
 
@@ -147,19 +147,44 @@ realtime_yesterday_today as (
         same `to_timestamp_ntz(... / 1000)` cast `bronze_coingecko_daily_observations`
         applies).
 
-        Dedup: each underlying realtime bronze accumulates one row per
-        `(coingecko_id, target_date)` pair, but the same target date can appear in
-        BOTH `_yesterday` (today's run assigns date=today−1) AND `_today` (yesterday's
-        run assigned date=today−1 too). UNION ALL produces duplicates; QUALIFY picks
-        the row with the most recent `coingecko_timestamp_ms` per `(token, price_date)`
-        — preserves the freshest snapshot.
+        Each underlying realtime bronze accumulates one row per `(coingecko_id, target_date)`
+        pair; the same target date can appear in BOTH `_yesterday` (today's run assigns
+        date=today−1) AND `_today` (yesterday's run assigned date=today−1). The CTE chain
+        below dedupes via an explicit ROW_NUMBER subquery (was QUALIFY at outer-CTE level
+        in #4233; that pattern silently failed when the inner UNION ALL produced two rows
+        with identical `coingecko_timestamp_ms`, leaving 2 dupe rows per overlapping date —
+        ~556K dupe pairs in production silver).
+    #}
+    select
+        lower(coingecko_id)                                  as coingecko_token_id,
+        date                                                 as price_date,
+        price                                                as price_usd,
+        extraction_date::timestamp_ntz                       as extraction_at,
+        to_timestamp_ntz(coingecko_timestamp_ms / 1000)      as coingecko_observed_at,
+        coingecko_timestamp_ms,
+        source_table
+    from {{ ref("bronze_coingecko_prices_yesterday") }}
 
-        Coalesce order in `joined` is historical -> realtime -> override: historical
-        wins when CG's daily endpoint covers the date; realtime fills the T+1 gap for
-        yesterday + today; override fills genuinely-uncovered dates (e.g. ETH 2015
-        genesis). The realtime price feed is gap-fill only, never overrides a
-        present historical value — preserving the raw-daily principle that the
-        decision doc 2026-05-01 ratified.
+    union all
+
+    select
+        lower(coingecko_id),
+        date,
+        price,
+        extraction_date::timestamp_ntz,
+        to_timestamp_ntz(coingecko_timestamp_ms / 1000),
+        coingecko_timestamp_ms,
+        source_table
+    from {{ ref("bronze_coingecko_prices_today") }}
+),
+
+realtime_yesterday_today as (
+    {#
+        Explicit ROW_NUMBER dedup on the realtime UNION. Picks the freshest snapshot per
+        (coingecko_token_id, price_date) by descending `coingecko_timestamp_ms`, with
+        `source_table` as the deterministic tiebreaker for ties (the prior-CTE-level QUALIFY
+        approach failed silently on identical timestamps; this materializes the row pick
+        before the LEFT JOIN to guarantee 1 row per (token, date) on the realtime side).
     #}
     select
         coingecko_token_id,
@@ -170,31 +195,15 @@ realtime_yesterday_today as (
         source_table
     from (
         select
-            lower(coingecko_id)                                  as coingecko_token_id,
-            date                                                 as price_date,
-            price                                                as price_usd,
-            extraction_date::timestamp_ntz                       as extraction_at,
-            to_timestamp_ntz(coingecko_timestamp_ms / 1000)      as coingecko_observed_at,
-            coingecko_timestamp_ms,
-            source_table
-        from {{ ref("bronze_coingecko_prices_yesterday") }}
-
-        union all
-
-        select
-            lower(coingecko_id),
-            date,
-            price,
-            extraction_date::timestamp_ntz,
-            to_timestamp_ntz(coingecko_timestamp_ms / 1000),
-            coingecko_timestamp_ms,
-            source_table
-        from {{ ref("bronze_coingecko_prices_today") }}
+            r.*,
+            row_number() over (
+                partition by coingecko_token_id, price_date
+                order by coingecko_timestamp_ms desc nulls last,
+                         source_table desc
+            ) as rn
+        from realtime_yesterday_today_unioned r
     )
-    qualify row_number() over (
-        partition by coingecko_token_id, price_date
-        order by coingecko_timestamp_ms desc nulls last
-    ) = 1
+    where rn = 1
 ),
 
 date_spine_full as (
@@ -367,3 +376,31 @@ from joined
     lookback window contains a spine slot with no CoinGecko observation.
 #}
 where price_usd is not null
+{#
+    Defensive row-level dedup at silver output (#4233 regression fix). Even with the
+    realtime CTE deduped via the explicit ROW_NUMBER subquery above, a defensive
+    QUALIFY at silver output guarantees the model's `unique_key=("coingecko_token_id",
+    "price_date")` invariant holds regardless of any future upstream dupe source
+    (bronze_price, attribute_rollup, override_rows, or any new LEFT JOIN that gets
+    added). Order:
+      - prefer override-source rows (rare; ETH genesis only today)
+      - then historical-source rows (CG daily endpoint)
+      - then realtime rows (T+1 gap fill)
+      - tiebreaker: most recent extraction_at
+    The COALESCE order in the joined CTE already picked the right price; this QUALIFY
+    just removes any duplicate rows that the LEFT JOIN fan-out may have produced.
+#}
+qualify row_number() over (
+    partition by coingecko_token_id, price_date
+    order by
+        case source_system
+            when 'override_seed' then 0
+            when 'coingecko_api' then 1
+            else 2
+        end,
+        case source_table
+            when 'bronze_coingecko_historical_metrics_date_adjusted' then 0
+            else 1
+        end,
+        extraction_at desc nulls last
+) = 1
