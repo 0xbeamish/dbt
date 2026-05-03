@@ -2,13 +2,13 @@ ticker_prefix,category,sub_category,default_market_question
 KXMVESPORTSSINGLE,Sports,single_game,Single-Game Sports Prop
 KXMVESPORTSMULTIGAME,Sports,parlay,Multi-Game Sports Parlay
 KXMVESPORTSEXTENDED,Sports,single_game,Extended Sports Prop
-KXMVECROSSCATEGORY,Sports,parlay,Cross-Category Combo
+KXMVECROSSCATEGORY,Exotics,parlay,Cross-Category Combo
 KXMVENFLSINGLEGAME,Sports,single_game,NFL Single-Game Prop
 KXMVENFLMULTIGAME,Sports,parlay,NFL Multi-Game Parlay
 KXMVENBASINGLEGAME,Sports,single_game,NBA Single-Game Prop
 KXMVENBAMULTIGAME,Sports,parlay,NBA Multi-Game Parlay
-KXMVECBCHAMPIONSHIP,Sports,standard,College Basketball Championship
-KXMVEOSCARS,Entertainment,standard,Oscars
+KXMVECBCHAMPIONSHIP,Exotics,standard,College Basketball Championship
+KXMVEOSCARS,Exotics,standard,Oscars
 KXMVEGRAMMYS,Entertainment,standard,Grammys
 KXMVEMENTIONS,Entertainment,standard,Mentions
 KXNFL,Sports,standard,

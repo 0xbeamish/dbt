@@ -21,26 +21,40 @@ market_data_old AS (
   SELECT
     TO_DATE(f.value:date::string)  AS date,
     f.value:report_ticker::string  AS report_ticker,
+    f.value:ticker_name::string    AS ticker_name,
     f.value:open_interest::number  AS open_interest,
     f.value:daily_volume::number   AS daily_volume
   FROM {{ source("PROD_LANDING", "raw_kalshi_market_data") }} t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
   WHERE f.value:report_ticker IS NOT NULL
+    AND f.value:ticker_name IS NOT NULL
 ),
 market_data_new AS (
-    SELECT DISTINCT
+    SELECT
         TO_DATE(t.JSON_RAW:date::STRING)   AS date,
         t.JSON_RAW:report_ticker::STRING   AS report_ticker,
+        t.JSON_RAW:ticker_name::STRING     AS ticker_name,
         t.JSON_RAW:open_interest::NUMBER   AS open_interest,
         t.JSON_RAW:daily_volume::NUMBER    AS daily_volume
     FROM {{ source("PROD_LANDING", "raw_kalshi_market_data") }} t
     WHERE t.JSON_RAW:date::VARCHAR IS NOT NULL
     AND t.JSON_RAW:report_ticker IS NOT NULL
+    AND t.JSON_RAW:ticker_name IS NOT NULL
 ),
-market_data AS (
+market_data_union AS (
     SELECT * FROM market_data_old
     UNION ALL
     SELECT * FROM market_data_new
+),
+-- daily_volume is cumulative within a day, so MAX gives the EOD value;
+-- OI is taken from the same snapshot to stay internally consistent.
+market_data AS (
+    SELECT date, report_ticker, open_interest, daily_volume
+    FROM market_data_union
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY date, ticker_name
+        ORDER BY daily_volume DESC NULLS LAST
+    ) = 1
 ),
 market_data_agg AS (
   SELECT

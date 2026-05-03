@@ -5,41 +5,47 @@
     )
 }}
 
-WITH vol_and_oi_old AS (
+WITH market_data_old AS (
   SELECT
     TO_DATE(f.value:date::string) AS date,
-    SUM(f.value:open_interest::number) AS open_interest,
-    SUM(f.value:daily_volume::number)  AS spot_volume
+    f.value:ticker_name::string   AS ticker_name,
+    f.value:open_interest::number AS open_interest,
+    f.value:daily_volume::number  AS daily_volume
   FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t,
        LATERAL FLATTEN(input => t.JSON_RAW) f
-  GROUP BY 1
+  WHERE f.value:ticker_name IS NOT NULL
 ),
-vol_and_oi_new AS (
+market_data_new AS (
   SELECT
-    date,
-    SUM(open_interest) AS open_interest,
-    SUM(spot_volume) AS spot_volume
-  FROM (
-    // Adding deduplication to avoid duplicate records
-    SELECT DISTINCT
-      TO_DATE(t.JSON_RAW:date::string) AS date,
-      t.JSON_RAW:open_interest::number AS open_interest,
-      t.JSON_RAW:daily_volume::number  AS spot_volume
-    FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t
-    WHERE t.JSON_RAW:date::varchar IS NOT NULL 
-  )
-  GROUP BY 1
+    TO_DATE(t.JSON_RAW:date::string) AS date,
+    t.JSON_RAW:ticker_name::string   AS ticker_name,
+    t.JSON_RAW:open_interest::number AS open_interest,
+    t.JSON_RAW:daily_volume::number  AS daily_volume
+  FROM LANDING_DATABASE.PROD_LANDING.RAW_KALSHI_MARKET_DATA t
+  WHERE t.JSON_RAW:date::varchar IS NOT NULL
+    AND t.JSON_RAW:ticker_name IS NOT NULL
+),
+market_data_union AS (
+  SELECT * FROM market_data_old
+  UNION ALL
+  SELECT * FROM market_data_new
+),
+-- daily_volume is cumulative within a day, so MAX gives the EOD value;
+-- OI is taken from the same snapshot to stay internally consistent.
+market_data AS (
+  SELECT date, ticker_name, daily_volume, open_interest
+  FROM market_data_union
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY date, ticker_name
+    ORDER BY daily_volume DESC NULLS LAST
+  ) = 1
 ),
 vol_and_oi AS (
   SELECT
     date,
     SUM(open_interest) AS open_interest,
-    SUM(spot_volume)   AS spot_volume
-  FROM (
-    SELECT * FROM vol_and_oi_old
-    UNION ALL
-    SELECT * FROM vol_and_oi_new
-  )
+    SUM(daily_volume)  AS spot_volume
+  FROM market_data
   GROUP BY 1
 ),
 trades_old AS (
