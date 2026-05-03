@@ -1187,17 +1187,21 @@ vars:
   fully_backfill_contracts: []
   # Backfill addresses: List of addresses to force full balance reprocessing
   fully_backfill_addresses: []
-  # Stablecoin detection gate: When false (default), automatic dim-change detection
-  # and historical backfills are skipped — only the lookback window and manual
-  # `fully_backfill_contracts` var are active. Matches EVM's enable_event_detection=false
-  # posture: a new stablecoin entering gold_protocol_contracts should trigger a
-  # deliberate operator-initiated catch-up, not a silent full-history backfill
-  # (USDC alone = ~1,300 days of Solana data). The 10K-contract cap and
+  # Stablecoin detection gate: default true as of #4195 (enabled 2026-05-01 after
+  # #4196 bridge fix landed and Step 5 ETH operational reset rebuilt the 7 cubes).
+  # When true, every cube refresh: (a) snapshots the pre-update watermark into
+  # _sc_pre_run_recency / _sc_detected_contracts via run_svm_stablecoin_detection,
+  # (b) lets the bridge SCD2 detection fire on attribute transitions, (c) advances
+  # synced_through_ts at end of run.
+  # Disable for a one-off run with: --vars '{"enable_stablecoin_detection": false}'.
+  # That posture (the original default) skips automatic dim-change detection and
+  # historical backfills — only the lookback window and manual
+  # `fully_backfill_contracts` var stay active. The 10K-contract cap and
   # >50% dim-rebuild guards protect against extreme cases but not the
-  # single-new-stablecoin case. Detection queries themselves are cheap (the dim
-  # is ~44 rows) — the cost is the downstream backfill, not the detection.
-  # Enable with: --vars '{"enable_stablecoin_detection": true}'
-  enable_stablecoin_detection: false
+  # single-new-stablecoin case (USDC alone = ~1,300 days of Solana data).
+  # Detection queries themselves are cheap (~44-row dim) — the cost is the
+  # downstream backfill, not the detection.
+  enable_stablecoin_detection: true
   # Full refresh protection: must be explicitly enabled per model
   allow_full_refresh_evm_address_balances: false
   allow_full_refresh_evm_native_transfers: false

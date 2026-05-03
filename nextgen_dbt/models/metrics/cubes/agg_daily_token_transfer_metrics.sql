@@ -24,8 +24,9 @@
    rename to run_stablecoin_detection is tracked as follow-up hygiene so EVM callers don't
    read like an SVM cross-reference.
 
-   Gated by enable_stablecoin_detection (default false — flip to true after int_metadata_recency
-   is initialized for the token_transfer_metrics consumer, per plan §1.4 Rollout runbook). #}
+   Gated by enable_stablecoin_detection (default true as of #4195 — flipped after the
+   #4196 bridge fix landed and Step 5 ETH operational reset rebuilt this cube; the
+   token_transfer_metrics consumer row is present in metadata_recency). #}
 {% if is_incremental() and needs_model_build() %}
   {{ run_svm_stablecoin_detection(
       consumer_model='token_transfer_metrics',

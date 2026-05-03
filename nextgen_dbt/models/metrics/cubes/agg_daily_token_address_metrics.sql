@@ -22,8 +22,9 @@
    in CORE.REGISTRY.metadata_recency — each mart advances its own watermark on successful
    runs, so enabling detection for one doesn't force the other's backfill.
 
-   Gated by enable_stablecoin_detection (default false — flip to true after int_metadata_recency
-   is initialized for the token_address_metrics consumer, per plan §1.4 Rollout runbook). #}
+   Gated by enable_stablecoin_detection (default true as of #4195 — flipped after the
+   #4196 bridge fix landed and Step 5 ETH operational reset rebuilt this cube; the
+   token_address_metrics consumer row is present in metadata_recency). #}
 {% if is_incremental() and needs_model_build() %}
   {{ run_svm_stablecoin_detection(
       consumer_model='token_address_metrics',
