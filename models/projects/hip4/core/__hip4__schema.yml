@@ -1,0 +1,42 @@
+version: 2
+models:
+- name: ez_hip4_metrics
+  description: "Daily aggregated metrics for HIP-4 outcome markets on Hyperliquid"
+  columns:
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: spot_dau
+    description: "Daily active traders across all HIP-4 outcome markets"
+  - name: spot_fees
+    description: "Total fees paid by traders on HIP-4 outcome markets"
+  - name: fees
+    description: "Total fees (alias of spot_fees, exposed for FEES metric routing)"
+  - name: spot_revenue
+    description: "Hyperliquid's revenue share from HIP-4 fees (50% of fees)"
+  - name: revenue
+    description: "Hyperliquid's revenue share (alias of spot_revenue, exposed for REVENUE metric routing)"
+  - name: spot_txns
+    description: "Total number of HIP-4 outcome trades"
+  - name: spot_volume
+    description: "Total notional volume traded on HIP-4 outcome markets (USDC)"
+  - name: active_markets
+    description: "Distinct number of outcome markets traded on this day"
+  - name: open_interest
+    description: "Reserved for future open-interest measurement; null for v1 (outcomes are fully collateralized so OI = aggregate position collateral, requires balance data)"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
