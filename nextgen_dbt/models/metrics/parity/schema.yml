@@ -1,0 +1,370 @@
+version: 2
+
+models:
+  - name: parity_agg_daily_token_transfer_metrics
+    description: |
+      CORE.METRICS.PARITY_DAILY_TOKEN_TRANSFER_METRICS — parity sibling of
+      agg_daily_token_transfer_metrics (Phase 1.1 production cube).
+
+      Per the C-vs-B bifurcation framing in #4227 (decision doc) and the cube-view swap in
+      #4236: production cubes read the NEW gold path (C, gold_coingecko_daily_token_observations)
+      via vw_evm_token_transfers_labeled; parity cubes read the OLD gold path (B,
+      daily_token_prices_by_chain) so legacy-comparison tests have a one-to-one nextgen mirror.
+      The two cube families are not a reconciliation problem — they're two products serving two
+      surfaces. Parity cubes exist to surface drift between nextgen production data and the
+      legacy macro output where they should converge.
+
+      **Grain + column shape**: identical to the production sibling
+      (agg_daily_token_transfer_metrics). See `nextgen_dbt/models/metrics/cubes/schema.yml` for
+      column-level descriptions. Sole semantic difference is that `transfer_volume_usd` (and the
+      mint/burn/release/deposit USD measures) are recomputed from `amount_native * b.price`
+      where `b` is the OLD gold path (`daily_token_prices_by_chain`) — i.e., the legacy-shape
+      pricing. Native-denominated columns (`*_native`) and counts are unchanged from the
+      production cube's values.
+
+      **Watermark**: own row in CORE.REGISTRY.metadata_recency under
+      `consumer_model='token_transfer_metrics_parity'`. Independent of the production cube's
+      watermark. Detection bridge `_sc_detected_contracts` is shared with the production family
+      via the canonical run_svm_stablecoin_detection macro.
+
+      **Warehouse**: NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on --full-refresh (gated by
+      allow_full_refresh_token_transfer_metrics_parity).
+
+      Phase 1 of 3 in the parity-cube rollout: PR 1 lands these 3 cubes additively (zero
+      consumer impact). PR 2 switches `compare_*_stablecoin_volume.sql` parity tests to read
+      from the parity cubes instead of recomputing legacy-shape values inline. PR 3 (post-30-day
+      soak) tightens convergence thresholds and flags parity-cube decommission timing for legacy
+      sunset.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - contract_address
+            - token_symbol
+            - labeled_transfer_type
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: warn
+    columns:
+      - name: block_date
+        description: "Block date (UTC-normalized). See production sibling for full semantics."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Readable chain name."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Lowercased token contract address."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol from price feed (B-path; lowercased). Display-only — NOT in metric_hash. Nullable when contract has no row in daily_token_prices_by_chain."
+        data_type: varchar
+      - name: token_asset_class
+        description: "Pinned to 'stablecoin' via cube cheat filter."
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: labeled_transfer_type
+        description: "Transfer classification from vw_evm_token_transfers_labeled."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd
+        description: "USD-denominated sum, B-priced (amount_native * b.price). Compare to production's C-priced equivalent for drift detection."
+        data_type: float
+      - name: transfer_volume_native
+        description: "Token-denominated sum (unchanged from production semantics)."
+        data_type: float
+      - name: transfer_count
+        description: "Count of transfers at this grain."
+        data_type: number(38,0)
+      - name: unique_transactions
+        description: "Distinct transaction_hash count."
+        data_type: number(38,0)
+      - name: unique_senders
+        description: "Distinct from_address count."
+        data_type: number(38,0)
+      - name: unique_receivers
+        description: "Distinct to_address count."
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        description: "B-priced mint volume."
+        data_type: float
+      - name: mint_volume_native
+        description: "Native-denominated mint volume."
+        data_type: float
+      - name: burn_volume_usd
+        description: "B-priced burn volume."
+        data_type: float
+      - name: burn_volume_native
+        description: "Native-denominated burn volume."
+        data_type: float
+      - name: release_volume_usd
+        description: "B-priced release volume."
+        data_type: float
+      - name: release_volume_native
+        description: "Native-denominated release volume."
+        data_type: float
+      - name: deposit_volume_usd
+        description: "B-priced deposit volume."
+        data_type: float
+      - name: deposit_volume_native
+        description: "Native-denominated deposit volume."
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class, labeled_transfer_type). Same hash structure as production sibling — sibling cubes' metric_hash values match for the same grain row."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of metric columns. Differs from production sibling's value_hash for grain rows where B-priced and C-priced volumes diverge."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: parity_agg_daily_token_address_metrics
+    description: |
+      CORE.METRICS.PARITY_DAILY_TOKEN_ADDRESS_METRICS — parity sibling of
+      agg_daily_token_address_metrics (Phase 1.2 production cube). B-priced (OLD gold). See
+      parity_agg_daily_token_transfer_metrics for the bifurcation rationale; same shape applies
+      at the address grain.
+
+      **Watermark**: `consumer_model='token_address_metrics_parity'`.
+      **Warehouse**: NEXTGEN_EVM_LARGE / NEXTGEN_EVM_4XL gate var
+      `allow_full_refresh_token_address_metrics_parity`.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - from_address
+            - contract_address
+            - token_symbol
+            - labeled_transfer_type
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+    columns:
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        data_type: varchar
+        tests:
+          - not_null
+      - name: from_address
+        description: "Sender address (lowercased)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol from B-path price feed (lowercased). Nullable."
+        data_type: varchar
+      - name: token_asset_class
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: labeled_transfer_type
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd
+        description: "B-priced sum at sender grain."
+        data_type: float
+      - name: transfer_volume_native
+        data_type: float
+      - name: transfer_count
+        data_type: number(38,0)
+      - name: unique_recipients
+        description: "Distinct to_address count at sender grain."
+        data_type: number(38,0)
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, lower(from_address), lower(contract_address), token_asset_class, labeled_transfer_type)."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: parity_agg_daily_token_metrics_chain_token
+    description: |
+      CORE.METRICS.PARITY_DAILY_TOKEN_METRICS_CHAIN_TOKEN — parity sibling of
+      agg_daily_token_metrics_chain_token (Phase 1.3 production cube). B-priced (OLD gold). See
+      parity_agg_daily_token_transfer_metrics for the bifurcation rationale; same shape applies
+      at the chain+token grain.
+
+      **Watermark**: `consumer_model='token_metrics_chain_token_parity'`.
+      **Warehouse**: NEXTGEN_EVM_LARGE / NEXTGEN_EVM_4XL gate var
+      `allow_full_refresh_token_metrics_chain_token_parity`.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - contract_address
+            - token_symbol
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+    columns:
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol from B-path price feed (lowercased). Nullable."
+        data_type: varchar
+      - name: token_asset_class
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: transfer_volume_usd
+        description: "B-priced sum at chain+token grain."
+        data_type: float
+      - name: transfer_volume_native
+        data_type: float
+      - name: transfer_count
+        data_type: number(38,0)
+      - name: unique_transactions
+        data_type: number(38,0)
+      - name: unique_senders
+        data_type: number(38,0)
+      - name: unique_receivers
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        data_type: float
+      - name: mint_volume_native
+        data_type: float
+      - name: burn_volume_usd
+        data_type: float
+      - name: burn_volume_native
+        data_type: float
+      - name: release_volume_usd
+        data_type: float
+      - name: release_volume_native
+        data_type: float
+      - name: deposit_volume_usd
+        data_type: float
+      - name: deposit_volume_native
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class)."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        data_type: boolean
+        tests:
+          - not_null
