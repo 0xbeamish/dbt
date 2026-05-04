@@ -1,5 +1,11 @@
+{# iotex chain sunset 2026-05-02 (Chris ratify msg 1707/1712).
+   Upstream raw_iotex_metrics last extraction = 2026-04-23 (9d stale on 2026-05-02);
+   recency + not_null tests on ez_iotex_metrics were firing daily on
+   daily_chain_ez_metrics_job. enabled=false skips both the model and its tests.
+   Reversible: flip to enabled=true if iotex is re-onboarded. #}
 {{
     config(
+        enabled=false,
         materialized="incremental",
         snowflake_warehouse="IOTEX",
         database="iotex",

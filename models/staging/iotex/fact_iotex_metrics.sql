@@ -1,5 +1,7 @@
+{# iotex chain sunset 2026-05-02 (Chris ratify msg 1707/1712). See ez_iotex_metrics.sql header. #}
 {{
     config(
+        enabled=false,
         materialized="incremental",
         snowflake_warehouse="IOTEX",
         unique_key="date",
