@@ -5,7 +5,6 @@ sources:
     tables:
       - name: equities_metrics
       - name: coinbase_q4_metrics
-      - name: artemis_equities_comps
       - name: intrinio_historical_equity_prices
       - name: intrinio_realtime_equity_prices
       - name: raw_publiccomps_data
