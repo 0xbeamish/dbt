@@ -10,11 +10,16 @@
    Sibling consumer_model='token_metrics_symbol_transfer_type' watermark in
    CORE.REGISTRY.metadata_recency advances independently of other metrics-mart cubes.
 
-   Grain note: contract_address is in the grain (NOT artemis_chain_id) — for v1 stablecoin
-   scope, each chain's deployment of a symbol (USDC on Ethereum vs Polygon) lives at a distinct
-   contract_address, so contract disambiguates chain by construction. CREATE2-deterministic
-   same-address-multi-chain deployments would conflate; not observed in current stablecoin
-   universe. token_symbol is display-only, NOT in metric_hash (Bolton I6). #}
+   Grain (post-#4267 defensive port): (block_date, contract_address, token_asset_class,
+   labeled_transfer_type). Cube is CHAINLESS by design — chain is disambiguated via
+   contract_address (each chain's stablecoin deployment lives at a distinct contract for v1
+   scope). The port drops token_symbol from GROUP BY (was previously col 3) and uses
+   MAX(token_symbol) in SELECT for display, preempting the latent multi-distinct dup pattern
+   Joanna's recheck surfaced. Empirically: 4 contracts × 80 rows latent multi-distinct at
+   expanded scope (correcting the prior "not observed in current stablecoin universe" claim —
+   the latent rows exist but don't currently trigger the unique-key test at ETH-only scope).
+   The port preempts dup emergence when the cube rolls out cross-chain. token_symbol remains
+   display-only — NOT in metric_hash (Bolton I6). #}
 {% if is_incremental() and needs_model_build() %}
   {{ run_stablecoin_detection(
       consumer_model='token_metrics_symbol_transfer_type',
@@ -96,7 +101,11 @@ daily_metrics as (
     select
         block_date,
         contract_address,
-        token_symbol,
+        -- token_symbol dropped from GROUP BY per #4267 defensive port; MAX in SELECT for
+        -- display preserves a single value per (date, contract, asset_class, transfer_type)
+        -- without conflating the rare multi-distinct case. Bolton I6 — token_symbol is
+        -- NOT in metric_hash.
+        max(token_symbol) as token_symbol,
         token_asset_class,
         labeled_transfer_type,
 
@@ -116,7 +125,7 @@ daily_metrics as (
         sum(case when is_supply_decrease_deposit then amount_usd else 0 end) as deposit_volume_usd,
         sum(case when is_supply_decrease_deposit then amount_native else 0 end)::float as deposit_volume_native
     from stablecoin_transfers
-    group by 1, 2, 3, 4, 5
+    group by 1, 2, 4, 5
 )
 
 select
