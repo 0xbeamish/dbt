@@ -100,17 +100,17 @@ AGG_DAILY_TOKEN_FEES
 
 | Cube | Incremental | Full-refresh |
 |---|---|---|
-| AGG_DAILY_TOKEN_TRANSFER_METRICS | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_TOKEN_ADDRESS_METRICS | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_TOKEN_METRICS_CHAIN_TOKEN ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_TOKEN_METRICS_CHAIN ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_TOKEN_METRICS_CHAIN_TRANSFER_TYPE ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_TOKEN_METRICS_SYMBOL ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_WEEKLY_TOKEN_TRANSFER_METRICS + AGG_WEEKLY_TOKEN_METRICS_* (×6 siblings) ² | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_MONTHLY_TOKEN_TRANSFER_METRICS + AGG_MONTHLY_TOKEN_METRICS_* (×6 siblings) ² | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_TOKEN_METRICS_BY_ENTITY ³ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
-| AGG_DAILY_TOKEN_SUPPLY | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_2XL` |
+| AGG_DAILY_TOKEN_TRANSFER_METRICS | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_DAILY_TOKEN_ADDRESS_METRICS | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_DAILY_TOKEN_METRICS_CHAIN_TOKEN ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_DAILY_TOKEN_METRICS_CHAIN ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_DAILY_TOKEN_METRICS_CHAIN_TRANSFER_TYPE ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_DAILY_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_DAILY_TOKEN_METRICS_SYMBOL ¹ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_WEEKLY_TOKEN_TRANSFER_METRICS + AGG_WEEKLY_TOKEN_METRICS_* (×6 siblings) ² | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_MONTHLY_TOKEN_TRANSFER_METRICS + AGG_MONTHLY_TOKEN_METRICS_* (×6 siblings) ² | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_DAILY_TOKEN_METRICS_BY_ENTITY ³ | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
+| AGG_DAILY_TOKEN_SUPPLY | `NEXTGEN_EVM_LARGE` | `NEXTGEN_EVM_4XL` |
 | AGG_DAILY_TOKEN_FEES | `NEXTGEN_EVM_MEDIUM` | `NEXTGEN_EVM_LARGE` |
 
 ¹ All five chain-grain / symbol-grain cubes read `vw_evm_token_transfers_labeled` DIRECTLY per §A4 revision 2026-04-23 11:17 UTC — NOT derived from `agg_daily_token_address_metrics`. Chris ratified DIRECT over DERIVE for single-hop mental model + single-hop detection semantics. LARGE warehouse required because every labeled-view scan pays the EOA double-join cost (77.9 GB build-side per Slydell §EXPLAIN 2026-04-22). Derivation optimization deferred to [#3916](https://github.com/Artemis-xyz/dbt/issues/3916) pending observed-cost-driven prioritization.
@@ -120,6 +120,8 @@ AGG_DAILY_TOKEN_FEES
 ³ Entity-grain cube per A3 ratification 2026-04-23. Reads `vw_evm_token_transfers_labeled` JOIN `gold_protocol_contracts` directly — cross-entity `unique_senders` dedup requires fresh labeled-view scan (a sender active under USDC + USDP both mapping to `circle` must count as 1, not 2). Sourced by the §2.5 `EZ_*_METRICS` generator.
 
 LARGE is required for any cube touching `vw_evm_*_labeled` due to EOA_ADDRESSES (38.96 GB per join side, 77.9 GB double-join — Slydell §EXPLAIN 2026-04-22) — MEDIUM (64 GB RAM) spills, measured 218s vs ~25–50s on LARGE (Slydell §2b, §5). Fees cube reads transactions labeled directly but aggregates at chain grain without distinct-address counts, so MEDIUM is sufficient for that one.
+
+`NEXTGEN_EVM_4XL` (~512 GB RAM) is the full-refresh tier for every cube reading `vw_evm_token_transfers_labeled` or `vw_evm_address_balances_labeled`. Sized to fit the all-chains all-time CTAS over the stablecoin-filtered labeled view in RAM without local spill — `NEXTGEN_EVM_2XL` (~256 GB RAM) is undersized for that working set and spills heavily (6.91 TB local-spill measured on the first Wave 1 full-refresh). 4XL credits-per-hour are higher than 2XL but eliminating spill compresses wall-clock so the net credit cost is comparable or lower. Canonical sizing rationale lives as a comment block on `agg_daily_token_transfer_metrics.sql`; the fees cube remains on LARGE full-refresh because its chain-grain aggregate has no distinct-address recompute.
 
 Full-refresh always guarded by `allow_full_refresh_<family>_metrics` var per core/evm pattern.
 
@@ -176,7 +178,7 @@ The new `allow_full_refresh_token_transfer_metrics` var requires Dagster wiring 
     cluster_by=["block_date", "artemis_chain_id"],
     snowflake_warehouse=warehouse_size,
     pre_hook=[
-        dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL'),
+        dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL'),
         # NOTE: dynamic_warehouse_prehook macro arg 1 = "default + test_mode warehouse", arg 2 = "full-refresh warehouse".
         # Under target='dev' with test_mode=true, the prehook selects arg 1 (LARGE here) — intentional for this cube because
         # the labeled-view scan requires LARGE regardless of run mode (EOA double-join spill on MEDIUM per Slydell §EXPLAIN).
@@ -309,7 +311,7 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
 
 **Cost (Slydell §5, §7):**
 - Daily incremental on LARGE, 7-day lookback: **~0.055–0.11 credits/day ≈ $40–80/year**.
-- Full-refresh on 2XL: **~0.8–1.0 credits (~$1.60–2.00)**. Gated by var.
+- Full-refresh on 4XL: **estimate pending Slydell empirical measurement on the first 4XL prod run.** 4XL credits-per-hour ≈ 4× 2XL, but eliminating 2XL's 6.91 TB local spill compresses wall-clock so the net credit cost is comparable or lower than the prior 2XL `~0.8–1.0 credits` envelope. Gated by var.
 - Expected row count: **~15k rows/day × 5 years ≈ <30M rows ≈ 18–73 GB**.
 
 **Acceptance criterion:** `dbt run --select agg_daily_token_transfer_metrics` completes on `NEXTGEN_EVM_LARGE` in <90s for incremental. Parity test (§1.7) green on 16 baseline chains at `severity='warn'`. `SELECT data_through_date FROM CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS ORDER BY data_through_date DESC LIMIT 1` returns yesterday's date after one daily Dagster tick.
@@ -347,7 +349,7 @@ GROUP BY 1, 2, 3, 4, 5, 6, 7
         )
     ],
     cluster_by=["block_date", "artemis_chain_id", "from_address"],
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')],
     post_hook=[
         update_metadata_recency(
             'stablecoin_contracts',
@@ -388,7 +390,7 @@ Note `token_symbol` is NOT in the grain (Bolton I6, same rationale as §1.1). `t
 
 **Warehouse + cost sign-off:**
 - Daily incremental on LARGE, 7-day lookback: ~30–60s per run, **~0.07–0.13 credits/day ≈ $51–95/year**.
-- Full-refresh on 2XL: measured estimate required before first FR run. Conservative upper bound: **~15–25 credits (~$30–50)**. Gated by `allow_full_refresh_token_address_metrics`. Flag to Slydell for empirical validation before Phase 1 close — if >30 credits, defer FR and restrict to incremental-only rebuilds.
+- Full-refresh on 4XL: estimate pending Slydell empirical measurement on the first 4XL prod run. The prior 2XL conservative upper bound (~15–25 credits / $30–50) inflated wall-clock substantially via local spill on the EOA double-join; 4XL fits the working set in RAM, so net credit cost on 4XL is expected at-or-below that envelope despite the 4× credits-per-hour rate. Gated by `allow_full_refresh_token_address_metrics`. If empirical measure on 4XL exceeds 30 credits, defer FR and restrict to incremental-only rebuilds.
 
 **Tests:**
 - `unique` + `not_null` on `metric_hash`
@@ -431,6 +433,8 @@ Chris ratified preemptive materialization of these grain gaps for legacy-parity 
 
 All five cubes carry `token_asset_class` as a dim column and apply the v1 cheat filter `WHERE token_asset_class = 'stablecoin'` at build time (same pattern as §1.1). The grain-gap cube SQL reads `vw_evm_token_transfers_labeled` DIRECTLY per §A4 revision 2026-04-23 11:17 UTC — single-hop, LARGE warehouse (see §Warehouse policy table).
 
+**Chainless symbol-grain cubes — predicate-macro grain hint.** The two symbol-grain cubes (`agg_daily_token_metrics_symbol`, `agg_daily_token_metrics_symbol_transfer_type`) drop `chain` / `artemis_chain_id` at GROUP BY because `contract_address` uniquely identifies a token cross-chain (per Bolton I6). Their target tables therefore have no `chain` column, so the chain-aware predicate macros (`build_chain_date_pred_filter`, `build_chain_date_range_pred_filter`, `build_stablecoin_contract_date_pred_filter`) must suppress the `LOWER(dbt_internal_dest.chain) IN (...)` clauses they would otherwise emit for `fully_backfill_chains` / `only_run_chains` — the cubes pass `target_has_chain_column=false` at the call site. The five chain-bearing cubes (transfer, address, chain, chain_token, chain_transfer_type) inherit the kwarg's default `true` and require no caller change. Chain scope on the chainless cubes is still enforced via the labeled-view CTE (`LOWER(chain) IN (...)`) and via the detection-bridge dim subquery (`prev.chain` filter); only the target-side DELETE predicate has no `chain` column to filter on.
+
 All five follow the same config-block shape as `agg_daily_token_metrics_chain_token` below (direct labeled-view reads ratified via §A4 revision). Each cube's `metric_hash` uses the §1.1 `concat_ws`+`coalesce` convention; schema.yml enforces contract with explicit `data_type:` per column; each requires its own `allow_full_refresh_<cube_name>` var with a gokustats-back-end companion PR. Distinct-count metrics (`unique_senders`, `unique_receivers`) compute fresh via `COUNT(DISTINCT from_address)` / `COUNT(DISTINCT to_address)` against the labeled view at the cube's own grain — mathematically correct because the labeled view carries one row per transfer with both sender and receiver addresses present.
 
 **Source table — §A4 REVISED 2026-04-23 11:17 UTC to DIRECT:** all five grain-gap cubes read `vw_evm_token_transfers_labeled` directly, NOT `agg_daily_token_address_metrics`. Chris's explicit ratification: single-hop mental model + single-hop detection semantics beats multi-hop cost optimization. Derivation optimization deferred to [#3916](https://github.com/Artemis-xyz/dbt/issues/3916). Cost per cube: ~$65/yr (Slydell's direct-path EXPLAIN measurement — 7-day labeled view scan on LARGE ≈ 40s, 0.089 cr/run × 365 × $2).
@@ -445,7 +449,7 @@ All five follow the same config-block shape as `agg_daily_token_metrics_chain_to
     incremental_predicates=[build_date_pred_filter(get_lookback_days(), 'block_date')],
     cluster_by=["block_date", "artemis_chain_id", "contract_address"],
     snowflake_warehouse=warehouse_size,
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')],
     full_refresh=var("allow_full_refresh_token_metrics_chain_token", false),
     on_schema_change="append_new_columns",
     database="CORE", schema="METRICS", group="metrics",
@@ -464,7 +468,7 @@ All five follow the same config-block shape as `agg_daily_token_metrics_chain_to
     incremental_predicates=[build_date_pred_filter(get_lookback_days(), 'block_date')],
     cluster_by=["block_date", "artemis_chain_id"],
     snowflake_warehouse=warehouse_size,
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')],
     full_refresh=var("allow_full_refresh_token_metrics_chain", false),
     on_schema_change="append_new_columns",
     database="CORE", schema="METRICS", group="metrics",
@@ -497,7 +501,7 @@ Per ratified Q2: "we're already building the bridges, lets do it." Pattern mirro
 
 **Mechanism (as implemented):**
 
-1. **Execute-block in model body, BEFORE `{{ config() }}`:** at run time with `is_incremental()=TRUE` AND `flags.WHICH IN ('run','build')` (the `needs_model_build()` guard), the block delegates to `run_svm_stablecoin_detection(consumer_model='token_transfer_metrics', bridge_table_name='_sc_detected_contracts', log_header='TOKEN TRANSFER METRICS')` which (a) reads the mart's watermark from `CORE.REGISTRY.metadata_recency`, (b) queries `{{ ref('gold_protocol_contracts') }}` for contracts whose `asset_class='stablecoin' AND is_current=TRUE` became effective AFTER the watermark (with `>50% dim-rebuild` + `>10K cap` safeguards), (c) calls `create_stablecoin_detection_bridge('_sc_detected_contracts', fully_backfill_contracts, detected_contracts)` via `run_query` to materialize a session temp table. Gated outer-to-inner by `is_incremental()` → `needs_model_build()` → `enable_stablecoin_detection` (per Peter compile-trace G1.2 fix — use `needs_model_build()` not bare `execute` to prevent detection queries firing during `dbt test`).
+1. **Execute-block in model body, BEFORE `{{ config() }}`:** at run time with `is_incremental()=TRUE` AND `flags.WHICH IN ('run','build')` (the `needs_model_build()` guard), the block delegates to `run_svm_stablecoin_detection(consumer_model='token_transfer_metrics', bridge_table_name='_sc_detected_contracts', log_header='TOKEN TRANSFER METRICS')` which (a) reads the mart's watermark from `CORE.REGISTRY.metadata_recency`, (b) queries `{{ ref('gold_protocol_contracts') }}` for contracts whose `asset_class='stablecoin' AND is_current=TRUE` became effective AFTER the watermark **AND whose prior SCD2 version was not already `stablecoin`** — the macro LEFT JOINs `prev` on `prev.effective_end_ts = cur.effective_start_ts` and qualifies `prev IS NULL OR prev.asset_class <> 'stablecoin'`, so cosmetic SCD2 re-stamps (same asset_class, new `effective_start_ts`) do not trigger detection; only genuine additive transitions do (with `>50% dim-rebuild` + `>10K cap` safeguards layered on top), (c) calls `create_stablecoin_detection_bridge('_sc_detected_contracts', fully_backfill_contracts, detected_contracts)` via `run_query` to materialize a session temp table. Gated outer-to-inner by `is_incremental()` → `needs_model_build()` → `enable_stablecoin_detection` (per Peter compile-trace G1.2 fix — use `needs_model_build()` not bare `execute` to prevent detection queries firing during `dbt test`). The prior-version SCD2 filter mirrors the bridge-coverage test (`test_asset_class_reclassification_bridge_coverage`) so detection and the test catchment use the same definition of "additive transition."
    ```jinja
    {% if is_incremental() and needs_model_build() %}
      {{ run_svm_stablecoin_detection(
@@ -516,16 +520,19 @@ Per ratified Q2: "we're already building the bridges, lets do it." Pattern mirro
 3. **Watermark registry — rows in `CORE.REGISTRY.metadata_recency`** with `dimension_name='stablecoin_contracts', consumer_model='token_transfer_metrics'` (sibling rows for `token_address_metrics` land with PR 1.2). Emitted by `int_metadata_recency.sql` per-chain (over EVM active chains from `evm_chains_config()`). **First-build handling (per Porter Stress Test 5):** `update_metadata_recency` post-hook silently no-ops if the registry table doesn't exist — uninitialized registry rows cause the bridge's watermark lookup to fall back to epoch `'1970-01-01'`, which detects ALL stablecoin contracts as "new" on every run (infinite-backfill loop). The operational prerequisite before the first incremental run is: `dbt run -s int_metadata_recency --target <env>` BEFORE enabling `enable_stablecoin_detection`. Documented here + in metrics CLAUDE.md (Phase 2.4) + in `agg_daily_token_transfer_metrics` schema.yml.
 4. **Post-hook `update_metadata_recency`** advances the watermark after a successful run — same mechanism as EVM consumers, gated by `enable_var='enable_stablecoin_detection'` (the refactored macro signature from PR #3725). On full-refresh, the bridge is a no-op because the pred filter resolves to `1=1`. **Canonical invocation:** `update_metadata_recency('stablecoin_contracts', 'token_transfer_metrics', 'GOLD.PROTOCOLS_METADATA.protocol_contracts', processed_chains=[], enable_var='enable_stablecoin_detection')` — empty `processed_chains` because stablecoin-contract detection is dim-level not chain-level. The third positional arg (`dimension_fqn`) MUST be the fully-qualified Snowflake view path (`GOLD.PROTOCOLS_METADATA.protocol_contracts`, correcting a prior plan typo) — `{{ ref() }}` does not resolve inside the macro's `EXECUTE IMMEDIATE` block.
 5. **Rebuild protection:** if `detected_count / total_stablecoin_count > 0.5`, skip detection (dim rebuild in progress). If `detected_count > 10000`, skip with a manual-intervention log line. Safeguards inherited from `run_svm_stablecoin_detection` / `fact_evm_token_transfers`.
-6. **Orphan cleanup (per Bolton SA2) — v1 policy: accept stale rows.** Contracts reclassified AWAY from `stablecoin` (e.g. `stablecoin` → `wrapped_token`) leave historical rows in the cube until the next full-refresh. v1 semantic: the cube is "as-of-last-full-refresh's stablecoin classification." Consumers who need "exactly today's stablecoin universe" should JOIN to `gold_protocol_contracts WHERE is_current=TRUE AND asset_class='stablecoin'`. Reclassification-AWAY is rare in practice (SCD2 stablecoin lists are additive most of the time); a `cleanup_orphan_stablecoin_contracts` post-hook mirror is tracked as future work if consumers surface a need.
+6. **Orphan cleanup post-hook (per Bolton SA2).** Contracts reclassified AWAY from `stablecoin` (e.g. `stablecoin` → `wrapped_token`) are subtractive transitions — the cube's `WHERE token_asset_class='stablecoin'` cheat filter means staging never carries rows for the reclassified contract, so the standard `delete+insert` keyed on `unique_key IN staging` never reaches the orphaned historical rows. The `cleanup_orphan_stablecoin_contracts` post-hook macro at `nextgen_dbt/macros/snowflake/hooks/cleanup_orphan_stablecoin_contracts.sql` runs after `update_metadata_recency` on every Phase 1.x cube and DELETEs rows whose `(chain, contract_address)` SCD2 row resolves to `prev.asset_class = 'stablecoin' AND prev.is_current = FALSE AND prev.effective_end_ts <> '9999-12-31' AND prev.effective_end_ts > <synced_through_ts>` — the watermark-aware catchment that finds genuine subtractive transitions but leaves cosmetic re-stamps untouched. Mirrors `cleanup_orphan_token_transfers` from core/evm; gated by the same `enable_stablecoin_detection` var as the additive bridge. Companion test `test_asset_class_orphan_cleanup_coverage` asserts the cleanup ran (cube row counts post-DELETE align with the dim's current `stablecoin` universe). v1 semantic post-cleanup: the cube reflects the dim's `stablecoin` set on each run, not "as-of-last-full-refresh's classification." Both bridges share the same prior-version SCD2 LEFT JOIN shape (additive: `prev <> 'stablecoin' AND cur = 'stablecoin'`; subtractive: `prev = 'stablecoin' AND cur <> 'stablecoin'`), so detection and cleanup are symmetric across the SCD2 boundary.
 
-**Files created/modified (PR 1.4):**
-- `nextgen_dbt/macros/incremental/build_stablecoin_contract_date_pred_filter.sql` — NEW macro wrapping `build_chain_date_range_pred_filter` with the bridge OR clause. Supports Mode A (lookback) + Mode C (bounded range) + chains + bridge.
-- `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql` — execute-block before `{{ config() }}`, CTE filter widened with bridge OR (guarded by `is_incremental()`), pred filter swapped to bridge-aware variant, post-hook `update_metadata_recency` added.
+**Files comprising the detection + cleanup stack:**
+- `nextgen_dbt/macros/incremental/build_stablecoin_contract_date_pred_filter.sql` — wraps `build_chain_date_range_pred_filter` with the bridge OR clause. Supports Mode A (lookback) + Mode C (bounded range) + chains + bridge.
+- `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql` — execute-block before `{{ config() }}`, CTE filter widened with bridge OR (guarded by `is_incremental()`), pred filter swapped to bridge-aware variant, post-hook `update_metadata_recency` + `cleanup_orphan_stablecoin_contracts` added.
 - `nextgen_dbt/models/registries/int_metadata_recency.sql` — per-chain `(stablecoin_contracts, token_transfer_metrics)` epoch rows for EVM active chains.
 - `nextgen_dbt/macros/utils/log_run_configuration.sql` — `enable_stablecoin_detection` + `fully_backfill_contracts` log entries + docstring.
-- `nextgen_dbt/tests/metrics/test_asset_class_reclassification_bridge_coverage.sql` — NEW severity=error test: contracts newly-classified as stablecoin in prior 30 days have coverage at every (chain, contract, block_date) where the labeled view shows stablecoin transfers.
-- Reused from PR #3725 (SVM): `create_stablecoin_detection_bridge`, `run_svm_stablecoin_detection`, `update_metadata_recency` (vm-agnostic despite naming; follow-up rename PR deferred).
-- (Phase 2: supply + fees cubes inherit the same bridge pattern. `agg_daily_token_address_metrics` inherits when PR 1.2 lands.)
+- `nextgen_dbt/macros/incremental/run_svm_stablecoin_detection.sql` — additive-detection macro; carries the prior-version SCD2 LEFT JOIN that filters cosmetic re-stamps from genuine additive transitions. Reused vm-agnostic from PR #3725 (SVM); rename to `run_stablecoin_detection` deferred to a hygiene PR.
+- `nextgen_dbt/macros/snowflake/hooks/cleanup_orphan_stablecoin_contracts.sql` — post-hook macro mirroring `cleanup_orphan_token_transfers`; DELETEs cube rows whose contract is a subtractive transition (`prev.asset_class='stablecoin' AND cur.asset_class<>'stablecoin'`) within the watermark-aware catchment.
+- `nextgen_dbt/tests/metrics/test_asset_class_reclassification_bridge_coverage.sql` — severity=error test for additive coverage: contracts newly-classified as stablecoin in prior 30 days have rows at every (chain, contract, block_date) where the labeled view shows stablecoin transfers.
+- `nextgen_dbt/tests/metrics/test_asset_class_orphan_cleanup_coverage.sql` — severity=error sibling for subtractive cleanup: cube row counts post-DELETE align with the dim's current `stablecoin` universe (no orphan rows remain).
+- Reused from PR #3725 (SVM): `create_stablecoin_detection_bridge`, `update_metadata_recency` (vm-agnostic despite naming).
+- All six §1.x daily cubes wire both post-hooks (`update_metadata_recency` then `cleanup_orphan_stablecoin_contracts`); supply + fees cubes inherit the same shape; `agg_daily_token_address_metrics` is wired identically.
 
 **Default var stance:** `enable_stablecoin_detection: false` (set by PR #3725 for SVM; unchanged by PR 1.4). Plan initially specified `true`; pinned to `false` because the var is shared with SVM consumer models — flipping it to `true` would change SVM behavior as a side effect of a mart PR. Operators flip to `true` per-run (`--vars`) after the §1.4 operator runbook completes (registry init + first incremental).
 
@@ -533,7 +540,7 @@ Per ratified Q2: "we're already building the bridges, lets do it." Pattern mirro
 
 **Cost:** detection queries are <1s (Slydell Q5 measured PROTOCOL_CONTRACTS at 2 partitions / 83 KB). Full-refresh blast is the same as §1.1 full-refresh; bridge scoping applies to incremental only. Negligible overhead.
 
-**Acceptance criterion:** simulate a reclassification via a manual `UPDATE gold_protocol_contracts` in dev; the next incremental `dbt run` on the mart should backfill that contract's historical block_dates. Second run sees watermark advanced, no re-trigger. Verified via row-count delta + watermark-delta test + `test_asset_class_reclassification_bridge_coverage` passing.
+**Acceptance criterion:** simulate an additive reclassification (non-`stablecoin` → `stablecoin`) via a manual SCD2 update in dev; the next incremental `dbt run` on the mart should backfill that contract's historical block_dates. Simulate a subtractive reclassification (`stablecoin` → not-`stablecoin`); the next run should DELETE the orphan rows via the cleanup post-hook. Second run sees watermark advanced, no re-trigger. Verified via row-count delta + watermark-delta test + both `test_asset_class_reclassification_bridge_coverage` (additive coverage) and `test_asset_class_orphan_cleanup_coverage` (subtractive cleanup) passing.
 
 **Second bridge pattern (Phase 3+) — cheat-filter-removal bridge:**
 
@@ -675,6 +682,8 @@ Rollup cubes do not run the §1.4 detection bridge — the watermark is purely a
 
 **Acceptance criterion:** 26 × 3 = 78 parity tests at `severity='warn'`, green on the 10 chains already covered + at least 10 of the 16 newly-added chains (some non-EVM may stay yellow pending svm-sibling mart). Weekly Dagster run produces a Slack summary.
 
+**Source path for the legacy-comparison side.** Per the C-vs-B bifurcation in §1.11, the parity-test legacy-side query reads OLD-gold-priced data. PR 1 of the §1.11 rollout ships parity sibling cubes that mirror this shape natively under `parity_agg_daily_token_*`; PR 2 of that rollout switches the parity-test source from inline legacy-shape recomputation to the parity cubes directly. Until PR 2 lands, parity tests recompute B-priced legacy comparison values inline; after PR 2, they read from `parity_agg_daily_token_*` for stable shape + lower per-test query cost.
+
 **Metric-pair index** (Phase 0 #2, PR #4089): the canonical legacy ↔ nextgen extraction pairs for the parity gate ship at `nextgen_dbt/contracts/metrics_parity_index.yml`, with a human-facing companion at `nextgen_dbt/documentation/contracts/metrics_parity_index.md`. The YAML carries one entry per canonical v1 stablecoin metric — legacy table + extraction query + macro reference, nextgen cube + extraction query + model reference, per-metric tolerance, `owner_on_failure` routing, and `parity_status` classification (`parity_warn` / `parity_drift_known` / `pending_phase_2` / `nextgen_only`). Used by the `dbt_parity` Dagster asset (gokustats `Phase 0 #4`, PR #5478) for the daily YAML-driven gate, and by the future `parity-check` Claude skill for hand-run side-by-sides. Adding a metric to the parity surface = a new entry in the index + a tolerance choice; no code changes elsewhere. Placeholder convention (`<DATE_RANGE_START>`, `<DATE_RANGE_END>`, `<CONTRACT_LIST>`) and `parity_status` consumer behavior are spelled out in the companion README.
 
 ### 1.8 Address-label view chaining fix
@@ -740,7 +749,7 @@ Monthly: same set, `agg_monthly_*`, with `(month_start_date, ...)` grain.
     incremental_predicates=[build_date_pred_filter(49, 'week_start_date')],  -- 7-week lookback (49 days)
     cluster_by=["week_start_date", "artemis_chain_id"],  -- second key varies with cube grain
     snowflake_warehouse=warehouse_size,
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],  -- LARGE required — every rollup cube recomputes fresh distinct-counts on the labeled view at rollup-grain window per §A5
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')],  -- LARGE required — every rollup cube recomputes fresh distinct-counts on the labeled view at rollup-grain window per §A5
     full_refresh=var("allow_full_refresh_weekly_token_transfer_metrics", false),
     on_schema_change="append_new_columns",
     database="CORE", schema="METRICS", group="metrics",
@@ -826,12 +835,12 @@ LEFT JOIN fresh_dau f USING (week_start_date, artemis_chain_id, contract_address
 
 | Rollup cube | Incremental | Full-refresh | Rationale |
 |---|---|---|---|
-| `agg_{weekly,monthly}_token_transfer_metrics` (main) | LARGE | 2XL | distinct-count recompute |
-| `agg_{weekly,monthly}_token_metrics_chain_token` | LARGE | 2XL | distinct-count recompute |
-| `agg_{weekly,monthly}_token_metrics_chain` | LARGE | 2XL | distinct-count recompute |
-| `agg_{weekly,monthly}_token_metrics_chain_transfer_type` | LARGE | 2XL | distinct-count recompute |
-| `agg_{weekly,monthly}_token_metrics_symbol_transfer_type` | LARGE | 2XL | distinct-count recompute |
-| `agg_{weekly,monthly}_token_metrics_symbol` | LARGE | 2XL | distinct-count recompute |
+| `agg_{weekly,monthly}_token_transfer_metrics` (main) | LARGE | 4XL | distinct-count recompute |
+| `agg_{weekly,monthly}_token_metrics_chain_token` | LARGE | 4XL | distinct-count recompute |
+| `agg_{weekly,monthly}_token_metrics_chain` | LARGE | 4XL | distinct-count recompute |
+| `agg_{weekly,monthly}_token_metrics_chain_transfer_type` | LARGE | 4XL | distinct-count recompute |
+| `agg_{weekly,monthly}_token_metrics_symbol_transfer_type` | LARGE | 4XL | distinct-count recompute |
+| `agg_{weekly,monthly}_token_metrics_symbol` | LARGE | 4XL | distinct-count recompute |
 
 All 12 rollup cubes pay the EOA double-join cost for fresh DAU. Cubes that ship ONLY additive metrics (and omit distinct-counts entirely) can downgrade to MEDIUM — that's an optimization follow-up, not a v1 choice.
 
@@ -977,7 +986,7 @@ LEFT JOIN fresh_dau f
     incremental_predicates=[build_date_pred_filter(get_lookback_days(), 'block_date')],
     cluster_by=["block_date", "artemis_chain_id"],
     snowflake_warehouse=warehouse_size,
-    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')],
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')],
     full_refresh=var("allow_full_refresh_token_metrics_by_entity", false),
     on_schema_change="append_new_columns",
     database="CORE", schema="METRICS", group="metrics",
@@ -1013,12 +1022,72 @@ This is an accepted trade-off for consumer-convenience queries ("what was `circl
 
 **Acceptance criterion:** cube live; `unique_senders` at entity grain equals a fresh `COUNT(DISTINCT from_address)` query against labeled view joined to PROTOCOL_CONTRACTS at the same grain, within count tolerance; §2.5 generator successfully reads this cube; cube incremental runtime ≤60s on LARGE.
 
+### 1.11 Parity sibling cubes — C-vs-B bifurcation
+
+**Purpose.** The metrics mart serves two distinct surfaces simultaneously and the cube family forks accordingly:
+
+- **Production cubes (`agg_daily_token_*` under `nextgen_dbt/models/metrics/cubes/`)** read the NEW gold path (**C** — `gold_coingecko_daily_token_observations`) via `vw_evm_token_transfers_labeled`. NEW gold honors the override-as-enrichment principle ratified in #4227: known prices fill gaps, approximations and fills-of-convenience are out — unknown-price rows emit NULL `amount_usd`.
+- **Parity cubes (`parity_agg_daily_token_*` under `nextgen_dbt/models/metrics/parity/`)** read the OLD gold path (**B** — `daily_token_prices_by_chain`). OLD gold preserves legacy-shape pricing including the incidental `MAX(historical, realtime)` aggregation behavior; rows that would be NULL on the production cubes carry B-derived approximations.
+
+The two families are **two products serving two surfaces**, not a reconciliation problem. Production cubes are the canonical consumer surface for nextgen metrics; parity cubes exist so legacy-comparison tests have a one-to-one nextgen mirror with stable shape, surfacing drift between nextgen production data and the legacy macro output where both should converge.
+
+**Three sibling parity cubes (each mirrors a Phase 1.x production cube grain-for-grain):**
+
+| Parity cube | Mirrors | Grain |
+|---|---|---|
+| `parity_agg_daily_token_transfer_metrics` | `agg_daily_token_transfer_metrics` (§1.1) | `(block_date, artemis_chain_id, contract_address, token_symbol, labeled_transfer_type)` |
+| `parity_agg_daily_token_address_metrics` | `agg_daily_token_address_metrics` (§1.2) | `(block_date, artemis_chain_id, from_address, contract_address, token_symbol, labeled_transfer_type)` |
+| `parity_agg_daily_token_metrics_chain_token` | `agg_daily_token_metrics_chain_token` (§1.3) | `(block_date, artemis_chain_id, contract_address, token_symbol)` |
+
+**Source-path shape (load-bearing CTE on every parity cube).** Each parity cube reads the same labeled view as its production sibling (preserving identical dim attributes + transfer rows), then strips C-derived columns and re-derives them from B inline:
+
+```sql
+with stablecoin_transfers as (
+    select
+        ttl.* exclude (amount_usd, price_usd),
+        ttl.amount_native * b.price as amount_usd,
+        b.price                       as price_usd
+    from {{ ref('vw_evm_token_transfers_labeled') }} ttl
+    left join {{ ref('daily_token_prices_by_chain') }} b
+      on ttl.block_date = b.date
+     and ttl.chain = b.chain
+     and ttl.contract_address = b.contract_address
+    where ...
+)
+```
+
+`SELECT * EXCLUDE (amount_usd, price_usd)` strips C-derived pricing; the inline LEFT JOIN to `daily_token_prices_by_chain` re-derives both columns from B. All other columns (counts, supply-impact flags, dim attributes) flow through unchanged. The result: identical grain + column shape as the production sibling — `metric_hash` values match for the same grain row across the production and parity cubes; `value_hash` differs where B and C prices diverge, which is the load-bearing signal the parity tests consume.
+
+**Watermark + bridge wiring.**
+- Each parity cube carries its own watermark under `consumer_model='token_*_metrics_parity'` (`token_transfer_metrics_parity`, `token_address_metrics_parity`, `token_metrics_chain_token_parity`) — independent of the production sibling so the two surfaces can advance at different cadences without interfering.
+- The `_sc_detected_contracts` bridge is **shared with production** via `run_svm_stablecoin_detection`. Both production and parity cubes scope detection to the same contract universe — divergence between the two cube families lives in pricing, not in the detected-contracts catchment.
+- Same `delete+insert` strategy, same `cluster_by`, same `dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')`, same `protect_from_full_refresh` tag as production siblings.
+
+**Full-refresh gates.** Three parity-specific vars in `nextgen_dbt/dbt_project.yml`:
+- `allow_full_refresh_token_transfer_metrics_parity: false`
+- `allow_full_refresh_token_address_metrics_parity: false`
+- `allow_full_refresh_token_metrics_chain_token_parity: false`
+
+Companion gokustats-back-end wiring identical to production cubes' pattern (`NextgenDbtConfig` field + `vars_dict` passthrough).
+
+**schema.yml.** `nextgen_dbt/models/metrics/parity/schema.yml` enforces full column-level contracts mirroring production shape exactly. `accepted_values` on `labeled_transfer_type` carries the same canonical 14-value enum (sourced from `macros/evm/classify_labeled_transfer_type.sql`).
+
+**Rollout (3 PRs, sequenced):**
+1. **PR 1 — parity cubes shipped + populated** (this section's scope). Three sibling cubes land at `parity/`; first scheduled run materializes them empty then populates per the cubes' incremental shape. Cube data validated via the standard chain-scoped backfill pattern (`only_run_chains=['ethereum'] + fully_backfill_chains=['ethereum']`).
+2. **PR 2 — parity test source switch.** `compare_<chain>_stablecoin_volume.sql` and `compare_<chain>_consumer_aggregate.sql` parity tests switch from inline legacy-shape recomputation to reading from the parity cubes directly. Single macro change at `compare_stablecoin_volume_for_branch.sql`. Depends on this section's cubes being merged + populated for at least 30 days.
+3. **PR 3 — post-soak convergence + decommission framing.** Add chain-grain rollup convergence tests at tighter tolerance (both sides share the same shape post-PR 2). Document the parity cubes as decommission candidates at legacy sunset.
+
+**Decommission posture.** Parity cubes are nextgen mirrors of the legacy gold path; they are not a long-term consumer surface. At legacy decommission they retire alongside `daily_token_prices_by_chain` — the parity surface ceases to exist when the OLD gold path it mirrors is sunset.
+
+**Acceptance criterion.** Three cubes live in `CORE.METRICS` under `parity_agg_daily_token_*` aliases. `metric_hash` matches the production sibling on every shared grain row (same `concat_ws` formula); `value_hash` differs only where B and C prices diverge. Same row-count envelope as the production sibling within ±0.5% (per-chain, per-day). Detection bridge fires identically against the shared `_sc_detected_contracts` table.
+
 ### Phase 1 exit criteria (gate to Phase 2)
 
-**Status:** Phase 1 PR-level work SHIPPED — 6 of 6 cube/test PRs (1.1 #3932, 1.2 #3944, 1.3 #3965, 1.7 #3974, 1.9 #3983, 1.10 #3999) + bridges (1.4 #3942) + correctness sweep #4019. Phase 2 begun: 2.2 #4007 SHIPPED; 2.3 fees cube remaining. Exit-criterion checkboxes below track operational gates (enablement of rollup cubes, parity coverage, Chris sign-off) which advance independently of PR-level completion.
+**Status:** Phase 1 PR-level work SHIPPED — 6 of 6 cube/test PRs (1.1 #3932, 1.2 #3944, 1.3 #3965, 1.7 #3974, 1.9 #3983, 1.10 #3999) + bridges (1.4 #3942) + correctness sweep #4019. Phase 2 cube/test PRs SHIPPED — 2.2 #4007 + 2.3 #4026. Exit-criterion checkboxes below track operational gates (enablement of rollup cubes, parity coverage, Chris sign-off) which advance independently of PR-level completion.
 
 ALL must be TRUE:
 - [x] **7 daily cubes shipped + enabled**: `agg_daily_token_transfer_metrics`, `_address_metrics`, `_chain_token`, `_chain`, `_chain_transfer_type`, `_symbol_transfer_type`, `_symbol` (A2-added grain-gap cubes inclusive). Shipped via PRs #3932 (§1.1), #3944 (§1.2), #3965 (§1.3 — 5 grain-gap cubes).
+  - The 5 §1.3 grain-gap cubes shipped `enabled=false` in PR #3965 per standing-job-assignment discipline; flipped to `enabled=true` via Wave 1 PR #4100. Phase 1.1 + 1.2 cubes (`agg_daily_token_transfer_metrics`, `agg_daily_token_address_metrics`) shipped enabled by their respective cube PRs (#3932, #3944) without a separate enable-flip.
 - [ ] **13 rollup cubes shipped + enabled (Phase 1.9 + 1.10 complete)**: 12 `agg_{weekly,monthly}_token_{transfer_metrics,metrics_*}` time-rollup siblings for each non-address daily cube (§1.9) + 1 `agg_daily_token_metrics_by_entity` spatial-rollup cube (§1.10, source for §2.5 generator). Bolton rollup-SQL discipline (additive SUM, distinct-count fresh) validated on each; rollup-discipline invariant test green.
   - All 13 rollup cubes SHIPPED (PR #3983 ×12 + PR #3999 ×1) but `enabled=false` per standing-job-assignment discipline. Criterion gate is the enable-flip — separate PR pending Chris ratification for prod scheduling.
 - [ ] `dim_metric_catalog` live with 18 seed rows.
@@ -1065,7 +1134,7 @@ Scope: minimal interim macro supporting bounded date-range backfill for the Phas
 
 **File:** `nextgen_dbt/macros/incremental/build_chain_date_range_pred_filter.sql`
 
-**Signature (post H1 deprecation 2026-04-28):**
+**Signature:**
 ```jinja
 {% macro build_chain_date_range_pred_filter(
     lookback_days,
@@ -1073,23 +1142,26 @@ Scope: minimal interim macro supporting bounded date-range backfill for the Phas
     only_run_chains=[],
     start_date=none,
     end_date=none,
-    date_column='block_date'
+    date_column='block_date',
+    target_has_chain_column=true
 ) %}
 ```
 
-**Semantics (post H1 deprecation 2026-04-28 — `chains=` parameter retired in favor of two first-class fleet vars: `fully_backfill_chains` for OR-clause force-backfill, `only_run_chains` for AND-clause partition-pruning):**
-- `start_date is none AND end_date is none` → delegates to `build_chain_date_pred_filter(lookback_days, fully_backfill_chains=fully_backfill_chains, only_run_chains=only_run_chains)` (sysdate-relative lookback + optional OR-clause force-backfill + optional AND-clause partition-pruning wrap). Mode A.
+**Semantics (`chains=` parameter retired in favor of two first-class fleet vars: `fully_backfill_chains` for OR-clause force-backfill, `only_run_chains` for AND-clause partition-pruning):**
+- `start_date is none AND end_date is none` → delegates to `build_chain_date_pred_filter(lookback_days, fully_backfill_chains=fully_backfill_chains, only_run_chains=only_run_chains, target_has_chain_column=target_has_chain_column)` (sysdate-relative lookback + optional OR-clause force-backfill + optional AND-clause partition-pruning wrap). Mode A.
 - `start_date is not none OR end_date is not none` → emits a bounded predicate: `(dbt_internal_dest.<date_column> BETWEEN <start> AND <end>) AND dbt_internal_dest.chain IN (<only_run_chains>)` when `only_run_chains` is non-empty; `fully_backfill_chains` (when non-empty) appends an `OR dbt_internal_dest.chain IN (<fully_backfill_chains>)` clause inside the AND wrap. Mode C.
 - Emits `dbt_internal_dest.` prefix per existing pred-form convention (matches `build_date_pred_filter.sql:59`).
 - NULL endpoints: if exactly one of `start_date` / `end_date` is provided, the other defaults to `'1970-01-01'` (if `start_date` missing) or `sysdate()::date` (if `end_date` missing) — enables "everything since T" or "everything up to T" shorthand without manually specifying the other bound.
+- **`target_has_chain_column`** (default `true`): explicit caller-side hint declaring whether the target table carries a `chain` column at its grain. When `false`, the macro suppresses both the `fully_backfill_chains` OR-clause and the `only_run_chains` AND-clause — only the date predicate (and bridge OR-clause, if wrapped) is emitted. Required because `incremental_predicates` is rendered at parse time when `execute=False` and `adapter.get_columns_in_relation()` short-circuits to `[]` in that path; schema introspection cannot drive the branch, so the cube declares its grain shape at the call site. Chain-bearing cubes (5 of 7 daily, all rollups, entity, supply, fees) inherit `target_has_chain_column=true` (the default); chainless symbol-grain cubes (`agg_daily_token_metrics_symbol`, `agg_daily_token_metrics_symbol_transfer_type`) pass `target_has_chain_column=false`. Chain scope on chainless cubes is still enforced upstream — the dim subquery driving detection carries `prev.chain` filtering, and the labeled-view CTE applies `LOWER(chain) IN (...)` directly. Without the kwarg, chainless-cube DELETE predicates compile-fail at MERGE time with Snowflake `904 invalid identifier 'DBT_INTERNAL_DEST.CHAIN'`. Same kwarg is threaded identically through `build_chain_date_pred_filter` (Mode A baseline) and `build_stablecoin_contract_date_pred_filter` (bridge wrapper) so all three predicate families share one source of truth.
 
-**Invocation pattern in Phase 1 cube config blocks (post H1 deprecation 2026-04-28):**
+**Invocation pattern in Phase 1 cube config blocks:**
 ```jinja
 {% set lookback_days = get_lookback_days() %}
 {% set backfill_start = var('backfill_start_date', none) %}
 {% set backfill_end = var('backfill_end_date', none) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 {% set only_run_chains = var('only_run_chains', []) %}
+{# chain-bearing cubes omit the kwarg (default true); chainless symbol-grain cubes pass target_has_chain_column=false #}
 
 {{ config(
     materialized='incremental',
@@ -1099,7 +1171,8 @@ Scope: minimal interim macro supporting bounded date-range backfill for the Phas
         fully_backfill_chains=fully_backfill_chains,
         only_run_chains=only_run_chains,
         start_date=backfill_start,
-        end_date=backfill_end
+        end_date=backfill_end,
+        target_has_chain_column=target_has_chain_column
       )
     ],
     ...
@@ -1108,15 +1181,17 @@ Scope: minimal interim macro supporting bounded date-range backfill for the Phas
 
 Runtime override to invoke bounded backfill: `dbt run --select <cube> --vars '{"only_run_chains": ["ethereum"], "backfill_start_date": "2024-01-01", "backfill_end_date": "2024-07-01"}'` — the predicate becomes `(dbt_internal_dest.block_date BETWEEN '2024-01-01' AND '2024-07-01') AND dbt_internal_dest.chain IN ('ethereum')` for the DELETE step; the CTE filter mirrors it via a sibling `build_chain_date_range_cte_filter` macro (also ships in PR 1.0). Staging CTAS reads the bounded window; DELETE scopes to same window + unique_key IN staging; INSERT writes only the bounded rows.
 
-**Tests:** dbt unit tests mirroring the `test_incremental_pred_cte_buffer_parity` pattern (see `nextgen_dbt/tests/unit/`). Ten cases (six original + two added in H1 deprecation refactor + two added in Path A for `date_column` Mode A passthrough):
+**Tests:** dbt unit tests mirroring the `test_incremental_pred_cte_buffer_parity` pattern (see `nextgen_dbt/tests/unit/`). Cases cover:
 - **Mode A** (no backfill vars): output matches `build_chain_date_pred_filter(lookback_days, fully_backfill_chains=...)` baseline behavior (regression safety).
 - **Mode C — bounded range only** (start+end, no chain args): output is exactly `dbt_internal_dest.<col> BETWEEN '<start>' AND '<end>'`.
 - **Mode C — bounded range + only_run_chains**: output combines absolute BETWEEN + `AND dbt_internal_dest.chain IN (...)` pruning.
 - **Mode C — half-bounded variants + Mode A full-refresh passthrough**: see test file for the full case list.
-- **Mode A + only_run_chains** (H1 addition): verifies AND-wrap delegation.
-- **Mode C + fully_backfill_chains** (H1 addition): verifies OR-clause widening symmetry with Mode A.
-- **Mode A + date_column='week_start_date'** (Path A addition): rollup-cube date_column passthrough; closes #4080's hardcoded-block_date footgun in the Mode A delegated baseline.
-- **Mode A + date_column + only_run_chains** (Path A addition): rollup-cube end-to-end shape — month_start_date lookback + chain partition prune emit correctly.
+- **Mode A + only_run_chains**: verifies AND-wrap delegation.
+- **Mode C + fully_backfill_chains**: verifies OR-clause widening symmetry with Mode A.
+- **Mode A + date_column='week_start_date'**: rollup-cube date_column passthrough; closes #4080's hardcoded-block_date footgun in the Mode A delegated baseline.
+- **Mode A + date_column + only_run_chains**: rollup-cube end-to-end shape — month_start_date lookback + chain partition prune emit correctly.
+- **Mode A + target_has_chain_column=false**: chainless-cube delegate emits the date predicate only — `fully_backfill_chains` OR-clause and `only_run_chains` AND-clause both suppressed; bridge OR-clause on `dbt_internal_dest.contract_address` preserved when wrapped by `build_stablecoin_contract_date_pred_filter`. Regression-locks the Snowflake `904 invalid identifier 'DBT_INTERNAL_DEST.CHAIN'` footgun observed on the symbol-grain cubes' first ETH build.
+- **Mode C + target_has_chain_column=false**: chainless-cube bounded-range path emits `dbt_internal_dest.<date_column> BETWEEN '<start>' AND '<end>'` with no chain references, regardless of `only_run_chains` / `fully_backfill_chains` value.
 
 **Acceptance criterion:** macro ships; ten unit-test cases pass; Phase 1.1+ cubes adopt it from the first commit of each cube's PR (not as a follow-up). The `get_lookback_days()` invocation convention stays intact — backfill vars are additive, not replacement for the lookback-only Mode A path.
 
@@ -1231,8 +1306,8 @@ Each cube's first-day deployment:
 - **Progress tracking:** via `CORE.REGISTRY.metadata_recency` (watermark-based; synced_through_ts advances as runs complete) + a backfill-run-log table (optional — file as follow-up if the existing registry semantics are insufficient for auditing chain × date-range completion).
 - **Idempotency:** re-running the same `only_run_chains` + `backfill_start_date` + `backfill_end_date` combination is safe — MERGE on `unique_key=metric_hash` upserts identical rows, `value_hash` surfaces changes if upstream data shifted.
 
-**For cubes with full-refresh cost ≤ 20 credits** (chain-grain grain-gap cubes + rollup cubes per Slydell measurement; 2XL full-refresh < 10 credits each):
-- Single-shot `dbt run --full-refresh --vars '{"allow_full_refresh_<cube>": true}'` on 2XL — no chunking needed.
+**For cubes with full-refresh cost ≤ 20 credits** (chain-grain grain-gap cubes + rollup cubes per Slydell measurement; 4XL full-refresh expected < 10 credits each pending empirical re-measure):
+- Single-shot `dbt run --full-refresh --vars '{"allow_full_refresh_<cube>": true}'` on 4XL — no chunking needed.
 - Complete in one shot; no chain sharding required.
 
 **For cubes that don't require historical backfill** (grain-gap cubes that downstream consumers only query at current-week grain; the `dim_metric_catalog`):
@@ -1298,7 +1373,7 @@ PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-su
 
 **Source:** `vw_evm_address_balances_labeled WHERE token_asset_class = 'stablecoin'`.
 
-**Warehouse:** `NEXTGEN_EVM_LARGE` incremental / `NEXTGEN_EVM_2XL` full-refresh (balances labeled has same EOA double-join cliff).
+**Warehouse:** `NEXTGEN_EVM_LARGE` incremental / `NEXTGEN_EVM_4XL` full-refresh (balances labeled has same EOA double-join cliff).
 
 **Config inherits the §1.1 ratified shape** — `contract={"enforced": true}`, `on_schema_change="append_new_columns"`, `full_refresh=var("allow_full_refresh_token_supply", false)`, freshness columns populated via SELECT, `metric_hash` formula per §1.1 convention, schema.yml entries include explicit `data_type:` per column.
 
@@ -1312,7 +1387,7 @@ PR 2.5 EZ_*_METRICS generator via Akhil catalog YAML       (last — consumer-su
 
 ### 2.3 `agg_daily_token_fees` cube
 
-**Status:** fees cube implemented in PR 2.3, shipped `enabled=false`. Companion `gokustats-back-end` PR wired `allow_full_refresh_token_fees`. Joanna I-item closure check: §2.3 closes ZERO Joanna I-items; per-token fee attribution (Joanna N4) is the explicit known gap remaining (item 11 in §"Known v1 gaps"), out-of-scope for v1.
+**Status:** fees cube implemented in PR 2.3 (#4026), shipped `enabled=false` per standing-job-assignment discipline. Companion gokustats-back-end PR #5455 wired `allow_full_refresh_token_fees`. Detection bridge OMITTED at chain-grain (mirror of §1.3 pattern; the chain-grain target has no `contract_address` column the bridge OR-clause could reference). FINAL Phase 2 cube — only enable-PRs remain. Joanna I-item closure check: §2.3 closes ZERO Joanna I-items; per-token fee attribution (Joanna N4) is the explicit known gap remaining (item 11 in §"Known v1 gaps"), out-of-scope for v1.
 
 **Owner:** Peter (dbt) + **Bolton** (definition review).
 
@@ -1429,13 +1504,13 @@ Equity-flavored entities (`paypal`, `microstrategy`, `bmnr`) push to a "Phase 2.
 
 ## Parity testing strategy
 
-Extends Bolton §5 verbatim + Phase 1.7. Three layers:
+Extends Bolton §5 verbatim + Phase 1.7. Three layers, plus the C-vs-B source-path bifurcation in §1.11 that supplies Layer 2's nextgen-side legacy-comparison values via parity sibling cubes (PR 2 of the §1.11 rollout switches Layer 2 to read parity cubes directly instead of recomputing legacy-shape pricing inline per test).
 
 **Layer 1 — invariant tests (every cube, every build):**
 - `unique` + `not_null` on `metric_hash` + grain columns.
 - `dbt_utils.unique_combination_of_columns` on grain.
 - `dbt_utils.expression_is_true` on sign constraints (volumes ≥ 0) + semantic invariants (mints only under mint-like transfer types).
-- `relationships` from `token_symbol` → `gold_protocol_contracts` (with `where: is_current = true`, `severity: warn`).
+- `relationships` on FK columns: `from_address` → `eoa_addresses.address` scoped via `where:` to EOA-emitting transfer types (`p2p`, `wallet_to_contract`, `cex_deposit`, `cex_withdrawal`); `artemis_protocol_id` → `gold_protocol_contracts.artemis_protocol_id` on the entity cube. The `token_symbol` ↔ `gold_protocol_contracts.token_symbol` boundary carries **no Layer 1 integrity check by design**: `token_symbol` is a display column sourced from the CoinGecko price feed (`symbols` field, lowercased — e.g. 'usdt') while the dim is case-preserved upstream ('USDT') with a ~20-symbol secondary coverage gap, so a `relationships` test there is structurally guaranteed to fail or warn (Bolton I6). FK joins to `gold_protocol_contracts` use `contract_address + chain`. Replacement integrity signal on the price-feed ↔ dim symbol boundary is a periodic audit cadence rather than a build-time test, tracked at #4122 §Item 3 — a future dim regression that grows the coverage gap or broadens the case-mismatch surface will not produce a Layer 1 signal until the audit lands.
 - Freshness: `data_through_date <= CURRENT_DATE()`.
 - **Rollup-discipline SHADOW-parity invariant (redesigned 2026-04-23 per Bolton SB1, superseding the original `SUM(daily) >= rollup` inequality):** for any rollup cube with a `unique_senders` or `unique_receivers` column, compare the cube's value to a FRESH shadow `COUNT(DISTINCT from_address)` / `COUNT(DISTINCT to_address)` computed at test time against `vw_evm_token_transfers_labeled` at the SAME rollup grain. Assert equality within `MAX(1%, 1 absolute)` tolerance. The original `SUM(daily) >= rollup` inequality was mathematically inert — it passes equally for a correctly-computed rollup (where rollup.unique_senders < SUM(daily) because senders active on multiple days deduplicate) AND for a broken sum-from-daily rollup (where rollup.unique_senders = SUM(daily)). The shadow-parity check is the load-bearing test: broken sum-from-daily implementations produce `rollup.unique_senders = SUM(daily)` which exceeds the fresh shadow, causing the equality test to fail. See §1.9 test spec for the exact SQL shape.
 
@@ -1689,7 +1764,7 @@ Concurrent with A4 rev 2. Applies the same DIRECT-from-labeled-view principle to
 
 v1 ships with explicit coverage holes. Flagging here so customer-facing decks don't surface these as bugs.
 
-1. **Agnostic schema is v1; cheat filter is v1 scope.** The agnostic transfer-metrics family schemas carry `token_asset_class` as a dim column, but every cube is cheat-filtered to `'stablecoin'` at build time. Expanding to governance tokens / RWA / yield-bearing / etc. is a Phase 3+ operation documented in §"Expansion path." The cheat-filter-removal bridge macro does not exist yet — implemented when the first expansion lands. **Cap warning (per Porter Stress Test 8):** dropping the cheat filter detects ALL non-stablecoin contracts as "newly in-scope" — if `gold_protocol_contracts` has >10K non-stablecoin contracts with `asset_class IN (<newly in-scope list>)` (likely once governance + RWA + yield-bearing are added), detection hits the 10K safety cap and skips. The filter-drop rollout is therefore gated on a coordinated `--full-refresh --vars '{"allow_full_refresh_<cube>_metrics": true}'` on every affected cube with Chris sign-off, not just a bridge-driven incremental fold-in. Budget the Snowflake cost accordingly — a full Phase 1 mart refresh on 2XL is the baseline (cube full-refresh credits enumerated in §Cost envelope full-refresh budget).
+1. **Agnostic schema is v1; cheat filter is v1 scope.** The agnostic transfer-metrics family schemas carry `token_asset_class` as a dim column, but every cube is cheat-filtered to `'stablecoin'` at build time. Expanding to governance tokens / RWA / yield-bearing / etc. is a Phase 3+ operation documented in §"Expansion path." The cheat-filter-removal bridge macro does not exist yet — implemented when the first expansion lands. **Cap warning (per Porter Stress Test 8):** dropping the cheat filter detects ALL non-stablecoin contracts as "newly in-scope" — if `gold_protocol_contracts` has >10K non-stablecoin contracts with `asset_class IN (<newly in-scope list>)` (likely once governance + RWA + yield-bearing are added), detection hits the 10K safety cap and skips. The filter-drop rollout is therefore gated on a coordinated `--full-refresh --vars '{"allow_full_refresh_<cube>_metrics": true}'` on every affected cube with Chris sign-off, not just a bridge-driven incremental fold-in. Budget the Snowflake cost accordingly — a full Phase 1 mart refresh on 4XL is the baseline (cube full-refresh credits enumerated in §Cost envelope full-refresh budget).
 2. **Supply + fees cubes are cheat-filtered to stablecoin for v1.** Per the agnostic-naming extension (Chris 2026-04-23), `agg_daily_token_supply` + `agg_daily_token_fees` follow the same cheat-filter + agnostic-schema pattern as the transfer family. Stablecoin-scoped semantics live at the catalog layer (`stablecoin_supply`, `stablecoin_tokenholder_count`, `stablecoin_fees`, etc.). Future asset-class expansion = drop the cheat filter + add new catalog rows; no new cubes required.
 3. **APY cube.** Out of v1 scope. Bolton §6c tracks as a future follow-up. Not gating anything.
 4. **AS_OF labeled views (Phase 3 dependency-gated on SCD2 `dim_addresses`).** Historical metrics read with today's labels — a rename of "AAVE" or "Polymarket" silently rewrites historical Ripple bi-weeklies. Workaround: caveat all historical numbers as "labels-as-of-today." Plan §3.1.
