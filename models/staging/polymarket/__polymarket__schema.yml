@@ -1,0 +1,179 @@
+version: 2
+
+models:
+  - name: fact_polymarket_order_filled
+    description: |
+      Canonical fills table for Polymarket — unifies v1 (CTF Exchange + NegRisk CTF Exchange)
+      and v2 (CTF Exchange v2 + NegRisk CTF Exchange v2) into a single normalized schema,
+      sourced from `fact_polygon_decoded_events` (`event_name='OrderFilled'`). Replaces the
+      legacy `POLYMARKET_STREAM.FACT_POLYMARKET_ORDER_FILLED` snowpipe as the upstream for all
+      downstream Polymarket fact models.
+
+      Versioning: `version='v1'` for the original exchange contracts (BUY/SELL synthesized
+      from `makerAssetId=0`); `version='v2'` for the explicit-side exchanges (`side` enum
+      from the decoded log; `builder` and `metadata` populated, legacy `maker_asset_id` /
+      `taker_asset_id` left NULL).
+
+      `token_id` is intentionally lossy: the Artemis decoder stores uint256 as DOUBLE in the
+      JSON, and we normalize to `DOUBLE::VARCHAR` so every downstream join (gamma lookup,
+      market metadata) uses the same lossy form. The precise 78-digit form is reconstructed
+      via INNER JOIN to `fact_polymarket_gamma_token_lookup` only where downstream models
+      need to join against precise token_ids (e.g. `fact_polymarket_token_prices_daily`).
+      Verified zero collisions across the 2.02M-row gamma lookup.
+    columns:
+      - name: order_id
+        description: "`transaction_hash || '_' || order_hash` — unique per fill event."
+      - name: transaction_hash
+        description: "Polygon transaction hash that emitted the OrderFilled event."
+        tests:
+          - not_null
+      - name: order_hash
+        description: "Order hash from the decoded log."
+      - name: event_index
+        description: "Polygon event index within the transaction. Combined with `transaction_hash` forms the unique_key for the incremental materialization."
+        tests:
+          - not_null
+      - name: block_number
+        description: "Polygon block number."
+      - name: fill_timestamp
+        description: "Block timestamp of the OrderFilled emission. Used as the date dimension for downstream daily aggregations."
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Exchange contract that emitted the fill (4 known values across v1+v2)."
+      - name: version
+        description: "Exchange-contract generation: `v1` (legacy CTF/NegRisk) or `v2` (post-2026-04-28 explicit-side exchanges)."
+      - name: maker_address
+        description: "Lowercased maker address."
+      - name: taker_address
+        description: "Lowercased taker address. Filtering on `taker_address IN (4 exchange contracts)` is the canonical 'exchange-as-taker' filter used by volume_by_market and metrics to keep one fill per match."
+      - name: maker_amount_filled
+        description: "Maker-side fill amount in the smaller-decimal token's units (USDC is 1e6; outcome tokens are 1e6)."
+      - name: taker_amount_filled
+        description: "Taker-side fill amount in the smaller-decimal token's units."
+      - name: fee
+        description: "Fee charged on this fill (1e6 USDC units)."
+      - name: side
+        description: "`BUY` or `SELL`. v1: synthesized (`BUY` when `makerAssetId=0`, i.e. maker offers USDC). v2: explicit enum from the decoded log (`side=0` = BUY)."
+      - name: token_id
+        description: "Outcome-token id, normalized to `DOUBLE::VARCHAR` (lossy, ~15 sig figs). Use this for joins against gamma_token_lookup / market_metadata."
+      - name: maker_asset_id
+        description: "v1 only — original `makerAssetId` (lossy DOUBLE::VARCHAR). NULL for v2."
+      - name: taker_asset_id
+        description: "v1 only — original `takerAssetId` (lossy DOUBLE::VARCHAR). NULL for v2."
+      - name: builder
+        description: "v2 only — builder address from the decoded log. NULL for v1."
+      - name: metadata
+        description: "v2 only — opaque metadata string from the decoded log. NULL for v1."
+      - name: condition_id
+        description: "Market condition id, joined from fact_polymarket_market_metadata via lossy token_id."
+      - name: question
+        description: "Market question text (denormalized from market metadata)."
+      - name: description
+        description: "Market description (denormalized from market metadata)."
+      - name: outcome
+        description: "Outcome label for this token (denormalized)."
+      - name: market_slug
+        description: "Polymarket URL slug (denormalized)."
+      - name: tags
+        description: "Market tags (denormalized)."
+      - name: winner
+        description: "Resolved winner flag (denormalized; NULL until market resolves)."
+      - name: accepting_orders
+        description: "Whether the market is currently accepting orders (denormalized)."
+
+  - name: fact_polymarket_volume_by_market
+    description: |
+      Daily spot volume + trade count per (`condition_id`, `category`). Sources from
+      `fact_polymarket_order_filled` (taker-side filter to dedupe match pairs to one fill
+      per order per day) and joins to `fact_polymarket_gamma_token_lookup` to attach
+      `condition_id` / `event_id` / `category`. Categories are normalized into a fixed set
+      of buckets (Politics / Sports / Crypto / Economics / Entertainment / etc.).
+    columns:
+      - name: date
+        description: "UTC date of the fills."
+        tests:
+          - not_null
+      - name: condition_id
+        description: "Market condition id (primary market identifier)."
+      - name: category
+        description: "Normalized category bucket (canonical values: Climate and weather, Companies, Crypto, Economics, Education, Elections, Entertainment, Financials, Health, Politics, Science and technology, Social, Sports, World, Other)."
+      - name: event_id
+        description: "Gamma event id."
+      - name: event_title
+        description: "Gamma event title."
+      - name: question
+        description: "Market question text."
+      - name: spot_volume
+        description: "Sum of notional volume in 1e6-divided outcome-token units (BUY: taker_amount; SELL: maker_amount)."
+      - name: num_trades
+        description: "Count of distinct order fills on this date for this market."
+
+  - name: fact_polymarket_token_prices_daily
+    description: |
+      Daily forward-filled outcome-token prices for Polymarket markets. SELL fills only
+      (most recent fill of the day). Two notable design points:
+
+      1. `clob_token_id` is the **precise 78-digit** uint256 form, upgraded from
+         `fact_polymarket_order_filled.token_id` (lossy DOUBLE::VARCHAR) via INNER JOIN to
+         `fact_polymarket_gamma_token_lookup`. Downstream `fact_polymarket_oi_by_market`
+         joins on `fact_polymarket_positions.token_id`, which is precise from
+         POLYMARKET_STREAM — emitting the lossy form here would silently drop the OI join.
+
+      2. **Self-referential incremental** — on incremental runs, the token universe is read
+         from `{{ this }}` (existing rows) so quiet tokens don't fall out of forward-fill
+         under the trailing 7-day window. Falls back to `last_known_price` when no new
+         fill arrives. Self-healing under pure incremental; full-refresh restores from
+         the entire history.
+
+      Closed/resolved markets are pinned to their winning outcome (1 or 0) past `end_date`.
+    columns:
+      - name: date
+        description: "UTC date of the price."
+        tests:
+          - not_null
+      - name: clob_token_id
+        description: "Precise 78-digit uint256 outcome-token id (upgraded from lossy via gamma lookup). Use this for joins against `fact_polymarket_positions.token_id`. Combined with `date` forms the unique_key."
+      - name: token_price
+        description: "Forward-filled SELL-fill price in [0, 1]. After market resolution: pinned to 1.0 (winning outcome) or 0.0 (losing outcome)."
+
+  - name: fact_polymarket_metrics
+    description: |
+      Daily Polymarket headline metrics: DAU, volume, trade count, and open interest.
+      DAU counts distinct addresses across maker + taker. Volume is exchange-as-taker
+      notional only (filter on the 4 exchange contract addresses). Materialized as a full
+      table (not incremental) — recomputed on every run.
+    columns:
+      - name: date
+        description: "UTC date."
+        tests:
+          - not_null
+      - name: dau
+        description: "Distinct active addresses (union of maker_address + taker_address)."
+      - name: volume
+        description: "Daily notional volume in USDC equivalents."
+      - name: txns
+        description: "Distinct transaction_hash count."
+      - name: open_interest
+        description: "Sum of open_interest across categories (from fact_polymarket_oi_by_category)."
+
+  - name: fact_polymarket_fees_revenue
+    description: |
+      Daily Polymarket protocol fees + revenue. v1 fees are derived from USDC transfers
+      out of the FeeModule / NegRiskFeeModule / Ctf / NegRiskCtf / reward addresses on
+      Polygon (filtered to known fee receivers). v2 fees come from the explicit
+      `FeeCharged` event on the v2 exchange contracts (no receiver filter needed —
+      every FeeCharged emission IS a protocol fee by definition; v1 needs the filter
+      because USDC transfers from CTF can also be settlements/redemptions).
+
+      Revenue formula: `fees * 0.75 - liquidity_rewards - holding_rewards` (75% take rate
+      minus reward expenses; v2 has zero rewards by construction).
+    columns:
+      - name: date
+        description: "UTC date."
+        tests:
+          - not_null
+      - name: fees
+        description: "Total taker fees collected on this date (USDC, decimal)."
+      - name: revenue
+        description: "Net revenue: 75% of fees minus liquidity_rewards minus holding_rewards."

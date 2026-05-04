@@ -23,7 +23,9 @@ sources:
     database: SNOWPIPE_DB
     schema: PUBLIC
     tables:
+      # Order fills are sourced on-chain via fact_polygon_decoded_events
+      # in fact_polymarket_order_filled (the canonical fills table for both
+      # v1 and v2 exchange contracts) — this snowpipe stream is not consumed.
       - name: FACT_POLYMARKET_OPEN_INTEREST
-      - name: FACT_POLYMARKET_ORDER_FILLED
       - name: FACT_POLYMARKET_USER_BALANCES
       - name: FACT_POLYMARKET_USER_POSITIONS

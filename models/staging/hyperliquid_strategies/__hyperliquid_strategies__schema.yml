@@ -1,0 +1,121 @@
+version: 2
+
+models:
+  - name: fact_hyperliquid_strategies_fundamental_metrics
+    description: |
+      Daily PURR (Hyperstrategy) fundamental metrics — equity-side (`eq_*`) NAV, market
+      cap, debt, warrants, and adjusted NAV figures derived from a manual CSV seed
+      (`purr_datadump`) plus the DAT scraper's daily landing (`raw_dat_treasury` filtered
+      to `ticker='purr'`).
+
+      ## Source semantics — seed wins on overlap
+
+      The model splits ingestion into two CTEs:
+
+      - `seed_data` reads every row from `purr_datadump` (curated quarterly/manually).
+      - `landing_data` reads `raw_dat_treasury` rows where `date > max(seed.date)` — landing
+        only contributes rows **after** the last seed date. The seed remains authoritative
+        on any overlapping date; landing never silently overwrites a curated value (e.g.
+        the 2026-02-03 seed `latest_cash=$125M` would never be overwritten by the
+        scraper's $281.9M).
+
+      Landing rows fill **only** `num_of_tokens` and `latest_cash`. Every other field
+      (`convertible_debt`, `convertible_debt_shares`, `non_convertible_debt`,
+      `eq_warrants`, `eq_warrant_shares`, `num_of_shares`, `eq_token_acquisition_price`,
+      `deferred_tax_liability`, `other_adjustments`) is left NULL on landing rows and
+      propagated by the `forward_fill_data` CTE (`lag(...) ignore nulls over (order by
+      date)`) from the most recent seed anchor.
+
+      `qualify row_number() over (partition by date order by scraped_at desc) = 1` dedupes
+      landing if a date has multiple scrape attempts.
+
+      ## Static vs daily fields
+
+      | Field | Source | Refresh cadence |
+      |---|---|---|
+      | `eq_num_of_tokens`, `eq_latest_cash` | landing (post-seed) or seed anchor | Daily (DAT scraper) |
+      | `share_price`, `eq_token_price`, `eq_share_volume`, `eq_historical_volatility` | `fact_equities_price` (sonn → purr split on 2025-12-03) + CoinGecko | Daily |
+      | `eq_num_of_shares`, `eq_convertible_debt`, `eq_convertible_debt_shares`, `eq_non_convertible_debt`, `eq_warrants`, `eq_warrant_shares`, `eq_token_acquisition_price`, `eq_deferred_tax_liability`, `eq_other_adjustments` | Seed only — forward-filled from latest seed anchor | Manual seed refresh |
+
+      ## Open reconciliation — `num_of_shares`
+
+      `landing.diluted_num_of_shares` reports ~124.1M for 2026-02-03 / 2026-04-17, while
+      `seed.num_of_shares` reports 147.3M / 147.5M for the same dates — these don't
+      reconcile. The standard DAT macro for SBET/BMNR/MARA pulls landing's diluted as
+      `num_of_shares`, but PURR holds the seed value to avoid a silent ~23M share-count
+      shift. **Do not migrate `num_of_shares` to landing without resolving which number is
+      authoritative**; PR #4208 deliberately deferred this.
+
+      ## Adjusted NAV
+
+      `eq_adjusted_nav = eq_nav + eq_latest_cash - eq_deferred_tax_liability +
+      eq_other_adjustments` — matches the hypestrat.xyz dashboard methodology.
+    columns:
+      - name: date
+        description: "Reporting date (weekday-only via `dim_date_spine` filter)."
+        tests:
+          - not_null
+      - name: eq_num_of_tokens
+        description: "HYPE tokens held on the balance sheet. Daily-refreshed: landing-fed for `date > max(seed.date)`, seed-fed otherwise. Zero short-circuited (lag preserved through 0)."
+      - name: eq_latest_cash
+        description: "Latest cash balance (USD). Daily-refreshed; same source rules as `eq_num_of_tokens`."
+      - name: eq_num_of_shares
+        description: "Common-equivalent share count. **Seed-only** — forward-filled from the most recent seed anchor; landing rows leave this NULL. See model description for the open reconciliation against landing's `diluted_num_of_shares`."
+      - name: eq_convertible_debt
+        description: "Outstanding convertible debt principal (USD). Seed-only, forward-filled."
+      - name: eq_convertible_debt_shares
+        description: "Common-equivalent shares from convertible-debt conversion. Seed-only, forward-filled."
+      - name: eq_non_convertible_debt
+        description: "Non-convertible debt principal (USD). Seed-only, forward-filled."
+      - name: eq_warrants
+        description: "Warrant value (USD). Seed-only, forward-filled."
+      - name: eq_warrant_shares
+        description: "Common-equivalent shares from warrant exercise. Seed-only, forward-filled."
+      - name: eq_deferred_tax_liability
+        description: "Deferred tax liability used in the adjusted-NAV formula. Seed-only, forward-filled."
+      - name: eq_other_adjustments
+        description: "Other adjustments line for the adjusted-NAV formula. Seed-only, forward-filled."
+      - name: share_price
+        description: "Daily PURR share price (split-adjusted; uses SONN ticker through 2025-12-02, PURR from 2025-12-03 onward — handled inline)."
+      - name: eq_token_price
+        description: "HYPE spot price from CoinGecko."
+      - name: eq_market_cap
+        description: "`eq_num_of_shares × share_price`."
+      - name: eq_nav
+        description: "`eq_num_of_tokens × eq_token_price` — token-side NAV."
+      - name: eq_fully_diluted_shares
+        description: "`eq_num_of_shares + eq_convertible_debt_shares + eq_warrant_shares`."
+      - name: eq_fully_diluted_market_cap
+        description: "`eq_fully_diluted_shares × share_price`."
+      - name: eq_m_nav
+        description: "Market cap to NAV ratio (`eq_market_cap / eq_nav`)."
+      - name: eq_fdm_nav
+        description: "Fully-diluted market cap to NAV ratio."
+      - name: eq_nav_per_share
+        description: "NAV per share (`eq_nav / eq_num_of_shares`)."
+      - name: eq_ev
+        description: "Enterprise value: `eq_market_cap + total_debt - eq_latest_cash`."
+      - name: eq_ev_mNav
+        description: "EV to NAV ratio."
+      - name: eq_fd_ev_mNav
+        description: "Fully-diluted EV to NAV ratio."
+      - name: eq_tokens_purchased
+        description: "Day-over-day delta in `eq_num_of_tokens` (token acquisitions on this date)."
+      - name: eq_total_cost_basis
+        description: "Running cost basis (`Σ tokens_purchased × eq_token_acquisition_price`)."
+      - name: eq_avg_cost_basis
+        description: "`eq_total_cost_basis / eq_num_of_tokens`."
+      - name: eq_unrealized_pnl
+        description: "`eq_nav - eq_total_cost_basis`."
+      - name: eq_unrealized_pnl_pct
+        description: "Unrealized PnL as percent of cost basis."
+      - name: eq_adjusted_nav
+        description: "`eq_nav + eq_latest_cash - eq_deferred_tax_liability + eq_other_adjustments` — matches hypestrat.xyz dashboard."
+      - name: eq_adjusted_nav_per_share
+        description: "`eq_adjusted_nav / eq_fully_diluted_shares`."
+      - name: eq_adjusted_m_nav
+        description: "`eq_fully_diluted_market_cap / eq_adjusted_nav`."
+      - name: eq_share_volume
+        description: "Daily share trading volume (USD)."
+      - name: eq_historical_volatility
+        description: "Historical share-price volatility carried from the equity feed."
