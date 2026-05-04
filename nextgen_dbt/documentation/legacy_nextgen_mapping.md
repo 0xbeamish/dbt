@@ -37,19 +37,32 @@ Legacy ships two per-branch fact families consumed by parity tests, plus one his
 | Path | Materialization | Grain | Schema |
 |---|---|---|---|
 | `GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED` | view (chains to `vw_token_transfers_enriched`) | one row per transfer | columns include `block_date`, `chain`, `contract_address`, `amount_usd`, `amount_native`, `token_asset_class`, `token_peg_currency`, `labeled_transfer_type`, `from_address`, `to_address`, `from_category_id`, `from_sub_category_id`, `from_application_id` (and `to_*` mirrors) |
-| `CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS` (alias of `agg_daily_token_transfer_metrics`) | incremental cube (delete+insert) | `(block_date, artemis_chain_id, contract_address, token_asset_class, labeled_transfer_type)` | sum-additive metrics: `transfer_volume_usd`, `transfer_count`, `mint_volume_usd`, `burn_volume_usd`, `release_volume_usd`, `deposit_volume_usd` |
+| `CORE.METRICS.PARITY_DAILY_TOKEN_TRANSFER_METRICS` (alias of `parity_agg_daily_token_transfer_metrics`) | incremental cube (delete+insert) | `(block_date, artemis_chain_id, contract_address, token_asset_class, labeled_transfer_type)` | sum-additive metrics post-legacy-filters: `transfer_volume_usd`, `transfer_count`, `mint_volume_usd`, `burn_volume_usd`, `release_volume_usd`, `deposit_volume_usd` |
+| `CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS` (alias of `agg_daily_token_transfer_metrics`) | incremental cube (delete+insert) | same grain as parity sibling | same shape as parity sibling but **NOT used by parity tests** — production cube applies "raw flow" semantics (no legacy filters); parity tests read the parity cube instead |
 
-**Why two sources:** `unique_senders` (a `COUNT(DISTINCT)`) is *not* sum-additive across `labeled_transfer_type` rows — a sender active in both `p2p` and `cex_deposit` on the same date+contract would double-count if summed from the cube. So distinct counts read from the labeled view at the legacy grain. Sum-additive metrics read from the cube for performance.
+**Parity-cube C-redesign (2026-05-04, Chris ratify msgs 1840-1869):** parity cubes (`parity_agg_daily_token_*`) read C (canonical pricing — same `vw_evm_token_transfers_labeled` as production, post-#4236) and apply legacy CALCULATION METHODOLOGY (NULL/zero filter, COALESCE-to-1 for missing stablecoin prices, self-transfer filter, intra-CEX/intra-MM exclusion same-app pairs only) inline at the cube layer. Compared in tests against legacy `fact_<chain>_stablecoin_metrics_*` directly. Production cubes stay nextgen-correct ("raw flow" — no legacy filters baked in) and are NOT the source for parity tests. See `~/farm-artemis-data/peter/planning/2026-05-04-parity-cube-c-redesign.md` for the full design rationale.
+
+**Why two sources (parity cube + labeled view):** `unique_senders` (a `COUNT(DISTINCT)`) is *not* sum-additive across `labeled_transfer_type` rows — a sender active in both `p2p` and `cex_deposit` on the same date+contract would double-count if summed from the cube. So distinct counts read from the labeled view at the legacy grain (with the same legacy methodology filters applied inline). Sum-additive metrics read from the parity cube for performance.
 
 ## 3. Branch semantics
 
 NextGen ships three branches of every stablecoin metric. Definitions live in `nextgen_dbt/models/metrics/cubes/__stablecoin_metric_branches.md`.
 
-| Branch | Source path | Filter | Semantic |
+The "Source" column below describes where parity tests read from. Production cube semantics are equivalent on the labeled_transfer_type filter axis but with NO additional legacy filters (production = "raw flow"; parity = "raw flow + legacy methodology").
+
+| Branch | Source path (parity tests) | Filter (parity test query layer) | Semantic |
 |---|---|---|---|
-| `all` | cube + view | `labeled_transfer_type NOT IN ('mint','burn')` | Every transfer of a stablecoin contract; the broadest aggregate |
-| `p2p` | cube + view | `labeled_transfer_type = 'p2p'` (requires both endpoints to be EOAs) | Sybil-resistant subset; closest to legacy `p2p_stablecoin_transfers` macro |
-| `artemis` | view only | `coalesce(from_category_id,'') != 'mev' AND coalesce(to_category_id,'') != 'mev'` AND NOT two-sided `from_sub_category_id IN ('cex','market_maker') AND to_sub_category_id IN ('cex','market_maker')` with same non-null `application_id`; mint/burn excluded from volume | Curated organic-economic-activity definition; expected to *exceed* legacy volume by the non-max-collapse delta |
+| `all` | parity cube + labeled view | `labeled_transfer_type NOT IN ('mint','burn')` | Every transfer of a stablecoin contract; the broadest aggregate |
+| `p2p` | parity cube + labeled view | `labeled_transfer_type IN ('p2p', 'cex_deposit', 'cex_withdrawal')` per ratify §2.4 — legacy p2p includes single-leg cex flows; intra-CEX same-app pairs already excluded at the parity cube CTE layer | Sybil-resistant subset INCLUDING single-leg cex flows; matches legacy `p2p_stablecoin_transfers` macro |
+| `artemis` | labeled view only | `coalesce(from_category_id,'') != 'mev' AND coalesce(to_category_id,'') != 'mev'` AND NOT two-sided `from_sub_category_id IN ('cex','market_maker') AND to_sub_category_id IN ('cex','market_maker')` with same non-null `application_id`; mint/burn excluded from volume | Curated organic-economic-activity definition; expected to *exceed* legacy volume by the non-max-collapse delta |
+
+**Parity cube CTE-layer filters (universe-wide, applied across all branches):**
+- COALESCE-to-1 for missing stablecoin prices (`amount_usd_legacy = coalesce(amount_usd, amount_native)`)
+- NULL/zero amount filter (`amount_usd_legacy IS NOT NULL AND amount_usd_legacy > 0`)
+- Self-transfer filter (`from_address != to_address`)
+- Intra-CEX/intra-MM exclusion (same-app pairs only — same-`application_id` cex/market_maker pairs)
+
+These mirror the legacy macros (`p2p_stablecoin_transfers.sql:18,111`, `waterfall_stablecoin_prices.sql:39`, legacy `intra_cex_tx_filter`). See parity cube SQL files for source-of-truth references on each filter.
 
 ### 3a. labeled_transfer_type accounting per branch
 

@@ -1,18 +1,25 @@
--- metric_hash_version: v1
+-- metric_hash_version: v2  (bumped from v1 — value semantics shift due to legacy methodology port)
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 {% set only_run_chains = var('only_run_chains', []) %}
 {% set backfill_start_date = var('backfill_start_date', none) %}
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
-{# --- Parity sibling of agg_daily_token_metrics_chain_token ---
-   B-priced (OLD gold) twin of the production chain+token-grain cube. See
-   parity_agg_daily_token_transfer_metrics for the full bifurcation rationale. #}
+{# --- Parity sibling of agg_daily_token_metrics_chain_token (C-priced + legacy methodology) ---
+   Per the redesign in ~/farm-artemis-data/peter/planning/2026-05-04-parity-cube-c-redesign.md
+   (Chris ratify msgs 1840-1869). Same Phase 1+2 source CTE chain as the transfer/address
+   parity siblings (read C-priced labeled view + COALESCE-to-1 + NULL/zero filter +
+   self-transfer filter + intra-CEX/intra-MM exclusion); differs in Phase 3 — collapses
+   labeled_transfer_type out of grain (chain+token grain only, per production sibling).
+
+   Path C (per ratify §6.8): legacy semantic encoded INLINE; no apply_legacy_X() macros.
+   See parity_agg_daily_token_transfer_metrics.sql for the full source-of-truth references. #}
+
 {% if is_incremental() and needs_model_build() %}
   {{ run_stablecoin_detection(
       consumer_model='token_metrics_chain_token_parity',
       bridge_table_name='_sc_detected_contracts',
-      log_header='TOKEN METRICS CHAIN_TOKEN PARITY'
+      log_header='TOKEN METRICS CHAIN_TOKEN PARITY (C + legacy methodology)'
   ) }}
 {% endif %}
 
@@ -57,16 +64,16 @@
     contract={"enforced": true}
 ) }}
 
-with stablecoin_transfers as (
+-- ===========================================================================
+-- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 for missing prices
+-- ===========================================================================
+-- Mirrors waterfall_stablecoin_prices.sql:39 `else 1` baseline. See
+-- parity_agg_daily_token_transfer_metrics.sql Phase 1 comment for the full rationale.
+with stablecoin_transfers_priced as (
     select
-        ttl.* exclude (amount_usd, price_usd),
-        ttl.amount_native * b.price as amount_usd,
-        b.price as price_usd
+        ttl.* exclude (amount_usd),
+        coalesce(ttl.amount_usd, ttl.amount_native) as amount_usd_legacy
     from {{ ref("vw_evm_token_transfers_labeled") }} ttl
-    left join {{ ref("daily_token_prices_by_chain") }} b
-        on ttl.block_date = b.date
-       and ttl.chain = b.chain
-       and ttl.contract_address = b.contract_address
     where (
         {{ build_date_cte_filter(date_column='ttl.block_date', lookback_days=lookback_days) }}
         {% if is_incremental() -%}
@@ -82,6 +89,40 @@ with stablecoin_transfers as (
       {%- endif %}
 ),
 
+-- ===========================================================================
+-- Phase 2a — NULL/zero amount filter + self-transfer filter (universe-wide)
+-- ===========================================================================
+-- Mirrors p2p_stablecoin_transfers.sql:18 + :111. Per ratify §6.4 — self-transfer applied
+-- to all branches.
+stablecoin_transfers_filtered as (
+    select *
+    from stablecoin_transfers_priced
+    where amount_usd_legacy is not null
+      and amount_usd_legacy > 0
+      and from_address != to_address
+),
+
+-- ===========================================================================
+-- Phase 2b — intra-CEX/intra-MM exclusion (same-app pairs only)
+-- ===========================================================================
+-- Mirrors legacy intra_cex_tx_filter; same-app pairs only per ratify §6.2.
+stablecoin_transfers_clean as (
+    select *
+    from stablecoin_transfers_filtered
+    where not (
+        coalesce(from_sub_category_id, '') in ('cex', 'market_maker')
+        and coalesce(to_sub_category_id, '') in ('cex', 'market_maker')
+        and from_application_id = to_application_id
+        and from_application_id is not null
+    )
+),
+
+-- ===========================================================================
+-- Phase 3 — aggregate at production chain+token grain (collapses labeled_transfer_type)
+-- ===========================================================================
+-- Drops labeled_transfer_type from grain (per production agg_daily_token_metrics_chain_token).
+-- unique_senders is now correctly per-(date, chain, contract) without cross-transfer-type
+-- double-counting (Bolton I6 rationale carried forward from production cube).
 daily_metrics as (
     select
         block_date,
@@ -91,22 +132,22 @@ daily_metrics as (
         token_symbol,
         token_asset_class,
 
-        sum(amount_usd) as transfer_volume_usd,
+        sum(amount_usd_legacy) as transfer_volume_usd,
         sum(amount_native)::float as transfer_volume_native,
         count(*) as transfer_count,
         count(distinct transaction_hash) as unique_transactions,
         count(distinct from_address) as unique_senders,
         count(distinct to_address) as unique_receivers,
 
-        sum(case when is_supply_increase_mint then amount_usd else 0 end) as mint_volume_usd,
+        sum(case when is_supply_increase_mint then amount_usd_legacy else 0 end) as mint_volume_usd,
         sum(case when is_supply_increase_mint then amount_native else 0 end)::float as mint_volume_native,
-        sum(case when is_supply_decrease_burn then amount_usd else 0 end) as burn_volume_usd,
+        sum(case when is_supply_decrease_burn then amount_usd_legacy else 0 end) as burn_volume_usd,
         sum(case when is_supply_decrease_burn then amount_native else 0 end)::float as burn_volume_native,
-        sum(case when is_supply_increase_release then amount_usd else 0 end) as release_volume_usd,
+        sum(case when is_supply_increase_release then amount_usd_legacy else 0 end) as release_volume_usd,
         sum(case when is_supply_increase_release then amount_native else 0 end)::float as release_volume_native,
-        sum(case when is_supply_decrease_deposit then amount_usd else 0 end) as deposit_volume_usd,
+        sum(case when is_supply_decrease_deposit then amount_usd_legacy else 0 end) as deposit_volume_usd,
         sum(case when is_supply_decrease_deposit then amount_native else 0 end)::float as deposit_volume_native
-    from stablecoin_transfers
+    from stablecoin_transfers_clean
     group by 1, 2, 3, 4, 5, 6
 )
 

@@ -103,17 +103,16 @@
     {%- set dau_abs_floor = 1000 -%}
 
     with nextgen_chain_cube as (
-        -- Source selection note: the natural cube to read here is `agg_daily_token_metrics_chain`
-        -- (Phase 1.3 chain-grain sibling), but it ships `enabled=false` until Wave 1 — and dbt
-        -- auto-disables tests whose ref() points at a disabled model. We read instead from
-        -- `agg_daily_token_transfer_metrics` (Phase 1.1, already enabled) and aggregate up to
-        -- chain grain at query time. Same upstream (vw_evm_token_transfers_labeled), same
-        -- additive metrics, same v1 stablecoin cheat filter — just summed at chain rather
-        -- than (chain, contract). When the chain-grain cube enables in Wave 1, the
-        -- pre-aggregated path is a one-line swap to ref('agg_daily_token_metrics_chain').
+        -- Source: parity_agg_daily_token_transfer_metrics (C-priced + legacy methodology
+        -- baked in: COALESCE-to-1, NULL/zero filter, self-transfer filter, intra-CEX/intra-MM
+        -- exclusion). Aggregated to chain grain at query time. Per the parity-cube C-redesign
+        -- (Chris ratify msgs 1840-1869): post-#4236 the production cube reads C, so a
+        -- production-cube source would bake C-vs-legacy methodology divergence into every
+        -- parity row. The parity cube reads C and applies legacy filters — the comparison
+        -- isolates extraction + aggregation semantics from methodology differences.
         --
         -- All-branch semantic: exclude mint/burn rows (per Bolton I1; matches
-        -- compare_stablecoin_volume_for_branch.sql:50 and metric_catalog_seed.csv:2).
+        -- compare_stablecoin_volume_for_branch.sql §Branches and metric_catalog_seed.csv:2).
         -- Legacy stablecoin_transfer_volume excludes mint+burn upstream; nextgen must
         -- match or every gate run fires warn on Tether mint days.
         select
@@ -121,7 +120,7 @@
             chain,
             sum(transfer_volume_usd) as transfer_volume_usd,
             sum(transfer_count) as transfer_count
-        from {{ ref('agg_daily_token_transfer_metrics') }}
+        from {{ ref('parity_agg_daily_token_transfer_metrics') }}
         where chain = '{{ chain }}'
           and token_asset_class = 'stablecoin'
           and labeled_transfer_type not in ('mint', 'burn')
@@ -133,7 +132,9 @@
     -- per-address rows where `stablecoin_daily_txns > 0`, which is sender-only at the
     -- silver definition. A symmetric from + to UNION on the nextgen side overcounts ETH
     -- USDT DAU by 40-60% because USDC/USDT users receive more transfers than they send.
-    -- mint/burn excluded to mirror the all-branch semantic above.
+    -- mint/burn excluded to mirror the all-branch semantic above. Legacy methodology
+    -- filters applied INLINE (Path C — no apply_legacy_X() macros) so the count is
+    -- apples-to-apples with legacy `stablecoin_dau` over the legacy fact (post-filter).
     nextgen_dau as (
         select
             block_date,
@@ -144,6 +145,16 @@
           and token_asset_class = 'stablecoin'
           and labeled_transfer_type not in ('mint', 'burn')
           and {{ lookback_filter }}
+          -- Legacy methodology filters (mirror parity cube CTE layer):
+          and coalesce(amount_usd, amount_native) is not null
+          and coalesce(amount_usd, amount_native) > 0
+          and from_address != to_address
+          and not (
+              coalesce(from_sub_category_id, '') in ('cex', 'market_maker')
+              and coalesce(to_sub_category_id, '') in ('cex', 'market_maker')
+              and from_application_id = to_application_id
+              and from_application_id is not null
+          )
         group by 1, 2
     ),
 

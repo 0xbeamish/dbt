@@ -6,21 +6,24 @@ models:
       CORE.METRICS.PARITY_DAILY_TOKEN_TRANSFER_METRICS — parity sibling of
       agg_daily_token_transfer_metrics (Phase 1.1 production cube).
 
-      Per the C-vs-B bifurcation framing in #4227 (decision doc) and the cube-view swap in
-      #4236: production cubes read the NEW gold path (C, gold_coingecko_daily_token_observations)
-      via vw_evm_token_transfers_labeled; parity cubes read the OLD gold path (B,
-      daily_token_prices_by_chain) so legacy-comparison tests have a one-to-one nextgen mirror.
-      The two cube families are not a reconciliation problem — they're two products serving two
-      surfaces. Parity cubes exist to surface drift between nextgen production data and the
-      legacy macro output where they should converge.
+      Per the parity-cube C-redesign 2026-05-04 (Chris ratify msgs 1840-1869): parity cubes
+      read C (canonical pricing — same vw_evm_token_transfers_labeled as production, post-#4236
+      cube-view swap to NEW gold) and apply legacy CALCULATION METHODOLOGY (NULL/zero filter,
+      COALESCE-to-1 for missing stablecoin prices, self-transfer filter, intra-CEX/intra-MM
+      exclusion same-app pairs only) inline at the cube layer. Compared in tests against
+      legacy fact_<chain>_stablecoin_metrics_* directly. Production cubes stay nextgen-correct
+      ("raw flow" semantics; no legacy filters baked in) and are NOT the source for parity tests.
 
       **Grain + column shape**: identical to the production sibling
       (agg_daily_token_transfer_metrics). See `nextgen_dbt/models/metrics/cubes/schema.yml` for
-      column-level descriptions. Sole semantic difference is that `transfer_volume_usd` (and the
-      mint/burn/release/deposit USD measures) are recomputed from `amount_native * b.price`
-      where `b` is the OLD gold path (`daily_token_prices_by_chain`) — i.e., the legacy-shape
-      pricing. Native-denominated columns (`*_native`) and counts are unchanged from the
-      production cube's values.
+      column-level descriptions. Sole semantic difference is that USD measures are computed
+      from `coalesce(amount_usd, amount_native)` post-legacy-filters (NULL/zero, self-transfer,
+      intra-CEX/intra-MM same-app), mirroring legacy waterfall_stablecoin_prices.sql:39 `else 1`
+      baseline + p2p_stablecoin_transfers.sql:18,111 + legacy intra_cex_tx_filter.
+
+      **metric_hash_version: v2** — bumped from v1 because value semantics shifted (B-priced ⇒
+      C-priced + legacy filters) when the redesign landed. Same hash structure as production
+      sibling — sibling cubes' metric_hash values match for the same grain row.
 
       **Watermark**: own row in CORE.REGISTRY.metadata_recency under
       `consumer_model='token_transfer_metrics_parity'`. Independent of the production cube's
@@ -30,11 +33,10 @@ models:
       **Warehouse**: NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on --full-refresh (gated by
       allow_full_refresh_token_transfer_metrics_parity).
 
-      Phase 1 of 3 in the parity-cube rollout: PR 1 lands these 3 cubes additively (zero
-      consumer impact). PR 2 switches `compare_*_stablecoin_volume.sql` parity tests to read
-      from the parity cubes instead of recomputing legacy-shape values inline. PR 3 (post-30-day
-      soak) tightens convergence thresholds and flags parity-cube decommission timing for legacy
-      sunset.
+      Consumed by `compare_<chain>_stablecoin_volume.sql` (all/p2p branches) and
+      `compare_<chain>_consumer_aggregate.sql` parity tests. The artemis branch in those tests
+      stays on the labeled view directly so the MEV-exclusion + rank-1-collapse semantic delta
+      is preserved per plan §A1.
     config:
       contract:
         enforced: true
@@ -79,7 +81,7 @@ models:
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol from price feed (B-path; lowercased). Display-only — NOT in metric_hash. Nullable when contract has no row in daily_token_prices_by_chain."
+        description: "Token symbol from labeled view (lowercased). Display-only — NOT in metric_hash. Nullable for contracts without symbol metadata in gold_protocol_contracts."
         data_type: varchar
       - name: token_asset_class
         description: "Pinned to 'stablecoin' via cube cheat filter."
@@ -94,55 +96,55 @@ models:
         tests:
           - not_null
       - name: transfer_volume_usd
-        description: "USD-denominated sum, B-priced (amount_native * b.price). Compare to production's C-priced equivalent for drift detection."
+        description: "USD-denominated sum (C-priced via vw_evm_token_transfers_labeled.amount_usd; falls back to amount_native when price NULL per legacy `else 1` baseline). Post-filter (NULL/zero, self-transfer, intra-CEX/intra-MM same-app excluded). Compare to legacy fact_<chain>_stablecoin_metrics_*.stablecoin_transfer_volume."
         data_type: float
       - name: transfer_volume_native
-        description: "Token-denominated sum (unchanged from production semantics)."
+        description: "Token-denominated sum (post legacy filters)."
         data_type: float
       - name: transfer_count
-        description: "Count of transfers at this grain."
+        description: "Count of transfers at this grain (post legacy filters)."
         data_type: number(38,0)
       - name: unique_transactions
-        description: "Distinct transaction_hash count."
+        description: "Distinct transaction_hash count (post legacy filters)."
         data_type: number(38,0)
       - name: unique_senders
-        description: "Distinct from_address count."
+        description: "Distinct from_address count (post legacy filters)."
         data_type: number(38,0)
       - name: unique_receivers
-        description: "Distinct to_address count."
+        description: "Distinct to_address count (post legacy filters)."
         data_type: number(38,0)
       - name: mint_volume_usd
-        description: "B-priced mint volume."
+        description: "USD-denominated mint volume (C-priced + COALESCE; post legacy filters)."
         data_type: float
       - name: mint_volume_native
         description: "Native-denominated mint volume."
         data_type: float
       - name: burn_volume_usd
-        description: "B-priced burn volume."
+        description: "USD-denominated burn volume (C-priced + COALESCE; post legacy filters)."
         data_type: float
       - name: burn_volume_native
         description: "Native-denominated burn volume."
         data_type: float
       - name: release_volume_usd
-        description: "B-priced release volume."
+        description: "USD-denominated release volume (C-priced + COALESCE; post legacy filters)."
         data_type: float
       - name: release_volume_native
         description: "Native-denominated release volume."
         data_type: float
       - name: deposit_volume_usd
-        description: "B-priced deposit volume."
+        description: "USD-denominated deposit volume (C-priced + COALESCE; post legacy filters)."
         data_type: float
       - name: deposit_volume_native
         description: "Native-denominated deposit volume."
         data_type: float
       - name: metric_hash
-        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class, labeled_transfer_type). Same hash structure as production sibling — sibling cubes' metric_hash values match for the same grain row."
+        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class, labeled_transfer_type). Same hash structure as production sibling — sibling cubes' metric_hash values match for the same grain row. metric_hash_version v2."
         data_type: varchar
         tests:
           - not_null
           - unique
       - name: value_hash
-        description: "MD5 of metric columns. Differs from production sibling's value_hash for grain rows where B-priced and C-priced volumes diverge."
+        description: "MD5 of metric columns. Differs from production sibling's value_hash for grain rows where legacy methodology filters change the aggregated values (NULL/zero/self/intra-CEX/MM rows present in production but excluded here)."
         data_type: varchar
         tests:
           - not_null
@@ -166,13 +168,17 @@ models:
   - name: parity_agg_daily_token_address_metrics
     description: |
       CORE.METRICS.PARITY_DAILY_TOKEN_ADDRESS_METRICS — parity sibling of
-      agg_daily_token_address_metrics (Phase 1.2 production cube). B-priced (OLD gold). See
-      parity_agg_daily_token_transfer_metrics for the bifurcation rationale; same shape applies
-      at the address grain.
+      agg_daily_token_address_metrics (Phase 1.2 production cube). C-priced + legacy methodology;
+      see parity_agg_daily_token_transfer_metrics for the full redesign rationale. Same shape
+      applied at the address grain (adds from_address to the production grain).
 
+      **metric_hash_version: v2** — bumped from v1 due to legacy methodology port.
       **Watermark**: `consumer_model='token_address_metrics_parity'`.
       **Warehouse**: NEXTGEN_EVM_LARGE / NEXTGEN_EVM_4XL gate var
       `allow_full_refresh_token_address_metrics_parity`.
+
+      No parity test consumes the address-grain cube today; landed as part of the parity-cube
+      family for future test consumers (per ratify §6.7 — keep all 3 parity cubes).
     config:
       contract:
         enforced: true
@@ -213,7 +219,7 @@ models:
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol from B-path price feed (lowercased). Nullable."
+        description: "Token symbol from labeled view (lowercased). Display-only. Nullable."
         data_type: varchar
       - name: token_asset_class
         data_type: varchar
@@ -226,17 +232,17 @@ models:
         tests:
           - not_null
       - name: transfer_volume_usd
-        description: "B-priced sum at sender grain."
+        description: "USD-denominated sum at sender grain (C-priced + COALESCE; post legacy filters)."
         data_type: float
       - name: transfer_volume_native
         data_type: float
       - name: transfer_count
         data_type: number(38,0)
       - name: unique_recipients
-        description: "Distinct to_address count at sender grain."
+        description: "Distinct to_address count at sender grain (post legacy filters)."
         data_type: number(38,0)
       - name: metric_hash
-        description: "MD5 of (block_date, artemis_chain_id, lower(from_address), lower(contract_address), token_asset_class, labeled_transfer_type)."
+        description: "MD5 of (block_date, artemis_chain_id, lower(from_address), lower(contract_address), token_asset_class, labeled_transfer_type). metric_hash_version v2."
         data_type: varchar
         tests:
           - not_null
@@ -265,13 +271,17 @@ models:
   - name: parity_agg_daily_token_metrics_chain_token
     description: |
       CORE.METRICS.PARITY_DAILY_TOKEN_METRICS_CHAIN_TOKEN — parity sibling of
-      agg_daily_token_metrics_chain_token (Phase 1.3 production cube). B-priced (OLD gold). See
-      parity_agg_daily_token_transfer_metrics for the bifurcation rationale; same shape applies
-      at the chain+token grain.
+      agg_daily_token_metrics_chain_token (Phase 1.3 production cube). C-priced + legacy
+      methodology; see parity_agg_daily_token_transfer_metrics for the full redesign rationale.
+      Same shape applied at the chain+token grain (collapses labeled_transfer_type out of grain).
 
+      **metric_hash_version: v2** — bumped from v1 due to legacy methodology port.
       **Watermark**: `consumer_model='token_metrics_chain_token_parity'`.
       **Warehouse**: NEXTGEN_EVM_LARGE / NEXTGEN_EVM_4XL gate var
       `allow_full_refresh_token_metrics_chain_token_parity`.
+
+      No parity test consumes this grain today; landed as part of the parity-cube family for
+      future test consumers (per ratify §6.7 — keep all 3 parity cubes).
     config:
       contract:
         enforced: true
@@ -305,7 +315,7 @@ models:
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol from B-path price feed (lowercased). Nullable."
+        description: "Token symbol from labeled view (lowercased). Display-only. Nullable."
         data_type: varchar
       - name: token_asset_class
         data_type: varchar
@@ -314,7 +324,7 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: transfer_volume_usd
-        description: "B-priced sum at chain+token grain."
+        description: "USD-denominated sum at chain+token grain (C-priced + COALESCE; post legacy filters)."
         data_type: float
       - name: transfer_volume_native
         data_type: float
@@ -343,7 +353,7 @@ models:
       - name: deposit_volume_native
         data_type: float
       - name: metric_hash
-        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class)."
+        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class). metric_hash_version v2."
         data_type: varchar
         tests:
           - not_null

@@ -9,19 +9,38 @@
           - mint_volume_usd
           - burn_volume_usd
 
+        SOURCE — parity cube (C-priced + legacy methodology, post-redesign 2026-05-04)
+        ===============================================================================
+        Per the parity-cube C-redesign (Chris ratify msgs 1840-1869): the parity cubes
+        read C (canonical pricing — same vw_evm_token_transfers_labeled as production)
+        and apply legacy CALCULATION METHODOLOGY (NULL/zero filter, COALESCE-to-1,
+        self-transfer filter, intra-CEX/intra-MM exclusion) inline at the cube layer.
+        This macro reads `parity_agg_daily_token_transfer_metrics` for all/p2p branches
+        — the cube is the apples-to-apples nextgen counterpart of the legacy fact for
+        the legacy methodology. Production cubes stay nextgen-correct ("raw flow") and
+        are NOT the source for parity tests.
+
         Branches:
           - 'all'     — labeled_transfer_type NOT IN ('mint','burn'), reads
-                        agg_daily_token_transfer_metrics for sum-additive metrics +
+                        parity_agg_daily_token_transfer_metrics for sum-additive metrics +
                         vw_evm_token_transfers_labeled for unique_senders (cube grain
                         splits by transfer_type so distinct counts are not fresh at the
                         legacy chain+contract+date grain — see plan §1.3 motivation).
-          - 'p2p'     — labeled_transfer_type = 'p2p' only; same source split as 'all'.
+                        unique_senders CTE applies the same legacy filters (NULL/zero,
+                        self-transfer, intra-CEX/MM) inline so it's apples-to-apples
+                        with legacy.
+          - 'p2p'     — labeled_transfer_type IN ('p2p', 'cex_deposit', 'cex_withdrawal')
+                        per ratify §2.4: legacy p2p includes single-leg cex flows;
+                        intra-CEX same-app pairs are already excluded at the parity cube
+                        CTE layer (#4125 cex_internal label + Bolton #4268 MM cascade
+                        catch). Same source split as 'all'.
           - 'artemis' — vw_evm_token_transfers_labeled directly with the curated
                         organic-economic-activity filter from plan §A1 (MEV exclusion
-                        + two-sided intra-CEX/intra-MM exclusion). The §1.1 cube cannot
-                        serve artemis reads because it dropped the label dims required;
-                        the canonical path is the labeled view (see
-                        cubes/__stablecoin_metric_branches.md).
+                        + two-sided intra-CEX/intra-MM exclusion). The parity cube
+                        applies branch-agnostic intra-CEX/intra-MM but NOT MEV exclusion;
+                        keeping artemis on the labeled view preserves the MEV filter
+                        + lets the rank-1-collapse semantic delta surface as the
+                        intentional 30% directional band per plan §A1.
 
         Tolerances (plan §1.7 step 4):
           - all/p2p volumes: 0.1% relative
@@ -60,7 +79,11 @@
         {%- set count_abs_tol = 0 -%}
         {%- set count_rel_tol = 0 -%}
     {%- elif branch == 'p2p' -%}
-        {%- set transfer_type_filter = "labeled_transfer_type = 'p2p'" -%}
+        {#- Legacy p2p includes cex_deposit + cex_withdrawal (single-leg cex flows that are
+            real economic activity); excludes intra-CEX same-app pairs upstream via the
+            legacy intra_cex_tx_filter (= cex_internal in nextgen labeling, already excluded
+            at parity cube CTE layer per ratify §6.2). Mirror legacy here. -#}
+        {%- set transfer_type_filter = "labeled_transfer_type in ('p2p', 'cex_deposit', 'cex_withdrawal')" -%}
         {%- set vol_rel_tol = 0.001 -%}
         {%- set count_abs_tol = 0 -%}
         {%- set count_rel_tol = 0 -%}
@@ -78,9 +101,11 @@
     ),
 
     {%- if branch in ('all', 'p2p') %}
-    -- Sum-additive metrics from the §1.1 cube. transfer_count, mint_volume_usd, burn_volume_usd,
-    -- and the unfiltered transfer_volume_usd are all sum-additive across labeled_transfer_type
-    -- rows at the chain+contract+date grain.
+    -- Sum-additive metrics from the parity cube (C-priced + legacy methodology baked in:
+    -- COALESCE-to-1, NULL/zero filter, self-transfer filter, intra-CEX/intra-MM exclusion).
+    -- transfer_count, mint_volume_usd, burn_volume_usd, and the branch-filtered
+    -- transfer_volume_usd are all sum-additive across labeled_transfer_type rows at the
+    -- chain+contract+date grain.
     nextgen_cube as (
         select
             block_date,
@@ -89,7 +114,7 @@
             sum(case when {{ transfer_type_filter }} then transfer_count else 0 end) as transfer_count,
             sum(mint_volume_usd) as mint_volume_usd,
             sum(burn_volume_usd) as burn_volume_usd
-        from {{ ref('agg_daily_token_transfer_metrics') }}
+        from {{ ref('parity_agg_daily_token_transfer_metrics') }}
         where chain = '{{ chain }}'
           and lower(contract_address) in (select contract_address from stablecoin_universe)
           and {{ lookback_filter }}
@@ -97,8 +122,11 @@
     ),
 
     -- unique_senders is NOT sum-additive across labeled_transfer_type rows — a sender active in
-    -- both 'p2p' and 'cex_deposit' on the same date+contract would double-count if we summed.
-    -- Read fresh from the labeled view at the legacy chain+contract+date grain.
+    -- both 'p2p' and 'cex_deposit' on the same date+contract would double-count if we summed
+    -- from the cube. Read fresh from the labeled view at the legacy chain+contract+date grain
+    -- with the legacy methodology filters applied INLINE (Path C — no apply_legacy_X() macros)
+    -- so the count is apples-to-apples with legacy `count(distinct from_address)` over the
+    -- legacy fact (which is post-filter upstream).
     nextgen_distinct as (
         select
             block_date,
@@ -110,6 +138,16 @@
           and token_asset_class = 'stablecoin'
           and {{ transfer_type_filter }}
           and {{ lookback_filter }}
+          -- Legacy methodology filters (mirror parity cube CTE layer):
+          and coalesce(amount_usd, amount_native) is not null
+          and coalesce(amount_usd, amount_native) > 0
+          and from_address != to_address
+          and not (
+              coalesce(from_sub_category_id, '') in ('cex', 'market_maker')
+              and coalesce(to_sub_category_id, '') in ('cex', 'market_maker')
+              and from_application_id = to_application_id
+              and from_application_id is not null
+          )
         group by 1, 2
     ),
     {%- else %}

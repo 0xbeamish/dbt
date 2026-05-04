@@ -1,36 +1,40 @@
--- metric_hash_version: v1
+-- metric_hash_version: v2  (bumped from v1 — value semantics shift due to legacy methodology port)
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 {% set only_run_chains = var('only_run_chains', []) %}
 {% set backfill_start_date = var('backfill_start_date', none) %}
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
-{# --- Parity sibling of agg_daily_token_transfer_metrics ---
-   Per the C-vs-B bifurcation framing in #4227 (decision doc) and the cube-view swap in
-   #4236: production cubes read the NEW gold path (C, gold_coingecko_daily_token_observations)
-   via vw_evm_token_transfers_labeled; parity cubes read the OLD gold path (B,
-   daily_token_prices_by_chain) so legacy-comparison tests have a one-to-one nextgen mirror.
-   The two cube families are not a reconciliation problem — they're two products serving two
-   surfaces. Parity cubes exist to surface drift between nextgen production data and the legacy
-   macro output where they should converge.
+{# --- Parity sibling of agg_daily_token_transfer_metrics (C-priced + legacy methodology) ---
+   Per the redesign in ~/farm-artemis-data/peter/planning/2026-05-04-parity-cube-c-redesign.md
+   (Chris ratify msgs 1840/1842/1844/1846/1848/1850/1859/1861/1863/1865/1867/1869): parity
+   cubes read C (canonical pricing, same vw_evm_token_transfers_labeled as production) and
+   apply legacy CALCULATION METHODOLOGY (NULL/zero amount filter, COALESCE-to-1 for missing
+   stablecoin prices, self-transfer filter, intra-CEX/intra-MM exclusion) inline. Compared
+   in tests against legacy fact_<chain>_stablecoin_metrics_* directly. Production cubes
+   stay nextgen-correct ("raw flow" semantics; no legacy filters baked in).
 
-   This cube mirrors agg_daily_token_transfer_metrics's grain, hashes, and column shape exactly.
-   Sole difference: the price feed comes from B (daily_token_prices_by_chain) instead of C. The
-   `amount_usd` column is recomputed as `amount_native * b.price`; all other measures and dim
-   joins flow through unchanged from vw_evm_token_transfers_labeled. Same detection bridge,
-   same incremental shape, same chain-scope semantics.
+   Path C (per ratify §6.8): legacy semantic encoded INLINE in SQL with comments — no
+   apply_legacy_X() macros wrapping legacy logic. CTE-per-filter layering (priced → filtered
+   → clean → daily_metrics) for readability; each CTE writes the SQL inline.
 
-   Parity cubes carry their own watermark in CORE.REGISTRY.metadata_recency under
-   consumer_model='token_transfer_metrics_parity', independent of the production cube's
-   watermark. Detection bridge is shared (`_sc_detected_contracts`) — both production and parity
-   cubes need backfilling for the same contracts when the dim adds new stablecoin
-   classifications.
+   Encoded legacy semantics (with source-of-truth references):
+   - COALESCE-to-1 for missing stablecoin prices  (mirrors waterfall_stablecoin_prices.sql:39)
+   - NULL/zero amount_usd filter                  (mirrors p2p_stablecoin_transfers.sql:18)
+   - Self-transfer filter (all branches)          (mirrors p2p_stablecoin_transfers.sql:111)
+   - Intra-CEX/intra-MM exclusion (same-app only) (mirrors legacy intra_cex_tx_filter)
+
+   Same alias as #4249's predecessor (parity_daily_token_transfer_metrics) to preserve
+   Snowflake table identity. metric_hash_version bumps to v2 because value semantics shift
+   (B-priced → C-priced + legacy filters). Detection bridge `_sc_detected_contracts` is
+   shared with the production family; watermark `token_transfer_metrics_parity` is independent.
 #}
+
 {% if is_incremental() and needs_model_build() %}
   {{ run_stablecoin_detection(
       consumer_model='token_transfer_metrics_parity',
       bridge_table_name='_sc_detected_contracts',
-      log_header='TOKEN TRANSFER METRICS PARITY'
+      log_header='TOKEN TRANSFER METRICS PARITY (C + legacy methodology)'
   ) }}
 {% endif %}
 
@@ -75,16 +79,23 @@
     contract={"enforced": true}
 ) }}
 
-with stablecoin_transfers as (
+-- ===========================================================================
+-- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 for missing prices
+-- ===========================================================================
+-- Legacy waterfall_stablecoin_prices.sql:39 falls back to `else 1` when the price feed has
+-- no entry. For stablecoin contracts (universe filter on token_asset_class below), this
+-- means "1 native unit = $1". We materialize amount_usd_legacy = COALESCE(amount_usd,
+-- amount_native) — when amount_usd is NULL (missing price), use amount_native (already
+-- decimals-corrected at the labeled view layer). Applied universally per ratify §6.3
+-- (Chris msg 1844). Note: the 22 hand-curated regional overrides (flex-usd, celo-*, etc.)
+-- in the legacy waterfall are NOT replicated here — issue #4198 is the upstream nextgen
+-- port. Until #4198 lands, regional stablecoins absorb residual parity drift on the 22
+-- specific coingecko_ids.
+with stablecoin_transfers_priced as (
     select
-        ttl.* exclude (amount_usd, price_usd),
-        ttl.amount_native * b.price as amount_usd,
-        b.price as price_usd
+        ttl.* exclude (amount_usd),
+        coalesce(ttl.amount_usd, ttl.amount_native) as amount_usd_legacy
     from {{ ref("vw_evm_token_transfers_labeled") }} ttl
-    left join {{ ref("daily_token_prices_by_chain") }} b
-        on ttl.block_date = b.date
-       and ttl.chain = b.chain
-       and ttl.contract_address = b.contract_address
     where (
         {{ build_date_cte_filter(date_column='ttl.block_date', lookback_days=lookback_days) }}
         {% if is_incremental() -%}
@@ -100,6 +111,55 @@ with stablecoin_transfers as (
       {%- endif %}
 ),
 
+-- ===========================================================================
+-- Phase 2a — NULL/zero amount filter + self-transfer filter (universe-wide)
+-- ===========================================================================
+-- NULL/zero amount filter mirrors legacy `where amount_usd > 0` from
+-- p2p_stablecoin_transfers.sql:18 + the upstream stablecoin_transfers macros. Removes
+-- rows where the COALESCE-to-1 fallback produced 0 (zero-amount transfers — typically
+-- approval events or test transactions).
+--
+-- Self-transfer filter mirrors legacy `where from_address != to_address` from
+-- p2p_stablecoin_transfers.sql:111. Applied universally per ratify §6.4 (#4071 scope
+-- expanded from artemis-only to all branches in the parity cube — confirmed by Chris
+-- msg 1846).
+stablecoin_transfers_filtered as (
+    select *
+    from stablecoin_transfers_priced
+    where amount_usd_legacy is not null
+      and amount_usd_legacy > 0
+      and from_address != to_address
+),
+
+-- ===========================================================================
+-- Phase 2b — intra-CEX/intra-MM exclusion (same-app pairs only)
+-- ===========================================================================
+-- Mirrors legacy's intra_cex_tx_filter semantic. Per ratify §6.2 (Chris msg 1842): mirror
+-- legacy's actual filter — same-app market_maker pairs only; preserve cross-MM as
+-- legitimate p2p. cex_internal label rows are a SUBSET of this filter (pre-classified
+-- same-app cex pair at #4125); the explicit predicate here also catches MM same-app pairs
+-- that haven't been re-labeled (Bolton #4268 cascade residual — #4125 fix didn't extend
+-- to market_maker). Applied universally so the exclusion semantic is consistent across
+-- all parity branches at the cube layer.
+stablecoin_transfers_clean as (
+    select *
+    from stablecoin_transfers_filtered
+    where not (
+        coalesce(from_sub_category_id, '') in ('cex', 'market_maker')
+        and coalesce(to_sub_category_id, '') in ('cex', 'market_maker')
+        and from_application_id = to_application_id
+        and from_application_id is not null
+    )
+),
+
+-- ===========================================================================
+-- Phase 3 — aggregate at production cube grain (mirrors agg_daily_token_transfer_metrics)
+-- ===========================================================================
+-- labeled_transfer_type is preserved in grain so the parity test macro can apply
+-- branch-specific filters at query time (matches existing test pattern). Sum-additive
+-- metrics aggregate across labeled_transfer_type rows; unique_senders/receivers are
+-- NOT sum-additive — the parity test macro reads from vw_evm_token_transfers_labeled
+-- separately for distinct counts at the legacy chain+contract+date grain.
 daily_metrics as (
     select
         block_date,
@@ -110,22 +170,22 @@ daily_metrics as (
         token_asset_class,
         labeled_transfer_type,
 
-        sum(amount_usd) as transfer_volume_usd,
+        sum(amount_usd_legacy) as transfer_volume_usd,
         sum(amount_native)::float as transfer_volume_native,
         count(*) as transfer_count,
         count(distinct transaction_hash) as unique_transactions,
         count(distinct from_address) as unique_senders,
         count(distinct to_address) as unique_receivers,
 
-        sum(case when is_supply_increase_mint then amount_usd else 0 end) as mint_volume_usd,
+        sum(case when is_supply_increase_mint then amount_usd_legacy else 0 end) as mint_volume_usd,
         sum(case when is_supply_increase_mint then amount_native else 0 end)::float as mint_volume_native,
-        sum(case when is_supply_decrease_burn then amount_usd else 0 end) as burn_volume_usd,
+        sum(case when is_supply_decrease_burn then amount_usd_legacy else 0 end) as burn_volume_usd,
         sum(case when is_supply_decrease_burn then amount_native else 0 end)::float as burn_volume_native,
-        sum(case when is_supply_increase_release then amount_usd else 0 end) as release_volume_usd,
+        sum(case when is_supply_increase_release then amount_usd_legacy else 0 end) as release_volume_usd,
         sum(case when is_supply_increase_release then amount_native else 0 end)::float as release_volume_native,
-        sum(case when is_supply_decrease_deposit then amount_usd else 0 end) as deposit_volume_usd,
+        sum(case when is_supply_decrease_deposit then amount_usd_legacy else 0 end) as deposit_volume_usd,
         sum(case when is_supply_decrease_deposit then amount_native else 0 end)::float as deposit_volume_native
-    from stablecoin_transfers
+    from stablecoin_transfers_clean
     group by 1, 2, 3, 4, 5, 6, 7
 )
 
