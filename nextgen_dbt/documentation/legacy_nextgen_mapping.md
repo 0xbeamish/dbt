@@ -30,7 +30,7 @@ Legacy ships two per-branch fact families consumed by parity tests, plus one his
 | **Coverage** | 26 chains (see "Chain coverage" below) |
 | **Limitations** | (1) does not split mint/burn from transfers — all flow into one `stablecoin_transfer_volume` column. (2) the `_artemis` legacy fact's rank-1-per-tx collapse is deprecated by nextgen — so the artemis parity row compares nextgen-artemis vs legacy `_all` with a loose 30% directional band, not a 1:1 fact-to-fact compare. (3) `unique_senders` derived via `count(distinct from_address)` — at the per-branch fact for `p2p`, at `_all` for the other branches.
 
-**Per-branch source switch (#4163, merged 2026-04-29):** prior to #4163 the macro read `_all` for ALL branches, comparing nextgen p2p subset against legacy all-fact — a structural mismatch that produced ~-65% nx-under-lg drift on ETH p2p (see `planning/2026-04-30-eth-parity-deepdive.md` §Q1). Post-fix the macro reads the per-branch legacy fact, restoring apples-to-apples for the all/p2p pairs.
+**Per-branch source switch (#4163, merged 2026-04-30):** prior to #4163 the macro read `_all` for ALL branches, comparing nextgen p2p subset against legacy all-fact — a structural mismatch that produced ~-65% nx-under-lg drift on ETH p2p (see `planning/2026-04-30-eth-parity-deepdive.md` §Q1). Post-fix the macro reads the per-branch legacy fact, restoring apples-to-apples for the all/p2p pairs.
 
 ## 2. NextGen sources
 
@@ -62,7 +62,7 @@ The canonical 14-value enum (post-PR #4111, per `__stablecoin_metric_branches.md
 | `p2p` | INCLUDED | INCLUDED | INCLUDED (subject to artemis category filters) |
 | `cex_deposit` | INCLUDED | excluded | INCLUDED unless two-sided intra-CEX with same `application_id` |
 | `cex_withdrawal` | INCLUDED | excluded | INCLUDED unless two-sided intra-CEX with same `application_id` |
-| `cex_internal` | INCLUDED | excluded | excluded by the two-sided intra-CEX/intra-MM filter |
+| `cex_internal` | INCLUDED | excluded | excluded for same-entity flows (same non-null `application_id`); cross-entity `cex_internal` (different `application_id` on each side, e.g., Binance → Coinbase) still appears in artemis |
 | `defi_deposit` | INCLUDED | excluded | INCLUDED |
 | `defi_withdrawal` | INCLUDED | excluded | INCLUDED |
 | `defi_internal` | INCLUDED | excluded | INCLUDED |
@@ -75,6 +75,8 @@ The canonical 14-value enum (post-PR #4111, per `__stablecoin_metric_branches.md
 | `uncategorized` | INCLUDED | excluded | INCLUDED (should be empty in steady state) |
 
 **CEX flow delta (per Chris's msg 1805):** the 3 cex_* values land in `all` but not `p2p`, and land in `artemis` only when not two-sided same-`application_id`. Legacy's per-branch facts apply their own CEX semantics (legacy `_p2p` excludes CEX flow upstream via the `intra_cex_tx_filter` macro; legacy `_all` includes it). Divergence on cex flow is therefore expected when comparing nextgen vs legacy at the row-level if either side reclassifies a flow that the other classifies oppositely; the parity test surfaces these as `volume_relative` failures and the labeled_transfer_type breakdown above is the first thing to inspect.
+
+**market_maker cascade residual (post-#4125):** PR #4125 fixed the `cex_*` classification (it now reads `artemis_sub_category_id = 'cex'`, so cex_deposit / cex_withdrawal / cex_internal emit correctly), but the equivalent fix has NOT yet shipped for `market_maker` flows. MM transfers therefore still cascade into `p2p` (and into `all`) as if they were ordinary peer-to-peer transfers. Until the follow-up fix lands, expect a residual nextgen-over-legacy bias on the `p2p` and `all` branches proportional to MM activity on the chain.
 
 ## 4. Metric mapping table — what to query, how to compare
 
@@ -214,7 +216,7 @@ These are specific instances of "Real divergence" Chris flagged for active inves
 | 2 | **Volume_all per-fact +14%** — nextgen `_all`-branch total per (date, contract) exceeds legacy `_all` by ~14% on ETH | Real divergence | Hypothesis: extra `cex_internal` / `defi_internal` / `bridge_transfer` rows in nextgen `_all` that legacy upstream filters out; pending labeled_transfer_type accounting cross-check (item 1 above) |
 | 3 | **Volume_p2p NX<LG ~50%** — nextgen p2p < legacy p2p by ~50% pre-#4163; post-#4163 with per-branch fact comparison the directional sign should flip and magnitude shrink — re-baseline pending fresh prod run | Structural mismatch (resolved by #4163; awaiting empirical confirmation) | Watch the next 3-7 day parity-test runs; if drift > 10% remains, escalate |
 | 4 | **DAU / count overshoots** — nextgen `unique_senders` / `transfer_count` exceeds legacy on the all-branch | Real divergence | Symmetric to item 2 — extra labeled_transfer_type rows in nextgen contribute extra distinct senders + extra rows |
-| 5 | **Symbol-cube unique_hash dups** — separate cube (`agg_daily_token_metrics_symbol*`) with `metric_hash` collisions on contracts sharing a `token_symbol` | Out of scope for this doc — separate cube test | Tracked in symbol-cube-specific investigation; see `~/farm-artemis-data/peter/planning/2026-04-30-symbol-cube-hash-collision.md` |
+| 5 | **Symbol-cube unique_hash dups** — separate cube (`agg_daily_token_metrics_symbol*`) with `metric_hash` collisions on contracts whose source rows split between `token_symbol='<sym>'` and `token_symbol=NULL` for the same (date, contract, asset_class) | Out of scope for this doc — separate cube test | Tracked at issue [#4267](https://github.com/Artemis-xyz/dbt/issues/4267) (root cause + one-line `MAX(token_symbol)` fix recommendation) |
 | 6 | **Bridge coverage** — bridge transfers classified inconsistently between nextgen `bridge_transfer` and legacy bridge-volume facts | Real divergence (universe drift adjacent) | Pending bridge-architecture-fix #4188 / PR #4196 — when merged, re-baseline parity |
 | 7 | **token_symbol NULLs** — stablecoin contracts where `token_symbol` is NULL on the labeled view; affects symbol-cube grouping but not the per-contract parity test directly | Out of scope for this doc — separate symbol-cube concern | Tracked alongside item 5 |
 
