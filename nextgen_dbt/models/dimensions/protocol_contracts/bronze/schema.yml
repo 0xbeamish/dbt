@@ -26,5 +26,7 @@ models:
           - not_null
       - name: contract_type
         description: "Contract type (token, router, pool, etc.)"
+      - name: peg_currency
+        description: "Peg target currency for stablecoin contracts (ISO 4217 fiat codes for fiat-pegged: USD, EUR, GBP, ...; ISO 4217 commodity codes for asset-backed: XAU). NULL for non-stablecoin contracts."
       - name: is_active
         description: "Whether the contract is currently active"

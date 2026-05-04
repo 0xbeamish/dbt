@@ -9,10 +9,10 @@ The `protocol_contracts` dimension is a comprehensive registry of **all protocol
 - **Special-purpose addresses:** Fee collectors, multisigs, pegkeepers
 
 This unified dimension replaces:
-- Legacy per-chain stablecoin contract tables (19+ separate tables)
-- Protocol special addresses dimension (merged 2026-01-07)
+- Legacy per-chain stablecoin contract tables (one table per chain)
+- The standalone protocol special addresses dimension
 
-**Current Data:** 222 stablecoin contracts across 19 chains
+Coverage spans stablecoin tokens (USD-pegged, FX-pegged, and XAU-backed), bridges, treasuries, pools, routers, vaults, governance, fee collectors, multisigs, and other protocol-associated addresses across all enabled EVM and SVM chains.
 
 ---
 
@@ -70,6 +70,9 @@ Primary classification by purpose and function.
 | **`fee_collector`** | Fee collection addresses | No | No (NULL) | Protocol revenue, fee recipients |
 | **`multisig`** | Multisig wallet contracts | No | No (NULL) | Gnosis Safe, DAO multisigs |
 | **`pegkeeper`** | Peg stability mechanisms | No | No (NULL) | Curve pegkeepers, stability modules |
+| **`premint`** | Legacy premint addresses (mint authorities, reserves, operations addresses carried over from legacy stablecoin tables) | No | No (NULL) | Circle USDC mint authority, USDC reserve, USDC operations |
+| **`infrastructure`** | Protocol-supporting infrastructure contracts | No | No (NULL) | L2 batch submitters, dispute-game factories, payment routers, lending controllers, price oracles |
+| **`other`** | Edge-case contracts that don't fit the categories above | No | No (NULL) | MEV auction contracts, miscellaneous protocol contracts |
 
 **Note:** Only `token` contracts populate `asset_class`. All others are NULL.
 
@@ -137,10 +140,11 @@ Technical implementation details and standards.
 Categorizes tokens by their economic function and purpose:
 
 ### Stablecoins
-**`stablecoin`** - Fiat-backed or algorithmic stablecoins
-- Examples: USDC, USDT, DAI, FRAX, LUSD
-- Characteristics: Price-stable, often backed by reserves
-- Use cases: Payments, trading, value storage
+**`stablecoin`** - Tokens designed to track a target peg (fiat, commodity, or algorithmic)
+- Examples: USDC, USDT, DAI, FRAX (USD-pegged); EURT, EURS, EURQ (EUR-pegged); PAXG, XAUM, XAUt (XAU/gold-backed)
+- Characteristics: Price-stable relative to peg target; often reserve-backed
+- Use cases: Payments, trading, value storage, FX exposure, gold exposure
+- **Peg target:** captured on the `peg_currency` sub-axis below — USD-pegged is the default; FX- and commodity-backed values use ISO 4217 codes
 
 ### Governance Tokens
 **`governance_token`** - Protocol governance and voting rights
@@ -167,10 +171,11 @@ Categorizes tokens by their economic function and purpose:
 - Use cases: Lending, staking, yield generation
 
 ### Real-World Assets (RWA)
-**`rwa`** - Tokenized real-world assets
-- Examples: BUIDL (BlackRock treasury), BENJI (Franklin Templeton), FDIT (Fidelity)
-- Characteristics: Backed by off-chain assets
-- Use cases: Tokenized treasuries, bonds, real estate
+**`rwa`** - Tokenized real-world assets that don't track a peg
+- Examples: USTB / USCC (Superstate), mBASIS / mEDGE (Midas), nTBILL / nALPHA (Nest Credit)
+- Characteristics: Backed by off-chain assets; price floats with NAV rather than tracking a peg
+- Use cases: Tokenized credit, structured products, alternative investments
+- **Note:** Yield-bearing tokenized treasuries that hold a USD peg (BUIDL, BENJI, USYC, FDIT) carry `asset_class='stablecoin'` + `peg_currency='USD'`, not `asset_class='rwa'`. The split is by peg behavior, not by underlying-asset type.
 
 ### Utility Tokens
 **`utility_token`** - Protocol utility and access tokens
@@ -205,6 +210,31 @@ Categorizes tokens by their economic function and purpose:
 ### Other
 **`other`** - Tokens that don't fit categories above
 - Use for edge cases until proper categorization
+
+---
+
+## Stablecoin Sub-Axis: peg_currency
+
+`peg_currency` further classifies `asset_class='stablecoin'` rows by what target the token is pegged to. Populated only on stablecoin rows; NULL on every other `asset_class`.
+
+| Code | Family | Examples |
+|------|--------|----------|
+| `USD` | Fiat (US dollar; the default for stablecoins) | USDC, USDT, DAI, FRAX, BUIDL, BENJI, USYC, FDIT |
+| `EUR`, `GBP`, `JPY`, `AUD`, `BRL`, `IDR`, `MXN`, `CAD`, `CHF`, `ZAR`, `NGN`, `KES`, `GHS`, `KZT`, `TRY`, `SGD`, `RUB`, `AZN`, `PHP` | Fiat (FX-pegged, ISO 4217) | EURT, EURS, EURQ, EURCV, IDRT, BRZ, GYEN, ... |
+| `XAU` | Commodity (gold; ISO 4217 commodity code) | PAXG, XAUM, XAUt |
+
+### Why this column exists
+
+- **USD-stablecoin filter.** Most "stablecoin volume" consumers want USD-pegged volume only. `peg_currency='USD'` gives that filter without re-implementing peg knowledge in every consumer.
+- **FX-noise isolation.** Non-USD stablecoins are correctly priced via CoinGecko's USD-denominated prices (e.g. EURT × $1.07). Mixing them into headline stablecoin metrics introduces FX-driven noise.
+- **Peg-aware depeg detection.** Price-sanity tests target the peg, not USD parity, for non-USD stablecoins.
+- **Gold-backed tokens are stablecoins, not RWA.** PAXG / XAUM / XAUt track an XAU peg (gold spot price) rather than NAV-floating like a tokenized credit fund — they belong in the `stablecoin` family with `peg_currency='XAU'`.
+
+### Conventions
+
+- ISO 4217 codes are the standard. Use `XAU` for gold (Bloomberg/forex standard); `GOLD` would fail the `accepted_values` test.
+- Every `asset_class='stablecoin'` row is populated with a `peg_currency` value in the seed — never left NULL — so consumers can use `peg_currency IS NOT NULL` interchangeably with `asset_class='stablecoin'`.
+- Adding a new code requires updating the `accepted_values` lists in both `silver/schema.yml` and `gold/schema.yml`.
 
 ---
 
@@ -254,6 +284,7 @@ protocol_name VARCHAR,                 -- 'Circle', 'Uniswap'
 contract_type VARCHAR,                 -- Level 1: token, bridge, treasury, pool...
 contract_subtype VARCHAR,              -- Level 2: erc20, wormhole, reserve...
 asset_class VARCHAR,                   -- Level 3: stablecoin, governance_token... (tokens only)
+peg_currency VARCHAR,                  -- Level 3 sub-axis (stablecoin only): ISO 4217 fiat code (USD/EUR/GBP/...) or commodity code (XAU). NULL when asset_class != 'stablecoin'.
 description VARCHAR,                   -- Human-readable description
 
 -- ============================================================================
@@ -489,7 +520,7 @@ Generated:
 ### Pipeline Layers
 
 ```
-protocol_contracts_seed.csv (222 stablecoin contracts)
+protocol_contracts_seed.csv
   ↓ (view with type casting)
 raw_protocol_contracts
   ↓ (JOIN to chains + protocols → generate all IDs + denormalize)
@@ -615,11 +646,13 @@ All contracts tracked with full historical versions:
 
 Changes to any mutable field create a new version:
 - Protocol metadata changes (protocol_name)
-- Classification changes (contract_type, asset_class)
+- Classification changes (contract_type, asset_class, peg_currency)
 - Token metadata changes (token_symbol, decimals)
 - Proxy implementation upgrades
 - Status changes (is_active, deprecated_date)
 - Bridge configuration changes
+
+`peg_currency` is part of `attribute_hash` in `silver_protocol_contracts`, so reclassifying a contract from one peg to another (or from `rwa` → `stablecoin` with a peg, etc.) closes the prior SCD2 version and writes a new `is_current=true` row.
 
 ### Use Cases
 
@@ -675,11 +708,12 @@ ORDER BY effective_start_ts;
 
 See `schema.yml` in each layer for comprehensive dbt tests:
 - FK relationships (chains, protocols, parent_contract_address)
-- Accepted values (contract_type, bridge_direction)
+- Accepted values (contract_type, bridge_direction, peg_currency)
 - Not null constraints
 - Unique constraints
 - Address lowercase validation
 - Conditional constraints (bridge fields only for bridges)
+- **Seed-to-protocol coverage** (`tests/dimensions/protocol_contracts/test_protocol_contracts_seed_protocol_code_coverage.sql`, severity=error): every `protocol_code` referenced in `protocol_contracts_seed.csv` must have a matching row in `protocols_seed.csv`. `bronze_protocol_contracts` INNER-JOINs to `gold_protocols` on `protocol_code`, so an unregistered `protocol_code` would be silently dropped at bronze with zero downstream rows and no warning. This test promotes that silent drop to a hard test failure.
 
 ---
 
@@ -690,16 +724,16 @@ See `schema.yml` in each layer for comprehensive dbt tests:
 Edit `seeds/protocol_contracts_seed.csv`:
 
 ```csv
-protocol,chain,vm_type,contract_address,contract_type,contract_subtype,asset_class,token_symbol,token_name,decimals,deployment_block,deployment_date,deployment_tx_hash,deployer_address,description,parent_contract_address,destination_chain,destination_vm_type,bridge_direction,is_proxy,implementation_address,is_active,deprecated_date,replacement_contract_id,source_system,source_identifier,first_observed_run_id
+protocol_code,chain,vm_type,contract_address,contract_type,contract_subtype,asset_class,peg_currency,token_symbol,token_name,decimals,deployment_block,deployment_date,deployment_tx_hash,deployer_address,description,parent_contract_address,destination_chain_id,destination_chain,destination_vm_type,bridge_direction,is_proxy,implementation_address,is_active,deprecated_date,replacement_contract_id,source_system,source_identifier,first_observed_run_id
 
 # Token Example
-uniswap,ethereum,evm,0x1f9840a85d5af5bf1d1762f925bdaddc4201f984,token,erc20,governance_token,UNI,Uniswap,18,,,,,Uniswap governance token,,,,,,false,,true,,,manual,manual_001,
+uniswap,ethereum,evm,0x1f9840a85d5af5bf1d1762f925bdaddc4201f984,token,erc20,governance_token,,UNI,Uniswap,18,,,,,Uniswap governance token,,,,,,false,,true,,,manual,manual_001,
 
 # Bridge Example
-wormhole,ethereum,evm,0x3ee18b2214aff97000d974cf647e7c347e8fa585,bridge,wormhole,,,,,,,,Wormhole USDC Bridge,0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48,polygon,evm,bidirectional,false,,true,,,manual,manual_002,
+wormhole,ethereum,evm,0x3ee18b2214aff97000d974cf647e7c347e8fa585,bridge,wormhole,,,,,,,,,,Wormhole USDC Bridge,0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48,,polygon,evm,bidirectional,false,,true,,,manual,manual_002,
 
 # Treasury Example
-circle,ethereum,evm,0x55fe002aeff02f77364de339a1292923a15844b8,treasury,reserve,,,,,,,,Circle USDC Reserve,0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48,,,,,false,,true,,,manual,manual_003,
+circle,ethereum,evm,0x55fe002aeff02f77364de339a1292923a15844b8,treasury,reserve,,,,,,,,,,Circle USDC Reserve,0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48,,,,,false,,true,,,manual,manual_003,
 ```
 
 ### 2. Load Seed
@@ -720,15 +754,13 @@ dbt run --select protocol_contracts+ --full-refresh
 
 ### Stablecoin Contracts Migration (Complete)
 
-**Legacy:** 19+ separate `fact_<chain>_stablecoin_contracts` tables
+**Legacy:** Per-chain `fact_<chain>_stablecoin_contracts` tables (one per chain)
 **New:** Single unified `protocol_contracts` table
-
-**Status:** ✅ Complete (222 contracts migrated)
 
 ### Protocol Special Addresses Migration (Complete)
 
 **Legacy:** Separate `protocol_special_addresses` dimension
-**New:** Merged into `protocol_contracts` (2026-01-07)
+**New:** Merged into `protocol_contracts`
 
 **Mapping:**
 - `special_address` → `contract_address`
@@ -752,7 +784,7 @@ dbt run --select protocol_contracts+ --full-refresh
 protocol_contracts/
 ├── README.md (this file)
 ├── seeds/
-│   ├── protocol_contracts_seed.csv (222 contracts)
+│   ├── protocol_contracts_seed.csv
 │   └── schema.yml
 ├── raw/
 │   ├── raw_protocol_contracts.sql (type casting view)
@@ -824,12 +856,4 @@ protocol_contracts/
 - **Parent Dimension:** `protocols`
 - **Referenced Dimension:** `chains` (via `gold_chains_metadata`)
 
-### Change History
-- **2026-01-05:** Created dimension (Phase 1)
-- **2026-01-07:** Architecture enhancements (Phase 2) - Renamed IDs, added protocol_name, asset_class
-- **2026-01-07:** Merged protocol_special_addresses (Phase 3) - Added bridge fields, parent relationships
-
----
-
-**Last Updated:** 2026-01-07
 **Maintained By:** Data Engineering Team

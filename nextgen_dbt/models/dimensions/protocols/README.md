@@ -24,7 +24,7 @@
 
 ## Workflow
 
-1. Update `nextgen_dbt/models/dimensions/protocols/seeds/protocols_seed.csv` with new or changed protocols.
+1. Update `nextgen_dbt/models/dimensions/protocols/seeds/protocols_seed.csv` with new or changed protocols. `protocol_code` must be unique and not null at the seed level — one row per protocol organization. Per-chain or per-product variants belong in `protocol_contracts_seed`, not here.
 2. Run `dbt seed --select protocols_seed` (if seed changed).
 3. Run `dbt run --select protocols` (builds raw views → bronze incremental → silver SCD2 → gold view).
 4. Run `dbt test --select protocols` to verify data integrity.
@@ -96,6 +96,7 @@ The protocols dimension includes comprehensive data quality tests in `gold/tests
 
 - **Not Null Tests**: Core fields like protocol_id, protocol_code, protocol_name, is_visible
 - **Unique Test**: change_id must be unique across all versions
+- **Seed Uniqueness**: `protocol_code` must be unique and not null in `protocols_seed.csv`. Hard guarantee — duplicate `protocol_code` rows in the seed produce multiple `is_current=true` rows in `silver_protocols` and break downstream FK joins on `artemis_protocol_id`.
 - **SCD Type 2 Integrity**: Ensures only one current version exists per protocol_code
 
 Run tests with:
