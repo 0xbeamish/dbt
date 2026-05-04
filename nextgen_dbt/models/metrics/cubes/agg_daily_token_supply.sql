@@ -29,7 +29,7 @@
    #4196 bridge fix landed and Step 5 ETH operational reset rebuilt this cube; the
    token_supply consumer row is present in metadata_recency). #}
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='token_supply',
       bridge_table_name='_sc_detected_contracts',
       log_header='TOKEN SUPPLY'

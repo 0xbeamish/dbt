@@ -1,10 +1,11 @@
 {#
-    Run SVM stablecoin detection: watermark lookup + dim-change detection +
+    Run stablecoin detection: watermark lookup + dim-change detection +
     dim-rebuild / 10K-cap safety guards + detection logging + bridge creation.
 
-    Extracted from bronze_solana_token_transfers and bronze_solana_address_balances
-    to eliminate ~90 lines of duplicated Jinja per consumer. Mirrors EVM's
-    detection macro encapsulation.
+    VM-agnostic — detection queries read gold_protocol_contracts with
+    asset_class='stablecoin' AND is_current=TRUE, which spans all VMs under
+    one canonical dim. Consumers: EVM metrics-mart cubes (+ parity tests) and
+    the SVM bronze stablecoin tables.
 
     Args:
         consumer_model:     Name used to look up the per-consumer watermark in
@@ -28,7 +29,7 @@
     Must be called inside an {% if is_incremental() and execute %} block.
 #}
 
-{% macro run_svm_stablecoin_detection(consumer_model, bridge_table_name, log_header) %}
+{% macro run_stablecoin_detection(consumer_model, bridge_table_name, log_header) %}
     {%- set enable_stablecoin_detection = var('enable_stablecoin_detection', false) -%}
     {%- set fully_backfill_contracts = var('fully_backfill_contracts', []) -%}
     {#- only_run_chains scope: the bridge table feeds both the CTE OR-clause AND the DELETE

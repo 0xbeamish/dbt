@@ -20,7 +20,7 @@
           6. Mixed-case names → all lowercased on emit (caller can pass 'Ethereum' /
              'POLYGON'; consistent with build_chain_date_range_pred_filter discipline).
           7. Bridge-detection composition (bounce msg 948 ITEM B) — verifies the
-             ` AND ` + emit composition pattern that run_svm_stablecoin_detection uses to
+             ` AND ` + emit composition pattern that run_stablecoin_detection uses to
              chain-scope the watermark + new-contracts-detection queries. Asserts the
              concatenation shape `" AND LOWER(chain) IN ('ethereum')"` so a regression in
              either the helper macro OR the composition pattern breaks loud.
@@ -156,7 +156,7 @@
         {{ log("TEST 7: bridge-detection composition — ' AND ' + emit pattern", info=true) }}
         {{ log("-" * 80, info=true) }}
 
-        {#- Bounce msg 948 ITEM B fix: run_svm_stablecoin_detection uses
+        {#- Bounce msg 948 ITEM B fix: run_stablecoin_detection uses
             `" AND " ~ build_chain_in_clause(only_run_chains)` to chain-scope the
             watermark + detection-check + new-contracts queries that populate
             _sc_detected_contracts. This test asserts the composition shape so a

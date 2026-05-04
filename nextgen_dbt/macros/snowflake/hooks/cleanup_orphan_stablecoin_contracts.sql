@@ -53,7 +53,7 @@ EXECUTE IMMEDIATE $$
 DECLARE
     recency_ts TIMESTAMP_NTZ;
 BEGIN
-    -- Watermark lookup: same chain-scoped MIN() shape as run_svm_stablecoin_detection.
+    -- Watermark lookup: same chain-scoped MIN() shape as run_stablecoin_detection.
     -- Reads CORE.REGISTRY.metadata_recency directly so the macro has no Jinja-time
     -- coupling to the additive-detection block.
     SELECT COALESCE(MIN(synced_through_ts), '1970-01-01'::TIMESTAMP_NTZ) INTO :recency_ts

@@ -14,7 +14,7 @@
    agg_daily_token_metrics_symbol_transfer_type for the full rationale. token_symbol is
    display-only, NOT in metric_hash (Bolton I6). #}
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='token_metrics_symbol',
       bridge_table_name='_sc_detected_contracts',
       log_header='TOKEN METRICS SYMBOL'

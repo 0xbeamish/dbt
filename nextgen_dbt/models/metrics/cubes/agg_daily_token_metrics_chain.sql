@@ -12,7 +12,7 @@
    aggregates across all stablecoin contracts on a chain), so the bridge's DELETE pred would
    parse-fail at MERGE time. The bridge plumbing is therefore omitted entirely:
 
-     - No execute-block run_svm_stablecoin_detection() call.
+     - No execute-block run_stablecoin_detection() call.
      - No CTE bridge OR clause (`OR contract_address IN (SELECT ... FROM bridge)`).
      - No bridge-aware pred filter — uses bare build_chain_date_range_pred_filter.
 

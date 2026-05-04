@@ -1190,7 +1190,7 @@ vars:
   # Stablecoin detection gate: default true as of #4195 (enabled 2026-05-01 after
   # #4196 bridge fix landed and Step 5 ETH operational reset rebuilt the 7 cubes).
   # When true, every cube refresh: (a) snapshots the pre-update watermark into
-  # _sc_pre_run_recency / _sc_detected_contracts via run_svm_stablecoin_detection,
+  # _sc_pre_run_recency / _sc_detected_contracts via run_stablecoin_detection,
   # (b) lets the bridge SCD2 detection fire on attribute transitions, (c) advances
   # synced_through_ts at end of run.
   # Disable for a one-off run with: --vars '{"enable_stablecoin_detection": false}'.

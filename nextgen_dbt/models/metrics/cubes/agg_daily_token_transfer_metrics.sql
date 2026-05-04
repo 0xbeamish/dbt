@@ -18,17 +18,15 @@
    Phase 1b (execute-block in model body BEFORE {{ config() }}, needs_model_build() gate,
    session temp table single-source-of-truth, post-hook watermark update).
 
-   run_svm_stablecoin_detection is vm-agnostic despite the name — its detection queries
-   read gold_protocol_contracts with asset_class='stablecoin' AND is_current=TRUE, which
-   spans all VMs under one canonical dim. The svm_ prefix reflects its first caller; a
-   rename to run_stablecoin_detection is tracked as follow-up hygiene so EVM callers don't
-   read like an SVM cross-reference.
+   run_stablecoin_detection is vm-agnostic — its detection queries read
+   gold_protocol_contracts with asset_class='stablecoin' AND is_current=TRUE, which spans
+   all VMs under one canonical dim.
 
    Gated by enable_stablecoin_detection (default true as of #4195 — flipped after the
    #4196 bridge fix landed and Step 5 ETH operational reset rebuilt this cube; the
    token_transfer_metrics consumer row is present in metadata_recency). #}
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='token_transfer_metrics',
       bridge_table_name='_sc_detected_contracts',
       log_header='TOKEN TRANSFER METRICS'

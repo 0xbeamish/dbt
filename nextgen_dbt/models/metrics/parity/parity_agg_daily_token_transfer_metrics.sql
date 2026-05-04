@@ -27,7 +27,7 @@
    classifications.
 #}
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='token_transfer_metrics_parity',
       bridge_table_name='_sc_detected_contracts',
       log_header='TOKEN TRANSFER METRICS PARITY'

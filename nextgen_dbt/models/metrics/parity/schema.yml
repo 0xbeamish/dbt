@@ -25,7 +25,7 @@ models:
       **Watermark**: own row in CORE.REGISTRY.metadata_recency under
       `consumer_model='token_transfer_metrics_parity'`. Independent of the production cube's
       watermark. Detection bridge `_sc_detected_contracts` is shared with the production family
-      via the canonical run_svm_stablecoin_detection macro.
+      via the canonical run_stablecoin_detection macro.
 
       **Warehouse**: NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on --full-refresh (gated by
       allow_full_refresh_token_transfer_metrics_parity).

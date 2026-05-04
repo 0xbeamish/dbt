@@ -1,7 +1,7 @@
 {% set lookback_days = get_lookback_days() %}
 
 {% if is_incremental() and execute %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='solana_stablecoin_token_transfers',
       bridge_table_name='_sc_tt_detected_contracts',
       log_header='SOLANA STABLECOIN TOKEN TRANSFERS'
