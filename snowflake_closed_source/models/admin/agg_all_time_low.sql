@@ -29,55 +29,30 @@ crypto_data AS (
            AND METRIC_NAME NOT LIKE 'CUMULATIVE%')
 ),
 
-equities_data AS (
-    SELECT
-        'equity' AS domain,
-        TICKER AS entity_id,
-        ARTEMIS_METRIC AS metric_name,
-        REPORT_DATE AS DATE,
-        VALUE AS METRIC_VALUE,
-        'snapshot' AS metric_type,
-        'CURRENCY' AS unit
-    FROM {{ source('GOLD_EQUITIES', 'FACT_EQUITIES_INTERNAL_FINANCIAL_METRICS') }}
-    WHERE FISCAL_PERIOD IN ('Q1','Q2','Q3','Q4')
-      AND VALUE IS NOT NULL
-),
-
-all_source_data AS (
-    SELECT * FROM crypto_data
-    UNION ALL
-    SELECT * FROM equities_data
-),
-
 {{ detect_extreme(
-    source_cte='all_source_data',
+    source_cte='crypto_data',
     group_cols=['domain', 'entity_id', 'METRIC_NAME'],
     value_col='METRIC_VALUE',
     date_col='DATE',
     metric_type_col='metric_type',
     horizons=['daily', 'weekly', 'monthly', 'quarterly', 'yearly'],
     direction='low'
-) }},
+) }}
 
-equities_enriched AS (
-    SELECT
-        r.*,
-        f.PERIOD_END_DATE AS period_date,
-        f.REPORT_DATE AS detected_date,
-        f.FISCAL_YEAR,
-        f.FISCAL_PERIOD
-    FROM atl_results r
-    LEFT JOIN {{ source('GOLD_EQUITIES', 'FACT_EQUITIES_INTERNAL_FINANCIAL_METRICS') }} f
-      ON r.entity_id = f.TICKER
-      AND r.metric_name = f.ARTEMIS_METRIC
-      AND r.new_date = f.REPORT_DATE
-      AND f.FISCAL_PERIOD IN ('Q1','Q2','Q3','Q4')
-    WHERE r.domain = 'equity'
-    QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY r.domain, r.entity_id, r.metric_name, r.horizon, r.new_date
-        ORDER BY f.PERIOD_END_DATE DESC
-    ) = 1
-)
+{% if var('include_equities', false) %}
+,
+
+{{ equities_data_cte() }}
+
+{{ detect_equity_extreme(
+    source_cte='equities_data',
+    group_cols=equity_group_cols(),
+    value_col='period_value',
+    date_col='period_start',
+    direction='low'
+) }}
+
+{% endif %}
 
 SELECT
     domain,
@@ -93,13 +68,13 @@ SELECT
     percent_below_previous,
     is_complete,
     missing_only_last_day,
-    NULL AS period_date,
-    NULL AS detected_date,
-    NULL::INT AS fiscal_year,
-    NULL::VARCHAR AS fiscal_period
+    NULL::DATE    AS period_end_date,
+    NULL::INT     AS fiscal_year,
+    NULL::VARCHAR AS fiscal_period,
+    NULL::DATE    AS report_date
 FROM atl_results
-WHERE domain != 'equity'
 
+{% if var('include_equities', false) %}
 UNION ALL
 
 SELECT
@@ -114,10 +89,11 @@ SELECT
     previous_atl_value,
     previous_atl_date,
     percent_below_previous,
-    is_complete,
-    missing_only_last_day,
-    period_date,
-    detected_date,
+    TRUE  AS is_complete,
+    FALSE AS missing_only_last_day,
+    period_end_date,
     fiscal_year,
-    fiscal_period
-FROM equities_enriched
+    fiscal_period,
+    report_date
+FROM eq_atl_results
+{% endif %}

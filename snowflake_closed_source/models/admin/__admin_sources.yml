@@ -21,3 +21,4 @@ sources:
     database: GOLD
     tables:
       - name: FACT_EQUITIES_INTERNAL_FINANCIAL_METRICS
+      - name: DIM_EQUITY_COMPANIES

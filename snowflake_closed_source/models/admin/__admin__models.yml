@@ -1,6 +1,62 @@
 version: 2
 
 models:
+  - name: stg_equities_classified_source_data
+    description: "Equities source view for the insights flag system. Pulls quarterly financial metrics from GOLD.EQUITIES, scoped to Artemis-tracked tickers via DIM_EQUITY_COMPANIES, deduped to the latest restatement per fiscal period (NULLS LAST so derived rows don't beat real filings). Filtered to Q1-Q4 fiscal periods, non-NULL VALUE, PERIOD_END_DATE in the past, and an analyst-priority metric allowlist (temporary; see TODO in source)."
+    columns:
+      - name: domain
+        description: "Always 'equity' for this source."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["equity"]
+      - name: entity_id
+        description: "Ticker symbol from FACT_EQUITIES_INTERNAL_FINANCIAL_METRICS.TICKER, scoped to Artemis-tracked tickers via DIM_EQUITY_COMPANIES."
+        tests:
+          - not_null
+      - name: metric_name
+        description: "Metric identifier from FACT_EQUITIES_INTERNAL_FINANCIAL_METRICS.ARTEMIS_METRIC, restricted to the temporary analyst-priority allowlist."
+        tests:
+          - not_null
+      - name: metric_type
+        description: "Always 'snapshot' for equities (decorative; the equity-specific detect_equity_* macros do not branch on this)."
+        tests:
+          - not_null
+      - name: unit
+        description: "Always 'CURRENCY' for equities. The current allowlist is currency-only; if non-currency metrics are added later this should be sourced dynamically."
+        tests:
+          - not_null
+      - name: period_start
+        description: "DATE_TRUNC('quarter', PERIOD_END_DATE) — the calendar quarter anchor for this fiscal period."
+        tests:
+          - not_null
+      - name: period_end_date
+        description: "Actual fiscal quarter close from the source (e.g., AAPL fiscal Q3 ends 2025-06-28)."
+        tests:
+          - not_null
+      - name: period_value
+        description: "Reported metric value (FACT_EQUITIES_INTERNAL_FINANCIAL_METRICS.VALUE)."
+        tests:
+          - not_null
+      - name: horizon
+        description: "Always 'quarterly' for equities."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["quarterly"]
+      - name: fiscal_year
+        description: "Fiscal year of the row, e.g., 2026 for AAPL FY2026."
+        tests:
+          - not_null
+      - name: fiscal_period
+        description: "Fiscal period: Q1, Q2, Q3, or Q4."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["Q1", "Q2", "Q3", "Q4"]
+      - name: report_date
+        description: "10-Q/10-K filing date. Nullable: ~36% of rows have NULL here because derived metrics (Q4 from silver_derived_q4, EPS from silver_derived_ratios) explicitly set report_date=NULL since there's no single filing date for a derived value."
+
   - name: stg_trend_period_data
     description: "Staging view that aggregates protocol and stablecoin metrics into weekly, monthly, and quarterly periods for trend detection."
     columns:
@@ -40,10 +96,12 @@ models:
       - name: domain
         tests:
           - not_null
+          - accepted_values:
+              values: ["protocol", "stablecoin_per_chain", "equity"]
       - name: entity_id
         tests:
           - not_null
-      - name: metric
+      - name: METRIC_NAME
         tests:
           - not_null
       - name: metric_type
@@ -67,6 +125,22 @@ models:
       - name: date_range
         tests:
           - not_null
+      - name: fiscal_year_end
+        description: "Fiscal year of the streak's most recent quarter (equity rows only; NULL for crypto)."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+      - name: fiscal_period_end
+        description: "Fiscal period of the streak's most recent quarter (equity rows only; NULL for crypto)."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+          - accepted_values:
+              values: ["Q1", "Q2", "Q3", "Q4"]
+              config:
+                where: "domain = 'equity'"
+      - name: latest_report_date
+        description: "REPORT_DATE of the 10-Q/10-K that produced the streak's most recent quarter (equity rows only; NULL for crypto rows, and NULL for equity rows when the source data lacks a report date)."
 
   - name: agg_trend_accel
     description: "Detects acceleration trends (increasing positive growth rates) across weekly, monthly, and quarterly horizons for protocol and stablecoin metrics."
@@ -74,10 +148,12 @@ models:
       - name: domain
         tests:
           - not_null
+          - accepted_values:
+              values: ["protocol", "stablecoin_per_chain", "equity"]
       - name: entity_id
         tests:
           - not_null
-      - name: metric
+      - name: METRIC_NAME
         tests:
           - not_null
       - name: metric_type
@@ -101,6 +177,22 @@ models:
       - name: date_range
         tests:
           - not_null
+      - name: fiscal_year_end
+        description: "Fiscal year of the streak's most recent quarter (equity rows only; NULL for crypto)."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+      - name: fiscal_period_end
+        description: "Fiscal period of the streak's most recent quarter (equity rows only; NULL for crypto)."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+          - accepted_values:
+              values: ["Q1", "Q2", "Q3", "Q4"]
+              config:
+                where: "domain = 'equity'"
+      - name: latest_report_date
+        description: "REPORT_DATE of the 10-Q/10-K that produced the streak's most recent quarter (equity rows only; NULL for crypto rows, and NULL for equity rows when the source data lacks a report date)."
 
   - name: agg_trend_streaks_datapoints
     description: "Daily raw data points for each streak flag in agg_trend_streaks. One row per data point per flag, full history."
@@ -108,10 +200,12 @@ models:
       - name: domain
         tests:
           - not_null
+          - accepted_values:
+              values: ["protocol", "stablecoin_per_chain", "equity"]
       - name: entity_id
         tests:
           - not_null
-      - name: metric
+      - name: METRIC_NAME
         tests:
           - not_null
       - name: metric_type
@@ -133,10 +227,12 @@ models:
       - name: domain
         tests:
           - not_null
+          - accepted_values:
+              values: ["protocol", "stablecoin_per_chain", "equity"]
       - name: entity_id
         tests:
           - not_null
-      - name: metric
+      - name: METRIC_NAME
         tests:
           - not_null
       - name: metric_type
@@ -156,11 +252,11 @@ models:
     description: "Daily raw data points for each ATH flag in agg_all_time_high (protocols + stablecoins only). One row per data point per flag, full history."
     columns:
       - name: domain
-        description: "Source domain: 'protocol' or 'stablecoin_per_chain'."
+        description: "Source domain: 'protocol', 'stablecoin_per_chain', or 'equity'."
         tests:
           - not_null
           - accepted_values:
-              values: ["protocol", "stablecoin_per_chain"]
+              values: ["protocol", "stablecoin_per_chain", "equity"]
       - name: entity_id
         tests:
           - not_null

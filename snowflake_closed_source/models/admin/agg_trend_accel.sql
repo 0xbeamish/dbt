@@ -54,6 +54,16 @@ quarterly_data AS (
     "MAX(period_start) = (SELECT MAX(period_start) FROM quarterly_data)"
 ) }}
 
+{% if var('include_equities', false) %}
+
+{{ equities_data_cte() }}
+
+{{ detect_equity_accel(
+    'equities_data', equity_group_cols(), 'eq_accel', 'accel_quarterly', equity_min_quarters()
+) }}
+
+{% endif %}
+
 all_flags AS (
     SELECT * FROM wa_results
     UNION ALL
@@ -73,10 +83,35 @@ SELECT
         WHEN flag LIKE '%weekly'    THEN streak_length || ' weeks'
         WHEN flag LIKE '%monthly'   THEN streak_length || ' months'
         WHEN flag LIKE '%quarterly' THEN streak_length || ' quarters'
-    END as duration,
-    ROUND(start_value, 2) as start_value,
-    ROUND(end_value, 2) as end_value,
+    END AS duration,
+    ROUND(start_value, 2) AS start_value,
+    ROUND(end_value, 2)   AS end_value,
     period_start_date,
     period_end_date,
-    date_range
+    date_range,
+    NULL::INT     AS fiscal_year_end,
+    NULL::VARCHAR AS fiscal_period_end,
+    NULL::DATE    AS latest_report_date
 FROM all_flags
+
+{% if var('include_equities', false) %}
+UNION ALL
+
+SELECT
+    domain,
+    entity_id,
+    metric_name AS METRIC_NAME,
+    metric_type,
+    unit,
+    flag,
+    streak_length || ' quarters' AS duration,
+    ROUND(start_value, 2)        AS start_value,
+    ROUND(end_value, 2)          AS end_value,
+    period_start_date,
+    period_end_date,
+    date_range,
+    fiscal_year_end,
+    fiscal_period_end,
+    latest_report_date
+FROM eq_accel_results
+{% endif %}

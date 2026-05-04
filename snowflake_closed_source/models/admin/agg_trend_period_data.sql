@@ -112,3 +112,18 @@ WHERE
         WHEN 'monthly'   THEN LAST_DAY(period_start)
         WHEN 'quarterly' THEN DATEADD('month', 3, period_start)::DATE - 1
     END <= (SELECT cmp_date FROM params)
+
+{% if var('include_equities', false) %}
+UNION ALL
+
+SELECT
+    domain,
+    entity_id,
+    metric_name AS METRIC_NAME,
+    metric_type,
+    unit,
+    period_start,
+    period_value,
+    horizon
+FROM {{ ref('stg_equities_classified_source_data') }}
+{% endif %}
