@@ -56,8 +56,10 @@ WITH base_trades AS (
         , side
         , COUNT(DISTINCT transaction_hash) AS spot_txns
         , SUM(fee) AS spot_fees
+        -- Notional volume in shares (contracts). Each binary outcome share settles
+        -- to $1, so share count equals max settlement value.
         -- Divide by 2 because both sides (buy + sell) of every match are recorded as separate fills.
-        , SUM(price * size) / 2 AS spot_volume
+        , SUM(size) / 2 AS spot_volume
     FROM base_trades
     GROUP BY 1, 2, 3, 4
 )

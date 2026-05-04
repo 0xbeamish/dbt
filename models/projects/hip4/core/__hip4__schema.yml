@@ -14,13 +14,13 @@ models:
   - name: fees
     description: "Total fees (alias of spot_fees, exposed for FEES metric routing)"
   - name: spot_revenue
-    description: "Hyperliquid's revenue share from HIP-4 fees (50% of fees)"
+    description: "Hyperliquid's revenue from HIP-4 fees (equal to spot_fees)"
   - name: revenue
-    description: "Hyperliquid's revenue share (alias of spot_revenue, exposed for REVENUE metric routing)"
+    description: "Hyperliquid's revenue (alias of spot_revenue, exposed for REVENUE metric routing)"
   - name: spot_txns
     description: "Total number of HIP-4 outcome trades"
   - name: spot_volume
-    description: "Total notional volume traded on HIP-4 outcome markets (USDC)"
+    description: "Total notional volume on HIP-4 outcome markets, measured in shares (each binary share settles to $1)"
   - name: active_markets
     description: "Distinct number of outcome markets traded on this day"
   - name: open_interest

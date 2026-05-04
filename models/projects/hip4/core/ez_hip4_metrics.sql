@@ -40,8 +40,8 @@ select
     , hip4_metrics.spot_dau
     , hip4_metrics.spot_fees
     , hip4_metrics.spot_fees as fees
-    , hip4_metrics.spot_fees * 0.5 as spot_revenue
-    , hip4_metrics.spot_fees * 0.5 as revenue
+    , hip4_metrics.spot_fees as spot_revenue
+    , hip4_metrics.spot_fees as revenue
     , hip4_metrics.spot_volume
     , hip4_metrics.active_markets
     , null::float as open_interest
