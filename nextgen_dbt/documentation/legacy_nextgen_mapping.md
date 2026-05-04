@@ -1,0 +1,252 @@
+# Legacy ↔ NextGen Mapping (Stablecoin Metrics)
+
+**Last updated:** 2026-05-04 (engineer veracity pass — Peter)
+**Owner:** ZJ + Kaviish (validators)
+**Source of truth for parity tests:** `nextgen_dbt/macros/tests/compare_stablecoin_volume_for_branch.sql`
+
+This doc maps every stablecoin metric the team produces from the legacy table to its NextGen source(s), with the join key, branch semantics, and tolerances used by the parity test suite. Use it for:
+
+- Onboarding new analysts to the NextGen stablecoin model
+- Triaging parity-test failures (every failure row carries a `metric` + `branch`; cross-reference here)
+- Auditing customer-facing metric definitions before publish
+- Adding new metric families (append a row; update the parity macro accordingly)
+
+---
+
+## 1. Canonical legacy tables
+
+Legacy ships two per-branch fact families consumed by parity tests, plus one historical artemis fact that is **not** consumed (the artemis branch comparison reads `_all` instead — see §4 row note + macro comment in `compare_stablecoin_volume_for_branch.sql`).
+
+| Branch | Legacy fact path | Notes |
+|---|---|---|
+| `all` | `LEGACY_PROD.fact_<chain>_stablecoin_metrics_all` | broadest aggregate; mint/burn excluded upstream via `transfer_volume > 0` |
+| `p2p` | `LEGACY_PROD.fact_<chain>_stablecoin_metrics_p2p` | legacy p2p applies tx-level cex_filter + contract-address NOT-IN exclusion (per `dbt/macros/p2p/p2p_stablecoin_transfers.sql`) |
+| `artemis` | reads `_all` (NOT `fact_<chain>_stablecoin_metrics_artemis`) | legacy artemis carries a rank-1-per-tx collapse intentionally deprecated by nextgen per §A1; the loose 30% directional tolerance absorbs the structural divergence |
+
+| Field | Value (shared shape across `_all` + `_p2p`) |
+|---|---|
+| **Grain** | `(date, from_address, contract_address)` |
+| **Key columns** | `date`, `contract_address`, `from_address`, `stablecoin_transfer_volume`, `stablecoin_daily_txns` |
+| **Coverage** | 26 chains (see "Chain coverage" below) |
+| **Limitations** | (1) does not split mint/burn from transfers — all flow into one `stablecoin_transfer_volume` column. (2) the `_artemis` legacy fact's rank-1-per-tx collapse is deprecated by nextgen — so the artemis parity row compares nextgen-artemis vs legacy `_all` with a loose 30% directional band, not a 1:1 fact-to-fact compare. (3) `unique_senders` derived via `count(distinct from_address)` — at the per-branch fact for `p2p`, at `_all` for the other branches.
+
+**Per-branch source switch (#4163, merged 2026-04-29):** prior to #4163 the macro read `_all` for ALL branches, comparing nextgen p2p subset against legacy all-fact — a structural mismatch that produced ~-65% nx-under-lg drift on ETH p2p (see `planning/2026-04-30-eth-parity-deepdive.md` §Q1). Post-fix the macro reads the per-branch legacy fact, restoring apples-to-apples for the all/p2p pairs.
+
+## 2. NextGen sources
+
+| Path | Materialization | Grain | Schema |
+|---|---|---|---|
+| `GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED` | view (chains to `vw_token_transfers_enriched`) | one row per transfer | columns include `block_date`, `chain`, `contract_address`, `amount_usd`, `amount_native`, `token_asset_class`, `token_peg_currency`, `labeled_transfer_type`, `from_address`, `to_address`, `from_category_id`, `from_sub_category_id`, `from_application_id` (and `to_*` mirrors) |
+| `CORE.METRICS.DAILY_TOKEN_TRANSFER_METRICS` (alias of `agg_daily_token_transfer_metrics`) | incremental cube (delete+insert) | `(block_date, artemis_chain_id, contract_address, token_asset_class, labeled_transfer_type)` | sum-additive metrics: `transfer_volume_usd`, `transfer_count`, `mint_volume_usd`, `burn_volume_usd`, `release_volume_usd`, `deposit_volume_usd` |
+
+**Why two sources:** `unique_senders` (a `COUNT(DISTINCT)`) is *not* sum-additive across `labeled_transfer_type` rows — a sender active in both `p2p` and `cex_deposit` on the same date+contract would double-count if summed from the cube. So distinct counts read from the labeled view at the legacy grain. Sum-additive metrics read from the cube for performance.
+
+## 3. Branch semantics
+
+NextGen ships three branches of every stablecoin metric. Definitions live in `nextgen_dbt/models/metrics/cubes/__stablecoin_metric_branches.md`.
+
+| Branch | Source path | Filter | Semantic |
+|---|---|---|---|
+| `all` | cube + view | `labeled_transfer_type NOT IN ('mint','burn')` | Every transfer of a stablecoin contract; the broadest aggregate |
+| `p2p` | cube + view | `labeled_transfer_type = 'p2p'` (requires both endpoints to be EOAs) | Sybil-resistant subset; closest to legacy `p2p_stablecoin_transfers` macro |
+| `artemis` | view only | `coalesce(from_category_id,'') != 'mev' AND coalesce(to_category_id,'') != 'mev'` AND NOT two-sided `from_sub_category_id IN ('cex','market_maker') AND to_sub_category_id IN ('cex','market_maker')` with same non-null `application_id`; mint/burn excluded from volume | Curated organic-economic-activity definition; expected to *exceed* legacy volume by the non-max-collapse delta |
+
+### 3a. labeled_transfer_type accounting per branch
+
+The canonical 14-value enum (post-PR #4111, per `__stablecoin_metric_branches.md`):
+
+`p2p`, `cex_deposit`, `cex_withdrawal`, `cex_internal`, `defi_deposit`, `defi_withdrawal`, `defi_internal`, `bridge_transfer`, `mint`, `burn`, `contract_to_contract`, `wallet_to_contract`, `contract_to_wallet`, `uncategorized`
+
+| labeled_transfer_type | `all` (cube) | `p2p` (cube) | `artemis` (view) |
+|---|---|---|---|
+| `p2p` | INCLUDED | INCLUDED | INCLUDED (subject to artemis category filters) |
+| `cex_deposit` | INCLUDED | excluded | INCLUDED unless two-sided intra-CEX with same `application_id` |
+| `cex_withdrawal` | INCLUDED | excluded | INCLUDED unless two-sided intra-CEX with same `application_id` |
+| `cex_internal` | INCLUDED | excluded | excluded by the two-sided intra-CEX/intra-MM filter |
+| `defi_deposit` | INCLUDED | excluded | INCLUDED |
+| `defi_withdrawal` | INCLUDED | excluded | INCLUDED |
+| `defi_internal` | INCLUDED | excluded | INCLUDED |
+| `bridge_transfer` | INCLUDED | excluded | INCLUDED |
+| `mint` | excluded (tracked separately as `mint_volume_usd`) | excluded | excluded |
+| `burn` | excluded (tracked separately as `burn_volume_usd`) | excluded | excluded |
+| `contract_to_contract` | INCLUDED | excluded | INCLUDED |
+| `wallet_to_contract` | INCLUDED | excluded | INCLUDED |
+| `contract_to_wallet` | INCLUDED | excluded | INCLUDED |
+| `uncategorized` | INCLUDED | excluded | INCLUDED (should be empty in steady state) |
+
+**CEX flow delta (per Chris's msg 1805):** the 3 cex_* values land in `all` but not `p2p`, and land in `artemis` only when not two-sided same-`application_id`. Legacy's per-branch facts apply their own CEX semantics (legacy `_p2p` excludes CEX flow upstream via the `intra_cex_tx_filter` macro; legacy `_all` includes it). Divergence on cex flow is therefore expected when comparing nextgen vs legacy at the row-level if either side reclassifies a flow that the other classifies oppositely; the parity test surfaces these as `volume_relative` failures and the labeled_transfer_type breakdown above is the first thing to inspect.
+
+## 4. Metric mapping table — what to query, how to compare
+
+Use this when an analyst asks "how do I get metric X for chain Y" or when triaging a parity failure.
+
+### Stablecoin transfer volume (USD)
+
+| Branch | Legacy expression | NextGen expression | Join key | Tolerance |
+|---|---|---|---|---|
+| `all` | `SUM(stablecoin_transfer_volume) FROM fact_<chain>_stablecoin_metrics_all GROUP BY date, contract_address` | `SUM(CASE WHEN labeled_transfer_type NOT IN ('mint','burn') THEN transfer_volume_usd END) FROM agg_daily_token_transfer_metrics WHERE chain='<chain>' GROUP BY block_date, contract_address` | `chain + lower(contract_address) + block_date` | **0.1% relative** |
+| `p2p` | `SUM(stablecoin_transfer_volume) FROM fact_<chain>_stablecoin_metrics_p2p GROUP BY date, contract_address` (per-branch legacy fact, post-#4163) | `SUM(CASE WHEN labeled_transfer_type = 'p2p' THEN transfer_volume_usd END) FROM agg_daily_token_transfer_metrics` | same | **0.1% relative** |
+| `artemis` | `SUM(stablecoin_transfer_volume) FROM fact_<chain>_stablecoin_metrics_all` (legacy `_artemis` rank-1-collapse intentionally bypassed; compare against `_all` with loose tolerance) | `SUM(CASE WHEN labeled_transfer_type NOT IN ('mint','burn') THEN amount_usd END) FROM vw_evm_token_transfers_labeled WHERE chain='<chain>' AND token_asset_class='stablecoin'` + MEV/intra-CEX exclusion | same | **30% relative**, directional (only flag `nextgen < legacy`) |
+
+### Stablecoin transfer count
+
+| Branch | Legacy expression | NextGen expression | Join key | Tolerance |
+|---|---|---|---|---|
+| `all` | `SUM(stablecoin_daily_txns) FROM fact_<chain>_stablecoin_metrics_all` | `SUM(transfer_count)` from cube with same filter as volume | same | **0 absolute** (strict) |
+| `p2p` | `SUM(stablecoin_daily_txns) FROM fact_<chain>_stablecoin_metrics_p2p` (per-branch legacy fact, post-#4163) | cube with `labeled_transfer_type='p2p'` | same | **0 absolute** |
+| `artemis` | `SUM(stablecoin_daily_txns) FROM fact_<chain>_stablecoin_metrics_all` (compare against `_all`; legacy `_artemis` count is rank-1-collapsed) | `COUNT(*)` over labeled view rows passing the artemis filter | same | **30% relative**, directional |
+
+### Stablecoin unique senders
+
+| Branch | Legacy expression | NextGen expression | Join key | Tolerance |
+|---|---|---|---|---|
+| `all` | `COUNT(DISTINCT from_address) FROM fact_<chain>_stablecoin_metrics_all` | `COUNT(DISTINCT from_address) FROM vw_evm_token_transfers_labeled WHERE chain=... AND token_asset_class='stablecoin' AND labeled_transfer_type NOT IN ('mint','burn')` | same | **`max(0.01% relative, 1 absolute)`** — the ±1 floor accommodates day-boundary dedup-timing differences |
+| `p2p` | `COUNT(DISTINCT from_address) FROM fact_<chain>_stablecoin_metrics_p2p` (per-branch legacy fact, post-#4163) | same labeled view with `labeled_transfer_type='p2p'` | same | same |
+| `artemis` | `COUNT(DISTINCT from_address) FROM fact_<chain>_stablecoin_metrics_all` (compare against `_all`; legacy `_artemis` rank-1 collapse drops senders) | `COUNT(DISTINCT from_address)` from labeled view passing artemis filter | same | same, directional |
+
+### Mint volume (USD)
+
+| Branch | Legacy expression | NextGen expression | Join key | Tolerance |
+|---|---|---|---|---|
+| All branches | **0** (legacy has no mint split — `lg_mint_volume_usd = 0` everywhere) | `SUM(CASE WHEN labeled_transfer_type='mint' THEN transfer_volume_usd END)` from cube; or `SUM(CASE WHEN labeled_transfer_type='mint' THEN amount_usd END)` from view (artemis) | same | **0.1% relative** but *suppressed* during dual-run unless `legacy_value > 0` (avoids noise from the legacy-zero baseline) |
+
+### Burn volume (USD)
+
+Same shape as mint volume. Tolerance: 0.1% relative, suppressed when `legacy_value = 0`.
+
+---
+
+## 5. Stablecoin universe
+
+| Side | Source | Filter |
+|---|---|---|
+| **NextGen universe** | `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS` | `asset_class = 'stablecoin' AND is_current = TRUE` (per `get_stablecoin_contracts(chain)` macro) |
+| **Legacy universe** | distinct `contract_address` in `fact_<chain>_stablecoin_metrics_all` over a 7-day lookback | implicit via the legacy fact |
+
+A divergence between the two universes (`stablecoin_universe_drift.sql`) is a structural problem, not a numeric one — see §6.
+
+## 6. Universe drift test
+
+`nextgen_dbt/tests/metrics/stablecoin_universe_drift.sql` reports `(chain, set_origin, contract_address)` for any contract present in only one of the two sets.
+
+- `set_origin='legacy_only'` — legacy tracks a contract NextGen doesn't classify as stablecoin. Possible causes: missing protocol_contracts seed row, asset_class mismatch (e.g., gold tokens classed `rwa` not `stablecoin`), pending dim sync after a deprecation.
+- `set_origin='nextgen_only'` — NextGen has a stablecoin classified before legacy seeds catch up.
+
+Expected state: small symmetric differences (dim lags legacy by ~1 week on deprecations; leads by ~1 week on new listings). Large or asymmetric drift gates the §1.7 cutover.
+
+**Known false-positive sources to filter when triaging:**
+
+- Chain-name renames in protocol_contracts (e.g., `near → near-protocol`, `ton → toncoin` per PR #4084) — universe_drift hardcodes legacy chain names; until the test is updated, expect noise on those chains.
+- Gold-token classification mismatch (legacy stablecoin vs nextgen rwa) — 12 contracts will show as `legacy_only`.
+
+## 7. Chain coverage
+
+Parity tests run against 26 chains. Universe drift runs against the same set.
+
+EVM (19): arbitrum, avalanche, base, bsc, celo, ethereum, hyperevm, kaia, katana, linea, mantle, monad, optimism, plasma, polygon, sei, sonic, tempo, tron (vm_type=evm in chains_seed)
+SVM (1): solana
+MoveVM (2): aptos, sui
+Other (4): near (as `near-protocol`), ton (as `toncoin`), stellar, ripple
+
+Total: 26 chains. Cross-reference: the hard-coded list in `nextgen_dbt/tests/metrics/stablecoin_universe_drift.sql` (lines 60-64) is the authoritative inventory; per-chain test files at `nextgen_dbt/tests/metrics/compare_<chain>_stablecoin_volume.sql` mirror it 1:1.
+
+Per-chain test file: `nextgen_dbt/tests/metrics/compare_<chain>_stablecoin_volume.sql` — instantiates the macro three times (one per branch).
+
+## 8. How to run the parity sweep
+
+```bash
+cd ~/dbt/nextgen_dbt && source syncenv
+
+# Full sweep across all 26 chains × 3 branches × 5 metrics = 390 comparisons
+dbt test -s tag:legacy_comparison_stablecoins \
+  --vars '{"run_legacy_comparison": true}' --target prod
+
+# Universe drift (cheap, 1 query)
+dbt test -s tag:universe_drift \
+  --vars '{"run_legacy_comparison": true}' --target prod
+
+# Single chain, faster iteration
+dbt test -s compare_ethereum_stablecoin_volume \
+  --vars '{"run_legacy_comparison": true}' --target prod
+```
+
+Tests are `severity: warn` during dual-run; flip to `error` at legacy decommission per plan §1.7 step 7.
+
+## 9. Failure schema
+
+Every failure row from a parity test carries:
+
+| Column | Meaning |
+|---|---|
+| `chain` | the chain name |
+| `branch` | `all`, `p2p`, or `artemis` |
+| `block_date` | the date of the failing comparison |
+| `contract_address` | lower-cased contract on which the metric diverged |
+| `metric` | one of `transfer_volume_usd`, `transfer_count`, `unique_senders`, `mint_volume_usd`, `burn_volume_usd` |
+| `nextgen_value` | the value computed from NextGen source |
+| `legacy_value` | the value computed from legacy fact |
+| `abs_diff` | `abs(nextgen_value - legacy_value)` |
+| `rel_diff` | `abs_diff / greatest(abs(nextgen_value), abs(legacy_value))` |
+| `tolerance_threshold` | the relative tolerance applied (e.g., 0.001 for `all` volume) |
+| `severity_hint` | one of `volume_relative`, `count_absolute`, `count_relative`, `distinct_count_with_floor`, `volume_relative_legacy_zero` |
+
+## 10. Triage playbook
+
+For every failure row, classify into one of:
+
+| Classification | Indicator | Action |
+|---|---|---|
+| **Real divergence** | Persistent across multiple days, large `abs_diff`, no obvious upstream cause | File investigation issue with chain/branch/metric/sample |
+| **Universe drift** | The contract appears in the universe drift output for the same chain | Fix protocol_contracts (add missing row or correct asset_class) |
+| **Known tolerance** | `artemis` branch with `nextgen > legacy` and within 30% relative | Expected — directional check suppresses these |
+| **Day-boundary dedup** | `unique_senders` with `abs_diff = 1` | Expected — covered by ±1 absolute floor |
+| **Mint/burn legacy-zero** | `mint_volume_usd` or `burn_volume_usd` failing with `legacy_value = 0` | Expected — suppressed by `lg_*_volume_usd > 0` filter |
+
+The full operational triage runbook lives at `nextgen_dbt/documentation/operations/parity_failures_slack_triage.md`.
+
+### 10a. Known parity-drift items under investigation (as of 2026-05-04)
+
+These are specific instances of "Real divergence" Chris flagged for active investigation (msg 1805). When triaging a parity failure, check whether the symptom matches one of these before filing a new investigation issue.
+
+| # | Symptom | Likely classification | Status |
+|---|---|---|---|
+| 1 | **CEX flow delta** — divergence concentrated on `cex_deposit` / `cex_withdrawal` / `cex_internal` rows; legacy `_p2p` excludes upstream via `intra_cex_tx_filter` macro, nextgen `p2p` branch excludes via `labeled_transfer_type='p2p'` filter — semantics overlap but aren't 1:1 | Real divergence (semantic boundary) | See §3a labeled_transfer_type accounting; investigation in progress |
+| 2 | **Volume_all per-fact +14%** — nextgen `_all`-branch total per (date, contract) exceeds legacy `_all` by ~14% on ETH | Real divergence | Hypothesis: extra `cex_internal` / `defi_internal` / `bridge_transfer` rows in nextgen `_all` that legacy upstream filters out; pending labeled_transfer_type accounting cross-check (item 1 above) |
+| 3 | **Volume_p2p NX<LG ~50%** — nextgen p2p < legacy p2p by ~50% pre-#4163; post-#4163 with per-branch fact comparison the directional sign should flip and magnitude shrink — re-baseline pending fresh prod run | Structural mismatch (resolved by #4163; awaiting empirical confirmation) | Watch the next 3-7 day parity-test runs; if drift > 10% remains, escalate |
+| 4 | **DAU / count overshoots** — nextgen `unique_senders` / `transfer_count` exceeds legacy on the all-branch | Real divergence | Symmetric to item 2 — extra labeled_transfer_type rows in nextgen contribute extra distinct senders + extra rows |
+| 5 | **Symbol-cube unique_hash dups** — separate cube (`agg_daily_token_metrics_symbol*`) with `metric_hash` collisions on contracts sharing a `token_symbol` | Out of scope for this doc — separate cube test | Tracked in symbol-cube-specific investigation; see `~/farm-artemis-data/peter/planning/2026-04-30-symbol-cube-hash-collision.md` |
+| 6 | **Bridge coverage** — bridge transfers classified inconsistently between nextgen `bridge_transfer` and legacy bridge-volume facts | Real divergence (universe drift adjacent) | Pending bridge-architecture-fix #4188 / PR #4196 — when merged, re-baseline parity |
+| 7 | **token_symbol NULLs** — stablecoin contracts where `token_symbol` is NULL on the labeled view; affects symbol-cube grouping but not the per-contract parity test directly | Out of scope for this doc — separate symbol-cube concern | Tracked alongside item 5 |
+
+Items 1, 2, 4 cluster around the labeled_transfer_type accounting (§3a above). Items 3 + 6 have specific PR-gated fixes in flight. Items 5 + 7 are symbol-cube-domain and tracked separately.
+
+## 11. Adding a new metric family
+
+When a new metric needs to be checked against legacy:
+
+1. Add the legacy source column to the `legacy_agg` CTE in `compare_stablecoin_volume_for_branch.sql`
+2. Add the NextGen source expression to the `nextgen_combined` CTE
+3. Add a new `union all` branch in the `failures` CTE with the comparison logic and tolerance
+4. Append a row to §4 of this doc with the legacy ↔ NextGen mapping
+5. Run on a single chain first (`compare_ethereum_stablecoin_volume`), validate, then deploy
+
+## 12. Not-yet-mapped (follow-ups)
+
+These metric families exist in legacy but don't have parity tests yet:
+
+- **Supply reconciliation** (cumulative mints − burns vs CoinGecko `circulating_supply`) — tracked at issue [#4070](https://github.com/Artemis-xyz/dbt/issues/4070)
+- **Self-transfer filtering** (artemis branch) — tracked at issue [#4071](https://github.com/Artemis-xyz/dbt/issues/4071)
+- **Address balance / supply by holder** (`fact_<chain>_stablecoin_balances`) — out of scope for v1 cutover
+- **Issuer treasury flows** (mint to treasury vs released to circulation) — needs a `is_reserve_address` join
+- **Fee revenue** (gas paid in stablecoin txns) — needs traces or `gas_used * gas_price * stablecoin_share`
+
+## 13. Decommission checklist (plan §1.7 step 7)
+
+Before flipping parity tests from `severity: warn` to `severity: error`:
+
+- [ ] All 26 chains × 3 branches × 5 metrics passing for ≥ 14 consecutive days
+- [ ] Universe drift bounded (per-chain `legacy_only` count ≤ N, where N is documented in the operations runbook)
+- [ ] Supply reconciliation (#4070) v1 deployed and passing
+- [ ] Self-transfer filter (#4071) merged into artemis branch
+- [ ] Customer-facing dashboards switched to NextGen sources
+- [ ] Sign-off from Chris + customer-success owner
