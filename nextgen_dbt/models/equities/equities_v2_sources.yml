@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: EQUITIES_V2
+    description: "Equities V2 pricing tables synced from Heroku PG via dlt"
+    database: DLT_LANDING
+    schema: RAW_EQUITIES_V2_PG_TO_SF
+
+    tables:
+      - name: PRICES_DAILY_HISTORICAL
+        description: "Daily historical bars with ticker resolution applied (historical tickers mapped to current tickers)"
