@@ -1,4 +1,14 @@
 -- metric_hash_version: v1
+-- depends_on: {{ ref('gold_protocol_contracts') }}
+{# run_stablecoin_detection macro refs gold_protocol_contracts inside the
+   `{% if is_incremental() and needs_model_build() %}` conditional, which dbt's
+   static analyzer can't trace at run-time compile (parse-time list correctly
+   includes the dim — surfaced post-truncate when first incremental build re-
+   compiles SQL). This hint makes the dependency explicit. The chainless
+   `target_has_chain_column=false` path on these symbol cubes means the predicate
+   macro doesn't emit a gold_protocol_contracts ref either, so the hint is the
+   single source of truth for the dim dependency. Parity cubes carry the
+   dependency via the chain-aware predicate path; they don't need this hint. #}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 {% set only_run_chains = var('only_run_chains', []) %}

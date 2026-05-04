@@ -1,4 +1,11 @@
 -- metric_hash_version: v1
+-- depends_on: {{ ref('gold_protocol_contracts') }}
+{# run_stablecoin_detection macro refs gold_protocol_contracts inside the
+   `{% if is_incremental() and needs_model_build() %}` conditional. See
+   agg_daily_token_metrics_symbol.sql for full rationale. The chainless
+   `target_has_chain_column=false` path on these symbol cubes means the
+   predicate macro doesn't emit the dim ref either, so this hint is the
+   single source of truth for the gold_protocol_contracts dependency. #}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 {% set only_run_chains = var('only_run_chains', []) %}
