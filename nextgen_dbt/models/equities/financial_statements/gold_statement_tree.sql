@@ -164,7 +164,10 @@ anchors as (
       and concept in (
           'us-gaap:GrossProfit',
           'us-gaap:OperatingIncomeLoss',
-          'us-gaap:NetIncomeLoss'
+          'us-gaap:NetIncomeLoss',
+          'ifrs-full:GrossProfit',
+          'ifrs-full:ProfitLossFromOperatingActivities',
+          'ifrs-full:ProfitLoss'
       )
 ),
 
@@ -199,8 +202,24 @@ injected_metrics as (
         union all
         select 'us-gaap:NetIncomeLoss', 'artemis:NetMargin',
                'Net Margin', 'Net Margin'
+        union all
+        select 'ifrs-full:GrossProfit', 'artemis:GrossMargin',
+               'Gross Margin', 'Gross Margin'
+        union all
+        select 'ifrs-full:ProfitLossFromOperatingActivities', 'artemis:OperatingMargin',
+               'Operating Margin', 'Operating Margin'
+        union all
+        select 'ifrs-full:ProfitLoss', 'artemis:NetMargin',
+               'Net Margin', 'Net Margin'
     ) derived
         on a.concept = derived.anchor
+    /* If a CIK ever has both us-gaap and ifrs-full anchors for the same
+       metric class in one tree (0 in current prod), prefer us-gaap to avoid
+       emitting two artemis:* scaffold rows in the rendered statement. */
+    qualify row_number() over (
+        partition by a.cik, a.tree_class, derived.concept
+        order by case when a.concept like 'us-gaap:%' then 0 else 1 end
+    ) = 1
 ),
 
 /* EBITDA metrics: anchored to OperatingIncomeLoss but positioned at bottom of IS */
@@ -231,7 +250,18 @@ ebitda_injection as (
         union all
         select 'artemis:FCFMargin', 'FCF Margin', 'FCF Margin', 'zzz.FCFMargin'
     ) derived
-    where a.concept = 'us-gaap:OperatingIncomeLoss'
+    where a.concept in (
+        'us-gaap:OperatingIncomeLoss',
+        'ifrs-full:ProfitLossFromOperatingActivities'
+    )
+    /* Hardcoded sort_path here means a dual-anchor CIK would emit identical
+       tree_row_id values and break the unique test. Prefer us-gaap if both
+       coexist (0 in current prod, but the structural invariant isn't
+       enforced upstream). */
+    qualify row_number() over (
+        partition by a.cik, a.tree_class, derived.concept
+        order by case when a.concept like 'us-gaap:%' then 0 else 1 end
+    ) = 1
 ),
 
 /* Union tree rows with injected metrics — this is the reference tree scaffold */
