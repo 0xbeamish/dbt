@@ -18,38 +18,18 @@
     One row per (accession_number, child_concept, role_uri, parent_concept).
     Standalone building block — not joined to facts at this layer.
 
+    Form-filter policy: intentionally NO form_type filter — linkbases describe
+    filing structure for all filings (8-K/A, exhibits, proxies have presentation
+    trees too), and downstream silver_presentation_tree depends on the unfiltered
+    set. Counterpart fact-producing models (stg_facts, dim_fiscal_periods) filter
+    to canonical periodic reports. Don't "fix" this asymmetry without auditing
+    silver consumers — silently dropping rows here would break the tree models.
+
     Sources: DLT_LANDING.raw_sec_xbrl_filings
              (presentation_relationships, statement_roles, filing_metadata)
 #}
 
-with filing_metadata as (
-    select
-        fm.accession_number,
-        fm.extraction_timestamp
-    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_filing_metadata') }} fm
-    {% if is_incremental() %}
-    where fm.extraction_timestamp > (
-        select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
-        from {{ this }}
-    )
-    {% endif %}
-),
-
-presentation as (
-    select
-        pr.accession_number,
-        pr.role_uri,
-        pr.child_concept,
-        pr.parent_concept,
-        pr."ORDER" as presentation_order,
-        pr.preferred_label_role,
-        pr.priority
-    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_presentation_relationships') }} pr
-    {% if is_incremental() %}
-    where pr.accession_number in (select accession_number from filing_metadata)
-    {% endif %}
-),
-
+{%- set statement_roles_cte %}
 statement_roles as (
     select
         sr.accession_number,
@@ -60,37 +40,32 @@ statement_roles as (
     {% if is_incremental() %}
     where sr.accession_number in (select accession_number from filing_metadata)
     {% endif %}
-),
+)
+{%- endset %}
 
-enriched as (
-    select
-        md5(
-            coalesce(pr.accession_number, '') || '|'
-            || coalesce(pr.child_concept, '') || '|'
-            || coalesce(pr.role_uri, '') || '|'
-            || coalesce(pr.parent_concept, '')
-        ) as presentation_id,
-
-        pr.accession_number,
-        pr.role_uri,
-        pr.child_concept,
-        pr.parent_concept,
-        pr.presentation_order,
-        pr.preferred_label_role,
-        pr.priority,
-
-        sr.category,
-        sr.statement_description,
-
-        fm.extraction_timestamp as ingested_at
-
-    from presentation pr
-    inner join filing_metadata fm
-        on pr.accession_number = fm.accession_number
-    left join statement_roles sr
-        on pr.accession_number = sr.accession_number
-        and pr.role_uri = sr.role_uri
-),
+with {{ edgar_linkbase_stage(
+    raw_source_name='raw_sec_xbrl_presentation_relationships',
+    surrogate_key_name='presentation_id',
+    surrogate_key_columns=[
+        'accession_number',
+        'child_concept',
+        'role_uri',
+        'parent_concept'
+    ],
+    select_columns=[
+        'r.accession_number',
+        'r.role_uri',
+        'r.child_concept',
+        'r.parent_concept',
+        'r."ORDER" as presentation_order',
+        'r.preferred_label_role',
+        'r.priority',
+        'sr.category',
+        'sr.statement_description'
+    ],
+    extra_ctes=statement_roles_cte,
+    extra_joins='left join statement_roles sr on r.accession_number = sr.accession_number and r.role_uri = sr.role_uri'
+) }},
 
 {#
     Statement type classification via anchor concepts.

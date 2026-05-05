@@ -11,6 +11,8 @@
     )
 }}
 
+{%- set lookback_days = get_lookback_days() -%}
+
 {#
     Staging layer: SEC EDGAR XBRL Facts
 
@@ -20,6 +22,14 @@
 
     The dimensions VARIANT array is preserved here and flattened in
     stg_fact_dimensions.
+
+    Form-filter policy: filters to canonical periodic reports (10-K/Q, 20-F,
+    S-1, 40-F + amendments) — facts only come from these forms. Counterpart
+    linkbase staging models (stg_definitions, stg_presentation) intentionally
+    do NOT filter; they cover linkbases for all filings (8-K/A, exhibits,
+    proxies) because downstream silver_*_tree models depend on the unfiltered
+    set. Don't add the linkbase models to this filter without auditing those
+    consumers.
 
     Sources: DLT_LANDING.raw_sec_xbrl_filings (facts, filing_metadata)
 #}
@@ -45,7 +55,7 @@ with filing_metadata as (
     )
     {% if is_incremental() %}
         and fm.extraction_timestamp > (
-            select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
+            select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '{{ lookback_days }} days'
             from {{ this }}
         )
     {% endif %}
@@ -106,17 +116,11 @@ enriched as (
         fm.form_type,
         fm.filing_date,
         fm.report_date,
-        {# -- Normalize to 2-digit month only. Avoids grain explosion for
-             52/53-week filers (AAPL reports --09-25/--09-26/--09-28 across years).
-             Fallback: metadata fiscal_year_end is MMDD format (e.g. '1231'),
-             left(..., 2) extracts the month. -- #}
-        coalesce(
-            case
-                when dei.dei_fiscal_year_end regexp '^--[0-9]{2}-[0-9]{2}$'
-                then substr(dei.dei_fiscal_year_end, 3, 2)
-            end,
-            left(fm.fiscal_year_end, 2)
-        ) as fiscal_year_end,
+        {# -- round_short_month_days=true: silver_facts_base joins on
+             fiscal_year_end as a tiebreaker against dim_fiscal_periods, which
+             applies the same rounding. Without it, TRMB-style 52/53-week filers
+             (DEI --01-03 here, '12' in dim) drop the tiebreaker. -- #}
+        {{ dei_fye_normalized(round_short_month_days=true) }} as fiscal_year_end,
         fm.primary_document_url,
 
         f.context_ref,

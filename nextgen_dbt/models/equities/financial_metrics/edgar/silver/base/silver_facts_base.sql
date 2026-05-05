@@ -11,6 +11,8 @@
     )
 }}
 
+{%- set lookback_days = get_lookback_days() -%}
+
 {#
     Silver base layer: SEC EDGAR XBRL Facts
 
@@ -49,7 +51,7 @@ with stg_facts as (
     from {{ ref('stg_facts') }}
     {% if is_incremental() %}
     where ingested_at > (
-        select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
+        select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '{{ lookback_days }} days'
         from {{ this }}
     )
     {% endif %}

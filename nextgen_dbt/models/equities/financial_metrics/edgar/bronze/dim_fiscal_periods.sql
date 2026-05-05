@@ -1,8 +1,6 @@
 {{
     config(
-        materialized="incremental",
-        unique_key=["cik", "fiscal_year", "fiscal_period", "fiscal_year_end"],
-        incremental_strategy="merge",
+        materialized="table",
         cluster_by=["cik"],
         database="BRONZE",
         snowflake_warehouse="EQUITIES_XS",
@@ -21,6 +19,12 @@
     Grain: (cik, fiscal_year, fiscal_period, fiscal_year_end)
     fiscal_year_end is 2-digit month (e.g. '04' for April, '12' for December).
     Both old and new calendar rows coexist during FYE transitions.
+
+    Form-filter policy: filters to canonical periodic reports (10-K/Q, 20-F,
+    S-1, 40-F + amendments) — fiscal regime detection only uses these forms.
+    Counterpart linkbase staging models (stg_definitions, stg_presentation)
+    intentionally do NOT filter; they cover linkbases for all filings because
+    downstream silver_*_tree models depend on the unfiltered set.
 
     Sources: DLT_LANDING.raw_sec_xbrl_filings (facts, filing_metadata)
 #}
@@ -47,86 +51,46 @@ with filing_metadata as (
     ) = 1
 ),
 
-{# -- On incremental runs, identify CIKs with new filings.
-     We reprocess ALL filings for affected CIKs (not just the new ones)
-     because a new filing can introduce a regime change that shifts
-     which fiscal years belong to which regime. -- #}
-{% if is_incremental() %}
-incremental_ciks as (
-    select distinct cik
-    from filing_metadata
-    {# -- 3-day lookback buffer accounts for late-arriving extractions
-         and re-parses. Matches the pattern used in stg_facts. -- #}
-    where extraction_timestamp > (
-        select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
-        from {{ this }}
-    )
-),
-
-incremental_filing_metadata as (
-    select accession_number
-    from filing_metadata
-    where cik in (select cik from incremental_ciks)
-),
-{% endif %}
-
-dei_fields as (
-    select accession_number, max(value) as dei_fiscal_year_end
+{# -- One scan of raw_sec_xbrl_facts pulls all three DEI concepts at once.
+     raw_sec_xbrl_facts isn't clustered on concept, so three separate scans
+     read identical micro-partitions; conditional aggregation collapses them. -- #}
+dei_facts as (
+    select
+        accession_number,
+        max(case when concept = 'dei:CurrentFiscalYearEndDate'  then value end) as dei_fiscal_year_end,
+        max(case when concept = 'dei:DocumentPeriodEndDate'     then value end) as period_end_date_str,
+        max(case when concept = 'dei:DocumentFiscalPeriodFocus' then value end) as fiscal_period_focus
     from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_facts') }}
-    where concept = 'dei:CurrentFiscalYearEndDate'
-    {% if is_incremental() %}
-        and accession_number in (select accession_number from incremental_filing_metadata)
-    {% endif %}
+    where concept in (
+        'dei:CurrentFiscalYearEndDate',
+        'dei:DocumentPeriodEndDate',
+        'dei:DocumentFiscalPeriodFocus'
+    )
     group by accession_number
 ),
 
 {# -- Raw DEI end dates: one per (cik, fiscal_period, actual_end_date).
      No fiscal_year used — we match to dim rows by date proximity
      and then chain within the dim's own fiscal_year structure.
-     Latest filing wins when multiple filings report the same end date. -- #}
-dei_period_end_dates as (
-    select accession_number, max(value) as period_end_date_str
-    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_facts') }}
-    where concept = 'dei:DocumentPeriodEndDate'
-    {% if is_incremental() %}
-        and accession_number in (select accession_number from incremental_filing_metadata)
-    {% endif %}
-    group by accession_number
-),
-
-dei_period_focus as (
-    select accession_number, max(value) as fiscal_period_focus
-    from {{ source('EDGAR_SEC_XBRL', 'raw_sec_xbrl_facts') }}
-    where concept = 'dei:DocumentFiscalPeriodFocus'
-    {% if is_incremental() %}
-        and accession_number in (select accession_number from incremental_filing_metadata)
-    {% endif %}
-    group by accession_number
-),
-
+     Latest filing wins when multiple filings report the same end date.
+     The filters require non-NULL fiscal_period_focus AND period_end_date_str
+     — equivalent to the original two INNER JOINs (to dei_period_end_dates
+     and dei_period_focus). dei_fiscal_year_end is unused in this CTE. -- #}
 dei_end_dates as (
     select
         fm.cik,
-        dp.fiscal_period_focus as fiscal_period,
-        try_cast(de.period_end_date_str as date) as actual_end_date
+        df.fiscal_period_focus as fiscal_period,
+        try_cast(df.period_end_date_str as date) as actual_end_date
     from filing_metadata fm
-    inner join dei_period_end_dates de on fm.accession_number = de.accession_number
-    inner join dei_period_focus dp on fm.accession_number = dp.accession_number
-    where dp.fiscal_period_focus in ('FY', 'Q1', 'Q2', 'Q3')
-      and try_cast(de.period_end_date_str as date) is not null
+    inner join dei_facts df on fm.accession_number = df.accession_number
+    where df.fiscal_period_focus in ('FY', 'Q1', 'Q2', 'Q3')
+      and try_cast(df.period_end_date_str as date) is not null
     qualify row_number() over (
-        partition by fm.cik, dp.fiscal_period_focus, try_cast(de.period_end_date_str as date)
+        partition by fm.cik, df.fiscal_period_focus, try_cast(df.period_end_date_str as date)
         order by fm.filing_date desc
     ) = 1
 ),
 
-{# -- One row per filing with normalized 2-digit FYE month.
-     DEI preferred; metadata fallback. Normalized to month-only to
-     collapse 52/53-week variance (AAPL --09-24/--09-28 → '09').
-     For 52/53-week filers whose year-end lands in early days of the
-     next month (e.g. TRMB --01-03), round to the previous month
-     (day <= 7 → previous month). This prevents false regime changes
-     at the Dec/Jan boundary. -- #}
 dei_fye_raw as (
     select
         fm.cik,
@@ -134,26 +98,10 @@ dei_fye_raw as (
         fm.filing_date,
         fm.report_date,
         fm.extraction_timestamp,
-        coalesce(
-            case
-                when dei.dei_fiscal_year_end regexp '^--[0-9]{2}-[0-9]{2}$'
-                then
-                    case
-                        {# -- Day <= 7: round to previous month (52/53-week bleed) -- #}
-                        when try_cast(substr(dei.dei_fiscal_year_end, 6, 2) as integer) <= 7
-                        then lpad(mod(try_cast(substr(dei.dei_fiscal_year_end, 3, 2) as integer) - 2 + 12, 12) + 1, 2, '0')
-                        else substr(dei.dei_fiscal_year_end, 3, 2)
-                    end
-            end,
-            {# -- metadata fiscal_year_end is MMDD format (e.g. '1231') -- #}
-            left(fm.metadata_fiscal_year_end, 2)
-        ) as fye_month
+        {{ dei_fye_normalized(metadata_col='fm.metadata_fiscal_year_end', round_short_month_days=true) }} as fye_month
     from filing_metadata fm
-    left join dei_fields dei
+    left join dei_facts dei
         on fm.accession_number = dei.accession_number
-    {% if is_incremental() %}
-    where fm.cik in (select cik from incremental_ciks)
-    {% endif %}
 ),
 
 dei_fye_per_filing as (
