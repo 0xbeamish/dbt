@@ -65,6 +65,10 @@ us_data as (
     SELECT date, volume as us_volume, txns as us_txns, fees as us_fees, open_interest as us_open_interest
     FROM {{ ref("fact_polymarket_us_metrics") }}
 ),
+uma_disputes_data as (
+    SELECT date, uma_disputes_count, uma_unique_disputers
+    FROM {{ ref("fact_polymarket_uma_disputes") }}
+),
 
 date_spine AS (
         SELECT date
@@ -91,6 +95,10 @@ SELECT
     , coalesce(metrics_by_category.spot_volume_politics, 0) + coalesce(us_by_category.us_spot_volume_politics, 0) as spot_volume_politics
     , metrics_by_category.spot_volume_crypto
 
+    -- UMA Dispute Metrics
+    , uma_disputes_data.uma_disputes_count
+    , uma_disputes_data.uma_unique_disputers
+
     -- Fee Data (global on-chain + US exchange)
     , coalesce(fees_revenue_data.fees, 0) + coalesce(us_data.us_fees, 0) as fees
 
@@ -105,5 +113,6 @@ left join oi_data using (date)
 left join fees_revenue_data using (date)
 left join us_data using (date)
 left join us_by_category using (date)
+left join uma_disputes_data using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date, custom_healing_days=5) }}
