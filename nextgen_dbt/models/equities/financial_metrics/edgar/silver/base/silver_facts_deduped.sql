@@ -111,17 +111,21 @@ collapsed as (
 ),
 
 {# -- Cross-filing stability: compare latest value to previous filing's value.
-     XBRL filings always preferred over 8-K parsed data (form_type sort).
-     filing_count distinguishes "no previous filing" from "previous had NULL value". -- #}
+     XBRL preferred over 8-K via recency_rank ordering (8-K sorted last).
+     previous_value and filing_count partition by source as well, so an XBRL
+     row's "previous" is the prior XBRL filing (not an 8-K that XBRL is
+     replacing), and an 8-K row's "previous" is the prior 8-K (only
+     reachable when no XBRL exists for the fact). Without this split, a
+     fact with one XBRL filing + one 8-K would compare XBRL to 8-K and
+     spuriously flag is_unstable when the two disagreed by >15% (common
+     because 8-K is hand-keyed press release; XBRL is structured filing). -- #}
 with_stability as (
     select
         *,
         lead(numeric_value) over (
-            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type
-            order by
-                case when form_type = '8-K' then 1 else 0 end,
-                filing_date desc,
-                accession_number desc
+            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type,
+                case when form_type = '8-K' then 1 else 0 end
+            order by filing_date desc, accession_number desc
         ) as previous_value,
         row_number() over (
             partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type
@@ -131,7 +135,8 @@ with_stability as (
                 accession_number desc
         ) as recency_rank,
         count(*) over (
-            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type
+            partition by cik, concept, fiscal_year, fiscal_period, currency, dimension_key, fiscal_year_end, statement_type,
+                case when form_type = '8-K' then 1 else 0 end
         ) as filing_count
     from collapsed
 ),
