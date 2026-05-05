@@ -249,7 +249,7 @@ models:
           - not_null
 
   - name: agg_all_time_high_datapoints
-    description: "Daily raw data points for each ATH flag in agg_all_time_high (protocols + stablecoins only). One row per data point per flag, full history."
+    description: "Sparkline data points for each ATH flag in agg_all_time_high. Daily-horizon rows source from stg_daily_source_data; non-daily horizons (weekly/monthly/quarterly) source from agg_extreme_period_data; equity rows source from stg_equities_classified_source_data. One row per data point per flag."
     columns:
       - name: domain
         description: "Source domain: 'protocol', 'stablecoin_per_chain', or 'equity'."
@@ -267,9 +267,11 @@ models:
         tests:
           - not_null
       - name: horizon
-        description: "ATH horizon that triggered this flag: daily, weekly, monthly, quarterly, or yearly."
+        description: "ATH horizon: daily, weekly, monthly, or quarterly. Yearly is intentionally excluded from this datapoints model (no bucketed source for yearly today)."
         tests:
           - not_null
+          - accepted_values:
+              values: ["daily", "weekly", "monthly", "quarterly"]
       - name: new_value
         description: "The new ATH value from the parent flag."
         tests:
@@ -278,6 +280,162 @@ models:
         description: "The date the new ATH was set."
         tests:
           - not_null
+      - name: period_end_date
+        description: "Fiscal quarter close (equity rows only; NULL for crypto). Carried through from the parent flag."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+      - name: fiscal_year
+        description: "Fiscal year of the equity row (NULL for crypto)."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+      - name: fiscal_period
+        description: "Fiscal period of the equity row, e.g. 'Q3' (NULL for crypto)."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+          - accepted_values:
+              values: ["Q1", "Q2", "Q3", "Q4"]
+              config:
+                where: "domain = 'equity'"
+      - name: report_date
+        description: "REPORT_DATE of the underlying filing (equity rows only; NULL for crypto, AND NULL for derived equity rows like silver_derived_q4 which set report_date=NULL by design)."
+      - name: datapoint_date
+        description: "Date of the individual metric data point."
+        tests:
+          - not_null
+      - name: datapoint_value
+        description: "Metric value on this date."
+        tests:
+          - not_null
+
+  - name: agg_extreme_period_data
+    description: "Bucketed time series for ATH/ATL sparklines at non-daily horizons (weekly/monthly/quarterly). Mirrors agg_trend_period_data's snapshot=AVG, flow=SUM aggregation but emits full history per (entity, metric, horizon) — no lookback."
+    columns:
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["protocol", "stablecoin_per_chain"]
+      - name: entity_id
+        tests:
+          - not_null
+      - name: METRIC_NAME
+        tests:
+          - not_null
+      - name: metric_type
+        tests:
+          - not_null
+      - name: horizon
+        description: "Bucket horizon: weekly, monthly, or quarterly. Daily is intentionally absent — daily-horizon ATH/ATL sparklines source from stg_daily_source_data instead."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["weekly", "monthly", "quarterly"]
+      - name: period_start
+        tests:
+          - not_null
+      - name: period_value
+        tests:
+          - not_null
+
+  - name: stg_equities_classified_source_data
+    description: "Equities source view for the insights flag system. Pulls quarterly financial metrics from GOLD.EQUITIES, scoped to Artemis-tracked tickers via DIM_EQUITY_COMPANIES, deduped to the latest restatement per fiscal period (NULLS LAST handles silver_derived_q4 rows with NULL report_date)."
+    columns:
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["equity"]
+      - name: entity_id
+        description: "Equity ticker."
+        tests:
+          - not_null
+      - name: metric_name
+        description: "Lowercase Artemis metric identifier (matches GOLD.EQUITIES.ARTEMIS_METRIC convention)."
+        tests:
+          - not_null
+      - name: period_start
+        description: "DATE_TRUNC('quarter', period_end_date). Stable across restatements."
+        tests:
+          - not_null
+      - name: period_end_date
+        description: "Fiscal quarter close date from the source filing."
+        tests:
+          - not_null
+      - name: period_value
+        tests:
+          - not_null
+      - name: horizon
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["quarterly"]
+      - name: fiscal_year
+        tests:
+          - not_null
+      - name: fiscal_period
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["Q1", "Q2", "Q3", "Q4"]
+      - name: report_date
+        description: "REPORT_DATE from the underlying 10-Q/10-K filing. NULL for derived rows from silver_derived_q4 / silver_derived_ratios (~36% of source) — handled in the QUALIFY dedup via NULLS LAST."
+
+  - name: agg_all_time_low_datapoints
+    description: "Sparkline data points for each ATL flag in agg_all_time_low. Daily-horizon rows source from stg_daily_source_data; non-daily horizons (weekly/monthly/quarterly) source from agg_extreme_period_data; equity rows source from stg_equities_classified_source_data. One row per data point per flag."
+    columns:
+      - name: domain
+        description: "Source domain: 'protocol', 'stablecoin_per_chain', or 'equity'."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["protocol", "stablecoin_per_chain", "equity"]
+      - name: entity_id
+        tests:
+          - not_null
+      - name: METRIC_NAME
+        tests:
+          - not_null
+      - name: metric_type
+        tests:
+          - not_null
+      - name: horizon
+        description: "ATL horizon: daily, weekly, monthly, or quarterly. Yearly is intentionally excluded from this datapoints model (no bucketed source for yearly today)."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["daily", "weekly", "monthly", "quarterly"]
+      - name: new_value
+        description: "The new ATL value from the parent flag."
+        tests:
+          - not_null
+      - name: new_date
+        description: "The date the new ATL was set."
+        tests:
+          - not_null
+      - name: period_end_date
+        description: "Fiscal quarter close (equity rows only; NULL for crypto). Carried through from the parent flag."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+      - name: fiscal_year
+        description: "Fiscal year of the equity row (NULL for crypto)."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+      - name: fiscal_period
+        description: "Fiscal period of the equity row, e.g. 'Q3' (NULL for crypto)."
+        tests:
+          - not_null:
+              where: "domain = 'equity'"
+          - accepted_values:
+              values: ["Q1", "Q2", "Q3", "Q4"]
+              config:
+                where: "domain = 'equity'"
+      - name: report_date
+        description: "REPORT_DATE of the underlying filing (equity rows only; NULL for crypto, AND NULL for derived equity rows like silver_derived_q4 which set report_date=NULL by design)."
       - name: datapoint_date
         description: "Date of the individual metric data point."
         tests:

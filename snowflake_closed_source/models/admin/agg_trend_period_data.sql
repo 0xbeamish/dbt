@@ -8,27 +8,6 @@
 }}
 
 WITH
-excluded AS (
-    SELECT column1 AS METRIC_NAME
-    FROM VALUES
-        ('BLOCK_COUNT'),
-        ('TWITTER_FOLLOWERS'),
-        ('CIRCULATING_SUPPLY_NATIVE'),
-        ('OUTSTANDING_SUPPLY_NATIVE'),
-        ('TOTAL_SUPPLY_NATIVE'),
-        ('TOTAL_STAKED_NATIVE'),
-        ('TOTAL_STAKED'),
-        ('STABLECOIN_TOTAL_SUPPLY'),
-        ('STABLECOIN_TOTAL_SUPPLY_ADJUSTED'),
-        ('DEDUPED_STABLECOIN_TRANSFER_VOLUME'),
-        ('TOKEN_HOLDER_COUNT'),
-        ('BURNS_NATIVE'),
-        ('NEW_USDC_ACCOUNTS'),
-        ('LOCKED_SUPPLY_NATIVE'),
-        ('TOTAL_ISSUANCE_NATIVE'),
-        ('STABLECOIN_MC')
-),
-
 params AS (
     SELECT SYSDATE()::DATE - 1 AS cmp_date
 ),
@@ -40,7 +19,7 @@ base_data AS (
       AND (
           domain = 'stablecoin_per_chain'
           OR (domain = 'protocol'
-              AND UPPER(METRIC_NAME) NOT IN (SELECT METRIC_NAME FROM excluded)
+              AND UPPER(METRIC_NAME) NOT IN (SELECT column1 FROM {{ crypto_excluded_metrics() }})
               AND METRIC_NAME NOT LIKE 'CUMULATIVE%'
               AND METRIC_NAME NOT LIKE '%BLOCK_TIME%')
       )
@@ -113,17 +92,11 @@ WHERE
         WHEN 'quarterly' THEN DATEADD('month', 3, period_start)::DATE - 1
     END <= (SELECT cmp_date FROM params)
 
-{% if var('include_equities', false) %}
-UNION ALL
-
-SELECT
-    domain,
-    entity_id,
-    metric_name AS METRIC_NAME,
-    metric_type,
-    unit,
-    period_start,
-    period_value,
-    horizon
-FROM {{ ref('stg_equities_classified_source_data') }}
-{% endif %}
+{# Equity rows are intentionally NOT included here. The equity flag pipeline
+   (agg_trend_streaks, _decline_streaks, _accel) reads equities directly
+   from stg_equities_classified_source_data via equities_data_cte(); equity
+   datapoints models join the same source view. This keeps agg_trend_period_data
+   crypto-only and prevents the double-processing bug where equity rows would
+   flow through both the crypto detect_streak/_accel calendar gate and the
+   equity-specific detect_equity_streak/_accel per-ticker gate, producing
+   duplicate flags on calendar-quarter boundaries. #}

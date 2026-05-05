@@ -21,7 +21,7 @@ decline_flags AS (
     SELECT
         domain,
         entity_id,
-        metric_name,
+        METRIC_NAME,
         metric_type,
         unit,
         flag,
@@ -40,7 +40,7 @@ decline_flags AS (
 SELECT
     f.domain,
     f.entity_id,
-    f.metric_name,
+    f.METRIC_NAME,
     f.metric_type,
     f.unit,
     f.flag,
@@ -59,7 +59,7 @@ FROM decline_flags f
 INNER JOIN {{ ref('stg_daily_source_data') }} d
     ON f.domain = d.domain
     AND f.entity_id = d.entity_id
-    AND f.metric_name = d.metric_name
+    AND f.METRIC_NAME = d.METRIC_NAME
 WHERE f.domain != 'equity'
 
 {% if var('include_equities', false) %}
@@ -68,7 +68,7 @@ UNION ALL
 SELECT
     f.domain,
     f.entity_id,
-    f.metric_name,
+    f.METRIC_NAME,
     f.metric_type,
     f.unit,
     f.flag,
@@ -87,7 +87,7 @@ FROM decline_flags f
 INNER JOIN {{ ref('stg_equities_classified_source_data') }} e
     ON f.domain = e.domain
     AND f.entity_id = e.entity_id
-    AND f.metric_name = e.metric_name
+    AND f.METRIC_NAME = e.METRIC_NAME
 WHERE f.domain = 'equity'
   AND e.period_start <= f.period_end_date
 {% endif %}

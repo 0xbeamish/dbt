@@ -59,7 +59,7 @@ FROM streak_flags f
 INNER JOIN {{ ref('stg_daily_source_data') }} d
     ON f.domain = d.domain
     AND f.entity_id = d.entity_id
-    AND f.METRIC_NAME = d.metric_name
+    AND f.METRIC_NAME = d.METRIC_NAME
 WHERE f.domain != 'equity'
 
 {% if var('include_equities', false) %}
@@ -87,7 +87,7 @@ FROM streak_flags f
 INNER JOIN {{ ref('stg_equities_classified_source_data') }} e
     ON f.domain = e.domain
     AND f.entity_id = e.entity_id
-    AND f.METRIC_NAME = e.metric_name
+    AND f.METRIC_NAME = e.METRIC_NAME
 WHERE f.domain = 'equity'
   AND e.period_start <= f.period_end_date
 {% endif %}

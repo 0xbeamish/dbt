@@ -9,7 +9,7 @@
         value_col:      Column containing the metric value
         date_col:       Column containing the date
         metric_type_col: Column containing 'flow', 'snapshot', 'weekly_native', or 'monthly_native'
-        horizons:       List of horizons to compute (e.g., ['daily', 'weekly', 'monthly', 'quarterly', 'yearly'])
+        horizons:       List of horizons to compute (e.g., ['daily', 'weekly', 'monthly', 'quarterly'])
         direction:      'high' for ATH, 'low' for ATL
         cmp_date_expr:  SQL expression for the comparison date
 #}
@@ -27,23 +27,36 @@
 {{ prefix }}_params AS (
     SELECT
         {{ cmp_date_expr }} as cmp_date,
-        DAYOFWEEKISO({{ cmp_date_expr }}) = 7 as is_end_of_week,
-        {{ cmp_date_expr }} = LAST_DAY({{ cmp_date_expr }}) as is_end_of_month,
         {{ cmp_date_expr }} = DATEADD('month', 3, DATE_TRUNC('quarter', {{ cmp_date_expr }}))::DATE - 1 as is_end_of_quarter,
-        MONTH({{ cmp_date_expr }}) = 12 AND DAY({{ cmp_date_expr }}) = 31 as is_end_of_year
+        {# Most-recently-completed weekly period_start. cmp_date - 6 days lands
+           inside the most recently ENDED week (week_end is Sunday <= cmp_date),
+           and DATE_TRUNC('week') returns its Monday. #}
+        DATE_TRUNC('week', DATEADD('day', -6, {{ cmp_date_expr }}))::DATE as latest_complete_week_start,
+        {# Most-recently-completed monthly period_start. If cmp_date is the
+           last day of its month, that month is complete; otherwise use the
+           previous month's first day. #}
+        CASE WHEN {{ cmp_date_expr }} = LAST_DAY({{ cmp_date_expr }})
+             THEN DATE_TRUNC('month', {{ cmp_date_expr }})
+             ELSE DATEADD('month', -1, DATE_TRUNC('month', {{ cmp_date_expr }}))
+        END::DATE as latest_complete_month_start
 ),
 
 {% if has_periodic %}
 {# ===== FLOW METRICS: aggregate daily values into periods using GROUPING SETS ===== #}
 flow_periods AS (
+    {# Each *_start column is conditionally DATE_TRUNC or NULL depending on
+       whether that horizon is in `horizons`. Snowflake requires every non-
+       aggregate SELECT column to appear in some GROUPING SET; emitting NULL
+       for skipped horizons keeps the column shape consistent with downstream
+       references (flow_with_horizon's CASE/COALESCE/etc.) without forcing a
+       grouping set we don't want. #}
     SELECT
         {{ group_cols_str }},
         {{ metric_type_col }},
         unit,
-        DATE_TRUNC('week', {{ date_col }}) as week_start,
-        DATE_TRUNC('month', {{ date_col }}) as month_start,
-        DATE_TRUNC('quarter', {{ date_col }}) as quarter_start,
-        DATE_TRUNC('year', {{ date_col }}) as year_start,
+        {% if 'weekly' in horizons %}DATE_TRUNC('week', {{ date_col }}){% else %}NULL{% endif %} as week_start,
+        {% if 'monthly' in horizons %}DATE_TRUNC('month', {{ date_col }}){% else %}NULL{% endif %} as month_start,
+        {% if 'quarterly' in horizons %}DATE_TRUNC('quarter', {{ date_col }}){% else %}NULL{% endif %} as quarter_start,
         SUM({{ value_col }}) as period_value,
         COUNT(*) as day_count,
         MAX({{ date_col }}) as max_date
@@ -54,7 +67,6 @@ flow_periods AS (
         {% if 'weekly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, week_start)') %}{% endif %}
         {% if 'monthly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, month_start)') %}{% endif %}
         {% if 'quarterly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, quarter_start)') %}{% endif %}
-        {% if 'yearly' in horizons %}{% do gs_entries.append('(' ~ group_cols_str ~ ', ' ~ metric_type_col ~ ', unit, year_start)') %}{% endif %}
         {{ gs_entries | join(',\n        ') }}
     )
 ),
@@ -65,35 +77,29 @@ flow_with_horizon AS (
         CASE
             WHEN week_start IS NOT NULL AND month_start IS NULL THEN 'weekly'
             WHEN month_start IS NOT NULL AND quarter_start IS NULL THEN 'monthly'
-            WHEN quarter_start IS NOT NULL AND year_start IS NULL THEN 'quarterly'
-            WHEN year_start IS NOT NULL THEN 'yearly'
+            WHEN quarter_start IS NOT NULL THEN 'quarterly'
         END as horizon,
-        COALESCE(week_start, month_start, quarter_start, year_start) as period_start,
+        COALESCE(week_start, month_start, quarter_start) as period_start,
         CASE
             WHEN week_start IS NOT NULL AND month_start IS NULL
                 THEN DATEADD('day', 6, week_start)::DATE
             WHEN month_start IS NOT NULL AND quarter_start IS NULL
                 THEN LAST_DAY(month_start)
-            WHEN quarter_start IS NOT NULL AND year_start IS NULL
+            WHEN quarter_start IS NOT NULL
                 THEN DATEADD('month', 3, quarter_start)::DATE - 1
-            WHEN year_start IS NOT NULL
-                THEN DATEADD('year', 1, year_start)::DATE - 1
         END as period_end,
         CASE
             WHEN week_start IS NOT NULL AND month_start IS NULL THEN 7
             WHEN month_start IS NOT NULL AND quarter_start IS NULL
                 THEN DATEDIFF('day', month_start, DATEADD('month', 1, month_start))
-            WHEN quarter_start IS NOT NULL AND year_start IS NULL
+            WHEN quarter_start IS NOT NULL
                 THEN DATEDIFF('day', quarter_start, DATEADD('month', 3, quarter_start))
-            WHEN year_start IS NOT NULL
-                THEN DATEDIFF('day', year_start, DATEADD('year', 1, year_start))
         END as expected_count
     FROM flow_periods
     WHERE CASE
         WHEN week_start IS NOT NULL AND month_start IS NULL THEN TRUE
         WHEN month_start IS NOT NULL AND quarter_start IS NULL THEN TRUE
-        WHEN quarter_start IS NOT NULL AND year_start IS NULL THEN TRUE
-        WHEN year_start IS NOT NULL THEN TRUE
+        WHEN quarter_start IS NOT NULL THEN TRUE
         ELSE FALSE
     END
 ),
@@ -123,18 +129,16 @@ weekly_native_periods AS (
         CASE horizon
             WHEN 'M_START' THEN CEIL(DATEDIFF('day', period_start, DATEADD('month', 1, period_start)) / 7.0)
             WHEN 'Q_START' THEN CEIL(DATEDIFF('day', period_start, DATEADD('month', 3, period_start)) / 7.0)
-            WHEN 'Y_START' THEN CEIL(DATEDIFF('day', period_start, DATEADD('year', 1, period_start)) / 7.0)
         END as expected_count
     FROM (
         SELECT {{ group_cols_str }}, {{ metric_type_col }}, unit, {{ value_col }}, {{ date_col }},
             DATE_TRUNC('month', {{ date_col }}) as m_start,
-            DATE_TRUNC('quarter', {{ date_col }}) as q_start,
-            DATE_TRUNC('year', {{ date_col }}) as y_start
+            DATE_TRUNC('quarter', {{ date_col }}) as q_start
         FROM {{ source_cte }}
         WHERE {{ metric_type_col }} = 'weekly_native'
     )
     UNPIVOT (
-        period_start FOR horizon IN (m_start, q_start, y_start)
+        period_start FOR horizon IN (m_start, q_start)
     )
     GROUP BY {{ group_cols_str }}, {{ metric_type_col }}, period_start, horizon
 ),
@@ -145,14 +149,12 @@ weekly_native_labeled AS (
             WHEN 'weekly' THEN 'weekly'
             WHEN 'M_START' THEN 'monthly'
             WHEN 'Q_START' THEN 'quarterly'
-            WHEN 'Y_START' THEN 'yearly'
             ELSE horizon
         END as horizon,
         CASE horizon
             WHEN 'weekly' THEN DATEADD('day', 6, period_start)::DATE
             WHEN 'M_START' THEN LAST_DAY(period_start)
             WHEN 'Q_START' THEN DATEADD('month', 3, period_start)::DATE - 1
-            WHEN 'Y_START' THEN DATEADD('year', 1, period_start)::DATE - 1
             ELSE period_start
         END as period_end
     FROM weekly_native_periods
@@ -186,21 +188,6 @@ monthly_native_periods AS (
     FROM {{ source_cte }}
     WHERE {{ metric_type_col }} = 'monthly_native'
     GROUP BY {{ group_cols_str }}, {{ metric_type_col }}, DATE_TRUNC('quarter', {{ date_col }})
-
-    UNION ALL
-
-    SELECT
-        {{ group_cols_str }}, {{ metric_type_col }}, ANY_VALUE(unit) as unit,
-        SUM({{ value_col }}) as period_value,
-        DATE_TRUNC('year', {{ date_col }}) as period_start,
-        'yearly' as horizon,
-        COUNT(*) as day_count,
-        MAX({{ date_col }}) as max_date,
-        DATEADD('year', 1, DATE_TRUNC('year', {{ date_col }}))::DATE - 1 as period_end,
-        12 as expected_count
-    FROM {{ source_cte }}
-    WHERE {{ metric_type_col }} = 'monthly_native'
-    GROUP BY {{ group_cols_str }}, {{ metric_type_col }}, DATE_TRUNC('year', {{ date_col }})
 ),
 {% endif %}
 
@@ -267,7 +254,6 @@ with_extreme AS (
        OR (horizon = 'weekly' AND period_start = DATE_TRUNC('week', (SELECT cmp_date FROM {{ prefix }}_params)))
        OR (horizon = 'monthly' AND period_start = DATE_TRUNC('month', (SELECT cmp_date FROM {{ prefix }}_params)))
        OR (horizon = 'quarterly' AND period_start = DATE_TRUNC('quarter', (SELECT cmp_date FROM {{ prefix }}_params)))
-       OR (horizon = 'yearly' AND period_start = DATE_TRUNC('year', (SELECT cmp_date FROM {{ prefix }}_params)))
 ),
 
 {# ===== Resolve extreme date ===== #}
@@ -317,21 +303,25 @@ with_extreme_date AS (
             ELSE day_count = expected_count - 1 AND max_date < (SELECT cmp_date FROM {{ prefix }}_params)
         END as missing_only_last_day
     FROM with_extreme_date
+    {# Persistence model:
+        - daily: pins to cmp_date itself (which is always a complete day)
+        - weekly/monthly: pins to the most-recently-completed period start
+          (precomputed in params CTE). The flag carries over from period-end
+          day until the next period completes.
+        - quarterly: pins to the current quarter, gated by is_end_of_quarter
+          so it only fires on quarter-end (matches trend models).
+       In-progress periods are intentionally NOT eligible — flagging an
+       extreme on a partial period would compare a partial running aggregate
+       against historical complete-period values (apples-to-oranges). #}
     WHERE (
            (horizon = 'daily' AND period_start = (SELECT cmp_date FROM {{ prefix }}_params))
-        OR (horizon = 'weekly' AND period_start = DATE_TRUNC('week', (SELECT cmp_date FROM {{ prefix }}_params)))
-        OR (horizon = 'monthly' AND period_start = DATE_TRUNC('month', (SELECT cmp_date FROM {{ prefix }}_params)))
-        OR (horizon = 'quarterly' AND period_start = DATE_TRUNC('quarter', (SELECT cmp_date FROM {{ prefix }}_params)))
-        OR (horizon = 'yearly' AND period_start = DATE_TRUNC('year', (SELECT cmp_date FROM {{ prefix }}_params)))
+        OR (horizon = 'weekly' AND period_start = (SELECT latest_complete_week_start FROM {{ prefix }}_params))
+        OR (horizon = 'monthly' AND period_start = (SELECT latest_complete_month_start FROM {{ prefix }}_params))
+        OR (horizon = 'quarterly'
+            AND period_start = DATE_TRUNC('quarter', (SELECT cmp_date FROM {{ prefix }}_params))
+            AND (SELECT is_end_of_quarter FROM {{ prefix }}_params))
       )
       AND previous_{{ prefix }}_value IS NOT NULL
       AND period_value {{ compare_op }} previous_{{ prefix }}_value
-      AND (
-          horizon = 'daily'
-          OR (horizon = 'weekly' AND (SELECT is_end_of_week FROM {{ prefix }}_params))
-          OR (horizon = 'monthly' AND (SELECT is_end_of_month FROM {{ prefix }}_params))
-          OR (horizon = 'quarterly' AND (SELECT is_end_of_quarter FROM {{ prefix }}_params))
-          OR (horizon = 'yearly' AND (SELECT is_end_of_year FROM {{ prefix }}_params))
-      )
 )
 {% endmacro %}

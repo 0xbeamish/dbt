@@ -54,19 +54,8 @@ raw_equities AS (
       AND ARTEMIS_METRIC IN (
           'total_revenue',
           'gross_profit',
-          'sales_and_marketing_expense',
           'ebitda',
-          'r_and_d_expenses',
-          'free_cash_flow',
-          'non_gaap_net_income',
-          'net_income',
-          'deferred_revenue',
-          'cash_and_equivalents',
-          'capex',
-          'annual_recurring_revenue',
-          'cost_of_goods_sold',
-          'stock_based_compensation',
-          'subscription_services_revenue'
+          'net_income'
       )
 ),
 

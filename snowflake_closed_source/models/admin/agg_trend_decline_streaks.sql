@@ -8,13 +8,7 @@
 }}
 
 WITH
-params AS (
-    SELECT
-        SYSDATE()::DATE - 1 as cmp_date,
-        SYSDATE()::DATE - 1
-            = DATEADD('month', 3, DATE_TRUNC('quarter', SYSDATE()::DATE - 1))::DATE - 1
-            as is_end_of_quarter
-),
+{{ trend_params_cte() }}
 
 all_period_data AS (
     SELECT domain, entity_id, METRIC_NAME, metric_type, unit, period_start, period_value, horizon
@@ -42,22 +36,25 @@ quarterly_data AS (
 {% set gcols = ['domain', 'entity_id', 'METRIC_NAME'] %}
 
 {{ detect_streak(
-    'weekly_data', gcols, 'wd', 'decline_weekly', 4,
+    'weekly_data', gcols, 'wd', 'decline_weekly', min_streak_weekly(),
     "DATEADD('day', 6, MAX(period_start))::DATE::VARCHAR",
+    'week',
     "MAX(period_start) = (SELECT MAX(period_start) FROM weekly_data)",
     direction='down'
 ) }}
 
 {{ detect_streak(
-    'monthly_data', gcols, 'md', 'decline_monthly', 4,
+    'monthly_data', gcols, 'md', 'decline_monthly', min_streak_monthly(),
     "LAST_DAY(MAX(period_start))::VARCHAR",
+    'month',
     "MAX(period_start) = (SELECT MAX(period_start) FROM monthly_data)",
     direction='down'
 ) }}
 
 {{ detect_streak(
-    'quarterly_data', gcols, 'qd', 'decline_quarterly', 3,
+    'quarterly_data', gcols, 'qd', 'decline_quarterly', min_streak_quarterly(),
     "(DATEADD('month', 3, MAX(period_start))::DATE - 1)::VARCHAR",
+    'quarter',
     "(SELECT is_end_of_quarter FROM params) AND MAX(period_start) = DATE_TRUNC('quarter', (SELECT cmp_date FROM params))",
     direction='down'
 ) }}

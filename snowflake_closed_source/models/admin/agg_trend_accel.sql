@@ -8,6 +8,8 @@
 }}
 
 WITH
+{{ trend_params_cte() }}
+
 all_period_data AS (
     SELECT domain, entity_id, METRIC_NAME, metric_type, unit, period_start, period_value, horizon
     FROM {{ ref('agg_trend_period_data') }}
@@ -34,24 +36,24 @@ quarterly_data AS (
 {% set gcols = ['domain', 'entity_id', 'METRIC_NAME'] %}
 
 {{ detect_accel(
-    'weekly_data', gcols, 'wa', 'accel_weekly', 4,
+    'weekly_data', gcols, 'wa', 'accel_weekly', min_streak_weekly(),
     "DATEADD('day', 6, MAX(period_start))::DATE::VARCHAR",
-    'weeks',
+    'weeks', 'week',
     "MAX(period_start) = (SELECT MAX(period_start) FROM weekly_data)"
 ) }}
 
 {{ detect_accel(
-    'monthly_data', gcols, 'ma', 'accel_monthly', 4,
+    'monthly_data', gcols, 'ma', 'accel_monthly', min_streak_monthly(),
     "LAST_DAY(MAX(period_start))::VARCHAR",
-    'months',
+    'months', 'month',
     "MAX(period_start) = (SELECT MAX(period_start) FROM monthly_data)"
 ) }}
 
 {{ detect_accel(
-    'quarterly_data', gcols, 'qa', 'accel_quarterly', 3,
+    'quarterly_data', gcols, 'qa', 'accel_quarterly', min_streak_quarterly(),
     "(DATEADD('month', 3, MAX(period_start))::DATE - 1)::VARCHAR",
-    'quarters',
-    "MAX(period_start) = (SELECT MAX(period_start) FROM quarterly_data)"
+    'quarters', 'quarter',
+    "(SELECT is_end_of_quarter FROM params) AND MAX(period_start) = DATE_TRUNC('quarter', (SELECT cmp_date FROM params))"
 ) }}
 
 {% if var('include_equities', false) %}

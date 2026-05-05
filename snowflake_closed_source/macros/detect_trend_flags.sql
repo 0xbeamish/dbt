@@ -1,4 +1,4 @@
-{% macro detect_streak(source_cte, group_cols, prefix, flag_name, min_count, date_range_end_expr, recency_condition, direction='up') %}
+{% macro detect_streak(source_cte, group_cols, prefix, flag_name, min_count, date_range_end_expr, period_unit, recency_condition, direction='up') %}
 {#
     Detects consecutive streaks using the gaps-and-islands pattern.
     Handles both growth and decline streaks via the direction parameter.
@@ -11,6 +11,8 @@
         flag_name:           Flag label in output (e.g., 'streak_weekly')
         min_count:           Minimum consecutive periods (e.g., 4)
         date_range_end_expr: SQL expression for the end date using MAX(period_start)
+        period_unit:         'week', 'month', or 'quarter' — used in DATEDIFF continuity check
+                             so a streak only counts adjacent periods (no gap skipping)
         recency_condition:   SQL HAVING clause ensuring streak is current + time-gated
         direction:           'up' for growth streaks, 'down' for decline streaks
 #}
@@ -23,7 +25,9 @@
         *,
         LAG(period_value) OVER ({{ partition }}) as pv,
         CASE
-            WHEN period_value {{ compare_op }} LAG(period_value) OVER ({{ partition }}) THEN 1
+            WHEN period_value {{ compare_op }} LAG(period_value) OVER ({{ partition }})
+             AND DATEDIFF('{{ period_unit }}', LAG(period_start) OVER ({{ partition }}), period_start) = 1
+            THEN 1
             ELSE 0
         END as is_streak
     FROM {{ source_cte }}
@@ -59,7 +63,7 @@
 {% endmacro %}
 
 
-{% macro detect_accel(source_cte, group_cols, prefix, flag_name, min_count, date_range_end_expr, duration_unit, recency_condition) %}
+{% macro detect_accel(source_cte, group_cols, prefix, flag_name, min_count, date_range_end_expr, duration_unit, period_unit, recency_condition) %}
 {#
     Detects acceleration: consecutive periods where growth rate is positive AND increasing.
     Outputs 4 CTEs (with trailing comma): {prefix}_growth, {prefix}_accel, {prefix}_groups, {prefix}_results.
@@ -71,7 +75,9 @@
         flag_name:           Flag label in output (e.g., 'accel_weekly')
         min_count:           Minimum consecutive accelerating periods (e.g., 4)
         date_range_end_expr: SQL expression for the end date using MAX(period_start)
-        duration_unit:       Label for date range suffix (e.g., 'weeks', 'months', 'quarters')
+        duration_unit:       Display label for date range suffix (e.g., 'weeks', 'months', 'quarters')
+        period_unit:         'week', 'month', or 'quarter' — used in DATEDIFF continuity check
+                             so a streak only counts adjacent periods (no gap skipping)
         recency_condition:   SQL HAVING clause ensuring streak is current + time-gated
 #}
 {% set group_str = group_cols | join(', ') %}
@@ -81,13 +87,15 @@
     SELECT
         *,
         LAG(period_value) OVER ({{ partition }}) as pv,
+        {# Unrounded — rounding before the > comparison in is_accel would
+           collapse genuine accelerations whose week-over-week growth
+           deltas live below 0.01%. #}
         CASE
             WHEN LAG(period_value) OVER ({{ partition }}) > 0
-            THEN ROUND(
+             AND DATEDIFF('{{ period_unit }}', LAG(period_start) OVER ({{ partition }}), period_start) = 1
+            THEN
                 (period_value - LAG(period_value) OVER ({{ partition }}))
-                / LAG(period_value) OVER ({{ partition }}) * 100,
-                2
-            )
+                / LAG(period_value) OVER ({{ partition }}) * 100
             ELSE NULL
         END as growth_pct
     FROM {{ source_cte }}
@@ -101,6 +109,7 @@
             WHEN growth_pct > LAG(growth_pct) OVER ({{ partition }})
                  AND growth_pct > 0
                  AND LAG(growth_pct) OVER ({{ partition }}) > 0
+                 AND DATEDIFF('{{ period_unit }}', LAG(period_start) OVER ({{ partition }}), period_start) = 1
             THEN 1
             ELSE 0
         END as is_accel
