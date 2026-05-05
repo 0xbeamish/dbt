@@ -340,49 +340,6 @@ models:
         tests:
           - not_null
 
-  - name: stg_equities_classified_source_data
-    description: "Equities source view for the insights flag system. Pulls quarterly financial metrics from GOLD.EQUITIES, scoped to Artemis-tracked tickers via DIM_EQUITY_COMPANIES, deduped to the latest restatement per fiscal period (NULLS LAST handles silver_derived_q4 rows with NULL report_date)."
-    columns:
-      - name: domain
-        tests:
-          - not_null
-          - accepted_values:
-              values: ["equity"]
-      - name: entity_id
-        description: "Equity ticker."
-        tests:
-          - not_null
-      - name: metric_name
-        description: "Lowercase Artemis metric identifier (matches GOLD.EQUITIES.ARTEMIS_METRIC convention)."
-        tests:
-          - not_null
-      - name: period_start
-        description: "DATE_TRUNC('quarter', period_end_date). Stable across restatements."
-        tests:
-          - not_null
-      - name: period_end_date
-        description: "Fiscal quarter close date from the source filing."
-        tests:
-          - not_null
-      - name: period_value
-        tests:
-          - not_null
-      - name: horizon
-        tests:
-          - not_null
-          - accepted_values:
-              values: ["quarterly"]
-      - name: fiscal_year
-        tests:
-          - not_null
-      - name: fiscal_period
-        tests:
-          - not_null
-          - accepted_values:
-              values: ["Q1", "Q2", "Q3", "Q4"]
-      - name: report_date
-        description: "REPORT_DATE from the underlying 10-Q/10-K filing. NULL for derived rows from silver_derived_q4 / silver_derived_ratios (~36% of source) — handled in the QUALIFY dedup via NULLS LAST."
-
   - name: agg_all_time_low_datapoints
     description: "Sparkline data points for each ATL flag in agg_all_time_low. Daily-horizon rows source from stg_daily_source_data; non-daily horizons (weekly/monthly/quarterly) source from agg_extreme_period_data; equity rows source from stg_equities_classified_source_data. One row per data point per flag."
     columns:
