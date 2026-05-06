@@ -1,6 +1,6 @@
 {{ config(
-    tags=['anomaly_truths', 'volume', 'squads'],
-    enabled=var('run_anomaly_truths', false),
+    tags=['anomaly_testing', 'volume', 'squads'],
+    enabled=var('run_anomaly_testing', false),
     severity='error'
 ) }}
 

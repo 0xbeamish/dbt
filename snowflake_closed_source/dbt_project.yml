@@ -31,7 +31,7 @@ clean-targets: # directories to be removed by `dbt clean`
 # using the `{{ config(...) }}` macro.
 
 tests:
-  # Route only the anomaly_truths singular tests (under tests/squads/) to a
+  # Route only the anomaly_testing singular tests (under tests/squads/) to a
   # dedicated warehouse. Daily generic tests stay on the connection default.
   artemis_snowflake_closed_source:
     squads:
@@ -39,9 +39,9 @@ tests:
 
 vars:
   dbt_date:time_zone: "Etc/UTC"
-  # Anomaly truth-tests are gated by this var. Daily builds default false (skip).
+  # Anomaly tests are gated by this var. Daily builds default false (skip).
   # Sunday Dagster job sets it to true via --vars.
-  run_anomaly_truths: false
+  run_anomaly_testing: false
 
 flags:
   enable_iceberg_materializations: True

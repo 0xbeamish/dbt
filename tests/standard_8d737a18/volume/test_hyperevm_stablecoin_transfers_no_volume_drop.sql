@@ -1,6 +1,6 @@
 {{ config(
-    tags=['anomaly_truths', 'volume', 'standard_8d737a18'],
-    enabled=var('run_anomaly_truths', false),
+    tags=['anomaly_testing', 'volume', 'standard_8d737a18'],
+    enabled=var('run_anomaly_testing', false),
     severity='error'
 ) }}
 

@@ -1,5 +1,5 @@
 {#
-  Anomaly truth-test patterns. Replace elementary.* anomaly framework with
+  Anomaly testing patterns. Replace elementary.* anomaly framework with
   deterministic SQL. Each macro returns rows on violation; empty set = pass.
   Singular tests in tests/ call these via `{{ macro_call(...) }}`.
 #}
