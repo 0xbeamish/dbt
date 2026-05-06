@@ -240,6 +240,52 @@ all_periods AS (
     {% endif %}
 ),
 
+{# ===== PERIOD GAPS: identify entity-metrics with gaps =====
+   An entity-metric-horizon has gaps if its period count is less than
+   DATEDIFF + 1 between MIN and MAX period_start. Gappy metrics render
+   the FE sparkline as visibly broken even when the underlying ATH math
+   is correct, which erodes customer trust. Listing gappy rows here and
+   excluding them via NOT EXISTS in the final WHERE keeps every
+   published sparkline gap-free.
+
+   Opt-out (gap-list) rather than opt-in (continuity-list) so any
+   horizon not enumerated below — including any future horizon — passes
+   through untouched rather than getting silently dropped.
+
+   Two different rules by horizon-class:
+     * weekly/monthly/quarterly: any gap = drop (sources are aggregated;
+       a missing bucket is structurally meaningful).
+     * daily: completeness < min_daily_completeness_pct() within the
+       chart's display window (daily_chart_lookback_days()) = drop.
+       Daily metrics legitimately have weekend/holiday gaps for some
+       categories (e.g., equity-bridge tickers reporting weekdays only),
+       so a strict "any gap" rule would over-suppress. The percentage
+       threshold separates intermittent reporting (catastrophically
+       gappy) from weekday-only cadence (legitimately ~71% complete). #}
+period_gaps AS (
+    SELECT {{ group_cols_str }}, horizon
+    FROM all_periods
+    WHERE horizon IN ('weekly', 'monthly', 'quarterly')
+    GROUP BY {{ group_cols_str }}, horizon
+    HAVING COUNT(DISTINCT period_start) < (
+        CASE horizon
+            WHEN 'weekly'    THEN DATEDIFF('week',    MIN(period_start), MAX(period_start)) + 1
+            WHEN 'monthly'   THEN DATEDIFF('month',   MIN(period_start), MAX(period_start)) + 1
+            WHEN 'quarterly' THEN DATEDIFF('quarter', MIN(period_start), MAX(period_start)) + 1
+        END
+    )
+
+    UNION ALL
+
+    SELECT {{ group_cols_str }}, horizon
+    FROM all_periods
+    WHERE horizon = 'daily'
+      AND period_start >= DATEADD('day', -{{ daily_chart_lookback_days() }}, (SELECT cmp_date FROM {{ prefix }}_params))
+    GROUP BY {{ group_cols_str }}, horizon
+    HAVING COUNT(DISTINCT period_start) <
+        (DATEDIFF('day', MIN(period_start), MAX(period_start)) + 1) * {{ min_daily_completeness_pct() }} / 100
+),
+
 {# ===== WINDOW FUNCTION: compute running extreme ===== #}
 with_extreme AS (
     SELECT *,
@@ -323,5 +369,12 @@ with_extreme_date AS (
       )
       AND previous_{{ prefix }}_value IS NOT NULL
       AND period_value {{ compare_op }} previous_{{ prefix }}_value
+      {# Suppress flags whose sparkline would render with gaps. Opt-out
+         logic: NOT EXISTS in the gap list. Daily and any future horizon
+         not covered by period_gaps naturally pass through. #}
+      AND NOT EXISTS (
+          SELECT 1 FROM period_gaps pg
+          WHERE {% for col in group_cols %}pg.{{ col }} = with_extreme_date.{{ col }} AND {% endfor %}pg.horizon = with_extreme_date.horizon
+      )
 )
 {% endmacro %}

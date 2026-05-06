@@ -16,9 +16,46 @@
         recency_condition:   SQL HAVING clause ensuring streak is current + time-gated
         direction:           'up' for growth streaks, 'down' for decline streaks
 #}
+{% if period_unit == 'day' %}
+{{ exceptions.raise_compiler_error(
+    "detect_streak does not support period_unit='day'. The gap filter would
+    suppress legitimate weekend / holiday gaps in daily metrics. Use
+    detect_extreme for daily ATH/ATL, or extend this macro with a daily
+    exemption following the pattern in detect_extreme.sql before passing
+    period_unit='day'."
+) }}
+{% endif %}
+
 {% set group_str = group_cols | join(', ') %}
 {% set partition = 'PARTITION BY ' ~ group_str ~ ' ORDER BY period_start' %}
 {% set compare_op = '>' if direction == 'up' else '<' %}
+
+{# Drop entity-metrics whose period history has any gap. A flag fired
+   on a sparse / interrupted source would render with a visibly broken
+   sparkline on the FE — even when the streak math itself is correct —
+   eroding customer trust. The rule is categorical (any gap = drop) so
+   surviving flags always render as gap-free charts.
+
+   COUNT(*) in the window matches COUNT(DISTINCT period_start) here
+   because the source CTE comes from agg_trend_period_data, which GROUP
+   BYs (entity, metric, metric_type, unit, horizon, period_start) — so
+   period_start is unique within each entity-metric partition. Window
+   functions let us scan the source once instead of joining it to a
+   GROUP BY subquery (which would scan twice). #}
+{{ prefix }}_continuous AS (
+    SELECT * EXCLUDE (_actual_count, _expected_count)
+    FROM (
+        SELECT
+            *,
+            COUNT(*) OVER (PARTITION BY {{ group_str }}) AS _actual_count,
+            DATEDIFF('{{ period_unit }}',
+                MIN(period_start) OVER (PARTITION BY {{ group_str }}),
+                MAX(period_start) OVER (PARTITION BY {{ group_str }})
+            ) + 1 AS _expected_count
+        FROM {{ source_cte }}
+    )
+    WHERE _actual_count = _expected_count
+),
 
 {{ prefix }}_compare AS (
     SELECT
@@ -30,7 +67,7 @@
             THEN 1
             ELSE 0
         END as is_streak
-    FROM {{ source_cte }}
+    FROM {{ prefix }}_continuous
 ),
 
 {{ prefix }}_groups AS (
@@ -80,8 +117,37 @@
                              so a streak only counts adjacent periods (no gap skipping)
         recency_condition:   SQL HAVING clause ensuring streak is current + time-gated
 #}
+{% if period_unit == 'day' %}
+{{ exceptions.raise_compiler_error(
+    "detect_accel does not support period_unit='day'. The gap filter would
+    suppress legitimate weekend / holiday gaps in daily metrics. Daily
+    acceleration detection isn't a current use case; if it becomes one,
+    extend this macro with a daily exemption following the pattern in
+    detect_extreme.sql before passing period_unit='day'."
+) }}
+{% endif %}
+
 {% set group_str = group_cols | join(', ') %}
 {% set partition = 'PARTITION BY ' ~ group_str ~ ' ORDER BY period_start' %}
+
+{# Drop entity-metrics whose period history has any gap. See detect_streak
+   for the full rationale and a note on why COUNT(*) suffices for the
+   window-function form — applies symmetrically here so accel cards never
+   render on a sparse / interrupted source. #}
+{{ prefix }}_continuous AS (
+    SELECT * EXCLUDE (_actual_count, _expected_count)
+    FROM (
+        SELECT
+            *,
+            COUNT(*) OVER (PARTITION BY {{ group_str }}) AS _actual_count,
+            DATEDIFF('{{ period_unit }}',
+                MIN(period_start) OVER (PARTITION BY {{ group_str }}),
+                MAX(period_start) OVER (PARTITION BY {{ group_str }})
+            ) + 1 AS _expected_count
+        FROM {{ source_cte }}
+    )
+    WHERE _actual_count = _expected_count
+),
 
 {{ prefix }}_growth AS (
     SELECT
@@ -98,7 +164,7 @@
                 / LAG(period_value) OVER ({{ partition }}) * 100
             ELSE NULL
         END as growth_pct
-    FROM {{ source_cte }}
+    FROM {{ prefix }}_continuous
 ),
 
 {{ prefix }}_accel AS (
