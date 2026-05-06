@@ -55,6 +55,12 @@ protocol_data AS (
     LEFT JOIN metric_classifications mc ON UPPER(a.METRIC_NAME) = mc.metric_name
     WHERE a.METRIC_VALUE IS NOT NULL
       AND a.METRIC_VALUE > 0
+      {# Excludes equities/index aggregators that are registered as
+         protocol upstream but have no crypto-native metrics — they'd
+         otherwise surface on the crypto Insights pages and misrepresent
+         the page's domain. See crypto_excluded_protocol_entities for
+         the curated list and rationale per entity. #}
+      AND LOWER(a.ARTEMIS_ID) NOT IN (SELECT column1 FROM {{ crypto_excluded_protocol_entities() }})
 ),
 
 stablecoin_data AS (
