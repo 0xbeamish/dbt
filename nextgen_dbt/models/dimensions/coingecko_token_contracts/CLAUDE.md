@@ -50,5 +50,13 @@ SILVER: silver_chain_contract_addresses_map (UNION + dedup, ~26K rows)
   ↓
 GOLD: coingecko_contract_metadata (view)
   ↓
-Used by: silver_coingecko_token_unified_by_chain → daily_token_prices_by_chain
+Used by: silver_coingecko_token_unified_by_chain → daily_token_prices_by_chain (legacy / B path; still in service for parity-cube-B surface)
+
+Cube-feed path (post-PR #4236): the four enriched views
+(`vw_evm_token_transfers_enriched`, `vw_evm_address_balances_enriched`,
+`vw_svm_stablecoin_token_transfers_enriched`,
+`vw_svm_stablecoin_address_balances_enriched`) LEFT JOIN
+`vw_coingecko_daily_token_observations_by_chain` (C path) for `price_usd` /
+`token_symbol`. See `coingecko_token_prices/CLAUDE.md` for the full C-path
+narrative (silver `delete+insert`, correction bridge, T+1 date shift).
 ```

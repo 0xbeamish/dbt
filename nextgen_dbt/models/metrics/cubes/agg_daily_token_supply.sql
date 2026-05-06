@@ -92,7 +92,7 @@
 -- Chris's principle "enabled=false is not a license to defer correctness"):
 -- token_symbol is EXCLUDED from the GROUP BY and resolved via MAX(token_symbol) tie-break.
 -- Rationale: vw_evm_address_balances_labeled inherits token_symbol from
--- daily_token_prices_by_chain, where the same (date, chain, contract) can carry multiple
+-- vw_coingecko_daily_token_observations_by_chain, where the same (date, chain, contract) can carry multiple
 -- symbol values across SCD2 churn (CoinGecko symbol rename, late-arriving update). Including
 -- token_symbol in the GROUP BY would produce two rows with identical metric_hash values
 -- (the hash excludes token_symbol per Bolton I6 — display-only column) — duplicate keys on

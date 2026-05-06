@@ -20,7 +20,7 @@ models:
     description: |
       Enriched SVM stablecoin token transfers view. Joins
       fact_svm_stablecoin_token_transfers to gold_protocol_contracts for
-      symbol/decimals and daily_token_prices_by_chain for pricing.
+      symbol/decimals and vw_coingecko_daily_token_observations_by_chain for pricing.
       Computes amount_native, amount_usd, price_usd.
       Adds token_asset_class = 'stablecoin' for stablecoin mint addresses.
 

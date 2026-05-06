@@ -18,7 +18,7 @@
 --
 -- Pricing note: balance_usd uses the price from the LAST ACTIVITY DATE,
 -- not today's price. For mark-to-market (current prices), join
--- daily_token_prices_by_chain at the target date separately.
+-- vw_coingecko_daily_token_observations_by_chain at the target date separately.
 
 select *
 from {{ ref("vw_evm_address_balances_enriched") }}

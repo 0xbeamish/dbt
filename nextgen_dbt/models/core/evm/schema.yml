@@ -604,7 +604,7 @@ models:
       Enriched token transfers with decimals, pricing, event classification, and protocol contracts (VIEW).
 
       Joins fact_evm_token_transfers to gold_chains_metadata (enforced_token_decimals),
-      coingecko_contract_metadata (per-contract decimals), daily_token_prices_by_chain
+      coingecko_contract_metadata (per-contract decimals), vw_coingecko_daily_token_observations_by_chain
       (amount_usd, price_usd, token_symbol), gold_events_metadata (event_name, event_type),
       and gold_protocol_contracts (token identity, from/to reserve detection). Derives
       amount_native, transfer_classification, and supply impact flags.
@@ -1357,7 +1357,7 @@ models:
       Enriched address balances with decimals, pricing, token identity, and reserve detection (VIEW).
 
       Joins fact_evm_address_balances to gold_chains_metadata (enforced_token_decimals),
-      coingecko_contract_metadata (per-contract decimals), daily_token_prices_by_chain
+      coingecko_contract_metadata (per-contract decimals), vw_coingecko_daily_token_observations_by_chain
       (balance_usd, price_usd, token_symbol), and gold_protocol_contracts (token identity).
       Derives balance_native, balance_usd, and daily flow amounts in native/USD.
 

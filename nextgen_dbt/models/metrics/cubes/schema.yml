@@ -93,7 +93,7 @@ models:
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol from the price feed (CoinGecko `symbols` field via daily_token_prices_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NOT joinable to gold_protocol_contracts.token_symbol — the dim's token_symbol is case-preserved upstream (e.g. 'USDT'), and a small (~20-symbol) coverage gap also exists where price-feed symbols don't appear in the dim. Use contract_address + chain for FK joins to the protocol_contracts dim."
+        description: "Token symbol from the price feed (CoinGecko `symbols` field via vw_coingecko_daily_token_observations_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NOT joinable to gold_protocol_contracts.token_symbol — the dim's token_symbol is case-preserved upstream (e.g. 'USDT'), and a small (~20-symbol) coverage gap also exists where price-feed symbols don't appear in the dim. Use contract_address + chain for FK joins to the protocol_contracts dim."
         data_type: varchar
         tests:
           - not_null
@@ -342,7 +342,7 @@ models:
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol from the price feed (CoinGecko `symbols` field via daily_token_prices_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NOT joinable to gold_protocol_contracts.token_symbol — the dim's token_symbol is case-preserved upstream (e.g. 'USDT'), and a small (~20-symbol) coverage gap also exists where price-feed symbols don't appear in the dim. Use contract_address + chain for FK joins to the protocol_contracts dim."
+        description: "Token symbol from the price feed (CoinGecko `symbols` field via vw_coingecko_daily_token_observations_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NOT joinable to gold_protocol_contracts.token_symbol — the dim's token_symbol is case-preserved upstream (e.g. 'USDT'), and a small (~20-symbol) coverage gap also exists where price-feed symbols don't appear in the dim. Use contract_address + chain for FK joins to the protocol_contracts dim."
         data_type: varchar
         tests:
           - not_null
@@ -3139,7 +3139,7 @@ models:
         (block_date, artemis_chain_id, contract_address, token_asset_class)
 
       token_symbol is excluded from the hash (and the test) because it is an
-      SCD2-resolved display column inherited from daily_token_prices_by_chain — a
+      SCD2-resolved display column inherited from vw_coingecko_daily_token_observations_by_chain — a
       symbol rename would otherwise produce duplicate rows with identical metric_hash
       values that the unique-test cannot reach (Snowflake `NULL != NULL` would mask
       NULL-symbol collisions on the display-grain variant of the test). The
@@ -3324,7 +3324,7 @@ models:
         tests:
           - not_null
       - name: token_symbol
-        description: "Token symbol from the price feed (CoinGecko `symbols` field via daily_token_prices_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. The daily_supply CTE applies a `MAX(token_symbol)` tie-break so multi-symbol SCD2 churn for the same (date, chain, contract) collapses to one row deterministically. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NULL is permitted (warn-level) — a stablecoin contract may exist in gold_protocol_contracts without a matching daily_token_prices_by_chain row, leaving the symbol unresolved on that grain. Excluding NULL would silently drop those contracts; surfacing as a soft warn is preferred. NOT joinable to gold_protocol_contracts.token_symbol — the dim is case-preserved upstream and has a coverage gap; use contract_address + chain for FK joins."
+        description: "Token symbol from the price feed (CoinGecko `symbols` field via vw_coingecko_daily_token_observations_by_chain, lowercased — e.g. 'usdt', 'usdc', 'sbc'). Display-only — NOT in the metric_hash per Bolton I6. The daily_supply CTE applies a `MAX(token_symbol)` tie-break so multi-symbol SCD2 churn for the same (date, chain, contract) collapses to one row deterministically. Symbol renames reflect in new rows via the 7-day lookback; historical rows keep the prior symbol until the next --full-refresh. NULL is permitted (warn-level) — a stablecoin contract may exist in gold_protocol_contracts without a matching vw_coingecko_daily_token_observations_by_chain row, leaving the symbol unresolved on that grain. Excluding NULL would silently drop those contracts; surfacing as a soft warn is preferred. NOT joinable to gold_protocol_contracts.token_symbol — the dim is case-preserved upstream and has a coverage gap; use contract_address + chain for FK joins."
         data_type: varchar
         tests:
           - not_null:
