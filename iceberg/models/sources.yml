@@ -18,7 +18,6 @@ sources:
       - name: agg_stablecoin_tiles_breakdown_chain
       - name: agg_stablecoin_tiles_breakdown_symbol
       - name: agg_weekly_stablecoin_breakdown_datahub
-      - name: all_chains_gas_dau_txns_by_contract_v2
       - name: dexs_quote_assets
       - name: dexs_quote_assets_v2
       - name: dexs_swap_pairs
