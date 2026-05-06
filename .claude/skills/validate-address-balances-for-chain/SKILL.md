@@ -21,7 +21,7 @@ Run after `/enable-address-balances-for-chain <chain>` to validate data correctn
 - Legacy address balances: `PC_DBT_DB.PROD.FACT_{CHAIN}_ADDRESS_BALANCES_BY_TOKEN` or `PC_DBT_DB.PROD.FACT_{CHAIN}_ADDRESS_BALANCES`
 - Legacy stablecoin balances: `PC_DBT_DB.PROD.FACT_{CHAIN}_STABLECOIN_BALANCES`
 
-**Snowflake connection:** Use `snowsql -c dbt -w NEXTGEN_EVM_SMALL` for all queries. For larger chains use `NEXTGEN_EVM_MEDIUM`.
+**Snowflake connection:** Use `snow sql -c dbt --warehouse NEXTGEN_EVM_SMALL` for all queries. For larger chains use `NEXTGEN_EVM_MEDIUM`.
 
 **Output:** Validation report at `nextgen_dbt/documentation/address_balances_rollout/{chain}_validation.md`
 

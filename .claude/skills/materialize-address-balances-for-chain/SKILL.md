@@ -9,7 +9,7 @@ Run `fact_evm_address_balances` and `fact_evm_address_balances_merge` for a chai
 
 **After this skill completes, run:** `/validate-address-balances-for-chain <chain>` for data quality validation.
 
-**Snowflake connection:** Use `snowsql -c dbt -w NEXTGEN_EVM_SMALL` for queries. Use `-w NEXTGEN_EVM_MEDIUM` for chains with > 1B transfers.
+**Snowflake connection:** Use `snow sql -c dbt --warehouse NEXTGEN_EVM_SMALL` for queries. Use `--warehouse NEXTGEN_EVM_MEDIUM` for chains with > 1B transfers.
 
 ---
 

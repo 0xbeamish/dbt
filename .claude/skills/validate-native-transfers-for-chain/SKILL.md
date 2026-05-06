@@ -21,7 +21,7 @@ Validates `fact_evm_native_transfers` output for a specific chain after onboardi
 cd ~/dbt/nextgen_dbt
 ```
 
-**SQL execution:** Use `snowsql -c artemis` for all queries.
+**SQL execution:** Use `snow sql -c artemis` for all queries.
 
 **Table locations:**
 - Base table: `CORE.EVM.NATIVE_TRANSFERS` (alias `GOLD.EVM.NATIVE_TRANSFERS`)

@@ -7,7 +7,7 @@ description: Use when enabling a chain for address_balances — validates prereq
 
 Add a chain to the `address_balances_enabled_chains()` gate macro after validating it has token_transfers data. Run `/materialize-address-balances-for-chain` afterward to build.
 
-**Snowflake connection:** Use `snowsql -c dbt -w NEXTGEN_EVM_SMALL` for queries. Use `-w NEXTGEN_EVM_MEDIUM` for chains with > 1B transfers.
+**Snowflake connection:** Use `snow sql -c dbt --warehouse NEXTGEN_EVM_SMALL` for queries. Use `--warehouse NEXTGEN_EVM_MEDIUM` for chains with > 1B transfers.
 
 ---
 

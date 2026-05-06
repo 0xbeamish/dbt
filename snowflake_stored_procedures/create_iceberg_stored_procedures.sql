@@ -1,5 +1,5 @@
 -- Iceberg stored procedures for dbt pre-hooks.
--- Run these directly in Snowflake (Snowsight / SnowSQL) to create or update.
+-- Run these directly in Snowflake (Snowsight / `snow sql`) to create or update.
 -- The dbt macros in macros/refresh_iceberg_table.sql call these via CALL statements.
 
 -- Stored procedure: create_iceberg_table_sp

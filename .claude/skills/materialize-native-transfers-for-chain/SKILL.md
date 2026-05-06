@@ -9,7 +9,7 @@ Run `fact_evm_native_transfers` for a chain after it has been configured via `/c
 
 **After this skill completes, run:** `/validate-native-transfers-for-chain <chain>` for data quality + P2P validation.
 
-**Snowflake connection:** Use `snowsql -c artemis` for queries.
+**Snowflake connection:** Use `snow sql -c artemis` for queries.
 
 ---
 

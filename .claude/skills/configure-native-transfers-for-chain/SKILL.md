@@ -7,7 +7,7 @@ description: Use when enabling a chain for native_transfers — validates prereq
 
 Add a chain to the `native_transfers_enabled_chains()` gate macro after validating prerequisites. Run `/materialize-native-transfers-for-chain` afterward to build.
 
-**Snowflake connection:** Use `snowsql -c artemis` for queries.
+**Snowflake connection:** Use `snow sql -c artemis` for queries.
 
 ---
 

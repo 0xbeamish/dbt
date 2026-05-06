@@ -12,7 +12,7 @@ Validates `vw_evm_transactions_enriched` and `vw_evm_transactions_labeled` views
 cd ~/dbt/nextgen_dbt
 ```
 
-**SQL execution:** Use `snowsql -c artemis` for all queries.
+**SQL execution:** Use `snow sql -c artemis` for all queries.
 
 **Table locations:**
 - Base table: `GOLD.EVM.FACT_TRANSACTIONS`

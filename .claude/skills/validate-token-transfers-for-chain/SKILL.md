@@ -19,7 +19,7 @@ Validates `fact_evm_token_transfers` output for a specific chain after onboardin
 cd ~/dbt/nextgen_dbt
 ```
 
-**SQL execution:** Use `snowsql -c artemis` for all queries.
+**SQL execution:** Use `snow sql -c artemis` for all queries.
 
 **Table locations:**
 - Nextgen core tables: `GOLD.EVM.<TABLE>` (e.g., `GOLD.EVM.TOKEN_TRANSFERS`, `GOLD.EVM.DECODED_EVENTS`, `GOLD.EVM.FACT_EVENTS`)
@@ -867,7 +867,7 @@ dbt test -s "tag:legacy_comparison,tag:<chain>" \
 
 **FAIL with `contract_address`/`from_address`/`to_address` mismatches** — check for case sensitivity issues (nextgen lowercases all addresses).
 
-**ERROR** — typically Snowflake auth timeout on long-running tests. Re-authenticate (`snowsql -c artemis -q "SELECT 1"`) and rerun.
+**ERROR** — typically Snowflake auth timeout on long-running tests. Re-authenticate (`snow sql -c artemis -q "SELECT 1"`) and rerun.
 
 **Row count differences (NEW > LEGACY)** — expected. Nextgen keeps NULL/negative amounts for observability while legacy filters them out. The test only compares overlapping rows (inner join on transaction_hash + event_index), so extra nextgen rows don't cause failures.
 

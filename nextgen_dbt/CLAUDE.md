@@ -318,7 +318,7 @@ The same rule applies when introducing inline tests via `tests: [not_null, uniqu
 
 Snowflake external browser auth sessions can timeout during multi-hour runs. For runs expected to take >1 hour:
 
-- **Re-authenticate immediately before starting**: `snowsql -c artemis -q "SELECT 1;"`
+- **Re-authenticate immediately before starting**: `snow sql -c artemis -q "SELECT 1;"`
 - **Consider splitting into smaller batches** via `only_run_chains` (2-3 chains per run)
 - The staging table creation (`CreateTableAsSelect`) is the expensive step; if auth expires between staging and DELETE+INSERT, the run fails silently with no data change
 - **Safe to retry**: failed runs leave the target table and watermarks untouched
