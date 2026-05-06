@@ -140,10 +140,13 @@ models:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: block_date
-        description: "Date extracted from block_timestamp for clustering"
+        description: "Date extracted from block_timestamp for clustering. Bounded test: Flipside source has NULL block_timestamps for slots ≤39,824,213 (early Solana mainnet, ~33.8M slots). Test scopes to slots > 39,824,213 to enforce non-null on data we control."
         data_type: date
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_number > 39824213"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: block_number
         description: "Solana slot number"
         data_type: number(38,0)
@@ -332,10 +335,13 @@ models:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: block_date
-        description: "Date extracted from block_timestamp for clustering"
+        description: "Date extracted from block_timestamp for clustering. Bounded test: Flipside source has NULL block_timestamps for slots ≤39,824,213 (early Solana mainnet, ~33.8M slots). Test scopes to slots > 39,824,213 to enforce non-null on data we control."
         data_type: date
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_number > 39824213"
+                snowflake_warehouse: NEXTGEN_SOLANA_XL
       - name: block_number
         description: "Solana slot number"
         data_type: number(38,0)
@@ -443,10 +449,13 @@ models:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_SOLANA_LARGE
       - name: block_date
-        description: "Date extracted from block_timestamp for clustering"
+        description: "Date extracted from block_timestamp for clustering. Bounded test: Flipside source has NULL block_timestamps for slots ≤39,824,213 (early Solana mainnet, ~33.8M slots). Test scopes to slots > 39,824,213 to enforce non-null on data we control."
         data_type: date
         tests:
-          - not_null
+          - not_null:
+              config:
+                where: "block_number > 39824213"
+                snowflake_warehouse: NEXTGEN_SOLANA_LARGE
       - name: block_number
         description: "Solana slot number"
         data_type: number(38,0)
