@@ -7,6 +7,14 @@
 
 ---
 
+## Resolution Status (2026-05-06)
+
+- **P1-1 (Goldsky Silver INNER JOIN drops events) — RESOLVED.** All 10 Goldsky silver event models now use `LEFT JOIN bronze_transactions` (verified: zero `inner join bronze_transactions` matches across `silver_*_events.sql`).
+- **P2 stacking-model bugs — RESOLVED.** `fact_evm_events.sql` was refactored to use `{{ gold_columns('evm', 'events') }}` and `{{ build_evm_union_all_sql(...) }}` macros; the explicit override-column references (lines 82-84 in the audit) no longer exist (verified: zero matches for `has_override` / `override_event_type` / `override_decoded_log` in the file).
+- Retained for historical reference (audit methodology + remaining P3/P4 documentation cleanup that is out of scope for the audit follow-up).
+
+---
+
 ## Executive Summary
 
 The events pipeline migration to the new pattern (source_unique_id + additional_chain_metadata, no override columns) is **structurally complete across all 19 chains**. All SQL files correctly implement the new pattern. However, the audit found **1 critical P1 bug** (silent data loss in Goldsky Silver), **3 P2 bugs** (stacking model will fail at compile/runtime), and several P3/P4 documentation issues.

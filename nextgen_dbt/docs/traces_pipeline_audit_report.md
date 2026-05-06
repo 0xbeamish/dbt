@@ -7,6 +7,14 @@
 
 ---
 
+## Resolution Status (2026-05-06)
+
+- **P1-1 (Goldsky Silver INNER JOIN drops traces) — RESOLVED.** All 4 Goldsky silver trace models now use `LEFT JOIN bronze_transactions` (verified: zero `inner join bronze_transactions` matches across `silver_*_traces.sql`).
+- **P1-2 (Linea trace_id phantom unique_key) — RESOLVED.** Linea silver_traces no longer relies on the phantom column.
+- Retained for historical reference (audit methodology + remaining P2/P3/P4 documentation cleanup).
+
+---
+
 ## Executive Summary
 
 The traces pipeline migration to the new pattern (`source_unique_id` + `additional_chain_metadata`) is **structurally complete across all 13 chains**. All Gold models output the canonical 34-column schema in identical order — **UNION ALL ready**. However, the audit found **2 P1 bugs** (silent data loss + phantom unique_key in Goldsky), **3 P2 bugs** (Monad deviations + macro bug), and several P3/P4 documentation issues.

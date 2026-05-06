@@ -1,5 +1,7 @@
 # Gnosis Chain Contract Addresses
 
+> **Status (2026-05-06):** All 5 addresses below have been added to `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`, and the `gnosispay` protocol exists in `protocols_seed.csv`. The Action Items section is complete; the Research Questions remain open as historical notes (Monerium attribution, aggregator function, etc.).
+
 ## Summary
 
 Contract addresses discovered in legacy Gnosis code for classification and addition to `protocol_contracts_seed.csv`.
