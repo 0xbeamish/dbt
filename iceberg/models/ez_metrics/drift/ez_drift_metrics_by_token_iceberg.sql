@@ -17,4 +17,4 @@
 select
   * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-from drift.prod_core.ez_metrics_by_token
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_drift_ez_metrics_by_token
