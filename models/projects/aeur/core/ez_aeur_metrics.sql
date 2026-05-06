@@ -1,9 +1,8 @@
 {{
     config(
         snowflake_warehouse= "AEUR",
-        database="aeur",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
         materialized="incremental",
         incremental_strategy="merge",
         unique_key="date",

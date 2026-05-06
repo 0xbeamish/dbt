@@ -1,12 +1,11 @@
 {{
     config(
         materialized = 'table',
-        database = 'blackrock',
-        schema = 'core',
+        database = 'RESULTS',
+        schema = 'EZ_METRICS_BY_DIMENSION',
         snowflake_warehouse = 'BLACKROCK',
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
-        alias = 'ez_metrics_by_product'
     )
 }}
 
