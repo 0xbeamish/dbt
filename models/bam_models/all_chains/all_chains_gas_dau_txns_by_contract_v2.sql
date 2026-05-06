@@ -1,4 +1,8 @@
-{{ config(materialized="table", snowflake_warehouse="DAILY_BAM") }}
+{{ config(
+    materialized="table",
+    snowflake_warehouse="DAILY_BAM",
+    cluster_by=["namespace", "SUBSTRING(contract_address, 1, 3)"]
+) }}
 
 select
     LOWER(contract_address) AS contract_address,
