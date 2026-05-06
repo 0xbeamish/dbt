@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_lista_metrics
   description: "This table stores metrics for the LISTA protocol"
+  config:
+    tags: ["production", "lista", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

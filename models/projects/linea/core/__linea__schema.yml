@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_linea_metrics
   description: "This table stores metrics for the LINEA protocol"
+  config:
+    tags: ["production", "linea", "daily", "aggregate"]
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

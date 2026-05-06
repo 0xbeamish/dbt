@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_gemini_metrics
   description: "This table stores metrics for the GEMINI protocol"
+  config:
+    tags: ["production", "gemini", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

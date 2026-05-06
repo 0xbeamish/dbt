@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_intain_metrics
   description: "This table stores metrics for the INTAIN protocol"
+  config:
+    tags: ["production", "intain", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

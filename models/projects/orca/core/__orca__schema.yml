@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_orca_metrics
   description: "This table stores metrics for the ORCA protocol"
+  config:
+    tags: ["production", "orca", "daily", "aggregate"]
   columns:
   - name: buybacks
     description: "The amount tokens actually bought back by the protocol (USD)."

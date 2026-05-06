@@ -26,6 +26,8 @@ models:
       severity: error
 - name: ez_veax_metrics
   description: "This table stores metrics for the VEAX protocol"
+  config:
+    tags: ["production", "veax", "daily", "aggregate"]
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

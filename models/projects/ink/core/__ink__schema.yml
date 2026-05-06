@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_ink_metrics
   description: "This table stores metrics for the INK protocol"
+  config:
+    tags: ["production", "ink", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

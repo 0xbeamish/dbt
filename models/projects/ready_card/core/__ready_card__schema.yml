@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_ready_card_metrics
   description: "This table stores metrics for the Ready card protocol"
+  config:
+    tags: ["production", "ready_card", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

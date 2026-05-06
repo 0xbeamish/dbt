@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_galaxy_digital_metrics
   description: "This table stores metrics for the GALAXY_DIGITAL protocol"
+  config:
+    tags: ["production", "galaxy_digital", "daily", "aggregate"]
   columns:
   - name: price
     description: "The price of a token in USD"

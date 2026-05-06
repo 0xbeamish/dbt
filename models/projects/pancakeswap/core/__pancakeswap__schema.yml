@@ -121,6 +121,8 @@ models:
       severity: error
 - name: ez_pancakeswap_metrics
   description: "This table stores metrics for the PANCAKESWAP protocol"
+  config:
+    tags: ["production", "pancakeswap", "daily", "aggregate"]
   columns:
   - name: burned_fee_allocation
     description: "Fees allocated to the burning of tokens"

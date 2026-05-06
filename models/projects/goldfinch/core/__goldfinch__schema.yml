@@ -85,6 +85,8 @@ models:
       severity: error
 - name: ez_goldfinch_metrics
   description: "This table stores metrics for the GOLDFINCH protocol"
+  config:
+    tags: ["production", "goldfinch", "daily", "aggregate"]
   columns:
   - name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"

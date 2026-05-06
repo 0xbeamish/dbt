@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_jupiter_metrics
   description: "This table stores metrics for the JUPITER protocol"
+  config:
+    tags: ["production", "jupiter", "daily", "aggregate"]
   columns:
   - name: aggregator_dau
     description: "The number of daily active traders Jupiter's aggregator. Calculated as distinct user addresses interacting\

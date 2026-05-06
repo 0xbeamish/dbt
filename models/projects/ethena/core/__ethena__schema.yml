@@ -108,6 +108,8 @@ models:
       severity: error
 - name: ez_ethena_metrics
   description: "This table stores metrics for the ETHENA protocol"
+  config:
+    tags: ["production", "ethena", "daily", "aggregate"]
   columns:
   - name: apy_30day
     description: "The 30 day APY for a project"

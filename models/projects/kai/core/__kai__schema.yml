@@ -7,6 +7,8 @@ models:
     description: "The total value locked in a protocol"
 - name: ez_kai_metrics
   description: "This table stores metrics for the KAI protocol"
+  config:
+    tags: ["production", "kai", "daily", "aggregate"]
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

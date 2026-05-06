@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_holyheld_metrics
   description: "This table stores metrics for the HOLYHELD protocol"
+  config:
+    tags: ["production", "holyheld", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

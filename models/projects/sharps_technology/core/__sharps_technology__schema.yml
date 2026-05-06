@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_sharps_technology_metrics
   description: "This table stores metrics for the SHARPS_TECHNOLOGY protocol"
+  config:
+    tags: ["production", "sharps_technology", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

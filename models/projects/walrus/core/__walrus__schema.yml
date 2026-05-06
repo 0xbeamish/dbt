@@ -13,6 +13,8 @@ models:
     description: "The total amount of native tokens staked on a chain"
 - name: ez_walrus_metrics
   description: "This table stores metrics for the WALRUS protocol"
+  config:
+    tags: ["production", "walrus", "daily", "aggregate"]
   columns:
   - name: da_dau
     description: "The number of daily active blob submitters to a data availability solution."

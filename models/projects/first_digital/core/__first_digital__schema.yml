@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_first_digital_metrics
   description: "This table stores metrics for the FIRST_DIGITAL protocol"
+  config:
+    tags: ["production", "first_digital", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

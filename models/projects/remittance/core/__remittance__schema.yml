@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_remittance_metrics
   description: "This table stores metrics for the REMITTANCE protocol"
+  config:
+    tags: ["production", "remittance", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

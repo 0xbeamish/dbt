@@ -107,6 +107,8 @@ column_definitions:
 models:
   - name: ez_mara_metrics
     description: "This table stores metrics for Marathon Digital Holdings (MARA) - BTC miner and treasury holder"
+    config:
+      tags: ["production", "mara", "daily", "aggregate"]
     columns:
       - *eq_convertible_debt
       - *eq_convertible_debt_shares

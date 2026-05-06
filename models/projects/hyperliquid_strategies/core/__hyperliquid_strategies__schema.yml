@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_hyperliquid_strategies_metrics
   description: "This table stores metrics for the HYPERLIQUID_STRATEGIES protocol"
+  config:
+    tags: ["production", "hyperliquid_strategies", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

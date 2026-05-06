@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_mpp_metrics
   description: "This table stores metrics for the MPP protocol"
+  config:
+    tags: ["production", "mpp", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

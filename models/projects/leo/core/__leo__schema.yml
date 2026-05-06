@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_leo_metrics
   description: "This table stores metrics for the LEO protocol"
+  config:
+    tags: ["production", "leo", "daily", "aggregate"]
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

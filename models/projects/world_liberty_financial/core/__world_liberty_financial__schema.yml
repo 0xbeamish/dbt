@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_world_liberty_financial_metrics
   description: "This table stores metrics for the WORLD_LIBERTY_FINANCIAL protocol"
+  config:
+    tags: ["production", "world_liberty_financial", "daily", "aggregate"]
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."

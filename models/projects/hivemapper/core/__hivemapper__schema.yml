@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_hivemapper_metrics
   description: "This table stores metrics for the HIVEMAPPER protocol"
+  config:
+    tags: ["production", "hivemapper", "daily", "aggregate"]
   columns:
   - name: burned_fee_allocation
     description: "Fees allocated to the burning of tokens"

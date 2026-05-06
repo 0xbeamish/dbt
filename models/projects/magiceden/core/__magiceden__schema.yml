@@ -77,6 +77,8 @@ models:
       severity: error
 - name: ez_magiceden_metrics
   description: "This table stores metrics for the MAGICEDEN protocol"
+  config:
+    tags: ["production", "magiceden", "daily", "aggregate"]
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

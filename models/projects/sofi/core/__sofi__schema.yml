@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_sofi_metrics
   description: "This table stores metrics for the SOFI protocol"
+  config:
+    tags: ["production", "sofi", "daily", "aggregate"]
   columns:
   - name: price
     description: "The price of a token in USD"

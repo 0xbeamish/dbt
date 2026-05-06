@@ -24,6 +24,8 @@ models:
       severity: error
 - name: ez_janus_henderson_metrics
   description: "This table stores metrics for the JANUS_HENDERSON protocol"
+  config:
+    tags: ["production", "janus_henderson", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

@@ -12,6 +12,8 @@ column_definitions:
 models:
   - name: ez_safepal_metrics
     description: "This table stores metrics for the SafePal card protocol"
+    config:
+      tags: ["production", "safepal", "daily", "aggregate"]
     columns:
       - *created_on
       - *modified_on

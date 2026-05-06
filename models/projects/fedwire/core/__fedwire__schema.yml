@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_fedwire_metrics
   description: "This table stores metrics for the FEDWIRE protocol"
+  config:
+    tags: ["production", "fedwire", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

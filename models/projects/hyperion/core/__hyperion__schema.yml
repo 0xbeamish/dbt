@@ -26,6 +26,8 @@ models:
       severity: error
 - name: ez_hyperion_metrics
   description: "This table stores metrics for the HYPERION protocol"
+  config:
+    tags: ["production", "hyperion", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

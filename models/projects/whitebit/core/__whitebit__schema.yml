@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_whitebit_metrics
   description: "This table stores metrics for the WHITEBIT protocol"
+  config:
+    tags: ["production", "whitebit", "daily", "aggregate"]
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

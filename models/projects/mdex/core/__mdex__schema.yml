@@ -11,6 +11,8 @@ models:
     description: "The total value locked in a protocol"
 - name: ez_mdex_metrics
   description: "This table stores metrics for the MDEX protocol"
+  config:
+    tags: ["production", "mdex", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

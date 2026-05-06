@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_mento_metrics
   description: "This table stores metrics for the MENTO protocol"
+  config:
+    tags: ["production", "mento", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_transfer_volume
     description: "The total volume of stablecoin transfers on a chain"

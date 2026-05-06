@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_hyperion_defi_metrics
   description: "This table stores metrics for the HYPERION_DEFI protocol"
+  config:
+    tags: ["production", "hyperion_defi", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

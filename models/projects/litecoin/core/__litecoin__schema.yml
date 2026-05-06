@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_litecoin_metrics
   description: "This table stores metrics for the LITECOIN protocol"
+  config:
+    tags: ["production", "litecoin", "daily", "aggregate"]
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of the underlying crypto token"

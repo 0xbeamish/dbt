@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_solfi_metrics
   description: "This table stores metrics for the SOLFI protocol"
+  config:
+    tags: ["production", "solfi", "daily", "aggregate"]
   columns:
   - name: spot_dau
     description: "The number of daily active traders on a spot dex"

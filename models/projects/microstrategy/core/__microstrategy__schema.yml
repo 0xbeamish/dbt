@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_microstrategy_metrics
   description: "This table stores metrics for the MICROSTRATEGY protocol"
+  config:
+    tags: ["production", "microstrategy", "daily", "aggregate"]
   columns:
   - name: eq_amplification_ratio
     description: "The ratio of total debt plus preferred stock notional to NAV, expressed as a percentage"

@@ -69,6 +69,8 @@ models:
       severity: error
 - name: ez_marinade_metrics
   description: "This table stores metrics for the MARINADE protocol"
+  config:
+    tags: ["production", "marinade", "daily", "aggregate"]
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."

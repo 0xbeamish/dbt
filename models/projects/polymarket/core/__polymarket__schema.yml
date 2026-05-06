@@ -88,6 +88,8 @@ models:
       severity: error
 - name: ez_polymarket_metrics
   description: "This table stores metrics for the POLYMARKET protocol"
+  config:
+    tags: ["production", "polymarket", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

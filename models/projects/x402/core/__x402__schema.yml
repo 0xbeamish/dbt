@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_x402_metrics
   description: "This table stores metrics for the X402 protocol"
+  config:
+    tags: ["production", "x402", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_luck_io_metrics
   description: "This table stores metrics for the LUCK_IO protocol"
+  config:
+    tags: ["production", "luck_io", "daily", "aggregate"]
   columns:
   - name: spot_volume
     description: "The total volume on a spot dex"

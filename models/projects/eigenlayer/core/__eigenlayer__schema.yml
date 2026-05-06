@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_eigenlayer_metrics
   description: "This table stores metrics for the EIGENLAYER protocol"
+  config:
+    tags: ["production", "eigenlayer", "daily", "aggregate"]
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the issued supply minus unvested tokens."

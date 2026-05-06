@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_worldchain_metrics
   description: "This table stores metrics for the WORLDCHAIN protocol"
+  config:
+    tags: ["production", "worldchain", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

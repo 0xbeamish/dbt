@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_metaplanet_metrics
   description: "This table stores metrics for the METAPLANET protocol"
+  config:
+    tags: ["production", "metaplanet", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

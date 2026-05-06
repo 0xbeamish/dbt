@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_neverland_metrics
   description: "This table stores metrics for the NEVERLAND protocol"
+  config:
+    tags: ["production", "neverland", "daily", "aggregate"]
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

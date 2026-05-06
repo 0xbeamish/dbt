@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_exa_app_metrics
   description: "This table stores metrics for the Exa App card protocol"
+  config:
+    tags: ["production", "exa_app", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

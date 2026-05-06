@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_tranchess_metrics
   description: "This table stores metrics for the TRANCHESS protocol"
+  config:
+    tags: ["production", "tranchess", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

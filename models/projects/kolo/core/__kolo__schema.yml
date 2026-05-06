@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_kolo_metrics
   description: "This table stores metrics for the Kolo Card protocol"
+  config:
+    tags: ["production", "kolo", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

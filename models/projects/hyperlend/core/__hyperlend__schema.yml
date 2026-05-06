@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_hyperlend_metrics
   description: "This table stores metrics for the HYPERLEND protocol"
+  config:
+    tags: ["production", "hyperlend", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

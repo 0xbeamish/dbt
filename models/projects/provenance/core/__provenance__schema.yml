@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_provenance_metrics
   description: "This table stores metrics for the PROVENANCE protocol"
+  config:
+    tags: ["production", "provenance", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

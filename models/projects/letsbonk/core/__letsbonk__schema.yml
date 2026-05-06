@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_letsbonk_metrics
   description: "This table stores metrics for the LETSBONK protocol"
+  config:
+    tags: ["production", "letsbonk", "daily", "aggregate"]
   columns:
   - name: aggregated_fdmc
     description: "The aggregated fully diluted market cap of a launchpad"

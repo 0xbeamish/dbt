@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_usn_metrics
   description: "This table stores metrics for the USN protocol"
+  config:
+    tags: ["production", "usn", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

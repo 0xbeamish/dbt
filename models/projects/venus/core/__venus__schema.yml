@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_venus_metrics
   description: "This table stores metrics for the VENUS protocol"
+  config:
+    tags: ["production", "venus", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

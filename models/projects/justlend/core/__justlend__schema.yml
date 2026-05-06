@@ -62,6 +62,8 @@ models:
       severity: error
 - name: ez_justlend_metrics
   description: "This table stores metrics for the JUSTLEND protocol"
+  config:
+    tags: ["production", "justlend", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

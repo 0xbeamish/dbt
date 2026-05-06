@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_heaven_metrics
   description: "This table stores metrics for the HEAVEN protocol"
+  config:
+    tags: ["production", "heaven", "daily", "aggregate"]
   columns:
   - name: burned_fee_allocation
     description: "Fees allocated to the burning of tokens"

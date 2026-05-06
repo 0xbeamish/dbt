@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_four_meme_metrics
   description: "This table stores metrics for the FOUR_MEME protocol"
+  config:
+    tags: ["production", "four_meme", "daily", "aggregate"]
   columns:
   - name: aggregated_fdmc
     description: "The aggregated fully diluted market cap of a launchpad"

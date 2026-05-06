@@ -26,6 +26,8 @@ models:
       severity: error
 - name: ez_m0_metrics
   description: "This table stores metrics for the M0 protocol"
+  config:
+    tags: ["production", "m0", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

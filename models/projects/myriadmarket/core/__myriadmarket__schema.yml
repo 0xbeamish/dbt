@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_myriadmarket_metrics
   description: "This table stores metrics for the MYRIADMARKET protocol"
+  config:
+    tags: ["production", "myriadmarket", "daily", "aggregate"]
   columns:
   - name: spot_dau
     description: "The number of daily active traders on a spot dex"

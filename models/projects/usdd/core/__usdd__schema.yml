@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_usdd_metrics
   description: "This table stores metrics for the USDD protocol"
+  config:
+    tags: ["production", "usdd", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

@@ -28,6 +28,8 @@ models:
       severity: error
 - name: ez_zksync_metrics
   description: "This table stores metrics for the ZKSYNC protocol"
+  config:
+    tags: ["production", "zksync", "daily", "aggregate"]
   columns:
   - name: bridge_dau
     description: "The number of daily active addresses on a bridge"

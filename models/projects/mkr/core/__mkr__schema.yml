@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_mkr_metrics
   description: "This table stores metrics for the MKR protocol"
+  config:
+    tags: ["production", "mkr", "daily", "aggregate"]
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

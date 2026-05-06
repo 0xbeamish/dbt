@@ -135,6 +135,8 @@ models:
       severity: error
 - name: ez_trader_joe_metrics
   description: "This table stores metrics for the TRADER_JOE protocol"
+  config:
+    tags: ["production", "trader_joe", "daily", "aggregate"]
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

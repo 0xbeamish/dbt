@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_titan_metrics
   description: "This table stores metrics for the TITAN protocol"
+  config:
+    tags: ["production", "titan", "daily", "aggregate"]
   columns:
   - name: aggregator_dau
     description: "The number of daily active traders on an aggregator"

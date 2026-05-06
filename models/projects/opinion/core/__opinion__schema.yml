@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_opinion_metrics
   description: "This table stores metrics for the OPINION protocol"
+  config:
+    tags: ["production", "opinion", "daily", "aggregate"]
   columns:
   - name: spot_dau
     description: "The number of daily active traders on a spot dex"

@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_myx_metrics
   description: "This table stores metrics for the MYX protocol"
+  config:
+    tags: ["production", "myx", "daily", "aggregate"]
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."

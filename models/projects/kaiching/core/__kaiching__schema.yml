@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_kaiching_metrics
   description: "This table stores metrics for the KAICHING protocol"
+  config:
+    tags: ["production", "kaiching", "daily", "aggregate"]
   columns:
   - name: new_users
     description: "The number of new users on a chain"

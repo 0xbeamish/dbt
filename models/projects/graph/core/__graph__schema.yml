@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_graph_metrics
   description: "This table stores metrics for the GRAPH protocol"
+  config:
+    tags: ["production", "graph", "daily", "aggregate"]
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."

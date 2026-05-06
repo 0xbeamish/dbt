@@ -26,6 +26,8 @@ models:
       severity: error
 - name: ez_echelon_metrics
   description: "This table stores metrics for the ECHELON protocol"
+  config:
+    tags: ["production", "echelon", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

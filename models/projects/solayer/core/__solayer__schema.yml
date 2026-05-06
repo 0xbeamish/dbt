@@ -12,6 +12,8 @@ column_definitions:
 models:
   - name: ez_solayer_metrics
     description: "This table stores metrics for the Solayer card settlement protocol"
+    config:
+      tags: ["production", "solayer", "daily", "aggregate"]
     columns:
       - *created_on
       - *modified_on

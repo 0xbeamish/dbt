@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_fgnexus_metrics
   description: "This table stores metrics for the FGNEXUS protocol"
+  config:
+    tags: ["production", "fgnexus", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

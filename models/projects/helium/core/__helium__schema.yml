@@ -84,6 +84,8 @@ models:
       severity: error
 - name: ez_helium_metrics
   description: "This table stores metrics for the HELIUM protocol"
+  config:
+    tags: ["production", "helium", "daily", "aggregate"]
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

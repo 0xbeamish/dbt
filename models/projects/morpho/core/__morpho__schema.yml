@@ -26,6 +26,8 @@ models:
       severity: error
 - name: ez_morpho_metrics
   description: "This table stores metrics for the MORPHO protocol"
+  config:
+    tags: ["production", "morpho", "daily", "aggregate"]
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of the underlying crypto token"

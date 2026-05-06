@@ -60,6 +60,8 @@ models:
       severity: error
 - name: ez_ref_finance_metrics
   description: "This table stores metrics for the REF_FINANCE protocol"
+  config:
+    tags: ["production", "ref_finance", "daily", "aggregate"]
   columns:
   - name: fdmc
     description: "The fully diluted market cap of a token in USD"

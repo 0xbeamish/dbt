@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_soneium_metrics
   description: "This table stores metrics for the SONEIUM protocol"
+  config:
+    tags: ["production", "soneium", "daily", "aggregate"]
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

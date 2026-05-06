@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_etoro_metrics
   description: "This table stores metrics for the ETORO protocol"
+  config:
+    tags: ["production", "etoro", "daily", "aggregate"]
   columns:
   - name: price
     description: "The price of a token in USD"

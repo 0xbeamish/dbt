@@ -103,6 +103,8 @@ models:
       severity: error
 - name: ez_meteora_metrics
   description: "This table stores metrics for the METEORA protocol"
+  config:
+    tags: ["production", "meteora", "daily", "aggregate"]
   columns:
   - name: aggregated_fdmc
     description: "The aggregated fully diluted market cap of a launchpad"

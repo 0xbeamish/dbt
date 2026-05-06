@@ -45,6 +45,8 @@ models:
       severity: error
 - name: ez_stader_metrics
   description: "This table stores metrics for the STADER protocol"
+  config:
+    tags: ["production", "stader", "daily", "aggregate"]
   columns:
   - name: fdmc
     description: "The fully diluted market cap of a token in USD"

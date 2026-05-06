@@ -1,6 +1,8 @@
 version: 2
 models:
   - name: ez_nasdaq100_metrics
+    config:
+      tags: ["production", "nasdaq100", "daily", "aggregate"]
     tests:
       - not_null:
           column_name: date

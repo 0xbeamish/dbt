@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_forward_industries_metrics
   description: "This table stores metrics for the FORWARD_INDUSTRIES protocol"
+  config:
+    tags: ["production", "forward_industries", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

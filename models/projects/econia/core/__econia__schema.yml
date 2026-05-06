@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_econia_metrics
   description: "This table stores metrics for the ECONIA protocol"
+  config:
+    tags: ["production", "econia", "daily", "aggregate"]
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

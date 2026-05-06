@@ -96,6 +96,8 @@ models:
       - artemis_gaap
 - name: ez_osmosis_metrics
   description: "This table stores metrics for the OSMOSIS protocol"
+  config:
+    tags: ["production", "osmosis", "daily", "aggregate"]
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

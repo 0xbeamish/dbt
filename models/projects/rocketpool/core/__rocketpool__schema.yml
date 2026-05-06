@@ -62,6 +62,8 @@ models:
       severity: error
 - name: ez_rocketpool_metrics
   description: "This table stores metrics for the ROCKETPOOL protocol"
+  config:
+    tags: ["production", "rocketpool", "daily", "aggregate"]
   columns:
   - name: earnings
     description: "The total earnings generated to tokenholders defined as revenue less expenses"

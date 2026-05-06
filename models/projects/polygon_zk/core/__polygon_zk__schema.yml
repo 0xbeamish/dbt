@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_polygon_zk_metrics
   description: "This table stores metrics for the POLYGON_ZK protocol"
+  config:
+    tags: ["production", "polygon_zk", "daily", "aggregate"]
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

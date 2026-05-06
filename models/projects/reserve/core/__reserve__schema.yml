@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_reserve_metrics
   description: "This table stores metrics for the RESERVE protocol"
+  config:
+    tags: ["production", "reserve", "daily", "aggregate"]
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

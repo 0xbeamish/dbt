@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_glow_metrics
   description: "This table stores metrics for the GLOW protocol"
+  config:
+    tags: ["production", "glow", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_multiversx_metrics
   description: "This table stores metrics for the MULTIVERSX protocol"
+  config:
+    tags: ["production", "multiversx", "daily", "aggregate"]
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

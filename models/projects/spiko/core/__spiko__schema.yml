@@ -71,6 +71,8 @@ models:
       description: "Ensures that the chain column is not null for by_chain tables"
       severity: error
 - name: ez_spiko_metrics
+  config:
+    tags: ["production", "spiko", "daily", "aggregate"]
   tests:
   - not_null:
       column_name: date

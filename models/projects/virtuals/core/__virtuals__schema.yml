@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_virtuals_metrics
   description: "This table stores metrics for the VIRTUALS protocol"
+  config:
+    tags: ["production", "virtuals", "daily", "aggregate"]
   columns:
   - name: circulating_supply_native
     description: "The circulating supply of a token, equal to the outstanding supply minus unvested tokens."

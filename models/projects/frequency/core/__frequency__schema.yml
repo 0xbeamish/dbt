@@ -9,6 +9,8 @@ models:
     description: "Daily transactions on a chain"
 - name: ez_frequency_metrics
   description: "This table stores metrics for the FREQUENCY protocol"
+  config:
+    tags: ["production", "frequency", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

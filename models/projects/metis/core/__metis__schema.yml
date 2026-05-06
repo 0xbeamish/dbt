@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_metis_metrics
   description: "This table stores metrics for the METIS protocol"
+  config:
+    tags: ["production", "metis", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

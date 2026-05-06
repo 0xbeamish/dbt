@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_falcon_finance_metrics
   description: "This table stores metrics for the FALCON_FINANCE protocol"
+  config:
+    tags: ["production", "falcon_finance", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

@@ -85,6 +85,8 @@ models:
       severity: error
 - name: ez_zora_metrics
   description: "This table stores metrics for the ZORA protocol"
+  config:
+    tags: ["production", "zora", "daily", "aggregate"]
   columns:
   - name: chain_avg_txn_fee
     description: "The average transaction fee on a chain"

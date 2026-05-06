@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_sol_strategies_metrics
   description: "This table stores metrics for the SOL_STRATEGIES protocol"
+  config:
+    tags: ["production", "sol_strategies", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

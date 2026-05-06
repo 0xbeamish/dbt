@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_immutable_x_metrics
   description: "This table stores metrics for the IMMUTABLE_X protocol"
+  config:
+    tags: ["production", "immutable_x", "daily", "aggregate"]
   columns:
   - name: chain_nft_trading_volume
     description: "The total volume of NFT trading on a chain"

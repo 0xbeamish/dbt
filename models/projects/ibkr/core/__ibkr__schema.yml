@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_ibkr_metrics
   description: "This table stores metrics for the IBKR protocol"
+  config:
+    tags: ["production", "ibkr", "daily", "aggregate"]
   columns:
   - name: price
     description: "The price of a token in USD"

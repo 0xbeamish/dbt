@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_sbet_metrics
   description: "This table stores metrics for the SBET protocol"
+  config:
+    tags: ["production", "sbet", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

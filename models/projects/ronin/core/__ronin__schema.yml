@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_ronin_metrics
   description: "This table stores metrics for the RONIN protocol"
+  config:
+    tags: ["production", "ronin", "daily", "aggregate"]
   columns:
   - name: chain_spot_volume
     description: "Total spot dex volume on a chain"

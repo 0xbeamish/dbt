@@ -28,6 +28,8 @@ models:
       severity: error
 - name: ez_usdt0_metrics
   description: "This table stores metrics for the USDT0 protocol"
+  config:
+    tags: ["production", "usdt0", "daily", "aggregate"]
   columns:
   - name: bridge_dau
     description: "The number of daily active addresses on a bridge"

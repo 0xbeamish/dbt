@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_tradable_metrics
   description: "This table stores metrics for the TRADABLE protocol"
+  config:
+    tags: ["production", "tradable", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

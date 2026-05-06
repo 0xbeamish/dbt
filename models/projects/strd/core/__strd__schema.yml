@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_strd_metrics
   description: "This table stores metrics for the STRD protocol"
+  config:
+    tags: ["production", "strd", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

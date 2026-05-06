@@ -12,6 +12,8 @@ column_definitions:
 models:
   - name: ez_solcard_metrics
     description: "This table stores metrics for the SolCard protocol"
+    config:
+      tags: ["production", "solcard", "daily", "aggregate"]
     columns:
       - *created_on
       - *modified_on

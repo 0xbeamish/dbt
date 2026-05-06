@@ -50,6 +50,8 @@ models:
       severity: error
 - name: ez_juststable_metrics
   description: "This table stores metrics for the JUSTSTABLE protocol"
+  config:
+    tags: ["production", "juststable", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

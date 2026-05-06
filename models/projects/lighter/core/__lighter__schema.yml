@@ -50,6 +50,8 @@ models:
       severity: error
 - name: ez_lighter_metrics
   description: "This table stores metrics for the LIGHTER protocol"
+  config:
+    tags: ["production", "lighter", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

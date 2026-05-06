@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_tradexyz_metrics
   description: "This table stores metrics for the TRADEXYZ protocol"
+  config:
+    tags: ["production", "tradexyz", "daily", "aggregate"]
   columns:
   - name: perp_dau
     description: "The number of unique traders on a perpetuals exchange"

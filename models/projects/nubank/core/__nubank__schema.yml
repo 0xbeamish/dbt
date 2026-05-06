@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_nubank_metrics
   description: "This table stores metrics for the NUBANK protocol"
+  config:
+    tags: ["production", "nubank", "daily", "aggregate"]
   columns:
   - name: price
     description: "The price of a token in USD"

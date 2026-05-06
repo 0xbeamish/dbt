@@ -17,6 +17,8 @@ models:
       - override
 - name: ez_kelp_dao_metrics
   description: "This table stores metrics for the KELP_DAO protocol"
+  config:
+    tags: ["production", "kelp_dao", "daily", "aggregate"]
   columns:
   - name: lrt_tvl
     description: "The total value locked in a liquid restaking protocol"

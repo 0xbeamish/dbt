@@ -259,6 +259,8 @@ models:
       severity: error
 - name: ez_maple_metrics
   description: "This table stores metrics for the MAPLE protocol"
+  config:
+    tags: ["production", "maple", "daily", "aggregate"]
   columns:
   - name: apy_30day
     description: "The 30 day APY for a project"

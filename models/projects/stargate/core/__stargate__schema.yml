@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_stargate_metrics
   description: "This table stores metrics for the STARGATE protocol"
+  config:
+    tags: ["production", "stargate", "daily", "aggregate"]
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

@@ -41,6 +41,8 @@ models:
       severity: error
 - name: ez_layerzero_metrics
   description: "This table stores metrics for the LAYERZERO protocol"
+  config:
+    tags: ["production", "layerzero", "daily", "aggregate"]
   columns:
   - name: bridge_dau
     description: "The number of daily active addresses on LayerZero"

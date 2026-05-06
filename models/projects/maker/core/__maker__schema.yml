@@ -83,6 +83,8 @@ models:
       severity: error
 - name: ez_maker_metrics
   description: "This table stores metrics for the MAKER protocol"
+  config:
+    tags: ["production", "maker", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

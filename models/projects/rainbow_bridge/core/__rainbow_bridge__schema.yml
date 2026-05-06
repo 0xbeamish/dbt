@@ -28,6 +28,8 @@ models:
       severity: error
 - name: ez_rainbow_bridge_metrics
   description: "This table stores metrics for the RAINBOW_BRIDGE protocol"
+  config:
+    tags: ["production", "rainbow_bridge", "daily", "aggregate"]
   columns:
   - name: bridge_dau
     description: "The number of daily active addresses on a bridge"

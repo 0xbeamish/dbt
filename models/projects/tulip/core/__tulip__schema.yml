@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_tulip_metrics
   description: "This table stores metrics for the TULIP protocol"
+  config:
+    tags: ["production", "tulip", "daily", "aggregate"]
   columns:
   - name: tvl
     description: "The total value locked in a protocol"

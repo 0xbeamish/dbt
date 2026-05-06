@@ -35,6 +35,8 @@ models:
       severity: error
 - name: ez_stellar_metrics
   description: "This table stores metrics for the STELLAR protocol"
+  config:
+    tags: ["production", "stellar", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

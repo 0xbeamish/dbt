@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_lightning_metrics
   description: "This table stores metrics for the LIGHTNING protocol"
+  config:
+    tags: ["production", "lightning", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

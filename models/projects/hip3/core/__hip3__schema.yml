@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_hip3_metrics
   description: "This table stores metrics for the HIP3 protocol"
+  config:
+    tags: ["production", "hip3", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

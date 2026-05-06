@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_hypurrfi_metrics
   description: "This table stores metrics for the HYPURRFI protocol"
+  config:
+    tags: ["production", "hypurrfi", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

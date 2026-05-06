@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_pangolin_metrics
   description: "This table stores metrics for the PANGOLIN protocol"
+  config:
+    tags: ["production", "pangolin", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

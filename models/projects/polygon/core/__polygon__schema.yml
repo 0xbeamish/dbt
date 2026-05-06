@@ -129,6 +129,8 @@ models:
       severity: error
 - name: ez_polygon_metrics
   description: "This table stores metrics for the POLYGON protocol"
+  config:
+    tags: ["production", "polygon", "daily", "aggregate"]
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

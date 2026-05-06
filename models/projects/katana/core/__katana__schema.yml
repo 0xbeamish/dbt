@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_katana_metrics
   description: "This table stores metrics for the KATANA protocol"
+  config:
+    tags: ["production", "katana", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

@@ -46,6 +46,8 @@ models:
       severity: error
 - name: ez_sun_metrics
   description: "This table stores metrics for the SUN protocol"
+  config:
+    tags: ["production", "sun", "daily", "aggregate"]
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

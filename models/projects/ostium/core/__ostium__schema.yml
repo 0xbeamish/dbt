@@ -34,6 +34,8 @@ models:
       severity: error
 - name: ez_ostium_metrics
   description: "This table stores metrics for the OSTIUM protocol"
+  config:
+    tags: ["production", "ostium", "daily", "aggregate"]
   columns:
   - name: perp_dau
     description: "The number of unique traders on a perpetuals exchange"

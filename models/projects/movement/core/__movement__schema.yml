@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_movement_metrics
   description: "This table stores metrics for the MOVEMENT protocol"
+  config:
+    tags: ["production", "movement", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

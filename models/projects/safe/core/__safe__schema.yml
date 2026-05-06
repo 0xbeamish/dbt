@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_safe_metrics
   description: "This table stores metrics for the SAFE protocol"
+  config:
+    tags: ["production", "safe", "daily", "aggregate"]
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

@@ -30,6 +30,8 @@ models:
       severity: error
 - name: ez_hydration_metrics
   description: "This table stores metrics for the HYDRATION protocol"
+  config:
+    tags: ["production", "hydration", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

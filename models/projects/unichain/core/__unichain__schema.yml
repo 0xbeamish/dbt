@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_unichain_metrics
   description: "This table stores metrics for the UNICHAIN protocol"
+  config:
+    tags: ["production", "unichain", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on a chain"

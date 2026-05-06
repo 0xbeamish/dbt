@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_kraken_metrics
   description: "This table stores metrics for the KRAKEN protocol"
+  config:
+    tags: ["production", "kraken", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

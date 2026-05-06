@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_near_metrics
   description: "This table stores metrics for the NEAR protocol"
+  config:
+    tags: ["production", "near", "daily", "aggregate"]
   columns:
   - name: avg_cost_per_mib
     description: "The average cost per MiB of data stored in blobs on a chain in USD"

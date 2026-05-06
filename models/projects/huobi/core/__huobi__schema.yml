@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_huobi_metrics
   description: "This table stores metrics for the HUOBI protocol"
+  config:
+    tags: ["production", "huobi", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

@@ -12,6 +12,8 @@ column_definitions:
 models:
   - name: ez_tria_metrics
     description: "This table stores metrics for the Tria card protocol"
+    config:
+      tags: ["production", "tria", "daily", "aggregate"]
     columns:
       - *created_on
       - *modified_on

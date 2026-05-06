@@ -71,6 +71,8 @@ models:
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
 - name: ez_franklin_templeton_metrics
+  config:
+    tags: ["production", "franklin_templeton", "daily", "aggregate"]
   tests:
   - not_null:
       column_name: date

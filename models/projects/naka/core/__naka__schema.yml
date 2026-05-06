@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_naka_metrics
   description: "This table stores metrics for the NAKA protocol"
+  config:
+    tags: ["production", "naka", "daily", "aggregate"]
   columns:
   - name: eq_convertible_debt
     description: "The total value of convertible debt instruments in USD"

@@ -35,6 +35,8 @@ models:
       severity: error
 - name: ez_ripple_metrics
   description: "This table stores metrics for the RIPPLE protocol"
+  config:
+    tags: ["production", "ripple", "daily", "aggregate"]
   columns:
   - name: burned_fee_allocation
     description: "Fees allocated to the burning of tokens"

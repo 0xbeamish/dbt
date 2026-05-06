@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_manta_metrics
   description: "This table stores metrics for the MANTA protocol"
+  config:
+    tags: ["production", "manta", "daily", "aggregate"]
   columns:
   - name: chain_dau
     description: "Daily unique users on Manta Pacific. Source: SocialScan."

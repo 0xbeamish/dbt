@@ -36,6 +36,8 @@ models:
       severity: error
 - name: ez_etherfi_metrics
   description: "This table stores metrics for the ETHERFI protocol"
+  config:
+    tags: ["production", "etherfi", "daily", "aggregate"]
   columns:
   - name: burns_native
     description: "The amount of native tokens burned"

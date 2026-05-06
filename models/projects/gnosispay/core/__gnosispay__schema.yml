@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_gnosispay_metrics
   description: "This table stores metrics for the GNOSISPAY protocol"
+  config:
+    tags: ["production", "gnosispay", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

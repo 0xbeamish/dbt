@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_mercado_bitcoin_metrics
   description: "This table stores metrics for the MERCADO_BITCOIN protocol"
+  config:
+    tags: ["production", "mercado_bitcoin", "daily", "aggregate"]
   columns:
   - name: created_on
     description: "Timestamp when the record was created"

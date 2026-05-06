@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_internet_computer_metrics
   description: "This table stores metrics for the INTERNET_COMPUTER protocol"
+  config:
+    tags: ["production", "internet_computer", "daily", "aggregate"]
   columns:
   - name: burned_fee_allocation
     description: "On ICP, app developers have to add 'cycles' (gas) to their 'canisters' (smart contracts) so end users do\

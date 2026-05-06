@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_paypal_metrics
   description: "This table stores metrics for the PAYPAL protocol"
+  config:
+    tags: ["production", "paypal", "daily", "aggregate"]
   columns:
   - name: price
     description: "The price of a token in USD"

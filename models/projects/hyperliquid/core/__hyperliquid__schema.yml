@@ -193,6 +193,8 @@ models:
       severity: error
 - name: ez_hyperliquid_metrics
   description: "This table stores metrics for the HYPERLIQUID protocol"
+  config:
+    tags: ["production", "hyperliquid", "daily", "aggregate"]
   columns:
   - name: average_revenue_per_user
     description: "The average revenue per user for a project"

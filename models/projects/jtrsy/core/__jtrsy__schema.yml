@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_jtrsy_metrics
   description: "This table stores metrics for the JTRSY protocol"
+  config:
+    tags: ["production", "jtrsy", "daily", "aggregate"]
   columns:
   - name: artemis_stablecoin_dau
     description: "The number of daily active users on a chain"

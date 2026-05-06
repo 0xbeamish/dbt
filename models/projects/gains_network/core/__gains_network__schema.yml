@@ -28,6 +28,8 @@ models:
       severity: error
 - name: ez_gains_network_metrics
   description: "This table stores metrics for the GAINS_NETWORK protocol"
+  config:
+    tags: ["production", "gains_network", "daily", "aggregate"]
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

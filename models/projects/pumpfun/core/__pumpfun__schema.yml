@@ -69,6 +69,8 @@ models:
       severity: error
 - name: ez_pumpfun_metrics
   description: "This table stores metrics for the PUMPFUN protocol"
+  config:
+    tags: ["production", "pumpfun", "daily", "aggregate"]
   columns:
   - name: aggregated_fdmc
     description: "The aggregated fully diluted market cap of a launchpad"

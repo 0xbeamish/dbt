@@ -65,6 +65,8 @@ models:
       severity: error
 - name: ez_perpetual_protocol_metrics
   description: "This table stores metrics for the PERPETUAL_PROTOCOL protocol"
+  config:
+    tags: ["production", "perpetual_protocol", "daily", "aggregate"]
   columns:
   - name: active_revenue
     description: "The portion of revenue that you have a claim to as an active, participating holder of a token"

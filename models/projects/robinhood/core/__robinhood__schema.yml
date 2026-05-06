@@ -54,6 +54,8 @@ models:
       severity: error
 - name: ez_robinhood_metrics
   description: "This table stores metrics for the ROBINHOOD protocol"
+  config:
+    tags: ["production", "robinhood", "daily", "aggregate"]
   columns:
   - name: price
     description: "The price of a token in USD"

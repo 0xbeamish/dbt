@@ -2,6 +2,8 @@ version: 2
 models:
 - name: ez_okx_metrics
   description: "This table stores metrics for the OKX protocol"
+  config:
+    tags: ["production", "okx", "daily", "aggregate"]
   columns:
   - name: perp_volume
     description: "The total trading volume on a perpetuals exchange"
