@@ -11,91 +11,133 @@
 ) }}
 
 {#
-    Migration validation summary — daily roll-up across signals.
+    Migration validation summary — daily roll-up at the hub-expected signal_key shape.
 
-    Grain: (run_date, signal_key, grain_keys, value, threshold_warn, threshold_fail, status).
-    One row per signal-day-grain. Status ∈ {pass, warn, fail, info}.
+    Hub frontend (lib/hub/signals.ts SIGNAL constants) expects exactly these signals on the
+    migration_validation module:
+      - migration_validation.a_c_agreement
+      - migration_validation.coverage_gap
+      - migration_validation.null_rates
+      - migration_validation.watermarks
+      - migration_validation.audit_findings
+    (threshold_breach_summary is the 6th hub signal but it is computed in-app from the
+    other rows; no dbt signal_key for it.)
 
-    Phase 1 surfaces:
-      - null_rate.{amount_usd, transfer_volume_usd, token_symbol}  (REAL data)
-      - watermark.{cube_consumers, bridge_dim_consumers}            (REAL data)
-      - parity_drift.all                                            (REAL data)
+    Sub-keys (e.g. null_rate.amount_usd, watermark.cube_consumers, parity_drift.all)
+    are rolled up at this layer via WORST-CASE STATUS — worst rank across sub-keys becomes
+    the parent signal's status. status rank ordering: fail (3) > warn (2) > pass (1) > info (0).
+    Grain: (run_date, universe, chain). Phase 1 universe is 'stablecoin'.
 
-    Phase-1 stubs (no rows until Bolton+Peter resolve A5 + audit-persistence PR):
-      - a_c_agreement (master plan §11 A5 deferred)
-      - coverage_gap (Phase 1 only emits C path; b_only/c_only require A path → follow-up)
-      - audit_findings.* (audit table not yet persisted)
+    Phase 1 fires real data on `null_rates` and `watermarks`. The other three signals
+    surface as 0-row CTEs because their upstream views are stubs / incomplete:
+      - a_c_agreement       — vw_*_a_c_agreement is a stub per master plan §11 A5
+                              (defer concrete shape to Bolton/Peter coordination).
+      - coverage_gap        — A path (legacy waterfall fact) not registered as a source;
+                              b_only/c_only counts unknowable until follow-up PR.
+      - audit_findings      — audit persistence pattern not yet implemented (the
+                              validate-stablecoin-contracts skill is on a separate branch).
 
-    Threshold values come from validation_thresholds.yml via the `read_validation_threshold`
-    + `build_threshold_case_expr` macros (compile-time YAML walk).
+    parity_drift is intentionally NOT emitted as a signal_key — it isn't on the hub's
+    expected list. The underlying view (vw_migration_validation_parity_cube_diff) still
+    materialises and is available for drill-down via direct query.
 
-    Cross-ref: Lens B §1.2, master plan §11.
+    Threshold values flow through the `build_threshold_case_expr` macro on the
+    null_rate / watermark_age_hours sub-keys; the rolled-up summary row has threshold_warn
+    and threshold_fail = NULL (no single threshold for a worst-case rollup — drill-down
+    surfaces the per-sub-key thresholds via the underlying views).
+
+    Cross-ref: master plan §11 + signal-shape fix dispatch 2026-05-08; lib/hub/signals.ts.
 #}
 
-with null_rates as (
+with a_c_agreement as (
     select
-        current_date  as run_date,
-        'migration_validation.null_rate.' || column_name as signal_key,
-        object_construct('chain', chain, 'cube', cube, 'column', column_name) as grain_keys,
-        sha1(concat_ws('|', chain, cube, column_name)) as grain_keys_hash,
-        null_rate as value,
-        {{ build_threshold_case_expr('migration_validation', 'null_rate', 'warn_above', 'column_name') }} as threshold_warn,
-        {{ build_threshold_case_expr('migration_validation', 'null_rate', 'fail_above', 'column_name') }} as threshold_fail
+        current_date as run_date,
+        'migration_validation.a_c_agreement' as signal_key,
+        object_construct('universe', coalesce(universe, 'stablecoin'), 'chain', chain) as grain_keys,
+        sha1(concat_ws('|', coalesce(universe, 'stablecoin'), coalesce(chain, ''))) as grain_keys_hash,
+        agreement_rate as value,
+        cast(null as float) as threshold_warn,
+        cast(null as float) as threshold_fail,
+        0 as status_rank
+    from {{ ref('vw_migration_validation_a_c_agreement') }}
+),
+
+coverage_gap as (
+    -- Phase 1 emits 0 rows: A path (legacy waterfall fact) not registered, so
+    -- b_only / c_only counts are unknowable. Hub renders "no data" tile.
+    select
+        current_date as run_date,
+        'migration_validation.coverage_gap' as signal_key,
+        object_construct('universe', 'stablecoin', 'chain', chain) as grain_keys,
+        sha1(concat_ws('|', 'stablecoin', chain)) as grain_keys_hash,
+        cast(null as float) as value,
+        cast(null as float) as threshold_warn,
+        cast(null as float) as threshold_fail,
+        0 as status_rank
+    from {{ ref('vw_migration_validation_coverage_shape') }}
+    where false
+),
+
+null_rates as (
+    select
+        current_date as run_date,
+        'migration_validation.null_rates' as signal_key,
+        object_construct('universe', 'stablecoin', 'chain', chain) as grain_keys,
+        sha1(concat_ws('|', 'stablecoin', chain)) as grain_keys_hash,
+        max(null_rate) as value,
+        cast(null as float) as threshold_warn,
+        cast(null as float) as threshold_fail,
+        max(case
+            when null_rate is null then 0
+            when null_rate >= ({{ build_threshold_case_expr('migration_validation', 'null_rate', 'fail_above', 'lower(column_name)') }}) then 3
+            when null_rate >= ({{ build_threshold_case_expr('migration_validation', 'null_rate', 'warn_above', 'lower(column_name)') }}) then 2
+            else 1
+        end) as status_rank
     from {{ ref('vw_migration_validation_null_rates') }}
-    where block_date = (
-        select max(block_date) from {{ ref('vw_migration_validation_null_rates') }}
-    )
+    where block_date = (select max(block_date) from {{ ref('vw_migration_validation_null_rates') }})
+    group by chain
 ),
 
 watermarks as (
     select
-        current_date  as run_date,
-        'migration_validation.watermark.' || consumer_class as signal_key,
-        object_construct(
-            'consumer_model', consumer_model,
-            'chain', chain,
-            'dimension_name', dimension_name
-        ) as grain_keys,
-        sha1(concat_ws('|', consumer_model, chain, dimension_name)) as grain_keys_hash,
-        age_hours as value,
-        {{ build_threshold_case_expr('migration_validation', 'watermark_age_hours', 'warn_above', 'consumer_class') }} as threshold_warn,
-        {{ build_threshold_case_expr('migration_validation', 'watermark_age_hours', 'fail_above', 'consumer_class') }} as threshold_fail
+        current_date as run_date,
+        'migration_validation.watermarks' as signal_key,
+        object_construct('universe', 'stablecoin', 'chain', chain) as grain_keys,
+        sha1(concat_ws('|', 'stablecoin', chain)) as grain_keys_hash,
+        max(age_hours) as value,
+        cast(null as float) as threshold_warn,
+        cast(null as float) as threshold_fail,
+        max(case
+            when age_hours is null then 0
+            when age_hours >= ({{ build_threshold_case_expr('migration_validation', 'watermark_age_hours', 'fail_above', 'consumer_class') }}) then 3
+            when age_hours >= ({{ build_threshold_case_expr('migration_validation', 'watermark_age_hours', 'warn_above', 'consumer_class') }}) then 2
+            else 1
+        end) as status_rank
     from {{ ref('vw_migration_validation_watermarks') }}
+    group by chain
 ),
 
--- parity_drift: roll up per (chain, contract, branch=all). Phase 1 only computes 'all'.
-parity_drift as (
+audit_findings as (
     select
-        current_date  as run_date,
-        'migration_validation.parity_drift.all' as signal_key,
-        object_construct(
-            'chain', chain,
-            'contract_address', contract_address,
-            'metric', metric,
-            'magnitude_bucket', magnitude_bucket
-        ) as grain_keys,
-        sha1(concat_ws('|', chain, contract_address, metric, magnitude_bucket)) as grain_keys_hash,
-        rel_diff as value,
-        {{ read_validation_threshold('migration_validation', 'parity_drift.all', 'warn_relative') }}::float as threshold_warn,
-        {{ read_validation_threshold('migration_validation', 'parity_drift.all', 'fail_relative') }}::float as threshold_fail
-    from {{ ref('vw_migration_validation_parity_cube_diff') }}
-    where branch = 'all'
-      and block_date = (
-        select max(block_date) from {{ ref('vw_migration_validation_parity_cube_diff') }}
-    )
+        current_date as run_date,
+        'migration_validation.audit_findings' as signal_key,
+        object_construct('universe', 'stablecoin', 'audit_name', audit_name) as grain_keys,
+        sha1(concat_ws('|', 'stablecoin', coalesce(audit_name, ''))) as grain_keys_hash,
+        cast(finding_count as float) as value,
+        cast(null as float) as threshold_warn,
+        cast(null as float) as threshold_fail,
+        0 as status_rank
+    from {{ ref('vw_migration_validation_audit_findings') }}
 ),
 
 unioned as (
-    select * from null_rates
-    union all
-    select * from watermarks
-    union all
-    select * from parity_drift
+    select * from a_c_agreement
+    union all select * from coverage_gap
+    union all select * from null_rates
+    union all select * from watermarks
+    union all select * from audit_findings
 )
 
--- Each run inserts a single run_date (= current_date); delete+insert on
--- (run_date, signal_key, grain_keys_hash) handles dedup. Status bucketed once at the
--- bottom rather than per-CTE.
 select
     run_date,
     signal_key,
@@ -104,10 +146,10 @@ select
     value,
     threshold_warn,
     threshold_fail,
-    case
-        when value is null            then 'info'
-        when value >= threshold_fail  then 'fail'
-        when value >= threshold_warn  then 'warn'
-        else 'pass'
+    case status_rank
+        when 3 then 'fail'
+        when 2 then 'warn'
+        when 1 then 'pass'
+        else 'info'
     end as status
 from unioned

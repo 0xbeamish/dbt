@@ -42,7 +42,9 @@ with agg as (
 select
     block_date,
     'vw_evm_token_transfers_labeled' as cube,
-    column_name,
+    -- Snowflake UNPIVOT yields uppercase identifiers by default; lowercase to match
+    -- the YAML threshold key convention (modules.migration_validation.null_rate.<key>).
+    lower(column_name) as column_name,
     chain,
     row_count,
     null_count,
