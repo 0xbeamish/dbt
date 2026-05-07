@@ -288,3 +288,6 @@ HOOD,2026,Q1,credit_card_net_revenue,32000000,currency
 HOOD,2026,Q1,annualized_robinhood_gold_subscription_revenue,200000000,currency
 CRWD,2024,Q4,annual_recurring_revenue,3434700000,currency
 CRWD,2024,Q2,annual_recurring_revenue,2929500000,currency
+SOFI,2026,Q1,noninterest_income_loan_platform_fees,138255000,currency
+SOFI,2026,Q1,technology_platform_accounts,132874105,nominal
+SOFI,2026,Q1,technology_platform_segment_net_revenue,75086000,currency
