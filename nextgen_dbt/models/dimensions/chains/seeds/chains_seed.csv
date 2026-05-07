@@ -51,3 +51,6 @@ filecoin,filecoin,fil,f,fil:f,FIL,18,layer-1,smart-contracts,filecoin,,FIL,18,fi
 near-protocol,near,near,mainnet,near:mainnet,NEAR,24,layer-1,smart-contracts,near,15,NEAR,24,near,,,,NEAR Protocol,https://nearblocks.io,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 toncoin,ton,,,,TON,9,layer-1,smart-contracts,the-open-network,,TON,9,the-open-network,,,,Toncoin,https://tonviewer.com,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 internet-computer,icp,,,,ICP,8,layer-1,smart-contracts,internet-computer,,ICP,8,internet-computer,,,,Internet Computer,https://dashboard.internetcomputer.org,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
+mantle,evm,eip155,5000,eip155:5000,MNT,18,layer-2,smart-contracts,mantle,35,MNT,18,mantle,1,op-stack,eigenda,Mantle,https://mantlescan.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,
+katana,evm,eip155,747474,eip155:747474,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Katana,https://katanascan.com,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
+blast,evm,eip155,81457,eip155:81457,ETH,18,layer-2,smart-contracts,blast,36,ETH,18,ethereum,1,op-stack,ethereum,Blast,https://blastscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,
