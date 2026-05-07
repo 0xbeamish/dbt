@@ -70,11 +70,16 @@ WITH
                 {{ ref('fact_treasury_lp_balances') }}
     )
     , tvl_metrics AS (
+        -- USD-denominated. Excludes Maker/Sky governance + reward tokens that sit in
+        -- lending-pool-tagged addresses (treasury holdings, not borrow-side collateral).
+        -- Note: this filter is by-token only; the agg-grain ez_maker_metrics still sums
+        -- all balances, so by-token sum will be ~10-12% lower than agg tvl.
         SELECT
             date,
             symbol as token,
-            sum(balance_native) as tvl
+            sum(balance) as tvl
         FROM {{ ref('fact_maker_tvl_by_address_balance') }}
+        WHERE upper(symbol) NOT IN ('SKY', 'SPK', 'MKR')
         GROUP BY 1,2
     )
     , outstanding_supply AS (

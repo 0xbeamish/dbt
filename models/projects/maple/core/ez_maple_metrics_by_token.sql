@@ -232,6 +232,24 @@ SELECT
         ), 0
     ) AS tvl
 
+    -- Standardized lending column names (mirror outstanding_supply / tvl above
+    -- so Maple lines up with Aave/Sky/Spark/etc. Legacy names kept for backwards compat.)
+    , COALESCE(
+        LAST_VALUE(tvl.outstanding_supply IGNORE NULLS) OVER (
+            PARTITION BY dts.token
+            ORDER BY dts.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ), 0
+    ) AS lending_loans
+
+    , COALESCE(
+        LAST_VALUE(tvl.tvl IGNORE NULLS) OVER (
+            PARTITION BY dts.token
+            ORDER BY dts.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ), 0
+    ) AS lending_deposits
+
     -- Bespoke Data
     , COALESCE(usage_ratios.utilization_ratio, 0) as utilization_ratio
     , COALESCE(usage_ratios.capital_efficiency, 0) as capital_efficiency

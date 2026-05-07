@@ -33,6 +33,7 @@ with
             date
             , sum(borrows_usd) as daily_borrows_usd
             , sum(supply_usd) as daily_supply_usd
+            , coalesce(sum(supply_usd), 0) - coalesce(sum(borrows_usd), 0) as daily_tvl_usd
             , sum(interest_rate_fees) as lending_interest_fees
             , sum(reserve_factor_revenue) as reserve_factor_revenue
         from spark_by_chain
@@ -87,6 +88,7 @@ select
     -- Usage Data
     , spark_metrics.daily_borrows_usd as lending_loans
     , spark_metrics.daily_supply_usd as lending_deposits
+    , spark_metrics.daily_tvl_usd as tvl
     , spark_liquidation_data.liquidations as lending_liquidations
     , spark_liquidation_data.liquidation_bonus as lending_liquidation_bonus
     , spark_liquidation_data.liquidation_fee as liquidation_fees
