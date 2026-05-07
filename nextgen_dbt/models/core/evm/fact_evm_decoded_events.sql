@@ -281,6 +281,20 @@
 {% endif %}
 
 {# --- Phase 1c→1d: Bridge + render config --- #}
+{# NOTE: this model's source CTE prunes ~0% of partitions on daily incrementals
+   (~13 TB scanned per run, Snowflake QUERY_HISTORY 7-day average).
+
+   Hypothesis (unverified by query plan inspection): the INNER JOIN to
+   gold_events_metadata above the source WHERE forces Snowflake into a
+   join-then-filter plan that defeats date pruning, regardless of whether the
+   OR-bridge clause is present. The sibling fact_evm_address_balances has the
+   same OR-bridge shape but no JOIN above its WHERE, and it prunes 87% — that
+   structural diff is the only candidate explanation we found.
+
+   Implication for future fixers: the SVM stablecoin bronze fix (PR #4308) —
+   gating the OR when the bridge is empty — would NOT fully unblock pruning
+   here. The proper fix likely requires pushing the date filter into a
+   pre-JOIN CTE so the JOIN operates only on the lookback window. #}
 {{ config(
     alias="decoded_events",
     materialized="incremental",

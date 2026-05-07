@@ -1,11 +1,24 @@
 {% set lookback_days = get_lookback_days() %}
 
+{# Default `bridge_has_rows` to false; the {% if execute %} block below flips it true
+   when the detection bridge actually contains contracts. This gate restores partition
+   pruning on the source-side filter when the bridge is empty (the steady-state case);
+   the static OR subquery against a session temp table otherwise defeats Snowflake's
+   planner from constant-folding and forces a full-table scan of raw_solana_*. #}
+{% set bridge_has_rows = false %}
 {% if is_incremental() and execute %}
   {{ run_stablecoin_detection(
       consumer_model='solana_stablecoin_token_transfers',
       bridge_table_name='_sc_tt_detected_contracts',
       log_header='SOLANA STABLECOIN TOKEN TRANSFERS'
   ) }}
+  {% set bridge_count_query %}
+    SELECT COUNT(*) AS n FROM _sc_tt_detected_contracts
+  {% endset %}
+  {% set bridge_count_result = run_query(bridge_count_query) %}
+  {% if bridge_count_result and (bridge_count_result.columns[0].values()[0] | int) > 0 %}
+    {% set bridge_has_rows = true %}
+  {% endif %}
 {% endif %}
 
 {# Pred filter includes bridge reference so DELETE reaches historical dates on re-backfill.
@@ -100,7 +113,7 @@ spl_transfers as (
     where t.mint != 'So11111111111111111111111111111111111111112'
         and (
             {{ build_date_cte_filter(date_column='t.block_timestamp', lookback_days=lookback_days) }}
-            {% if is_incremental() %}
+            {% if bridge_has_rows %}
             OR lower(t.mint) IN (SELECT contract_address FROM _sc_tt_detected_contracts)
             {% endif %}
         )
@@ -131,7 +144,7 @@ mint_actions as (
     where m.succeeded = true
         and (
             {{ build_date_cte_filter(date_column='m.block_timestamp', lookback_days=lookback_days) }}
-            {% if is_incremental() %}
+            {% if bridge_has_rows %}
             OR lower(m.mint) IN (SELECT contract_address FROM _sc_tt_detected_contracts)
             {% endif %}
         )
@@ -166,7 +179,7 @@ burn_actions as (
         and spl.transaction_hash is null
         and (
             {{ build_date_cte_filter(date_column='b.block_timestamp', lookback_days=lookback_days) }}
-            {% if is_incremental() %}
+            {% if bridge_has_rows %}
             OR lower(b.mint) IN (SELECT contract_address FROM _sc_tt_detected_contracts)
             {% endif %}
         )
