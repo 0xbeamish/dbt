@@ -26,7 +26,8 @@
         - Always creates the bridge temp table (empty or populated) so pred
           filter subqueries don't fail on missing table.
 
-    Must be called inside an {% if is_incremental() and execute %} block.
+    Must be called inside an {% if is_incremental() and needs_model_build() %} block.
+    (Convention unified across sub-pipelines per Chris ratify msg 2157 — see PR #4378.)
 #}
 
 {% macro run_stablecoin_detection(consumer_model, bridge_table_name, log_header) %}

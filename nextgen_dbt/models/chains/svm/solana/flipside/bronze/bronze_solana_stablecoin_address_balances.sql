@@ -10,7 +10,7 @@
    preserve the OR-clause and avoid silent data loss when DELETE-side
    incremental_predicates still reach the bridge. #}
 {% set bridge_has_rows = false %}
-{% if is_incremental() and execute %}
+{% if is_incremental() and needs_model_build() %}
   {{ run_stablecoin_detection(
       consumer_model='solana_stablecoin_address_balances',
       bridge_table_name='_sc_ab_detected_contracts',
