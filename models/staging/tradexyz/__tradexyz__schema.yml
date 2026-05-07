@@ -1,24 +1,63 @@
 version: 2
+
+seeds:
+- name: dim_tradexyz_tradfi_comp_mapping_seed
+  description: "TradeXYZ → TradFi futures comp mapping. Lives on the tradexyz side because the relationship is tradexyz-centric (we ask: for each xyz: market, which TradFi futures contract is the apples-to-apples comp?). dim_tradfi_futures_contracts_seed stays venue-agnostic; this seed is the bridge. Used by consumers via 3-way JOIN: ez_tradexyz_metrics_by_token × this seed × ez_tradfi_metrics_by_token."
+  config:
+    column_types:
+      xyz_symbol: VARCHAR
+      tradfi_yfinance_symbol: VARCHAR
+      notes: VARCHAR
+  columns:
+  - name: xyz_symbol
+    description: "TradeXYZ market symbol (base_asset_clean): SILVER, GOLD, SP500, EUR, etc. JOIN key against ez_tradexyz_metrics_by_token.token."
+    tests:
+    - not_null
+    - unique
+  - name: tradfi_yfinance_symbol
+    description: "Yahoo Finance contract ticker (SI=F, GC=F, ES=F, etc.). JOIN key against ez_tradfi_metrics_by_token.token (which is yfinance_symbol-keyed) and dim_tradfi_futures_contracts_seed.yfinance_symbol."
+    tests:
+    - not_null
+
 models:
 - name: fact_tradexyz_metrics
   description: "Daily per-symbol metrics for TradeXYZ (HIP-3 provider XYZ on Hyperliquid)"
   columns:
   - name: date
     description: "The date of the metrics"
+    tests:
+    - not_null:
+        severity: error
   - name: symbol
     description: "The trading symbol (e.g., AAPL, TSLA, NVDA)"
+    tests:
+    - not_null:
+        severity: error
   tests:
-  - not_null:
-      column_name: date
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      - symbol
       severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      severity: warn
 
 - name: fact_tradexyz_weekly_cohorts
   description: "Weekly cohort retention analysis for TradeXYZ traders (week 0 through week 12)"
   columns:
   - name: cohort_week
     description: "The ISO week when the cohort first traded on TradeXYZ"
+    tests:
+    - not_null:
+        severity: error
   - name: week_number
     description: "Weeks since first trade (0 = first week, up to 12)"
+    tests:
+    - not_null:
+        severity: error
   - name: cohort_size
     description: "Number of unique wallets in the cohort"
   - name: retained_users
@@ -26,8 +65,63 @@ models:
   - name: retention_rate
     description: "Fraction of cohort wallets retained (retained_users / cohort_size)"
   tests:
-  - not_null:
-      column_name: cohort_week
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - cohort_week
+      - week_number
+      severity: error
+  # Bounds + monotonic invariant: retention is a fraction of an integer count
+  # of an integer cohort, so 0 ≤ retained_users ≤ cohort_size and
+  # retention_rate ∈ [0, 1]. A retained_users > cohort_size would imply a
+  # bug in the upstream cohort definition (e.g. trader rejoining a different
+  # cohort by mistake).
+  - dbt_utils.expression_is_true:
+      expression: "retention_rate >= 0 AND retention_rate <= 1"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "retained_users >= 0 AND retained_users <= cohort_size"
+      severity: error
+
+- name: fact_tradexyz_weekly_cohorts_by_token_type
+  description: "Per-token-type weekly cohort retention. Mirrors fact_polymarket_user_retention_by_category (same shape) and ez_hip3_metrics_by_token_type (same dimension naming). Cohort = (cohort_week, token_type) where wallets first traded any symbol of that token_type in that week. Inner-joins fact_tradexyz_market_classification.asset_class (aliased to token_type) so symbols outside {Equities, Indices, Commodities, FX, Crypto} are excluded (no Other / unknown_hours pollution)."
+  columns:
+  - name: cohort_week
+    description: "The ISO week when the cohort first traded any symbol in this token_type on TradeXYZ"
+    tests:
+    - not_null:
+        severity: error
+  - name: token_type
+    description: "One of {Equities, Indices, Commodities, FX, Crypto}, sourced from fact_tradexyz_market_classification.asset_class. Named token_type for parity with fact_hyperliquid_hip3_metrics_by_token_type and Polymarket's category dimension."
+    tests:
+    - not_null:
+        severity: error
+  - name: week_number
+    description: "Weeks since first token_type-specific trade (0 = first week, up to 12)"
+    tests:
+    - not_null:
+        severity: error
+  - name: cohort_size
+    description: "Number of unique wallets in the (cohort_week, token_type) cohort"
+  - name: retained_users
+    description: "Number of cohort wallets that traded the same token_type in this week"
+  - name: retention_rate
+    description: "Fraction of cohort wallets retained for this token_type (retained_users / cohort_size)"
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - cohort_week
+      - token_type
+      - week_number
+      severity: error
+  - accepted_values:
+      column_name: token_type
+      values: [Equities, Indices, Commodities, FX, Crypto]
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "retention_rate >= 0 AND retention_rate <= 1"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "retained_users >= 0 AND retained_users <= cohort_size"
       severity: error
 
 - name: fact_tradexyz_market_share
@@ -35,6 +129,11 @@ models:
   columns:
   - name: date
     description: "The date of the metrics"
+    tests:
+    - not_null:
+        severity: error
+    - unique:
+        severity: error
   - name: xyz_perp_volume
     description: "Daily TradeXYZ perp volume in USD"
   - name: hl_perp_volume
@@ -46,6 +145,154 @@ models:
   - name: cumulative_hl_volume
     description: "Running total of Hyperliquid perp volume since TradeXYZ inception"
   tests:
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      severity: warn
+  # Market share is bounded — TradeXYZ volume is a strict subset of total HL
+  # perp volume, so the ratio must be in [0, 1]. A value outside this range
+  # implies a numerator/denominator mismatch in the upstream rollup.
+  - dbt_utils.expression_is_true:
+      expression: "volume_market_share IS NULL OR (volume_market_share >= 0 AND volume_market_share <= 1)"
+      severity: error
+  # Cumulative volumes must be non-decreasing day-over-day. Strict monotonic
+  # check is harder (window-function test); for now assert non-negative to
+  # catch sign-flip bugs, defer the monotonic check to a Phase 2 invariant.
+  - dbt_utils.expression_is_true:
+      expression: "cumulative_xyz_volume IS NULL OR cumulative_xyz_volume >= 0"
+      severity: error
+
+- name: fact_tradexyz_market_classification
+  description: "Per-market classification mapping each TradeXYZ market (base_asset_clean) to (asset_class, hours_id, underlying_ticker). Powers asset-class-aware session-bucketing in fact_tradexyz_session_volume. Single source of truth for tradexyz-specific classification until the canonical dim_perp_market lands. Asset-class taxonomy ports from ez_hip3_metrics_by_token_type."
+  columns:
+  - name: symbol
+    description: "TradeXYZ market symbol (base_asset_clean), e.g. NVDA, SILVER, SP500"
+  - name: asset_class
+    description: "Coarse asset class: Equities, Indices, Commodities, FX, Crypto."
+  - name: hours_id
+    description: "Which market-hours window applies. Values: us_equity (NYSE 9:30-16:00 ET, DST-aware), asian_equity (00:00-08:00 UTC weekdays, broad TSE/KRX/HKEX/TWSE/SSE), globex_24x5 (Sun 22:00 UTC -> Fri 22:00 UTC, CME/ICE futures), crypto_24x7 (always open). US-listed Asian ADRs (BABA, NIO, JD, BIDU, TSM, etc.) use us_equity; truly-Asian-primary names (SMSN, HYUNDAI, TOYOTA, SONY, SOFTBANK, NINTENDO) use asian_equity."
+  - name: underlying_ticker
+    description: "Underlying ticker for equity perps (NULL for non-equity). Used by future basis-to-spot joins to GOLD.EQUITIES.GOLD_EQUITIES_PRICE_HISTORICAL_DATA."
+  tests:
+  - not_null:
+      column_name: symbol
+      severity: error
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - symbol
+      severity: error
+  - accepted_values:
+      column_name: asset_class
+      values: [Equities, Indices, Commodities, FX, Crypto]
+      severity: warn
+  - accepted_values:
+      column_name: hours_id
+      values: [us_equity, asian_equity, globex_24x5, crypto_24x7]
+      severity: warn
+  # Consistency invariant: if we know the underlying ticker, we MUST know
+  # its market hours. Catches the failure mode where a US equity gets
+  # underlying_ticker set but hours_id falls through to 'unknown_hours'
+  # (the silent corruption that bit us once already).
+  - dbt_utils.expression_is_true:
+      expression: "NOT (hours_id = 'unknown_hours' AND underlying_ticker IS NOT NULL)"
+      severity: error
+  # Pair invariants: asset_class and hours_id are computed from the same
+  # symbol via two parallel CASE expressions in the model. If a new symbol
+  # is added to one CASE but missed in the other, this test fires the
+  # mismatch instead of letting it silently mis-bucket downstream volumes.
+  - dbt_utils.expression_is_true:
+      expression: "NOT (asset_class = 'Crypto' AND hours_id != 'crypto_24x7')"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "NOT (asset_class IN ('Indices', 'Commodities', 'FX') AND hours_id != 'globex_24x5')"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "NOT (asset_class = 'Equities' AND hours_id NOT IN ('us_equity', 'asian_equity'))"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "NOT (asset_class = 'Other' AND hours_id != 'unknown_hours')"
+      severity: warn
+
+- name: fact_tradexyz_session_volume
+  description: |
+    Daily TradeXYZ volume bucketed by three orthogonal axes: (1) asset-class-aware
+    session_bucket — is the underlying market open? — (2) UTC dow_bucket (weekday/weekend),
+    (3) naive NYSE-RTH tradfi_rth_bucket. Powers the after-hours / weekend cuts surfaced
+    in ez_tradexyz_metrics. All notionals are SUM(price*size)/2 — perp_trades records both
+    sides of every trade; dividing by 2 yields actual traded notional.
+  columns:
+  - name: date
+    description: "The date of the metrics (UTC)"
+  - name: underlying_open_volume
+    description: "USD volume traded while the underlying market was open, asset-class-aware"
+  - name: underlying_closed_volume
+    description: "USD volume traded while the underlying market was closed, asset-class-aware"
+  - name: tradfi_rth_volume
+    description: "USD volume during NYSE RTH (Mon-Fri 14:00-21:00 UTC), naive — applies to ALL asset classes"
+  - name: tradfi_ah_volume
+    description: "USD volume outside NYSE RTH, naive — applies to ALL asset classes"
+  - name: weekday_volume
+    description: "USD volume traded Mon-Fri (UTC), all hours"
+  - name: weekend_volume_utc
+    description: "USD volume traded Sat-Sun (UTC), all hours"
+  - name: equities_open_volume
+    description: "USD volume on Equity markets while NYSE was open"
+  - name: equities_closed_volume
+    description: "USD volume on Equity markets while NYSE was closed"
+  - name: indices_open_volume
+    description: "USD volume on Indices markets while underlying futures were trading"
+  - name: indices_closed_volume
+    description: "USD volume on Indices markets while underlying futures were not trading"
+  - name: commodities_open_volume
+    description: "USD volume on Commodities markets while underlying futures were trading"
+  - name: commodities_closed_volume
+    description: "USD volume on Commodities markets while underlying futures were not trading"
+  - name: fx_open_volume
+    description: "USD volume on FX markets while CME FX futures were trading (Globex 24/5)"
+  - name: fx_closed_volume
+    description: "USD volume on FX markets while CME FX futures were not trading"
+  - name: crypto_open_volume
+    description: "USD volume on Crypto perps (BTC/ETH/SOL/HYPE) — equals total crypto perp volume since hours_id='crypto_24x7' always buckets as open. Surfaced for additive-decomposition consistency with the other asset classes."
+  - name: crypto_closed_volume
+    description: "USD volume on Crypto perps when bucketed as closed. Should always be 0 by construction (crypto_24x7 always opens); a non-zero value indicates a CASE-fall-through bug worth investigating."
+  - name: total_volume
+    description: "Total USD volume across all TradeXYZ markets (sanity-check sum of the buckets)"
+  tests:
   - not_null:
       column_name: date
       severity: error
+  - dbt_utils.recency:
+      datepart: day
+      # 3-day interval acknowledges the freshness watermark: today is excluded
+      # (incomplete) and yesterday may be excluded if source ETL hasn't loaded
+      # through hour 22 UTC. Latest complete day structurally trails by 1-2 days.
+      interval: 3
+      field: date
+      severity: error
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      severity: error
+  # Additivity: open + closed must equal total. Tolerance is RELATIVE because
+  # multi-billion-dollar daily volumes accumulate floating-point error far
+  # exceeding any fixed absolute threshold. 1e-6 ≈ 1 cent per million dollars
+  # of volume — well below any meaningful bucketing drift, well above the
+  # noise floor of SUM(price*size) over 100k+ trades.
+  - dbt_utils.expression_is_true:
+      expression: "ABS(underlying_open_volume + underlying_closed_volume - total_volume) / NULLIF(total_volume, 0) < 1e-6"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "ABS(tradfi_rth_volume + tradfi_ah_volume - total_volume) / NULLIF(total_volume, 0) < 1e-6"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "ABS(weekday_volume + weekend_volume_utc - total_volume) / NULLIF(total_volume, 0) < 1e-6"
+      severity: error
+  # Per-asset-class additivity: equities + indices + commodities + fx + crypto = total.
+  # Catches the failure mode where a new asset_class is added in classification but
+  # not surfaced in session_volume's per-class CASE, AND the classification's catch-all
+  # 'Other' bucket starts accumulating volume. Without crypto_*_volume columns this
+  # test would silently fail when any crypto perp trades.
+  - dbt_utils.expression_is_true:
+      expression: "ABS((equities_open_volume + equities_closed_volume + indices_open_volume + indices_closed_volume + commodities_open_volume + commodities_closed_volume + fx_open_volume + fx_closed_volume + crypto_open_volume + crypto_closed_volume) - total_volume) / NULLIF(total_volume, 0) < 1e-6"
+      severity: warn

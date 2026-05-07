@@ -27,7 +27,47 @@ models:
   - name: cumulative_xyz_volume
     description: "Cumulative trading volume on TradeXYZ since inception"
   - name: weekend_perp_volume
-    description: "Perp volume during TradFi closed hours (Fri 4pm ET to Sun 6pm ET)"
+    description: "Perp volume during TradFi closed hours (Fri 4pm ET to Sun 6pm ET). Hand-rolled NY-tz weekend window kept for backwards compatibility; prefer underlying_closed_volume or weekend_volume_utc for new analysis."
+  - name: underlying_open_volume
+    description: "USD perp volume traded while the underlying market was open, asset-class-aware via hours_id: us_equity = NYSE 9:30-16:00 ET (DST-aware via TZ conversion); asian_equity = 00:00-08:00 UTC weekdays (broad TSE/KRX/HKEX overlap); globex_24x5 = Sun 22:00 UTC -> Fri 22:00 UTC; crypto_24x7 = always open. NYSE holidays (per dim_us_market_holidays_seed) bucket as closed regardless of hour. The honest 24/7 thesis comparator."
+  - name: underlying_closed_volume
+    description: "USD perp volume traded while the underlying market was closed, asset-class-aware. The complement of underlying_open_volume."
+  - name: tradfi_rth_volume
+    description: "Naive USD perp volume during NYSE Regular Trading Hours (Mon-Fri 9:30-16:00 ET, DST-aware), applied to ALL TradeXYZ markets regardless of asset class. Useful as a comparator counterfactual to underlying_open_volume — the gap is the 24/7 thesis."
+  - name: tradfi_ah_volume
+    description: "USD perp volume outside NYSE RTH (the complement of tradfi_rth_volume), applied to all markets regardless of asset class."
+  - name: weekday_volume
+    description: "USD perp volume traded Mon-Fri (UTC), all hours, all asset classes."
+  - name: weekend_volume_utc
+    description: "USD perp volume traded Sat-Sun (UTC), all hours. Cleaner UTC-aligned alternative to weekend_perp_volume (which uses a Fri-4pm-ET to Sun-6pm-ET NY-tz window)."
+  - name: equities_open_volume
+    description: "USD perp volume on Equity markets while NYSE was open (subset of underlying_open_volume restricted to asset_class='Equities')."
+  - name: equities_closed_volume
+    description: "USD perp volume on Equity markets while NYSE was closed."
+  - name: indices_open_volume
+    description: "USD perp volume on Indices markets (e.g. XYZ100, SP500) while underlying futures were trading (Globex 24/5)."
+  - name: indices_closed_volume
+    description: "USD perp volume on Indices markets while underlying futures were not trading (Fri 22:00 UTC -> Sun 22:00 UTC)."
+  - name: commodities_open_volume
+    description: "USD perp volume on Commodities markets (e.g. SILVER, GOLD, CL) while underlying futures were trading."
+  - name: commodities_closed_volume
+    description: "USD perp volume on Commodities markets while underlying futures were not trading."
+  - name: fx_open_volume
+    description: "USD perp volume on FX markets (EUR, JPY) while CME FX futures were trading (Globex 24/5)."
+  - name: fx_closed_volume
+    description: "USD perp volume on FX markets while CME FX futures were not trading (Fri 22:00 UTC -> Sun 22:00 UTC)."
+  - name: crypto_open_volume
+    description: "USD perp volume on Crypto markets (BTC/ETH/SOL/HYPE). Equals total crypto perp volume since hours_id='crypto_24x7' always buckets as open."
+  - name: crypto_closed_volume
+    description: "USD perp volume on Crypto markets bucketed as closed. Should always be 0 by construction; non-zero indicates a CASE-fall-through bug."
+  - name: session_total_volume
+    description: "Total USD perp volume across all TradeXYZ markets, sourced from fact_tradexyz_session_volume. Should reconcile with perp_volume within rounding; surfaced as a sanity-check column for the per-asset-class decomposition."
+  - name: book_mean_funding_rate
+    description: "Volume-weighted mean funding rate across the entire xyz: book per day. Positive = longs paying shorts; negative = shorts paying longs. Sourced from fact_tradexyz_metrics (perp_volume × funding_rate / SUM(perp_volume))."
+  # daily_tradfi_share_of_notional + raw notional comp columns moved out — they
+  # were a JOIN of ez_tradexyz_metrics_by_token × ez_tradfi_metrics_by_token.
+  # Consumers compute this share at query time now; keeps the tradfi side
+  # generic and reusable for non-tradexyz perp DEX comps.
   tests:
   - not_null:
       column_name: date
@@ -43,6 +83,55 @@ models:
       expression: date = cast(date as date)
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
+- name: ez_tradexyz_metrics_by_token_type
+  description: "Per-(date, token_type) TradeXYZ rollup. Symmetric column shape with ez_tradfi_metrics_by_token_type — `volume` and `txns` are the apples-to-apples cross-venue metrics; gokustats catalog adapter registers them as comparable. token_type ∈ {Equities, Indices, Commodities, FX, Crypto}, sourced from fact_tradexyz_market_classification.asset_class."
+  columns:
+  - name: date
+    description: "Trading date (UTC)."
+    tests:
+    - not_null:
+        severity: error
+  - name: token_type
+    description: "Asset class bucket: Equities, Indices, Commodities, FX, Crypto. Mirrors HIP-3 token_type naming."
+    tests:
+    - not_null:
+        severity: error
+  - name: volume
+    description: "USD notional traded across all xyz: symbols of this token_type that day. Cross-venue comparable to ez_tradfi_metrics_by_token_type.volume."
+  - name: txns
+    description: "Number of trades across all xyz: symbols of this token_type. Cross-venue comparable to ez_tradfi_metrics_by_token_type.txns (futures contract count)."
+  - name: fees
+    description: "Total fees in USD. TradeXYZ-specific (tradfi exchange fees aren't broken out by yfinance)."
+  - name: revenue
+    description: "Market deployer revenue. TradeXYZ-specific. Computed as fees × MARKET_DEPLOYER_TAKE_RATE (50%, codified as a Jinja var on the model)."
+  # DAU intentionally omitted — fact_tradexyz_metrics.perp_dau is a
+  # distinct-trader count at SYMBOL grain. MAX across symbols undercounts
+  # the true class-level union; SUM double-counts. Correct token_type DAU
+  # requires COUNT(DISTINCT from_address) over raw trades, which adds a
+  # second scan of fact_hyperliquid_perp_trades. Defer to a dedicated
+  # fact_tradexyz_dau_by_token_type model when there's a consumer.
+  - name: open_interest
+    description: "Sum of open interest across symbols of this token_type. TradeXYZ-specific."
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      - token_type
+      severity: error
+  - accepted_values:
+      column_name: token_type
+      # 'Other' is the catch-all from fact_tradexyz_market_classification.asset_class;
+      # included here so the rollup surfaces it instead of dropping it. Any value
+      # outside this list = a new asset_class slipped through and the test
+      # hard-fails — that's the right escalation since it's a schema change.
+      values: [Equities, Indices, Commodities, FX, Crypto, Other]
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      severity: warn
+
 - name: ez_tradexyz_metrics_by_token
   description: "Per-token daily metrics for TradeXYZ markets"
   columns:

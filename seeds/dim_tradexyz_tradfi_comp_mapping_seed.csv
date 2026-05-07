@@ -1,0 +1,15 @@
+xyz_symbol,tradfi_yfinance_symbol,notes
+SILVER,SI=F,xyz:SILVER perp ↔ COMEX silver future
+GOLD,GC=F,xyz:GOLD perp ↔ COMEX gold future
+COPPER,HG=F,xyz:COPPER perp ↔ COMEX copper future
+PLATINUM,PL=F,xyz:PLATINUM perp ↔ NYMEX platinum future
+PALLADIUM,PA=F,xyz:PALLADIUM perp ↔ NYMEX palladium future
+CL,CL=F,xyz:CL perp ↔ NYMEX WTI crude future
+BRENTOIL,BZ=F,xyz:BRENTOIL perp ↔ ICE Brent crude future
+NATGAS,NG=F,xyz:NATGAS perp ↔ NYMEX Henry Hub natgas future
+SP500,ES=F,xyz:SP500 perp ↔ CME E-mini S&P 500
+XYZ100,NQ=F,xyz:XYZ100 perp ↔ CME E-mini Nasdaq-100
+DJI,YM=F,xyz:DJI perp ↔ CME E-mini Dow
+SMALL2000,RTY=F,xyz:SMALL2000 perp ↔ CME E-mini Russell 2000
+EUR,6E=F,xyz:EUR perp ↔ CME EUR/USD future
+JPY,6J=F,xyz:JPY perp ↔ CME JPY/USD future

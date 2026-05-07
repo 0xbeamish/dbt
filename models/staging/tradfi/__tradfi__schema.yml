@@ -1,0 +1,122 @@
+version: 2
+
+seeds:
+- name: dim_tradfi_futures_contracts_seed
+  description: "Per-contract metadata for the TradFi futures Modal scrape. Maps Yahoo Finance symbols (SI=F, ES=F, etc.) to (asset_class, sub_class, contract_multiplier). The contract_multiplier is the standard CME/NYMEX/COMEX/ICE specification — drives USD notional computation in fact_tradfi_futures_daily. Pure tradfi metadata; the cross-venue mapping to perp DEX symbols lives in venue-side seeds (e.g. dim_tradexyz_tradfi_comp_mapping_seed) so this seed stays reusable across consumers."
+  config:
+    column_types:
+      yfinance_symbol: VARCHAR
+      contract_name: VARCHAR
+      underlying: VARCHAR
+      exchange: VARCHAR
+      asset_class: VARCHAR
+      sub_class: VARCHAR
+      contract_multiplier: NUMBER
+      multiplier_units: VARCHAR
+      notes: VARCHAR
+  columns:
+  - name: yfinance_symbol
+    description: "Yahoo Finance contract ticker (e.g. SI=F). Primary key — used as the join key for any cross-venue mapping seed."
+    tests:
+    - not_null
+    - unique
+  - name: underlying
+    description: "Short, dashboard-friendly name for the underlying asset (Gold, Silver, WTI, Brent, S&P 500, Nasdaq-100, EUR/USD, etc.). Useful when grouping or charting without parsing contract_name."
+    tests:
+    - not_null
+  - name: contract_multiplier
+    description: "Standardized contract size — drives USD notional: usd_notional = close × volume_contracts × contract_multiplier. 100 troy oz for gold, 5000 oz for silver, 1000 bbl for WTI, $50/pt for ES, €125000 for 6E, etc."
+    tests:
+    - not_null
+
+- name: dim_us_market_holidays_seed
+  description: "NYSE / US-equity-market holidays (2025-2027). is_full_close = full-day market closure; is_early_close = 13:00 ET early close (e.g. day after Thanksgiving, Christmas Eve, July 3). Used by fact_tradexyz_session_volume to bucket trade timestamps as 'underlying open' vs 'underlying closed' for asset_class='Equities'. Explicit column_types ensure booleans load as BOOLEAN — without them dbt seeds the CSV strings as VARCHAR and downstream CASE WHEN comparisons rely on Snowflake implicit coercion, which is fragile."
+  config:
+    column_types:
+      date: DATE
+      name: VARCHAR
+      is_full_close: BOOLEAN
+      is_early_close: BOOLEAN
+  columns:
+  - name: date
+    description: "The holiday or early-close date (ET-aligned, formatted YYYY-MM-DD)."
+    tests:
+    - not_null
+    - unique
+  - name: name
+    description: "Holiday name (e.g. 'Christmas Day', 'Day after Thanksgiving')."
+  - name: is_full_close
+    description: "TRUE if NYSE is fully closed that day; mutually exclusive with is_early_close."
+    tests:
+    - not_null
+  - name: is_early_close
+    description: "TRUE if NYSE has an early close at 13:00 ET that day (e.g. Day after Thanksgiving, Christmas Eve, July 3)."
+    tests:
+    - not_null
+  tests:
+  # Mutual exclusion: a date is either fully closed OR an early close, never both.
+  # session_volume's CASE evaluates is_full_close first, so a row with both flags
+  # set would silently mask the early-close intent. This catches a typo in the
+  # seed before it changes downstream bucketing.
+  - dbt_utils.expression_is_true:
+      expression: "NOT (is_full_close AND is_early_close)"
+      severity: error
+  # At least one flag must be true — the seed is for holidays and early-close
+  # days specifically; an all-FALSE row is meaningless.
+  - dbt_utils.expression_is_true:
+      expression: "is_full_close OR is_early_close"
+      severity: error
+  # Future coverage: the seed must extend at least 365 days past CURRENT_DATE.
+  # If it expires, fact_tradexyz_session_volume's LEFT JOIN to this table
+  # silently classifies post-expiry holidays as "underlying open" — equity
+  # volume on Christmas / New Year would be mis-bucketed. This test fails
+  # the build when the seed needs new rows, BEFORE the data goes stale.
+  - dbt_utils.expression_is_true:
+      expression: "(SELECT MAX(date) FROM {{ this }}) >= DATEADD('day', 365, CURRENT_DATE)"
+      severity: warn
+
+models:
+- name: fact_tradfi_futures_daily
+  description: "Daily TradFi futures notional from CME / NYMEX / COMEX / ICE — comp benchmark for TradeXYZ HIP-3 perps. Sourced from yfinance via Modal pipeline tradfi_futures_volumes.py landing in DLT_LANDING."
+  columns:
+  - name: date
+    description: "Trading date (UTC)."
+    tests:
+    - not_null
+  - name: yfinance_symbol
+    description: "Yahoo Finance contract symbol."
+    tests:
+    - not_null
+  - name: asset_class
+    description: "Commodities / Indices / FX."
+  - name: contract_multiplier
+    description: "Standardized contract size: 5000 oz silver, 100 oz gold, 1000 bbl WTI, $50/pt ES, etc."
+  - name: close
+    description: "Daily settlement-equivalent close in contract-quote units (price/oz, price/bbl, index points, USD-per-currency)."
+  - name: volume_contracts
+    description: "Number of contracts traded that day on the listed exchange."
+  - name: usd_notional
+    description: "USD notional traded = close × volume_contracts × contract_multiplier. Apples-to-apples comp to TradeXYZ perp_volume."
+  tests:
+  - dbt_utils.recency:
+      datepart: day
+      interval: 5
+      field: date
+      severity: warn
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      - yfinance_symbol
+      severity: error
+  # yfinance occasionally returns 0 or NULL volume_contracts for thinly-traded
+  # contracts on holiday-adjacent dates. Both produce usd_notional=0 or NULL,
+  # which makes the downstream tradexyz_share_of_tradfi ratio undefined. Surface
+  # any negative usd_notional as an error (would indicate a sign-flip bug in
+  # the multiplier logic). Severity warn to allow the model to ship while the
+  # divergent rows are investigated.
+  - dbt_utils.expression_is_true:
+      expression: "usd_notional IS NULL OR usd_notional >= 0"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: "close IS NULL OR close > 0"
+      severity: warn

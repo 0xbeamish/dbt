@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+- name: dlt_landing_tradfi_futures
+  description: "Raw OHLCV landed by `modal-pipelines/pipelines/tradfi_futures_volumes.py`. Daily yfinance pull of CME / NYMEX / COMEX / ICE futures contracts that map to TradeXYZ HIP-3 perp markets."
+  database: DLT_LANDING
+  schema: tradfi_futures_volumes
+  tables:
+  - name: raw_yfinance_ohlcv
+    description: "One row per (date, yfinance_symbol). Raw EOD OHLCV with no enrichment — multipliers and USD notional are computed in fact_tradfi_futures_daily."
+    columns:
+    - name: date
+      description: "Trading date (UTC)."
+    - name: yfinance_symbol
+      description: "Yahoo Finance contract symbol (e.g. SI=F, ES=F, BZ=F)."
+    - name: open
+      description: "Daily open price in contract-quote units."
+    - name: high
+      description: "Daily high."
+    - name: low
+      description: "Daily low."
+    - name: close
+      description: "Daily close (settlement-equivalent)."
+    - name: volume_contracts
+      description: "Daily volume in contracts traded."
+    - name: snapshot_timestamp
+      description: "When the row was scraped from Yahoo (UTC)."

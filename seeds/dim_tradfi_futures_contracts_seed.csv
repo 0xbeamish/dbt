@@ -1,0 +1,15 @@
+yfinance_symbol,contract_name,underlying,exchange,asset_class,sub_class,contract_multiplier,multiplier_units,notes
+SI=F,Silver Future,Silver,COMEX,Commodities,Metals,5000,troy_ounces,COMEX silver — 5000 oz per contract
+GC=F,Gold Future,Gold,COMEX,Commodities,Metals,100,troy_ounces,COMEX gold — 100 oz per contract
+HG=F,Copper Future,Copper,COMEX,Commodities,Metals,25000,pounds,COMEX copper — 25000 lbs per contract
+PL=F,Platinum Future,Platinum,NYMEX,Commodities,Metals,50,troy_ounces,NYMEX platinum — 50 oz per contract
+PA=F,Palladium Future,Palladium,NYMEX,Commodities,Metals,100,troy_ounces,NYMEX palladium — 100 oz per contract
+CL=F,WTI Crude Oil Future,WTI,NYMEX,Commodities,Energy,1000,barrels,NYMEX WTI crude — 1000 bbl per contract
+BZ=F,Brent Crude Oil Future,Brent,ICE,Commodities,Energy,1000,barrels,ICE Brent crude — 1000 bbl per contract
+NG=F,Natural Gas Future,Nat Gas,NYMEX,Commodities,Energy,10000,mmbtu,NYMEX Henry Hub natgas — 10000 MMBtu per contract
+ES=F,E-mini S&P 500 Future,S&P 500,CME,Indices,Equity Index,50,index_points,CME E-mini S&P 500 — $50 x index
+NQ=F,E-mini Nasdaq-100 Future,Nasdaq-100,CME,Indices,Equity Index,20,index_points,CME E-mini Nasdaq-100 — $20 x index
+YM=F,E-mini Dow Future,Dow,CME,Indices,Equity Index,5,index_points,CME E-mini Dow — $5 x index
+RTY=F,E-mini Russell 2000 Future,Russell 2000,CME,Indices,Equity Index,50,index_points,CME E-mini Russell 2000 — $50 x index
+6E=F,EUR/USD Future,EUR/USD,CME,FX,FX Major,125000,euros,CME Euro FX — €125000 per contract (close is USD/EUR)
+6J=F,JPY/USD Future,JPY/USD,CME,FX,FX Major,12500000,yen,CME Japanese Yen — ¥12500000 per contract (close is USD/JPY)

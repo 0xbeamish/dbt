@@ -16,6 +16,12 @@
 
 {% set backfill_date = var("backfill_date", None) %}
 
+{# Market deployer take rate. HIP-3 spec — TradeXYZ pays 50% of trading
+   fees back to the deployer of each market. Codified as a Jinja variable
+   so a future protocol change (or per-deployer override) is a one-line
+   edit, not a search-and-replace across multiple ez models. #}
+{% set MARKET_DEPLOYER_TAKE_RATE = 0.50 %}
+
 WITH
     date_spine AS (
         SELECT date_spine.date
@@ -60,6 +66,42 @@ WITH
         WHERE base_asset ILIKE 'xyz:%'
         GROUP BY 1
     )
+    -- Volume-weighted mean funding rate across the entire xyz: book per day.
+    -- Sourced from staging fact_tradexyz_metrics (per-symbol funding_rate × perp_volume),
+    -- not from ez_tradexyz_metrics_by_token, to preserve the staging->mart layer
+    -- direction (no DAG inversion).
+    , funding_rate_data AS (
+        SELECT
+            date
+            , SUM(perp_volume * funding_rate) / NULLIF(SUM(perp_volume), 0)
+                AS book_mean_funding_rate
+        FROM {{ ref('fact_tradexyz_metrics') }}
+        WHERE funding_rate IS NOT NULL
+            AND perp_volume > 0
+        GROUP BY 1
+    )
+    , session_volume_data AS (
+        SELECT
+            date
+            , underlying_open_volume
+            , underlying_closed_volume
+            , tradfi_rth_volume
+            , tradfi_ah_volume
+            , weekday_volume
+            , weekend_volume_utc
+            , equities_open_volume
+            , equities_closed_volume
+            , indices_open_volume
+            , indices_closed_volume
+            , commodities_open_volume
+            , commodities_closed_volume
+            , fx_open_volume
+            , fx_closed_volume
+            , crypto_open_volume
+            , crypto_closed_volume
+            , total_volume AS session_total_volume
+        FROM {{ ref('fact_tradexyz_session_volume') }}
+    )
 
 SELECT
     date_spine.date
@@ -67,16 +109,44 @@ SELECT
     , aggregated.perp_dau AS perp_dau
     , aggregated.perp_txns AS perp_txns
     , aggregated.perp_fees AS perp_fees
-    -- Market Deployers earn 50% of the trading fees
-    , aggregated.perp_fees * 0.5 AS perp_revenue
-    , aggregated.perp_fees * 0.5 AS revenue
+    -- Market deployer revenue (see MARKET_DEPLOYER_TAKE_RATE Jinja var above)
+    , aggregated.perp_fees * {{ MARKET_DEPLOYER_TAKE_RATE }} AS perp_revenue
+    , aggregated.perp_fees * {{ MARKET_DEPLOYER_TAKE_RATE }} AS revenue
     , aggregated.perp_volume AS perp_volume
     , aggregated.open_interest AS open_interest
     , weekend_volume_data.weekend_perp_volume
 
+    -- After-hours / weekend cuts (asset-class-aware via fact_tradexyz_session_volume)
+    , session_volume_data.underlying_open_volume
+    , session_volume_data.underlying_closed_volume
+    , session_volume_data.tradfi_rth_volume
+    , session_volume_data.tradfi_ah_volume
+    , session_volume_data.weekday_volume
+    , session_volume_data.weekend_volume_utc
+
+    -- Per-asset-class open/closed decomposition
+    , session_volume_data.equities_open_volume
+    , session_volume_data.equities_closed_volume
+    , session_volume_data.indices_open_volume
+    , session_volume_data.indices_closed_volume
+    , session_volume_data.commodities_open_volume
+    , session_volume_data.commodities_closed_volume
+    , session_volume_data.fx_open_volume
+    , session_volume_data.fx_closed_volume
+    , session_volume_data.crypto_open_volume
+    , session_volume_data.crypto_closed_volume
+    , session_volume_data.session_total_volume
+
     -- market share metrics
     , market_share_data.volume_market_share
     , market_share_data.cumulative_xyz_volume
+
+    -- Book-level funding scalar. The cross-venue (tradexyz vs TradFi futures)
+    -- share metric used to live here too, but moved out — it's a JOIN of
+    -- ez_tradexyz_metrics_by_token × ez_tradfi_metrics_by_token that consumers
+    -- can do at query time. Decoupling keeps the tradfi side reusable for any
+    -- perp-DEX comp (Hyperliquid HyperCore, dydx, Aevo, Robinhood).
+    , funding_rate_data.book_mean_funding_rate
 
     -- timestamp columns
     , sysdate() AS created_on
@@ -88,6 +158,10 @@ LEFT JOIN market_share_data
     ON date_spine.date = market_share_data.date
 LEFT JOIN weekend_volume_data
     ON date_spine.date = weekend_volume_data.date
+LEFT JOIN session_volume_data
+    ON date_spine.date = session_volume_data.date
+LEFT JOIN funding_rate_data
+    ON date_spine.date = funding_rate_data.date
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())

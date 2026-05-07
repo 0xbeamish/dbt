@@ -1,0 +1,123 @@
+version: 2
+
+models:
+- name: ez_tradfi_metrics
+  description: "Daily TradFi futures rollup — generic comp benchmark for any perp DEX. Sourced from fact_tradfi_futures_daily (yfinance OHLCV via Modal) joined with dim_tradfi_futures_contracts_seed for multipliers. Coverage: 14 contracts across Indices / Commodities / FX listed on CME / NYMEX / COMEX / ICE. Mirror ez_tradexyz_metrics shape where conceptually applicable so consumer dashboards can chart both side-by-side."
+  columns:
+  - name: date
+    description: "Trading date (UTC)."
+    tests:
+    - not_null:
+        severity: error
+  - name: artemis_id
+    description: "Constant 'tradfi' — registers this model in the artemis catalog as a first-class metric source."
+  - name: futures_volume
+    description: "Total USD notional traded across all comp'd futures contracts that day. Analogous to ez_tradexyz_metrics.perp_volume — same units, comparable across venues."
+  - name: volume_contracts
+    description: "Total number of futures contracts traded across all comp'd contracts that day."
+  - name: indices_futures_volume
+    description: "USD notional for asset_class='Indices' (SP500/ES, XYZ100/NQ, DJI/YM, RTY)."
+  - name: commodities_futures_volume
+    description: "USD notional for asset_class='Commodities' (gold, silver, copper, platinum, palladium, WTI, Brent, natgas)."
+  - name: fx_futures_volume
+    description: "USD notional for asset_class='FX' (CME 6E, 6J)."
+  - name: metals_futures_volume
+    description: "USD notional for sub_class='Metals'. Subset of commodities_futures_volume."
+  - name: energy_futures_volume
+    description: "USD notional for sub_class='Energy'. Subset of commodities_futures_volume."
+  - name: equity_index_futures_volume
+    description: "USD notional for sub_class='Equity-Index'. Subset of indices_futures_volume."
+  - name: fx_g10_futures_volume
+    description: "USD notional for sub_class='FX-G10'. Subset of fx_futures_volume."
+  tests:
+  - dbt_utils.recency:
+      datepart: day
+      interval: 3
+      field: date
+      severity: warn
+  # yfinance lands T+1/T+2; matches fact_tradfi_futures_daily watermark.
+  - dbt_utils.expression_is_true:
+      expression: "futures_volume IS NULL OR futures_volume >= 0"
+      severity: error
+  # Per-asset-class additivity: the three asset-class buckets sum to the total
+  # (no equity / crypto futures in our coverage; sub_class buckets are
+  # subsets, not partitions, so they're tested separately downstream).
+  - dbt_utils.expression_is_true:
+      expression: "ABS((COALESCE(indices_futures_volume, 0) + COALESCE(commodities_futures_volume, 0) + COALESCE(fx_futures_volume, 0)) - COALESCE(futures_volume, 0)) / NULLIF(futures_volume, 0) < 1e-6"
+      severity: error
+
+- name: ez_tradfi_metrics_by_token_type
+  description: "Per-(date, token_type) TradFi futures rollup. Symmetric column shape with ez_tradexyz_metrics_by_token_type — `volume` and `txns` are the apples-to-apples cross-venue metrics; gokustats catalog adapter registers them as comparable. token_type ∈ {Indices, Commodities, FX} — no Equities (no single-stock futures) and no Crypto (CME BTC/ETH futures not in scope today)."
+  columns:
+  - name: date
+    description: "Trading date (UTC)."
+    tests:
+    - not_null:
+        severity: error
+  - name: token_type
+    description: "Asset class bucket: Indices, Commodities, FX. Mirrors fact_tradfi_futures_daily.asset_class."
+    tests:
+    - not_null:
+        severity: error
+  - name: volume
+    description: "USD notional traded across all comp'd futures contracts of this token_type that day. Cross-venue comparable to ez_tradexyz_metrics_by_token_type.volume."
+  - name: txns
+    description: "Number of futures contracts traded across this token_type. Cross-venue comparable to ez_tradexyz_metrics_by_token_type.txns (perp trade count)."
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      - token_type
+      severity: error
+  - accepted_values:
+      column_name: token_type
+      values: [Indices, Commodities, FX]
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 3
+      field: date
+      severity: warn
+
+- name: ez_tradfi_metrics_by_token
+  description: "Per-(date, yfinance_symbol) TradFi futures detail. Pure tradfi: token = yfinance_symbol (the tradfi-native primary key). No coupling to any specific perp DEX. Consumers map their venue symbols to yfinance_symbol via venue-side mapping seeds (e.g. dim_tradexyz_tradfi_comp_mapping_seed) and JOIN through. Same shape works for any future Hyperliquid HyperCore / dydx / Aevo / Robinhood comp."
+  columns:
+  - name: date
+    description: "Trading date (UTC)."
+    tests:
+    - not_null:
+        severity: error
+  - name: token
+    description: "Aliased from yfinance_symbol — the tradfi-native primary key (SI=F, ES=F, BZ=F, etc.). JOIN key from any cross-venue mapping seed."
+    tests:
+    - not_null:
+        severity: error
+  - name: contract_name
+    description: "Human-readable contract name (e.g. 'Silver Future', 'E-mini S&P 500 Future')."
+  - name: underlying
+    description: "Short, dashboard-friendly underlying name (Gold, Silver, WTI, Brent, S&P 500, Nasdaq-100, EUR/USD, etc.). Sourced from dim_tradfi_futures_contracts_seed.underlying — group / chart on this without parsing contract_name."
+  - name: exchange
+    description: "Listed exchange: COMEX, NYMEX, CME, or ICE."
+  - name: asset_class
+    description: "Indices / Commodities / FX. Sourced from dim_tradfi_futures_contracts_seed."
+  - name: sub_class
+    description: "Finer asset taxonomy: Metals / Energy / Equity-Index / FX-G10. Splits commodities into metals vs energy without a re-classification."
+  - name: contract_multiplier
+    description: "Standardized contract size: 5000 oz silver, 100 oz gold, 1000 bbl WTI, $50/pt ES, etc. Drives USD notional computation."
+  - name: close
+    description: "Daily settlement-equivalent close in contract-quote units (price/oz, price/bbl, index points, USD-per-currency)."
+  - name: volume_contracts
+    description: "Number of contracts traded that day on the listed exchange."
+  - name: futures_volume
+    description: "USD notional traded that day = close × volume_contracts × contract_multiplier. Aliased from fact_tradfi_futures_daily.usd_notional for naming parity with ez_tradfi_metrics.futures_volume and ez_tradexyz_metrics_by_token.perp_volume."
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+      - date
+      - token
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 3
+      field: date
+      severity: warn
