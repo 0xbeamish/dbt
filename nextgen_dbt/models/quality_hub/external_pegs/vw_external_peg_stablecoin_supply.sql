@@ -63,9 +63,11 @@ select
     c.source,
     c.peg_value_usd,
     h.hub_value_usd,
-    abs(coalesce(c.peg_value_usd, 0) - coalesce(h.hub_value_usd, 0)) as abs_diff,
-    abs(coalesce(c.peg_value_usd, 0) - coalesce(h.hub_value_usd, 0))
-        / nullif(greatest(abs(coalesce(c.peg_value_usd, 0)), abs(coalesce(h.hub_value_usd, 0))), 0)
+    -- Do NOT coalesce hub_value_usd — let NULL propagate so rel_diff=NULL when hub is absent,
+    -- which maps to status='info' in agg_external_peg_summary (Phase 1 stub path).
+    abs(coalesce(c.peg_value_usd, 0) - h.hub_value_usd) as abs_diff,
+    abs(coalesce(c.peg_value_usd, 0) - h.hub_value_usd)
+        / nullif(greatest(abs(coalesce(c.peg_value_usd, 0)), abs(h.hub_value_usd)), 0)
         as rel_diff
 from coingecko c
 left join hub_value h
