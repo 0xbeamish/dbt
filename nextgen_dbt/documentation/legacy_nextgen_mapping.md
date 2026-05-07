@@ -265,3 +265,157 @@ Before flipping parity tests from `severity: warn` to `severity: error`:
 - [ ] Self-transfer filter (#4071) merged into artemis branch
 - [ ] Customer-facing dashboards switched to NextGen sources
 - [ ] Sign-off from Chris + customer-success owner
+
+---
+
+## 14. Table-level NextGen ↔ Legacy mapping
+
+**Status:** This section is the canonical table-level binding inventory between NextGen and Legacy. Future work referencing the legacy↔NextGen contract reads from here.
+
+**Ratify:** Chris msgs 2042 + 2043 (initial ask) + 2092 (final ratify, 2026-05-07).
+
+§1–13 above cover the **stablecoin metric layer** specifically. §14 is broader: it inventories every NextGen model that's row-level and aggregate-level bound to a legacy fact via the `compare_to_legacy` custom test, across the four model families that participate in the migration.
+
+### 14.1 Two artifacts to know
+
+#### (a) `nextgen_dbt/models/legacy_sources.yml`
+
+Central registry of every legacy table consumed by NextGen validation tests. Single dbt source named `LEGACY_PROD` pointing at `PC_DBT_DB.PROD`. Currently registers **154 legacy tables** spanning per-chain facts (blocks / transactions / events / traces / stablecoin metrics), protocol-domain facts (`fact_protocol_datahub_gold`), pricing (`fact_coingecko_token_date_adjusted_gold`), equities (`fact_equities_price`, `fact_yfinance_prices`), and dimensions (`dim_coingecko_token_map`).
+
+The registry has no semantic logic — it's purely a `{name, description}` list. The semantics live on each NextGen model via the `compare_to_legacy` test invocation that names the legacy table.
+
+Reading the registry tells you "what legacy tables NextGen has *eyes on*." Reading the schema.yml bindings (§14.2 below) tells you "what legacy tables NextGen has *contracts with*." The difference is real — registered ≠ bound. Some legacy tables are registered for ad-hoc debug queries but have no `compare_to_legacy` invocation yet (notably the chain-specific traces tables).
+
+#### (b) `nextgen_dbt/macros/tests/test_compare_to_legacy.sql`
+
+Single 738-line generic dbt test that every binding instantiates. Passes when (i) every overlapping `(unique_key)` row matches across the columns the binding declares as `include_columns`, AND (ii) every daily-grouped sum across `aggregate_columns` matches across overlapping rows. Fails on either row-level or aggregate divergence.
+
+Knobs the test exposes (key ones, see macro for the full list):
+
+| Param | What it does |
+|---|---|
+| `legacy_table` | Override auto-derived name — needed when the legacy fact name doesn't follow the `fact_<chain>_<type>` convention (e.g., `fact_ethereum_transactions_v2`, `fact_coingecko_token_date_adjusted_gold`) |
+| `unique_key` | Row-level join key. Single column or list (e.g., `[transaction_hash, event_index]`). Used both for the join AND for daily aggregate row-attribution. |
+| `include_columns` | The columns to compare row-level. Empty ⇒ no row-level comparison, only aggregate. |
+| `column_mappings` | `{nextgen_name: legacy_name}` for columns where the names diverge but the semantics don't (e.g., `topic_0: topic_zero`, `transaction_hash: tx_hash`, `coingecko_token_id: coingecko_id`). |
+| `aggregate_columns` | Daily-grouped SUM comparison. Detects systematic shifts that wouldn't show up row-level (e.g., bulk reclassifications). |
+| `numeric_columns` + `numeric_tolerance` | Promotes named columns to numeric comparison with a relative-tolerance band. `1e-6` is the default for fact tables (catches wrong-decimals / missing-data while ignoring FLOAT vs NUMBER drift); `0.001` is used in pricing tables (CoinGecko T+1 reconciliation). |
+| `timestamp_columns` | Exact-match comparison without varchar coercion. |
+| `variant_columns` | HASH-based content comparison; order-independent. Used for `decoded_log` JSON variants. |
+| `chain_filter` | AND-clause that scopes the NextGen side of the comparison to a single `artemis_chain_id`. Lets one core/evm model fan out to per-chain bindings. |
+| `lookback_days` | Default 3. Set to 0 or null for full historical scan (used for cutover audits). |
+| `enabled: "{{ var('run_legacy_comparison', false) }}"` | **Every** binding is gated by this var. Default OFF — bindings don't run in normal CI; flipped on for the manual cutover sweep (`dbt test --vars '{"run_legacy_comparison": true}'`). Means `compare_to_legacy` tests are zero-cost in normal builds. |
+
+### 14.2 Bindings inventory by model family
+
+Counted by grepping `compare_to_legacy:` in `nextgen_dbt/models/**/schema.yml` (28 files at time of writing).
+
+#### Family A — Core EVM (cross-chain unified facts)
+
+- **File:** `nextgen_dbt/models/core/evm/schema.yml` — 38 bindings.
+- **Models bound:** 2 (`fact_evm_decoded_events`, `fact_evm_token_transfers`).
+- **Pattern:** one `compare_to_legacy:` block per (model, chain) pair. The block declares `chain_filter: <chain>` and `legacy_table: fact_<chain>_<decoded_events|token_transfers>`, scoping the cross-chain unified NextGen fact to a single chain to compare against the matching legacy fact.
+- **Chains covered (chain_filter values, sorted):** abstract, arbitrum, avalanche, base, berachain, bsc, celo, codex, ethereum, hyperevm, ink, kaia, linea, monad, optimism, plasma, plume, polygon, sei, sonic, tempo, tron, unichain (23 chains; 38 bindings means most chains carry both models, a few only one).
+- **Unique key:** `[transaction_hash, event_index]` for both models.
+- **Aggregate columns:** typically `[amount_raw, amount_native]` for token_transfers; `[]` (row-level only) for decoded_events.
+- **Numeric tolerance:** `1e-6` where present (token_transfers).
+- **Variant columns:** `[decoded_log]` for decoded_events (HASH comparison handles JSON-key-ordering noise).
+- **Warehouse pinning per binding:** chain-sized — NEXTGEN_EVM_MEDIUM for small chains, NEXTGEN_EVM_LARGE for {arbitrum, base, ethereum, avalanche, celo, linea, optimism, polygon, tron, unichain}, NEXTGEN_EVM_2XL where the legacy table is wide enough to need it.
+
+#### Family B — Per-chain Gold facts (one schema.yml per chain × source)
+
+- **Files:** 26 chain-source-specific `schema.yml` files under `nextgen_dbt/models/chains/<vm>/<chain>/<source>/gold/schema.yml` — 25 EVM chains + 1 SVM chain (`solana/flipside`).
+- **Sources represented:** flipside (legacy primary EVM source), goldsky (newer EVM source), dune, sonarx, plus solana/flipside.
+- **Chains covered (sorted, by directory):** abstract, arbitrum, avalanche, base, berachain, bsc, celo, codex, gnosis, hyperevm, ink, kaia, linea, monad, optimism, plasma, plume, polygon, sei, soneium, solana, sonic, tron, unichain, worldchain, zksync (26 chains; `solana` is the lone SVM entry).
+- **Models bound per file:** typically 2–4 (`gold_<chain>_blocks`, `gold_<chain>_transactions`, `gold_<chain>_events`, `gold_<chain>_traces` if the chain has traces). Not every model is bound — bindings exist only where the legacy fact still ships and the migration owner has declared parity in scope.
+- **Pattern:** each binding declares `legacy_table: fact_<chain>_<type>` (sometimes `fact_<chain>_transactions_v2` — see `column_mappings` below), `unique_key: block_date` (or compound for events: `[transaction_hash, event_index]`), and an `include_columns` list of 4–6 fact-shape columns.
+- **Common column_mappings:** `transaction_hash: tx_hash` (legacy uses `tx_hash`), `topic_0: topic_zero` (legacy events table column rename).
+- **Aggregate columns:** typically `[tx_fee]` for transactions; `[]` for blocks and events (row-level only).
+- **Tolerance:** `1e-6` where numeric columns present.
+
+Example (base/flipside, transactions and events):
+
+```yaml
+# models/chains/evm/base/flipside/gold/schema.yml — line 97
+- compare_to_legacy:
+    tags: ['legacy_comparison']
+    config:
+      enabled: "{{ var('run_legacy_comparison', false) }}"
+    legacy_table: fact_base_transactions_v2
+    unique_key: block_date
+    include_columns: [transaction_hash, from_address, tx_fee, block_timestamp]
+    column_mappings:
+      transaction_hash: tx_hash
+    aggregate_columns: [tx_fee]
+    numeric_columns: [tx_fee]
+    timestamp_columns: [block_timestamp]
+```
+
+```yaml
+# same file — line 191
+- compare_to_legacy:
+    tags: ['legacy_comparison']
+    config:
+      enabled: "{{ var('run_legacy_comparison', false) }}"
+    legacy_table: fact_base_events
+    unique_key: block_date
+    include_columns: [contract_address, topics, topic_0, data, block_timestamp]
+    column_mappings:
+      topic_0: topic_zero
+    aggregate_columns: []
+    timestamp_columns: [block_timestamp]
+```
+
+#### Family C — Dimensions (sparse — one binding today)
+
+- **File:** `nextgen_dbt/models/dimensions/coingecko_token_prices/gold/schema.yml` — 1 binding.
+- **Model bound:** the daily token-prices-by-chain dimension.
+- **Pattern:** `legacy_table: fact_coingecko_token_date_adjusted_gold`, `unique_key: [coingecko_token_id, price_date]`, `column_mappings: {coingecko_token_id: coingecko_id, price_date: date}`, `severity: warn` (loose during dual-run), no aggregate columns (T+1 pricing reconciliation is row-level).
+- Future dimension bindings (chains, protocol_contracts) are *not* wired today — those dims have `legacy_only` / `nextgen_only` style audits via separate custom tests instead of `compare_to_legacy`.
+
+#### Family D — Core SVM cross-chain unified (documented, NOT wired)
+
+- **Scope of this family:** SVM cross-chain unified facts under `nextgen_dbt/models/core/svm/`, analogous to Family A on the EVM side. Not to be confused with the per-chain SVM Gold binding (`chains/svm/solana/flipside/gold/schema.yml`) — that binding lives in **Family B** alongside the per-chain EVM Gold bindings, since it follows the same `chains/<vm>/<chain>/<source>/gold/` layout and dispatch.
+- **File:** `nextgen_dbt/models/core/svm/schema.yml` — has SVM core models (`fact_svm_stablecoin_token_transfers`) referenced but **no active `compare_to_legacy` bindings**.
+- **Why not wired:** the legacy SVM stablecoin facts (`fact_solana_stablecoin_transfers`, `fact_solana_stablecoin_balances`) use a different `unique_key` shape than NextGen — row-level join is not 1:1, so the macro can't be applied directly to the cross-chain unified core/svm facts. SVM stablecoin parity at the metric layer uses chain-specific custom tests instead (lives under `nextgen_dbt/tests/metrics/`); SVM Gold-fact parity uses the Family B binding.
+- **Status:** documented here so future migration work doesn't assume `core/svm` has the same coverage as `core/evm`. If/when the unique_key is reconciled, this family enters Family A.
+
+### 14.3 Per-family summary
+
+| Family | File count | Bindings | Default warehouse | Default tolerance |
+|---|---:|---:|---|---|
+| A — Core EVM (cross-chain unified) | 1 | 38 | NEXTGEN_EVM_MEDIUM/LARGE/2XL (per chain) | `1e-6` |
+| B — Per-chain Gold | 26 | ~70–80 (varies by chain) | model's own `snowflake_warehouse` | `1e-6` |
+| C — Dimensions | 1 | 1 | inherits from model | row-level (no tolerance — strict) |
+| D — Core SVM (cross-chain unified) | 1 file, (0 wired) | 0 | n/a | n/a — needs unique_key reconciliation |
+
+Row counts for B are approximate because we don't bind every gold-model in every chain — bindings exist where the legacy fact still ships AND the chain has been validated in scope. For an exact count, `grep -c "compare_to_legacy:" $(find nextgen_dbt/models -name schema.yml)` over the four families.
+
+### 14.4 How to read a parity-test failure back to this section
+
+A `compare_to_legacy` test failure surfaces in `dbt test` output with the legacy table name and the NextGen model. To resolve:
+
+1. **Identify the family.** Is the NextGen model under `core/evm` (A), `chains/<vm>/<chain>/<source>/gold` (B — including `chains/svm/solana/flipside/gold`), `dimensions` (C), or `core/svm` (D)? §14.2 above is the dispatch table. Solana Gold parity failures dispatch to **Family B**, not Family D.
+2. **Check the binding config.** Open the schema.yml at the path implied by the family and find the `compare_to_legacy:` block for the model. Read off `unique_key`, `include_columns`, `column_mappings`, `aggregate_columns`, `numeric_tolerance`, `chain_filter`. The first three rule out join-key / column-rename misclassifications; the last two flag the chain scope and tolerance band.
+3. **Check the legacy registration.** Is the `legacy_table` value listed in `legacy_sources.yml`? If not, the test will fail with a missing-source error (rare, but happens after legacy table renames — fix is to register the table in `legacy_sources.yml`).
+4. **Cross-reference §1–13 if it's a stablecoin metric.** §4 maps the stablecoin-domain metrics to their legacy SQL expressions; the `compare_to_legacy` row-level binding lives at a different layer (per-fact, not per-metric) — so a row-level pass + an aggregate fail in §4 is meaningful and points at calculation methodology divergence rather than data-shape divergence.
+
+### 14.5 How to add a new binding
+
+When a new NextGen model needs to be checked against a legacy fact:
+
+1. **Register the legacy table** in `nextgen_dbt/models/legacy_sources.yml` if it's not already there.
+2. **Add the `compare_to_legacy:` block** to the NextGen model's `schema.yml`. Mirror the closest existing binding in the same family for parameter shape (e.g., for a new EVM chain in Family A, copy the `tempo` binding and swap `chain_filter` + `legacy_table`).
+3. **Always gate with `enabled: "{{ var('run_legacy_comparison', false) }}"`** — this is non-negotiable. Bindings that run unconditionally on every CI build slow the entire test suite.
+4. **Pin a `snowflake_warehouse`** appropriate to the data scale. Don't fall back to the profile default — see root `CLAUDE.md` "Production target safety".
+5. **Update §14.3 row counts** (above) if the new binding adds a new family or a chain not already covered.
+6. **If the binding is a stablecoin metric**, also update §4 with the metric expression mapping.
+
+### 14.6 Ownership
+
+- **Family A (core EVM):** Peter is the migration owner; Bolton is co-owner for stablecoin-volume parity tests that read from the same NextGen sources.
+- **Family B (per-chain Gold):** Peter; chain-specific deltas dispatched per Lumbergh's per-chain rollouts.
+- **Family C (dimensions):** Peter (CoinGecko pricing dim); Samir flags upstream-source coverage (Layer 2) when slug mismatches surface (#4250 → #4318 chain-metadata-validation initiative; see `samir/planning/2026-05-06-chain-metadata-validation-project.md`).
+- **Family D (SVM):** open. The unique-key reconciliation work hasn't been picked up; would naturally land with whoever takes the SVM stablecoin parity sweep next.
+
+This doc is the **canonical** table-level mapping. Whenever a fleet member needs to answer "what legacy fact does NextGen model X compare against, and how" — read here first; only fall through to the schema.yml grep if §14.2 is stale.
