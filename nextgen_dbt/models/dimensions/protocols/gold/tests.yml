@@ -38,7 +38,21 @@ models:
         description: "Category classification code"
 
       - name: subcategory_code
-        description: "Subcategory classification code"
+        description: "Subcategory classification code. For category_code='stablecoin' the canonical subcategories are: fiat_backed_stablecoin, crypto_backed_stablecoin, algorithmic_stablecoin, synthetic_stablecoin, commodity_backed_stablecoin (gold-backed and other commodity-backed; introduced 2026-05-06 per #4315 + #4336 ratify, mirrors the rwa-side commodity_backed_token shape). New stablecoin subcategories require a convention review before adding."
+        tests:
+          - accepted_values:
+              name: subcategory_code_stablecoin_accepted_values
+              values:
+                - fiat_backed_stablecoin
+                - crypto_backed_stablecoin
+                - algorithmic_stablecoin
+                - synthetic_stablecoin
+                - commodity_backed_stablecoin
+              config:
+                where: "category_code = 'stablecoin' AND subcategory_code IS NOT NULL AND subcategory_code != ''"
+                severity: warn
+              meta:
+                description: "Enforces canonical stablecoin subcategory_code values. Severity warn (not error) so a single misclassified row (e.g., 'lulo' currently uncollateralized_lending under stablecoin) flags as a follow-up rather than blocking the build."
 
       - name: coingecko_id
         description: "CoinGecko ID for protocol token pricing lookups"
