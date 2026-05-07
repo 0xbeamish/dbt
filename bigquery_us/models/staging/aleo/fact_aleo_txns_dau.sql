@@ -47,10 +47,13 @@ WITH
         GROUP BY 1
     )
     , txn_metrics AS (
+        -- Count distinct transactions at the TRANSITION level so chain_txns
+        -- reconciles with fact_aleo_public_private_txns (Aleo's authoritative
+        -- classification, which filters on TRANSITION.status='accepted').
         SELECT
             DATE(block_timestamp) AS date,
-            COUNT(DISTINCT id) AS txns
-        FROM {{ source("ALEO_BIGQUERY", "TRANSACTION") }}
+            COUNT(DISTINCT transaction_id) AS txns
+        FROM {{ source("ALEO_BIGQUERY", "TRANSITION") }}
         WHERE status = 'accepted'
         {% if is_incremental() %}
             AND DATE(block_timestamp) > DATE('{{ max_date }}')

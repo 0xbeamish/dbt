@@ -1,0 +1,78 @@
+version: 2
+
+models:
+  - name: fact_aleo_bridge_volume
+    description: |
+      Event-grain bridge transitions (one row per accepted mint_public/burn_public
+      transition on usdcx_stablecoin.aleo and usad_stablecoin.aleo).
+      mint_public → INBOUND, burn_public → OUTBOUND. amount_usd is parsed from
+      Aleo's u128 value-suffix encoding and is already USD (programs are stablecoins).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transition_id]
+    columns:
+      - name: transition_id
+        description: Unique identifier of the Aleo transition. Primary key.
+        tests:
+          - not_null
+      - name: transaction_id
+        description: Identifier of the parent Aleo transaction.
+        tests:
+          - not_null
+      - name: block_timestamp
+        description: Block timestamp of the parent transition.
+        tests:
+          - not_null
+      - name: program_id
+        description: Aleo program (usdcx_stablecoin.aleo or usad_stablecoin.aleo).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['usdcx_stablecoin.aleo', 'usad_stablecoin.aleo']
+      - name: function_name
+        description: Aleo function called (mint_public or burn_public).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['mint_public', 'burn_public']
+      - name: direction
+        description: INBOUND for mint_public, OUTBOUND for burn_public.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['INBOUND', 'OUTBOUND']
+      - name: amount_usd
+        description: USD amount bridged (parsed from u128 value, divided by 1e6 for stablecoin decimals).
+        tests:
+          - not_null
+      - name: address
+        description: Aleo address party to the bridge action (receiver for mint_public, owner/burner for burn_public).
+      - name: block_height
+        description: Block number of the parent transition.
+
+  - name: fact_aleo_public_private_txns
+    description: |
+      Daily count of distinct Aleo transactions split into public vs. private.
+      A transaction is private iff any of its accepted transitions consumed at
+      least one INPUT.type='record' (shielded UTXO state). Also surfaces
+      private_transfer_volume_native: native AKT volume across the credits.aleo
+      transfer_* functions.
+    columns:
+      - name: date
+        description: Calendar date of the transactions.
+        tests:
+          - unique
+          - not_null
+      - name: public_txns
+        description: Count of distinct transactions classified as public on this date.
+        tests:
+          - not_null
+      - name: private_txns
+        description: Count of distinct transactions classified as private on this date.
+        tests:
+          - not_null
+      - name: private_transfer_volume_native
+        description: |
+          Native AKT volume (credits.aleo) across transfer_public_to_private,
+          transfer_private_to_public, and transfer_private functions on this date.
+          NULL on days with no credits.aleo private transfer activity.

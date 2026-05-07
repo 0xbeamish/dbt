@@ -21,12 +21,23 @@ WITH
             , fees_native
         FROM {{ ref('fact_aleo_fees_revenue') }}
     )
-    , private_txns AS (
+    , public_private_txns AS (
         SELECT
             date
+            , public_txns
             , private_txns
             , private_transfer_volume_native
-        FROM {{ ref('fact_aleo_private_txns') }}
+        FROM {{ ref('fact_aleo_public_private_txns') }}
+    )
+    , bridge_volume AS (
+        SELECT
+            DATE(block_timestamp) AS date
+            , SUM(IF(direction = 'INBOUND', amount_usd, 0)) AS bridge_inbound
+            , SUM(IF(direction = 'OUTBOUND', amount_usd, 0)) AS bridge_outbound
+            , SUM(amount_usd) AS bridge_volume
+            , SUM(IF(direction = 'INBOUND', amount_usd, -amount_usd)) AS bridge_net
+        FROM {{ ref('fact_aleo_bridge_volume') }}
+        GROUP BY 1
     )
     , token_incentives_native AS (
         SELECT
@@ -53,14 +64,20 @@ SELECT
     , td.txns
     , td.new_users
     , td.new_returning_users_ratio
-    , pt.private_txns
-    , pt.private_transfer_volume_native
+    , ppt.public_txns
+    , ppt.private_txns
+    , ppt.private_transfer_volume_native
+    , bv.bridge_inbound
+    , bv.bridge_outbound
+    , bv.bridge_volume
+    , bv.bridge_net
     , fn.fees_native
     , tin.token_incentives_native
     , ac.active_contracts
     , COALESCE(dc.deployed_contracts, 0) AS deployed_contracts
 FROM txns_dau td
-FULL OUTER JOIN private_txns pt USING (date)
+FULL OUTER JOIN public_private_txns ppt USING (date)
+FULL OUTER JOIN bridge_volume bv USING (date)
 FULL OUTER JOIN fees_native fn USING (date)
 FULL OUTER JOIN token_incentives_native tin USING (date)
 FULL OUTER JOIN active_contracts ac USING (date)
