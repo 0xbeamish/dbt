@@ -3,7 +3,7 @@
         materialized='incremental',
         unique_key=['asset', 'ticker', 'date'],
         incremental_strategy='merge',
-        snowflake_warehouse='FLOW'
+        snowflake_warehouse='COMMON'
     )
 }}
 
