@@ -26,7 +26,8 @@
     Sub-keys (e.g. null_rate.amount_usd, watermark.cube_consumers, parity_drift.all)
     are rolled up at this layer via WORST-CASE STATUS — worst rank across sub-keys becomes
     the parent signal's status. status rank ordering: fail (3) > warn (2) > pass (1) > info (0).
-    Grain: (run_date, universe, chain). Phase 1 universe is 'stablecoin'.
+    Grain: (run_date, universe, chain). Phase 1 universe is 'stablecoin', chain is 'ethereum'
+    (multi-chain rollout is post-Phase-1 per the master plan ETH-only scope).
 
     Phase 1 fires real data on `null_rates` and `watermarks`. The other three signals
     surface as 0-row CTEs because their upstream views are stubs / incomplete:
@@ -60,6 +61,7 @@ with a_c_agreement as (
         cast(null as float) as threshold_fail,
         0 as status_rank
     from {{ ref('vw_migration_validation_a_c_agreement') }}
+    where chain = 'ethereum'
 ),
 
 coverage_gap as (
@@ -94,7 +96,8 @@ null_rates as (
             else 1
         end) as status_rank
     from {{ ref('vw_migration_validation_null_rates') }}
-    where block_date = (select max(block_date) from {{ ref('vw_migration_validation_null_rates') }})
+    where block_date = current_date - 1
+      and chain = 'ethereum'
     group by chain
 ),
 
@@ -114,10 +117,14 @@ watermarks as (
             else 1
         end) as status_rank
     from {{ ref('vw_migration_validation_watermarks') }}
+    where chain = 'ethereum'
     group by chain
 ),
 
 audit_findings as (
+    -- vw_migration_validation_audit_findings has no `chain` column (audit grain is
+    -- run_at + audit_name + severity); the Phase 1 ETH-only filter doesn't apply.
+    -- View returns 0 rows in Phase 1 anyway (audit persistence not yet implemented).
     select
         current_date as run_date,
         'migration_validation.audit_findings' as signal_key,
