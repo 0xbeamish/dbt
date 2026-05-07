@@ -10,7 +10,7 @@ models:
     description: "'manual' or 'llm' when the seller wallet matched dim_x402_sellers; NULL when no match (and category falls to 'Other'). Differs from dim_x402_sellers.category_source which is not_null — at the fact-table grain a join miss is meaningful."
     tests:
     - accepted_values:
-        values: ['manual', 'llm']
+        values: ['manual', 'rules', 'llm']
   - name: category
     description: "Resolved seller category, REPLACE-stripped of hyphens (e.g. 'Agent to Agent Services'). 'Other' when seller wallet has no row in dim_x402_sellers."
     tests:
@@ -26,7 +26,7 @@ models:
     description: "Inherited from fact_x402_all_txns via SELECT *. Same NULL-on-miss semantics: 'manual'/'llm' for matched seller wallets, NULL when no row in dim_x402_sellers (or filtered out via ERROR:% guard)."
     tests:
     - accepted_values:
-        values: ['manual', 'llm']
+        values: ['manual', 'rules', 'llm']
   - name: category
     description: "Inherited from fact_x402_all_txns. 'Other' when seller wallet has no row in dim_x402_sellers."
     tests:
@@ -37,14 +37,43 @@ models:
       description: "Ensures the $100 per-transaction cap is enforced"
       severity: error
 
+- name: dim_x402_seller_rules
+  description: >
+    Deterministic heuristic-rules engine for seller categorisation. Each rule
+    is a CTE matching URL or description against unambiguous keyword sets;
+    output is one row per matched (server_wallet, category) with a rule_id
+    for audit. Conservative coverage by design — ambiguous wallets emit no
+    row and fall through to the LLM tier in dim_x402_sellers.
+  columns:
+  - name: server_wallet
+    description: "Seller wallet address (original case from raw_server_labels)."
+    tests:
+    - not_null
+    - unique
+  - name: category
+    description: "Rule-assigned category. Must be in dim_x402_seller_taxonomy. Enforced both via the cascade through x402_seller_category_in_taxonomy (on dim_x402_sellers) and directly via the relationships test below — defense in depth catches bad categories at the rules-build step rather than waiting for the dim build."
+    tests:
+    - not_null
+    - relationships:
+        to: ref('dim_x402_seller_taxonomy')
+        field: category
+  - name: url
+    description: "Seller server URL from raw_server_labels."
+  - name: rule_id
+    description: "Identifier of the rule that matched (e.g. 'token_launch_keywords'). Useful for auditing and rule-tuning."
+    tests:
+    - not_null
+
 - name: dim_x402_sellers
   description: >
     Resolved seller wallet → category dimension. Drop-in replacement for the
     direct source('PC_DBT_DB_PROD', 'dim_x402_server_categories') reference
-    used in fact_x402_all_txns. Manual override seed beats LLM-derived rows
-    per LOWER(server_wallet); otherwise LLM rows pass through unchanged so
-    the multi-(category,url)-per-wallet semantics that fact_x402_all_txns
-    relies on are preserved. ERROR:% rows from upstream are filtered here.
+    used in fact_x402_all_txns. Three-tier resolution: manual seed (priority 0)
+    > rules engine (priority 1) > LLM (priority 2), each tier excluding wallets
+    matched by higher tiers via LOWER(server_wallet) lookup. LLM rows pass
+    through unchanged for non-matched wallets so the multi-(category,url)-
+    per-wallet semantics that fact_x402_all_txns relies on are preserved.
+    ERROR:% and NULL upstream rows are filtered.
   columns:
   - name: server_wallet
     description: "Seller wallet address (original case preserved for Solana base58 correctness)."
@@ -55,14 +84,14 @@ models:
     tests:
     - not_null
   - name: url
-    description: "Seller server URL. NULL when row originated from the manual override seed."
+    description: "Seller server URL. NULL when row originated from the manual override seed; populated from raw_server_labels for rules tier; populated from upstream LLM source for llm tier."
   - name: category_source
-    description: "Origin of the category assignment. 'manual' or 'llm'. Avoid the bare name `source` to keep dbt's `source()` macro and column references syntactically distinct."
+    description: "Origin of the category assignment. 'manual', 'rules', or 'llm'. Avoid the bare name `source` to keep dbt's `source()` macro and column references syntactically distinct."
     tests:
     - not_null
     - accepted_values:
-        values: ['manual', 'llm']
+        values: ['manual', 'rules', 'llm']
   - name: source_priority
-    description: "0 = manual (highest priority), 1 = LLM."
+    description: "0 = manual (highest), 1 = rules, 2 = LLM."
     tests:
     - not_null
