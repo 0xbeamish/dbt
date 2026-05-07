@@ -62,5 +62,6 @@ qualify row_number() over (
     partition by m.cik, m.artemis_metric, m.fiscal_period, m.fiscal_year, m.period_type
     order by
         coalesce(mp.tier, 999),
+        m.estimate_date desc nulls last,  {# prefer latest consensus snapshot (critical for Non-Periodic metrics like target_price) #}
         m.num_analysts desc nulls last
 ) = 1

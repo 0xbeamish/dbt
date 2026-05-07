@@ -67,7 +67,7 @@ with source_data as (
 
     where ti.primaryflag = 1  -- Primary trading item only
       and ec.primaryparentconsolflag = 1  -- Primary parent consolidated
-      and ep.periodtypeid in (1, 2)  -- Annual and Quarterly only (skip NTM, LTM, etc.)
+      and ep.periodtypeid in (1, 2, 8)  -- Annual, Quarterly, and Non-Periodic (target price)
 ),
 
 -- Company info with CIK
@@ -262,6 +262,7 @@ with_computed as (
         case
             when period_type_name = 'Annual' then 'FY'
             when period_type_name = 'Quarterly' then 'Q' || cast(fiscal_quarter as varchar)
+            when period_type_name = 'Non-Periodic' then 'NP'
             else period_type_name
         end as fiscal_period,
 
@@ -269,6 +270,7 @@ with_computed as (
         case
             when period_type_name = 'Annual' then 'ANNUAL'
             when period_type_name = 'Quarterly' then 'QUARTERLY'
+            when period_type_name = 'Non-Periodic' then 'NON_PERIODIC'
             else 'OTHER'
         end as period_type,
 
