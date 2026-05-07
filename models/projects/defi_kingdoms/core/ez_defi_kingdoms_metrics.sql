@@ -47,7 +47,7 @@ select
     , fundamental_data.dau
     , fundamental_data.txns as chain_txns
     , fundamental_data.txns
-    , (fundamental_data.fees_native * price_data.price) / fundamental_data.txns as chain_avg_txn_fee
+    , (fundamental_data.fees_native * price_data.price) / nullif(fundamental_data.txns, 0) as chain_avg_txn_fee
 
     --Fee Data
     , fundamental_data.fees_native
