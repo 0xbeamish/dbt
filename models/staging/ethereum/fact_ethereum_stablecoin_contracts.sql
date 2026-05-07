@@ -81,7 +81,7 @@ from
             ('A7A5', '0x6fA0BE17e4beA2fCfA22ef89BF8ac9aab0AB0fc9', 6, 'a7a5', 0),
             ('M', '0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b', 6, 'wrappedm-by-m0', 0),
             ('reUSD', '0x5086bf358635b81d8c47c66d1c8b9e567db70c72', 18, 're-protocol-reusd', 0),
-            ('USDO', '0x8238884ec9668ef77b90c6dff4d1a9f4f4823bfe', 18, 'openeden-open-dollar', 0),
+            ('USD0', '0x8238884ec9668ef77b90c6dff4d1a9f4f4823bfe', 18, 'usual-usd', 0),
             ('USDQ', '0xc83e27f270cce0a3a3a29521173a83f402c1768b', 6, 'quantoz-usdq', 0),
             ('USDoN', '0xace8e719899f6e91831b18ae746c9a965c2119f1', 18, 'placeholder-usdon', 0),
             ('USDCV', '0x5422374b27757da72d5265cc745ea906e0446634', 18, 'usd-coinvertible', 0),
