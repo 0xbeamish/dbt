@@ -18,11 +18,12 @@
 -- still wins, LLM (2) is the catch-all. Adding/removing/refining rules =
 -- edit this file + dbt build, fully version-controlled and testable.
 --
--- Initial coverage is intentionally narrow (3 categories: Token Launches,
--- AI-Generated Content, Premium Content & Paywalls). Three other categories
--- (Agent-to-Agent, Data-as-a-Service, Infrastructure & Utilities) are too
--- fuzzy for rules at this scope — left to LLM. Future PRs can widen as
--- repeating patterns surface in the triage queue.
+-- Coverage is intentionally narrow (4 categories): Token Launches & Fair
+-- Mints, AI-Generated Content, Premium Content & Paywalls, Infrastructure
+-- & Utilities. The remaining two taxonomy categories (Agent-to-Agent
+-- Services, Data-as-a-Service) are too fuzzy for rules at this scope —
+-- left to LLM. Future PRs can widen as repeating patterns surface in the
+-- triage queue.
 --
 -- Output schema is the same as dim_x402_server_categories so the union in
 -- dim_x402_sellers is uniform: (server_wallet, category, url) plus a
@@ -77,6 +78,21 @@ WITH latest_labels AS (
             , '%token launch%'
             , '%nft mint%'
             , '%mystery box%'
+            -- Added 2026-05-07 from audit: catches $BUTT-style ('x402 Coin'),
+            -- OOPS Token-style ('First X402 Token'), Basememecoin-style.
+            -- Avoided '%first x402%' alone (matches '100xSOON … first x402
+            -- AI-native Mini Perp' which is a perps trading product, not a
+            -- token launch).
+            -- WATCH: %memecoin%/%meme coin% currently only match actual launches,
+            -- but a memecoin analytics dashboard or screener could legitimately
+            -- use those terms without being a launch. If the dim grows past a
+            -- few hundred wallets matching these patterns, audit for false
+            -- positives and consider tightening (e.g. requiring '$' or
+            -- 'launch' in same description).
+            , '%x402 coin%'
+            , '%x402 token%'
+            , '%memecoin%'
+            , '%meme coin%'
         )
 )
 
@@ -150,17 +166,69 @@ WITH latest_labels AS (
         )
 )
 
+-- Rule 4: Infrastructure & Utilities — LLM gateway / multi-model router signal.
+-- Added 2026-05-07 from audit. The LLM systematically mislabels gateway services
+-- as 'AI-Generated Content' when descriptions mention "AI" + "chatbox/router/
+-- gateway" — but a chatbox/proxy/router is access infrastructure, not generation.
+--
+-- Pattern design: requires explicit gateway/proxy/router vocabulary OR direct
+-- LLM-access markers ('ask claude', '/ask/'). Tightened from naive '%multi-model%'
+-- (which matched 'Apollo AI 3.0 - Professional Multi-Model Trading' — a trading
+-- product, not a gateway) to '%multi-model ai%' which requires the AI context.
+, rule_infrastructure AS (
+    SELECT
+        server_wallet
+        , url
+        , 'Infrastructure & Utilities' AS category
+        , 'infra_gateway_keywords' AS rule_id
+        , 4 AS rule_priority
+    FROM latest_labels
+    -- Tightened from bare '%/ask/%' (which would match Q&A platforms,
+    -- customer-support route trees, etc.) to specific LLM-model paths.
+    -- Catches askclaude.shop/ask/haiku-style without false-firing on
+    -- generic '/ask/' routes that aren't LLM access.
+    WHERE COALESCE(url, '') ILIKE ANY (
+            '%/ask/claude%'
+            , '%/ask/gpt%'
+            , '%/ask/haiku%'
+            , '%/ask/sonnet%'
+            , '%/ask/opus%'
+            , '%/ask/gemini%'
+            , '%/ask/llama%'
+            , '%/ask/o1%'
+            , '%/ask/o3%'
+            , '%/ask/deepseek%'
+        )
+        OR COALESCE(description, '') ILIKE ANY (
+            '%multi-model ai%'
+            , '%ai gateway%'
+            , '%llm gateway%'
+            , '%llm proxy%'
+            , '%llm router%'
+            , '%multi-llm%'
+            , '%ai chatbox%'
+            , '%ask claude%'
+            , '%ask gpt%'
+            , '%ask haiku%'
+        )
+)
+
 , all_matches AS (
     SELECT * FROM rule_token_launch
     UNION ALL
     SELECT * FROM rule_ai_generated
     UNION ALL
     SELECT * FROM rule_premium
+    UNION ALL
+    SELECT * FROM rule_infrastructure
 )
 
 -- One wallet may match multiple rules (e.g. an NFT mint with image generation
 -- in the description). Rule priority order matches the LLM prompt's priority
--- (Token Launches > AI > Premium), so the most specific category wins.
+-- (Token Launches > AI > Premium > Infrastructure), so the most specific
+-- category wins. Infrastructure last because it's the most catch-all of the
+-- four — anything that matches a more specific category should NOT also fall
+-- through to Infrastructure even if its description happens to mention 'AI gateway'.
 SELECT
     server_wallet
     , url
