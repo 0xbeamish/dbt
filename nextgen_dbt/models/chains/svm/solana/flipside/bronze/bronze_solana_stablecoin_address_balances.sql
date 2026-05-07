@@ -1,10 +1,14 @@
 {% set lookback_days = get_lookback_days() %}
 
-{# Default `bridge_has_rows` to false; the {% if execute %} block below flips it true
-   when the detection bridge actually contains contracts. This gate restores partition
-   pruning on the source-side filter when the bridge is empty (the steady-state case);
-   the static OR subquery against a session temp table otherwise defeats Snowflake's
-   planner from constant-folding and forces a full-table scan of raw_solana_*. #}
+{# `bridge_has_rows` gates the source-CTE OR-clause for partition pruning per PR #4308.
+   When true, the OR-clause is emitted (CTE widens to all-time history of detected
+   contracts). When false, the OR-clause is dropped (steady-state — Snowflake prunes
+   to the lookback-window partitions only, ~100x scan reduction vs the un-gated shape).
+
+   Probe + fail-safe live in `is_bridge_populated` (closes #4358 extraction).
+   Default-invert (closes #4363): the macro returns true on probe failure to
+   preserve the OR-clause and avoid silent data loss when DELETE-side
+   incremental_predicates still reach the bridge. #}
 {% set bridge_has_rows = false %}
 {% if is_incremental() and execute %}
   {{ run_stablecoin_detection(
@@ -12,13 +16,7 @@
       bridge_table_name='_sc_ab_detected_contracts',
       log_header='SOLANA STABLECOIN ADDRESS BALANCES'
   ) }}
-  {% set bridge_count_query %}
-    SELECT COUNT(*) AS n FROM _sc_ab_detected_contracts
-  {% endset %}
-  {% set bridge_count_result = run_query(bridge_count_query) %}
-  {% if bridge_count_result and (bridge_count_result.columns[0].values()[0] | int) > 0 %}
-    {% set bridge_has_rows = true %}
-  {% endif %}
+  {% set bridge_has_rows = is_bridge_populated('_sc_ab_detected_contracts') %}
 {% endif %}
 
 {{ config(
