@@ -41,7 +41,7 @@ from
             ('USDtb', '5hVfCMHKKcb4rcB9BLYkM3ZRkvvyjaUU1LVcSAQyASbS', 9, 'usdtb', 0), 
             ('GGUSD', 'GGUSDyBUPFg5RrgWwqEqhXoha85iYGs6cL57SyK4G2Y7', 6, 'good-game-us-dollar', 0),
             ('syrupUSDC', 'AvZZF1YaZDziPY2RCK4oJrRVrbN3mTD9NL24hPeaZeUj', 6, 'syrupusdc', 0),
-            ('VEUR', 'C4Kkr9NZU3VbyedcgutU6LKmi6MKz81sx6gRmk5pX519', 19, 'vnx-euro', 90),
+            ('VEUR', 'C4Kkr9NZU3VbyedcgutU6LKmi6MKz81sx6gRmk5pX519', 9, 'vnx-euro', 90),
             ('USDu', '9ckR7pPPvyPadACDTzLwK2ZAEeUJ3qGSnzPs8bVaHrSy', 6, 'uusdu', 0),
             ('KZTE', '7FpVvhn3wgd959qvJymnRSHT4XE48P4mfqm5KoFkVKFD', 6, 'placeholder-kzte', 0),
             ('AUDD', 'AUDDttiEpCydTm7joUMbYddm72jAWXZnCpPZtDoxqBSw', 6, 'novatti-australian-digital-dollar', 0),
