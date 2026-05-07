@@ -380,3 +380,20 @@ sources:
         description: "Legacy Sui stablecoin metrics (per-address per-contract per-date)"
       - name: fact_ton_stablecoin_metrics_all
         description: "Legacy Ton stablecoin metrics (per-address per-contract per-date)"
+
+      # DefiLlama gold tables — read by Quality Hub external_pegs module via
+      # {{ source('LEGACY_PROD', '...') }}. Master plan §11 A4 (freshness block additive).
+      # Threshold values mirror modules.migration_validation.watermark_age_hours.cube_consumers
+      # in nextgen_dbt/contracts/validation_thresholds.yml — same operator expectation.
+      - name: agg_defillama_chain_fees_rev_tvl_dex_vol_gold
+        description: "Legacy DefiLlama chain-grain TVL / fees / revenue / dex_vol gold (table; daily refresh)"
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 72, period: hour}
+        loaded_at_field: date::timestamp
+      - name: agg_defillama_protocol_fees_rev_tvl_dex_vol_gold
+        description: "Legacy DefiLlama protocol-grain TVL / fees / revenue / dex_vol gold (table; daily refresh)"
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 72, period: hour}
+        loaded_at_field: date::timestamp

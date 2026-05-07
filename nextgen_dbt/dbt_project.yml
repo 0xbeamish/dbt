@@ -1065,6 +1065,24 @@ models:
       +materialized: incremental
 
     # =============================================================================
+    # QUALITY_HUB - Engineering-internal data observability surface
+    # =============================================================================
+    # See nextgen_dbt/contracts/validation_thresholds.yml for threshold config.
+    # See artemis-quality-hub#12 (master plan) + #9 (Lens B) for design.
+    # ACL grants are ops-side per master plan §11 A3 — do NOT post-hook grants here.
+    quality_hub:
+      +group: quality_hub
+      +tags: ["quality_hub"]
+      +database: CORE
+      +schema: QUALITY_HUB
+      migration_validation:
+        +materialized: view
+      external_pegs:
+        +materialized: view
+      _shared:
+        +materialized: incremental
+
+    # =============================================================================
     # OBSERVABILITY - Monitoring and audit trail tables
     # =============================================================================
     # DISABLED: Depends on unified EVM models (disabled until P0 override column migration)
@@ -1319,6 +1337,100 @@ vars:
   test_end_date: null    # null = use relative date (today)
   # Test limit: Only used for genesis transactions (all from 2015-07-29, so LIMIT is more appropriate)
   test_limit: 10000  # Default limit for genesis transactions in test mode
+
+  # =============================================================================
+  # QUALITY HUB VALIDATION THRESHOLDS
+  # =============================================================================
+  # Mirror of nextgen_dbt/contracts/validation_thresholds.yml.
+  # The standalone YAML is the human-edit + hub-app surface (raw GitHub fetch per
+  # Lens B §2.3); this var block is what dbt macros consume at compile time.
+  # Until a unified loader lands, both files MUST stay in sync. Edit one → edit the other.
+  # Threshold values ratified by Chris per master plan §11 (artemis-quality-hub#12).
+  validation_thresholds:
+    schema_version: 1
+    modules:
+      migration_validation:
+        a_c_agreement:
+          stablecoin_universe:
+            warn_below: 0.99
+            fail_below: 0.95
+          non_stablecoin_universe:
+            warn_below: 0.95
+            fail_below: 0.85
+          native_gas_token:
+            warn_below: 0.99
+            fail_below: 0.97
+        coverage_gap:
+          b_only:
+            warn_above: 500
+            fail_above: 5000
+          c_only:
+            warn_above: 1000
+            fail_above: 10000
+        null_rate:
+          amount_usd:
+            warn_above: 0.005
+            fail_above: 0.05
+          transfer_volume_usd:
+            warn_above: 0.005
+            fail_above: 0.05
+          token_symbol:
+            warn_above: 0.001
+            fail_above: 0.01
+        watermark_age_hours:
+          cube_consumers:
+            warn_above: 36
+            fail_above: 72
+          bridge_dim_consumers:
+            warn_above: 24
+            fail_above: 48
+        # parity_drift bands mirror metrics_parity_index.yml per master plan §11 A2.
+        parity_drift:
+          all:
+            warn_relative: 0.001
+            fail_relative: 0.005
+          p2p:
+            warn_relative: 0.001
+            fail_relative: 0.005
+          artemis:
+            warn_relative: 0.30
+            fail_relative: 0.50
+            direction: nx_below_lg_only
+        audit_findings:
+          high:
+            warn_delta: 1
+            fail_delta: 5
+          warn:
+            warn_delta: 5
+            fail_delta: 50
+      external_pegs:
+        sources:
+          coingecko:
+            source_ref: nextgen.vw_coingecko_daily_token_observations_by_chain
+            refresh_cadence: daily
+            trust_score: 0.85
+          defillama:
+            source_ref: legacy.agg_defillama_chain_fees_rev_tvl_dex_vol_gold
+            refresh_cadence: daily
+            trust_score: 0.80
+          tether_transparency:
+            source_ref: phase2.tether_transparency_attestations
+            refresh_cadence: weekly
+            trust_score: 1.00
+        metrics:
+          stablecoin_supply:
+            chains: [ethereum]
+            sources_in_priority_order: [coingecko]
+            warn_relative: 0.05
+            fail_relative: 0.10
+            direction: bidirectional
+            disagreement_warn_relative: 0.02
+            disagreement_fail_relative: 0.10
+    trust_hierarchy:
+      default_resolver: priority_order
+      conflict_resolution:
+        primary: highest_trust_score
+        fallback: most_recent_snapshot
 
 seeds:
   artemis_nextgen:

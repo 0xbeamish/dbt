@@ -1,0 +1,176 @@
+version: 2
+
+# Quality Hub — engineering-internal data observability surface.
+# See ../../../contracts/validation_thresholds.yml for threshold config.
+# See artemis-quality-hub#12 (master plan) + #9 (Lens B) for design.
+
+models:
+
+  # ---------- Migration validation module ----------
+
+  - name: vw_migration_validation_a_c_agreement
+    description: |
+      A↔C agreement bucket per (date, universe, chain). Phase 1 SCAFFOLD —
+      shape pending coordination with Bolton + Peter on whether to source
+      from elementary's compare_to_legacy results or Bolton's audit-findings
+      persistence pattern (master plan §11 A5).
+    columns:
+      - name: block_date
+      - name: universe
+      - name: chain
+      - name: agreement_bucket
+      - name: row_count
+      - name: agreement_rate
+
+  - name: vw_migration_validation_coverage_shape
+    description: |
+      Row-presence counts per (date, universe, chain, source_path) over trailing
+      30 days. Phase 1 surfaces only the C path; A path requires legacy fact
+      registration (out of scope for this PR per master plan §3 dbt-PR scope).
+    columns:
+      - name: block_date
+      - name: universe
+      - name: chain
+      - name: source_path
+      - name: contract_count
+      - name: row_count
+
+  - name: vw_migration_validation_null_rates
+    description: |
+      NULL fraction by chain for tracked cube columns. Surfaces #4240 patterns
+      (token_symbol NULL on stablecoin contracts).
+    columns:
+      - name: block_date
+      - name: cube
+      - name: column_name
+      - name: chain
+      - name: row_count
+      - name: null_count
+      - name: null_rate
+
+  - name: vw_migration_validation_watermarks
+    description: |
+      Per-consumer watermark age vs current_timestamp. Sourced from
+      CORE.REGISTRY.metadata_recency.
+    columns:
+      - name: consumer_model
+      - name: chain
+      - name: dimension_name
+      - name: synced_through_ts
+      - name: last_synced_at
+      - name: age_hours
+      - name: consumer_class
+
+  - name: vw_migration_validation_parity_cube_diff
+    description: |
+      Parity cube vs production cube delta per (date, branch, chain, contract,
+      metric, magnitude_bucket). Phase 1: branch='all' only.
+    columns:
+      - name: block_date
+      - name: branch
+      - name: chain
+      - name: contract_address
+      - name: metric
+      - name: magnitude_bucket
+      - name: parity_value
+      - name: prod_value
+      - name: abs_diff
+      - name: rel_diff
+
+  - name: vw_migration_validation_audit_findings
+    description: |
+      Audit findings counts per (run_at, audit_name, severity). Phase 1 SCAFFOLD —
+      audit persistence pattern not yet implemented; returns zero rows until upstream
+      audit table lands (validate-stablecoin-contracts skill — separate branch).
+    columns:
+      - name: run_at
+      - name: audit_name
+      - name: severity
+      - name: finding_count
+
+  - name: agg_migration_validation_summary
+    description: |
+      Daily roll-up of migration_validation signals — one row per signal-day-grain.
+      Status ∈ {pass, warn, fail, info}. Phase 1 surfaces null_rate, watermark,
+      and parity_drift signals. Other signals (a_c_agreement, coverage_gap b_only/c_only,
+      audit_findings) emit zero rows until upstream views populate.
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: signal_key
+        tests:
+          - not_null
+      - name: grain_keys_hash
+        tests:
+          - not_null
+      - name: value
+      - name: threshold_warn
+      - name: threshold_fail
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  # ---------- External pegs module ----------
+
+  - name: vw_external_peg_stablecoin_supply
+    description: |
+      ETH stablecoin supply peg comparison: external sources (CoinGecko Phase 1)
+      vs hub value. hub_value_usd is currently NULL pending the supply cube
+      (Lens B "pending_phase_2" notes); status downgrades to 'info' when hub_value
+      is null.
+    columns:
+      - name: block_date
+      - name: chain
+      - name: contract_address
+      - name: source
+      - name: peg_value_usd
+      - name: hub_value_usd
+      - name: abs_diff
+      - name: rel_diff
+
+  - name: agg_external_peg_summary
+    description: |
+      Daily roll-up of external peg signals. Resolves primary source per
+      (run_date, metric, chain, contract) at query time via priority rank from
+      validation_thresholds.yml (master plan §11 A1 + Lens B §2.4).
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: signal_key
+        tests:
+          - not_null
+      - name: grain_keys_hash
+        tests:
+          - not_null
+      - name: primary_source
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: has_disagreement
+
+  # ---------- Hub summary ----------
+
+  - name: agg_quality_hub_summary
+    description: |
+      UNION roll-up across module summaries — homepage feed for the hub app.
+      One row per (run_date, module, signal_key, grain).
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: module
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['migration_validation', 'external_pegs']
+      - name: signal_key
+        tests:
+          - not_null
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']

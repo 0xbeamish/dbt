@@ -1,0 +1,145 @@
+# Quality Hub validation thresholds — canonical hub-app surface.
+#
+# Read by:
+#   - artemis-quality-hub app (runtime, via raw GitHub fetch pinned to main + ETag cache).
+#   - Humans editing thresholds (Chris-ratified per master plan §11).
+#
+# dbt-side reads use a MIRROR of these values stored as `vars.validation_thresholds` in
+# nextgen_dbt/dbt_project.yml. Reason: dbt has no compile-time file loader (no `load_file`
+# builtin, `modules.os` is not exposed, dbt-utils + dbt-expectations don't ship a YAML
+# loader). Until a custom loader lands (Phase 1 follow-up issue), both files MUST stay
+# in sync — every threshold-value PR edits BOTH files.
+#
+# Drift risk is real and acknowledged — the right fix is a CI assertion (Python script
+# under dbt_scripts/ comparing the two files) rather than dropping either copy.
+#
+# Threshold changes are PRs against BOTH files. Chris ratifies threshold values.
+# schema_version bumps when the parse contract changes.
+#
+# Cross-refs:
+#   - Master plan: Artemis-xyz/artemis-quality-hub#12 (§3 dispatch + §11 amendments A1, A2, A4, A5)
+#   - Lens B: Artemis-xyz/artemis-quality-hub#9 §2.1 (extended by master plan A1+A2)
+#   - Bolton's Q3 thresholds: ~/farm-artemis-data/bolton/planning/2026-05-01-migration-validation-dashboard-design.md
+#   - Parity index (truth source for parity_drift bands): nextgen_dbt/contracts/metrics_parity_index.yml
+
+schema_version: 1
+
+modules:
+
+  migration_validation:
+
+    # A↔C agreement: legacy waterfall (A) vs nextgen canonical pricing (C) at id-grain.
+    # Verdict bucket per (date, universe, chain). Universe ∈ {stablecoin_universe,
+    # non_stablecoin_universe, native_gas_token}.
+    a_c_agreement:
+      stablecoin_universe:
+        warn_below: 0.99
+        fail_below: 0.95
+      non_stablecoin_universe:
+        warn_below: 0.95
+        fail_below: 0.85
+      native_gas_token:
+        warn_below: 0.99
+        fail_below: 0.97
+
+    # Coverage gap: row-presence drift between legacy A path and nextgen C path.
+    # b_only / c_only counts surface during cube swap windows.
+    coverage_gap:
+      b_only:
+        warn_above: 500
+        fail_above: 5000
+      c_only:
+        warn_above: 1000
+        fail_above: 10000
+
+    # NULL fraction by chain for tracked cube columns. token_symbol is the #4240 signature.
+    null_rate:
+      amount_usd:
+        warn_above: 0.005
+        fail_above: 0.05
+      transfer_volume_usd:
+        warn_above: 0.005
+        fail_above: 0.05
+      token_symbol:
+        warn_above: 0.001
+        fail_above: 0.01
+
+    # Watermark age vs current_date for consumer-model registries.
+    watermark_age_hours:
+      cube_consumers:
+        warn_above: 36
+        fail_above: 72
+      bridge_dim_consumers:
+        warn_above: 24
+        fail_above: 48
+
+    # Parity drift — mirror of metrics_parity_index.yml branch tolerances per master plan §11 A2.
+    # Drift here without a corresponding edit in metrics_parity_index.yml means the hub disagrees
+    # with the dbt-test surface. Keep both files in sync.
+    parity_drift:
+      all:
+        # Mirror of metrics_parity_index.yml @branch='all'.
+        warn_relative: 0.001
+        fail_relative: 0.005
+      p2p:
+        # Mirror of metrics_parity_index.yml @branch='p2p'.
+        warn_relative: 0.001
+        fail_relative: 0.005
+      artemis:
+        # Mirror of metrics_parity_index.yml @branch='artemis' — directional, asymmetric tolerance
+        # (legacy more inclusive than nextgen on this branch — only flag nx<lg surprise direction).
+        warn_relative: 0.30
+        fail_relative: 0.50
+        direction: nx_below_lg_only
+
+    # Audit findings count delta vs prior sweep — high-severity is page-worthy.
+    audit_findings:
+      high:
+        warn_delta: 1
+        fail_delta: 5
+      warn:
+        warn_delta: 5
+        fail_delta: 50
+
+  external_pegs:
+
+    # Source registry per master plan §11 A1 reshape.
+    # source_ref shape replaces the dropped EXTERNAL_PEGS landing-table pattern.
+    # Phase 1: CoinGecko (nextgen ref) + DefiLlama (legacy source). Tether is Phase 2.
+    sources:
+      coingecko:
+        source_ref: nextgen.vw_coingecko_daily_token_observations_by_chain
+        refresh_cadence: daily
+        trust_score: 0.85
+      defillama:
+        source_ref: legacy.agg_defillama_chain_fees_rev_tvl_dex_vol_gold
+        refresh_cadence: daily
+        trust_score: 0.80
+      tether_transparency:
+        # Phase 2 — not consumed in Phase 1. Source not yet populated; placeholder.
+        source_ref: phase2.tether_transparency_attestations
+        refresh_cadence: weekly
+        trust_score: 1.00
+
+    # Per-metric peg config: chains in scope, source priority, tolerance bands, disagreement bands.
+    metrics:
+      stablecoin_supply:
+        # signal_key = external_pegs.stablecoin_supply
+        chains: [ethereum]
+        sources_in_priority_order: [coingecko]
+        warn_relative: 0.05
+        fail_relative: 0.10
+        direction: bidirectional
+        # Disagreement: any two configured sources differ by > X. Phase 1 has only one source for
+        # this metric so disagreement never fires; bands here for the Phase 2 multi-source case.
+        disagreement_warn_relative: 0.02
+        disagreement_fail_relative: 0.10
+
+  # Phase 2 modules slot here (cube_cost_panel, etc.) without architectural surgery — see master
+  # plan §11 follow-ups.
+
+trust_hierarchy:
+  default_resolver: priority_order      # walk sources_in_priority_order; first non-null wins
+  conflict_resolution:
+    primary: highest_trust_score        # tiebreaker for same-priority sources
+    fallback: most_recent_snapshot
