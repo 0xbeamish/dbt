@@ -12,15 +12,18 @@
 WITH volume AS (
     SELECT
         "date" AS date,
-        CASE LOWER(src_type)
-            WHEN 'perp_volume'    THEN 'Futures'
-            WHEN 'options_volume' THEN 'Options'
-        END AS product_type,
-        volume
+        'Futures' AS product_type,
+        "perp_volume" AS volume
     FROM {{ source('PROD_LANDING', 'raw_paradex_daily_volumes') }}
-    UNPIVOT (
-        volume FOR src_type IN ("perp_volume", "options_volume")
-    )
+    UNION ALL
+    SELECT
+        "date" AS date,
+        'Options' AS product_type,
+        COALESCE(
+            TRY_TO_DOUBLE(OBJECT_CONSTRUCT_KEEP_NULL(*)['perp_option_volume']::string),
+            TRY_TO_DOUBLE(OBJECT_CONSTRUCT_KEEP_NULL(*)['options_volume']::string)
+        ) AS volume
+    FROM {{ source('PROD_LANDING', 'raw_paradex_daily_volumes') }}
 ),
 oi AS (
     SELECT

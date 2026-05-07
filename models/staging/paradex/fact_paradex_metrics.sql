@@ -14,7 +14,7 @@ WITH tvl as (
 volume as (
     SELECT
         "date" as date,
-        "volume" as perp_volume
+        "perp_volume" as perp_volume
     FROM {{source('PROD_LANDING', 'raw_paradex_daily_volumes')}}
 ),
 dau as (

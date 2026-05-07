@@ -32,6 +32,10 @@ with distinct_tokens as (
     select date, open_interest, token
     from {{ ref("fact_hyperliquid_open_interest") }}
 )
+, oi_and_funding_data as (
+    select date, symbol as token, open_interest
+    from {{ ref("fact_hyperliquid_oi_and_funding") }}
+)
 , daily_transactions_data as (
     select date, count(*) as trades, base_asset as token
     from {{ ref("fact_hyperliquid_perp_trades") }}
@@ -106,7 +110,7 @@ select
     , trading_fees.fees as fees
 
     -- Bespoke Metrics
-    , open_interest_data.open_interest
+    , coalesce(open_interest_data.open_interest, oi_and_funding_data.open_interest) as open_interest
     , holders.holder_dau as token_holder_count
     , funding_rates.funding_rate
     , depth.depth_1bps
@@ -122,6 +126,9 @@ left join perp_volume_data
 left join open_interest_data
     on ds.date = open_interest_data.date
     and ds.token = open_interest_data.token
+left join oi_and_funding_data
+    on ds.date = oi_and_funding_data.date
+    and ds.token = oi_and_funding_data.token
 left join daily_transactions_data
     on ds.date = daily_transactions_data.date
     and ds.token = daily_transactions_data.token
@@ -149,4 +156,4 @@ left join depth
     on ds.date = depth.date
     and ds.token = depth.token
 where ds.date < to_date(sysdate())
-    and {{ filter_null_metrics(['unique_traders_data', 'perp_volume_data', 'open_interest_data', 'daily_transactions_data', 'liquidation_data', 'trading_fees', 'holders', 'sv', 'pv', 'funding_rates', 'depth']) }}
+    and {{ filter_null_metrics(['unique_traders_data', 'perp_volume_data', 'open_interest_data', 'oi_and_funding_data', 'daily_transactions_data', 'liquidation_data', 'trading_fees', 'holders', 'sv', 'pv', 'funding_rates', 'depth']) }}
