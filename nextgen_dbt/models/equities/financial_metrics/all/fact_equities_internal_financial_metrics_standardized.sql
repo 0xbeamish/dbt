@@ -11,9 +11,9 @@
 /*
     Unified internal financial data: XBRL + IR extractions + private company.
 
-    Reads from the Modal-standardized landing table, which contains
-    XBRL + IR extract + private company data with artemis_metric mappings
-    already applied.
+    Joins the prestandardized table to dim_equity_metric_mappings
+    on concept_dimension = original_metric_name to resolve artemis_metric.
+    Only rows with a mapping are included (unmapped rows are dropped).
 
     ── Processing steps ──
 
@@ -21,7 +21,7 @@
     1. By unique_id — removes exact duplicates, keeps most recently ingested.
     2. By (ticker, artemis_metric, fiscal_year, fiscal_period) — after label mapping,
        dedupes rows that map to the same canonical metric. EDGAR always wins;
-       larger abs value wins. Rows without an artemis_metric are kept as-is.
+       consolidated preferred over segment. Rows without an artemis_metric are dropped.
 
     Unit heuristic:
     - Same logic as sign: prefer EDGAR's most common unit, else overall majority.
@@ -30,7 +30,8 @@
     - Excludes quarterly metrics where period dates are still annual-length (>200 days)
       and the fiscal year has fewer than 5 quarterly metrics.
 
-    Source: DLT_LANDING.METRIC_STANDARDIZATION.FINANCIAL_METRICS_POST_STANDARDIZATION
+    Sources: GOLD.EQUITIES.FACT_EQUITIES_INTERNAL_FINANCIAL_METRICS_PRESTANDARDIZED
+             GOLD.EQUITIES.DIM_EQUITY_METRIC_MAPPINGS
 */
 
 with dim_companies as (
@@ -43,10 +44,17 @@ with dim_companies as (
 ),
 
 stg as (
-    select * from {{ source('DLT_METRIC_STANDARDIZATION', 'FINANCIAL_METRICS_POST_STANDARDIZATION') }}
-    where value is not null
-      and fiscal_period != 'OTHER'
-      and (concept is null or concept not ilike 'dei:%' or concept ilike 'dei:EntityCommonStockSharesOutstanding')
+    select
+        p.*,
+        m.metric_key as artemis_metric
+    from {{ ref('fact_equities_internal_financial_metrics_prestandardized') }} p
+    left join {{ ref('dim_equity_metric_mappings') }} m
+        on p.concept_dimension = m.original_metric_name
+        and (m.ticker is null or m.ticker = p.ticker)
+    where p.value is not null
+      and p.fiscal_period != 'OTHER'
+      and (p.concept is null or p.concept not ilike 'dei:%' or p.concept ilike 'dei:EntityCommonStockSharesOutstanding')
+      and m.metric_key is not null
 ),
 
 /* ── Label-based artemis_metric overrides ──
@@ -205,6 +213,7 @@ select
     d.filing_date::date as filing_date,
     d.report_date::date as report_date,
     d.concept,
+    d.concept_dimension,
     d._artemis_metric as artemis_metric,
     d._label as label,
     d.value,
@@ -222,9 +231,13 @@ select
     d.xbrl_instance_url,
     d.html_anchor_id,
     d.source_line,
+    d.source_section,
     d.source_document,
     d.source_system,
-    d.ingested_at
+    d.ingested_at,
+    d.dimensions,
+    d.concept_name,
+    d.norm_concept_name
 from deduped_by_artemis d
 left join period_dates pd
     on d.ticker = pd.ticker

@@ -3,7 +3,7 @@
         materialized="incremental",
         incremental_strategy="merge",
         unique_key="unique_id",
-        merge_exclude_columns=["artemis_metric", "label"],
+        merge_exclude_columns=["label"],
         on_schema_change="append_new_columns",
         database="GOLD",
         snowflake_warehouse="EQUITIES_S",
@@ -323,8 +323,44 @@ select
     period_end_date,
     filing_date,
     report_date,
-    concept,
-    null::varchar as artemis_metric,
+    {# Strip period/qualifier suffixes from label before PascalCase conversion.
+       Removes: _q1-q4, _fy2024, _2024, _ttm, _ytd, _guidance, _estimate, _high_end, etc.
+       First normalizes label to lowercase_with_underscores (IR extract labels use spaces),
+       then strips suffixes, then converts to PascalCase.
+       This ensures concept_dimension is stable across quarters for IR extract rows. #}
+    {%- set norm_label -%}
+    REGEXP_REPLACE(REGEXP_REPLACE(LOWER(label), '[^a-z0-9]+', '_'), '^_|_$', '')
+    {%- endset -%}
+    {%- set clean_label -%}
+    TRIM(REGEXP_REPLACE(
+      REGEXP_REPLACE(
+        REGEXP_REPLACE(
+          REGEXP_REPLACE({{ norm_label }},
+            '_(fy_?[0-9]{4}_q[0-9]|q[0-9]_fy_?[0-9]{4}|[0-9]{4}_q[0-9]|q[0-9]_[0-9]{4}|[12]h_?[0-9]{4}|fy_?[0-9]{4}|q[0-9]|[0-9]{4}|h[12]|ytd|ttm)', ''),
+          '_(guidance|estimate|forecast|outlook|projected|actual)', ''),
+        '_(high_end|low_end|midpoint|upper_end|lower_end)', ''),
+      '__+', '_'), '_')
+    {%- endset -%}
+    {%- set pascal_label -%}
+    REPLACE(INITCAP(REPLACE({{ clean_label }}, '_', ' ')), ' ', '')
+    {%- endset -%}
+    CASE WHEN concept IS NULL AND label IS NOT NULL
+         THEN 'non-gaap:' || {{ pascal_label }}
+         ELSE concept
+    END as concept,
+    CASE
+        WHEN dimensions IS NOT NULL AND ARRAY_SIZE(dimensions) > 0 THEN
+            COALESCE(concept, 'non-gaap:' || {{ pascal_label }})
+            || '|' || COALESCE(
+                dimensions[0]:member_label::varchar,
+                dimensions[0]:member_name::varchar,
+                dimensions[0]:member::varchar,
+                dimensions[0]:axis_name::varchar,
+                ''
+            )
+        ELSE
+            COALESCE(concept, CASE WHEN label IS NOT NULL THEN 'non-gaap:' || {{ pascal_label }} END)
+    END as concept_dimension,
     label,
     value,
     is_numeric,
@@ -366,8 +402,23 @@ select
     period_end_date,
     filing_date,
     report_date,
-    concept,
-    null::varchar as artemis_metric,
+    CASE WHEN concept IS NULL AND label IS NOT NULL
+         THEN 'non-gaap:' || {{ pascal_label }}
+         ELSE concept
+    END as concept,
+    CASE
+        WHEN dimensions IS NOT NULL AND ARRAY_SIZE(dimensions) > 0 THEN
+            COALESCE(concept, 'non-gaap:' || {{ pascal_label }})
+            || '|' || COALESCE(
+                dimensions[0]:member_label::varchar,
+                dimensions[0]:member_name::varchar,
+                dimensions[0]:member::varchar,
+                dimensions[0]:axis_name::varchar,
+                ''
+            )
+        ELSE
+            COALESCE(concept, CASE WHEN label IS NOT NULL THEN 'non-gaap:' || {{ pascal_label }} END)
+    END as concept_dimension,
     label,
     value,
     null::boolean as is_numeric,
@@ -409,8 +460,14 @@ select
     period_end_date,
     filing_date,
     report_date,
-    concept,
-    null::varchar as artemis_metric,
+    CASE WHEN concept IS NULL AND label IS NOT NULL
+         THEN 'non-gaap:' || {{ pascal_label }}
+         ELSE concept
+    END as concept,
+    CASE WHEN concept IS NULL AND label IS NOT NULL
+         THEN 'non-gaap:' || {{ pascal_label }}
+         ELSE concept
+    END as concept_dimension,
     label,
     value,
     null::boolean as is_numeric,

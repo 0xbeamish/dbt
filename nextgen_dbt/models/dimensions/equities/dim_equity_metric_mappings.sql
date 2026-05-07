@@ -32,12 +32,12 @@ with vendor_mappings as (
 
 modal_mappings as (
     select
-        original_metric_name,
+        concept_dimension as original_metric_name,
         metric_key,
-        mapping_source,
+        'modal_pipeline' as mapping_source,
         ticker
     from {{ source('DLT_METRIC_STANDARDIZATION', 'UNIVERSE_EQUITY_MAPPINGS') }}
-    where original_metric_name is not null
+    where concept_dimension is not null
       and metric_key is not null
 ),
 
