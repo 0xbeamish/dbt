@@ -33,3 +33,67 @@ seeds:
         description: Whether to exclude as 'seller' or 'buyer'
       - name: label
         description: Human-readable description of why this address is excluded
+
+  - name: dim_x402_seller_taxonomy
+    description: >
+      Canonical taxonomy of seller categories used in x402 fact tables.
+      Adding a row here defines a new valid category. Removing a row will
+      cause the singular test x402_seller_category_in_taxonomy to fail.
+    config:
+      column_types:
+        category: varchar(64)
+        description: varchar(512)
+    columns:
+      - name: category
+        description: >
+          Canonical category name (case-sensitive). Stores the LLM's source
+          form including hyphens (e.g., 'Agent-to-Agent Services'). Note
+          that fact_x402_all_txns.sql applies REPLACE(category, '-', ' ')
+          when joining, so downstream user-facing breakdowns (e.g.,
+          ez_x402_metrics_by_category) surface the de-hyphenated form
+          ('Agent to Agent Services'). The singular test
+          x402_seller_category_in_taxonomy compares dim_x402_sellers.category
+          (pre-REPLACE) against the values here, so taxonomy entries must
+          match the LLM's source form exactly.
+        tests:
+          - not_null
+          - unique
+      - name: description
+        description: Human-readable definition.
+
+  - name: dim_x402_manual_seller_labels
+    description: >
+      Manual overrides for seller wallet categorisation. Highest priority
+      source in dim_x402_sellers (beats the LLM-derived dim_x402_server_categories).
+      Workflow to add a label: append a row, run `dbt seed`, run
+      `dbt build -s dim_x402_sellers fact_x402_all_txns`.
+    config:
+      column_types:
+        server_wallet: varchar(128)
+        category: varchar(64)
+        note: varchar(512)
+        added_by: varchar(64)
+        added_at: date
+    columns:
+      - name: server_wallet
+        description: >
+          Seller wallet address. Case-sensitive (Solana base58 must be exact).
+          A wallet must appear at most once here — adding the same wallet
+          twice with different categories would emit two manual rows in
+          dim_x402_sellers and defeat the override intent. The unique test
+          enforces this at build time. Uniqueness is also case-insensitive
+          via the LOWER lookup in dim_x402_sellers, so do not add the same
+          wallet twice with different casing either.
+        tests:
+          - not_null
+          - unique
+      - name: category
+        description: Category from dim_x402_seller_taxonomy.
+        tests:
+          - not_null
+      - name: note
+        description: Free-text reason for the override.
+      - name: added_by
+        description: Person or system that added the row.
+      - name: added_at
+        description: ISO date the override was added.

@@ -19,7 +19,7 @@ WITH categories AS (
             ELSE url
           END AS server_url
         , MAX(url) AS full_server_url
-    FROM {{ source('PC_DBT_DB_PROD', 'dim_x402_server_categories') }}
+    FROM {{ ref('dim_x402_sellers') }}
     GROUP BY 
         REPLACE(category, '-', ' ')
         , CASE 

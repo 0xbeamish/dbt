@@ -11,7 +11,10 @@ This document defines the calculation, filtering, and identification methodology
 | `fact_x402_{chain}_txns` | `X402` database | Per-chain raw transactions (base, polygon, solana, arbitrum, avalanche, bsc, sei) |
 | `dim_x402_facilitators` | `X402` database | Known facilitator addresses and names |
 | `dim_x402_excluded_addresses` | Seed | Addresses excluded from metrics by chain and type (buyer/seller) |
-| `dim_x402_server_categories` | `PC_DBT_DB.PROD` | Server URL to category mapping with associated wallet addresses |
+| `dim_x402_sellers` | `X402` database | Resolved seller wallet → category dimension; manual override seed (priority 0) beats LLM-derived `dim_x402_server_categories` (priority 1) per `LOWER(server_wallet)`. ERROR/NULL upstream rows are filtered. |
+| `dim_x402_seller_taxonomy` | Seed | Canonical category enum. Adding/removing rows here changes the valid category set; enforced by the `x402_seller_category_in_taxonomy` singular test. |
+| `dim_x402_manual_seller_labels` | Seed | Manual category overrides for seller wallets (highest priority source feeding `dim_x402_sellers`). |
+| `dim_x402_server_categories` | `PC_DBT_DB.PROD` | Upstream LLM-derived seller→category data, written by `extract_x402_server_labels.py`. Referenced via `dim_x402_sellers` rather than directly. |
 | `int_x402_funded_pairs` | `X402` database | Buyer-seller funding relationships for fraud detection |
 
 **Output tables** (all in `X402.CORE`):
@@ -60,7 +63,7 @@ Solana uses a different identification method (facilitator signers instead of Au
 
 All 7 chain-specific fact tables are unioned into `fact_x402_all_txns` with:
 - Final deduplication by `(tx_hash, chain)` ordered by `amount_usd DESC, category NULLS LAST, server_url NULLS LAST`
-- Category enrichment via `dim_x402_server_categories` (server URL to category mapping with server wallet addresses)
+- Category enrichment via `dim_x402_sellers` (resolved seller→category, layered: manual override seed > LLM `dim_x402_server_categories`; see Section 5)
 - Fraud flag computation (see Section 2)
 
 ---
@@ -89,7 +92,7 @@ ARRAY_CONTAINS(LOWER(buyer_address)::VARIANT, all_server_wallets_lower)
 ```
 
 The server wallet array is built by:
-1. Looking up the seller's `server_url` in `dim_x402_server_categories`
+1. Looking up the seller's `server_url` in `dim_x402_sellers`
 2. Collecting all wallet addresses associated with that server URL
 3. If no server URL match, falling back to the `original_seller_address`
 
@@ -133,7 +136,7 @@ Per `(chain, facilitator_address)`, the first match by source priority order win
 
 ## 5. Category and Server Mapping
 
-Transactions are enriched with category and server information from `dim_x402_server_categories`:
+Transactions are enriched with category and server information from `dim_x402_sellers` (resolution layer over `dim_x402_server_categories` plus manual overrides):
 
 - **Category**: The type of service (e.g., "AI", "Data", "Infrastructure"). Hyphens in category names are replaced with spaces. Defaults to `'Other'` if unmatched.
 - **Server URL**: The base URL of the server (truncated to the third `/`), used for grouping.
@@ -312,7 +315,7 @@ Splits by `protocol` (facilitator name, formatted with `INITCAP`). Qualification
 
 ### `ez_metrics_by_category`
 
-Splits by `category` (server category from `dim_x402_server_categories`). Qualification applied per category.
+Splits by `category` (server category from `dim_x402_sellers`, enforced against `dim_x402_seller_taxonomy`). Qualification applied per category.
 
 ### `ez_metrics_by_bucket`
 

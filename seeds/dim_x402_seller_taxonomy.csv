@@ -1,0 +1,8 @@
+category,description
+Agent-to-Agent Services,Inter-agent communication / orchestration / payment routing
+Data-as-a-Service,APIs and datasets sold programmatically
+Token Launches & Fair Mints,Token launch / mint / claim infrastructure
+AI-Generated Content,Image / text / media generation services
+Premium Content & Paywalls,Gated content access (articles feeds downloads)
+Infrastructure & Utilities,Generic compute storage hosting ping identity
+Other,Fallback for unmatched or null upstream categories

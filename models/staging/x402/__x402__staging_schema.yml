@@ -11,3 +11,33 @@ models:
       expression: amount_usd <= 100
       description: "Ensures the $100 per-transaction cap is enforced"
       severity: error
+
+- name: dim_x402_sellers
+  description: >
+    Resolved seller wallet → category dimension. Drop-in replacement for the
+    direct source('PC_DBT_DB_PROD', 'dim_x402_server_categories') reference
+    used in fact_x402_all_txns. Manual override seed beats LLM-derived rows
+    per LOWER(server_wallet); otherwise LLM rows pass through unchanged so
+    the multi-(category,url)-per-wallet semantics that fact_x402_all_txns
+    relies on are preserved. ERROR:% rows from upstream are filtered here.
+  columns:
+  - name: server_wallet
+    description: "Seller wallet address (original case preserved for Solana base58 correctness)."
+    tests:
+    - not_null
+  - name: category
+    description: "Resolved category. Should always be a value present in dim_x402_seller_taxonomy — enforced by the singular test x402_seller_category_in_taxonomy."
+    tests:
+    - not_null
+  - name: url
+    description: "Seller server URL. NULL when row originated from the manual override seed."
+  - name: category_source
+    description: "Origin of the category assignment. 'manual' or 'llm'. Avoid the bare name `source` to keep dbt's `source()` macro and column references syntactically distinct."
+    tests:
+    - not_null
+    - accepted_values:
+        values: ['manual', 'llm']
+  - name: source_priority
+    description: "0 = manual (highest priority), 1 = LLM."
+    tests:
+    - not_null
