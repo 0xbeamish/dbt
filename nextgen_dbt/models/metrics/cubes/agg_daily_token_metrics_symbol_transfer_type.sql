@@ -89,8 +89,11 @@ with stablecoin_transfers as (
     from {{ ref("vw_evm_token_transfers_labeled") }}
     where (
         {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() -%}
+        {% if is_incremental() and needs_model_build() -%}
+        {% set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
+        {% if bridge_has_rows %}
         or contract_address in (select contract_address from _sc_detected_contracts)
+        {% endif %}
         {%- endif %}
         {%- if fully_backfill_chains|length > 0 %}
         -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).

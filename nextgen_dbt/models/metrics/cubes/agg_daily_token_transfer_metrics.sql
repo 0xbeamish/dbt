@@ -94,13 +94,18 @@ with stablecoin_transfers as (
     from {{ ref("vw_evm_token_transfers_labeled") }}
     where (
         {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() -%}
+        {% if is_incremental() and needs_model_build() -%}
         -- Bridge OR clause: pulls historical rows for contracts newly classified as stablecoin
-        -- since last run. Guarded by is_incremental() so the bridge temp table is only
-        -- referenced when the execute block above has created it. Bronze guarantees lowercase
-        -- addresses on the labeled view; bridge addresses are lowercased on insert
-        -- (create_stablecoin_detection_bridge) so a bare IN match is sufficient.
+        -- since last run. Guarded by is_incremental() and needs_model_build() so the bridge
+        -- temp table is only referenced when the execute block above has created it. Bronze
+        -- guarantees lowercase addresses on the labeled view; bridge addresses are lowercased
+        -- on insert (create_stablecoin_detection_bridge) so a bare IN match is sufficient.
+        -- is_bridge_populated() gates emission for partition pruning (PR #4308 / #4370):
+        -- empty-bridge runs (~99% of days) drop the OR-clause so Snowflake prunes by date.
+        {% set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
+        {% if bridge_has_rows %}
         or contract_address in (select contract_address from _sc_detected_contracts)
+        {% endif %}
         {%- endif %}
         {%- if fully_backfill_chains|length > 0 %}
         -- Path A: fully_backfill_chains OR widens staging to full history for the named

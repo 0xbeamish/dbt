@@ -76,8 +76,11 @@ with stablecoin_transfers_priced as (
     from {{ ref("vw_evm_token_transfers_labeled") }} ttl
     where (
         {{ build_date_cte_filter(date_column='ttl.block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() -%}
+        {% if is_incremental() and needs_model_build() -%}
+        {% set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
+        {% if bridge_has_rows %}
         or ttl.contract_address in (select contract_address from _sc_detected_contracts)
+        {% endif %}
         {%- endif %}
         {%- if fully_backfill_chains|length > 0 %}
         or {{ build_chain_in_clause(fully_backfill_chains, table_alias='ttl') }}
