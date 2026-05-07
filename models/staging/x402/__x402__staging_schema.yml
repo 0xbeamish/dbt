@@ -1,9 +1,34 @@
 version: 2
 models:
-- name: fact_x402_filtered_txns
-  description: "Filtered copy of fact_x402_all_txns with per-transaction $100 cap. Used by all ez_x402_* models. Raw data is preserved in fact_x402_all_txns for auditing."
+- name: fact_x402_all_txns
+  description: "One row per deduplicated x402 transaction across all 7 chains. Category is resolved via dim_x402_sellers (manual seed > LLM dim_x402_server_categories); when no row matches the seller wallet, category falls through to 'Other' and category_source is NULL."
   columns:
   - name: tx_hash
+    tests:
+    - not_null
+  - name: category_source
+    description: "'manual' or 'llm' when the seller wallet matched dim_x402_sellers; NULL when no match (and category falls to 'Other'). Differs from dim_x402_sellers.category_source which is not_null — at the fact-table grain a join miss is meaningful."
+    tests:
+    - accepted_values:
+        values: ['manual', 'llm']
+  - name: category
+    description: "Resolved seller category, REPLACE-stripped of hyphens (e.g. 'Agent to Agent Services'). 'Other' when seller wallet has no row in dim_x402_sellers."
+    tests:
+    - not_null
+
+- name: fact_x402_filtered_txns
+  description: "Filtered copy of fact_x402_all_txns with per-transaction $100 cap. Used by all ez_x402_* models. Raw data is preserved in fact_x402_all_txns for auditing. SELECT * passthrough means category_source flows here automatically via on_schema_change=append_new_columns on first incremental run after PR 2 merges."
+  columns:
+  - name: tx_hash
+    tests:
+    - not_null
+  - name: category_source
+    description: "Inherited from fact_x402_all_txns via SELECT *. Same NULL-on-miss semantics: 'manual'/'llm' for matched seller wallets, NULL when no row in dim_x402_sellers (or filtered out via ERROR:% guard)."
+    tests:
+    - accepted_values:
+        values: ['manual', 'llm']
+  - name: category
+    description: "Inherited from fact_x402_all_txns. 'Other' when seller wallet has no row in dim_x402_sellers."
     tests:
     - not_null
   tests:

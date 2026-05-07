@@ -13,17 +13,19 @@ WITH categories AS (
     SELECT
         ARRAY_AGG(DISTINCT server_wallet) WITHIN GROUP (ORDER BY server_wallet) AS server_wallets
         , REPLACE(category, '-', ' ') AS category
-        , CASE 
-            WHEN REGEXP_INSTR(url, '/', 1, 3) > 0 
+        , CASE
+            WHEN REGEXP_INSTR(url, '/', 1, 3) > 0
             THEN LEFT(url, REGEXP_INSTR(url, '/', 1, 3) - 1)
             ELSE url
           END AS server_url
         , MAX(url) AS full_server_url
+        -- MAX safe: (category, server_url) groups never mix 'manual' and 'llm' (manual rows have NULL url).
+        , MAX(category_source) AS category_source
     FROM {{ ref('dim_x402_sellers') }}
-    GROUP BY 
+    GROUP BY
         REPLACE(category, '-', ' ')
-        , CASE 
-            WHEN REGEXP_INSTR(url, '/', 1, 3) > 0 
+        , CASE
+            WHEN REGEXP_INSTR(url, '/', 1, 3) > 0
             THEN LEFT(url, REGEXP_INSTR(url, '/', 1, 3) - 1)
             ELSE url
           END
@@ -31,6 +33,7 @@ WITH categories AS (
 , categories_flattened AS (
     SELECT
         c.category
+        , c.category_source
         , c.server_url
         , c.full_server_url
         , c.server_wallets
@@ -114,6 +117,7 @@ SELECT
     , f.amount_usd
     , f.buyer_address
         , cf.category
+        , cf.category_source
         , cf.server_url
         , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
@@ -140,6 +144,7 @@ SELECT
         , amount_usd
         , buyer_address
         , category
+        , category_source
         , server_url
         , full_server_url
         , flattened.value::STRING AS server_wallet
@@ -160,6 +165,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
+        , MAX(category_source) AS category_source
         , MAX(server_url) AS server_url
         , MAX(full_server_url) AS full_server_url
     FROM base_txns_wallets
@@ -175,6 +181,8 @@ SELECT
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
+        -- Mirror the ERROR-strip on category_source so the contract holds: category='Other' via ERROR ↔ category_source=NULL.
+        , CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category_source END AS category_source
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -254,6 +262,7 @@ SELECT
     , f.amount_usd
     , f.buyer_address
         , cf.category
+        , cf.category_source
         , cf.server_url
         , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
@@ -280,6 +289,7 @@ SELECT
         , amount_usd
         , buyer_address
         , category
+        , category_source
         , server_url
         , full_server_url
         , flattened.value::STRING AS server_wallet
@@ -300,6 +310,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
+        , MAX(category_source) AS category_source
         , MAX(server_url) AS server_url
         , MAX(full_server_url) AS full_server_url
     FROM polygon_txns_wallets
@@ -315,6 +326,8 @@ SELECT
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
+        -- Mirror the ERROR-strip on category_source so the contract holds: category='Other' via ERROR ↔ category_source=NULL.
+        , CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category_source END AS category_source
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -395,6 +408,7 @@ SELECT
     , f.amount_usd
     , f.buyer_address
         , cf.category
+        , cf.category_source
         , cf.server_url
         , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
@@ -422,6 +436,7 @@ SELECT
         , amount_usd
         , buyer_address
         , category
+        , category_source
         , server_url
         , full_server_url
         , flattened.value::STRING AS server_wallet
@@ -443,6 +458,7 @@ SELECT
         -- Note: Solana addresses are case-sensitive (base58), no LOWER() - reuse all_server_wallets
         , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets_lower
         , MAX(category) AS category
+        , MAX(category_source) AS category_source
         , MAX(server_url) AS server_url
         , MAX(full_server_url) AS full_server_url
     FROM solana_txns_wallets
@@ -458,6 +474,8 @@ SELECT
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
+        -- Mirror the ERROR-strip on category_source so the contract holds: category='Other' via ERROR ↔ category_source=NULL.
+        , CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category_source END AS category_source
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -537,6 +555,7 @@ SELECT
         , f.amount_usd
         , f.buyer_address
         , cf.category
+        , cf.category_source
         , cf.server_url
         , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
@@ -563,6 +582,7 @@ SELECT
         , amount_usd
         , buyer_address
         , category
+        , category_source
         , server_url
         , full_server_url
         , flattened.value::STRING AS server_wallet
@@ -583,6 +603,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
+        , MAX(category_source) AS category_source
         , MAX(server_url) AS server_url
         , MAX(full_server_url) AS full_server_url
     FROM arbitrum_txns_wallets
@@ -598,6 +619,8 @@ SELECT
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
+        -- Mirror the ERROR-strip on category_source so the contract holds: category='Other' via ERROR ↔ category_source=NULL.
+        , CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category_source END AS category_source
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -676,6 +699,7 @@ SELECT
         , f.amount_usd
         , f.buyer_address
         , cf.category
+        , cf.category_source
         , cf.server_url
         , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
@@ -702,6 +726,7 @@ SELECT
         , amount_usd
         , buyer_address
         , category
+        , category_source
         , server_url
         , full_server_url
         , flattened.value::STRING AS server_wallet
@@ -722,6 +747,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
+        , MAX(category_source) AS category_source
         , MAX(server_url) AS server_url
         , MAX(full_server_url) AS full_server_url
     FROM avalanche_txns_wallets
@@ -737,6 +763,8 @@ SELECT
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
+        -- Mirror the ERROR-strip on category_source so the contract holds: category='Other' via ERROR ↔ category_source=NULL.
+        , CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category_source END AS category_source
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -815,6 +843,7 @@ SELECT
         , f.amount_usd
         , f.buyer_address
         , cf.category
+        , cf.category_source
         , cf.server_url
         , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
@@ -841,6 +870,7 @@ SELECT
         , amount_usd
         , buyer_address
         , category
+        , category_source
         , server_url
         , full_server_url
         , flattened.value::STRING AS server_wallet
@@ -861,6 +891,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
+        , MAX(category_source) AS category_source
         , MAX(server_url) AS server_url
         , MAX(full_server_url) AS full_server_url
     FROM bsc_txns_wallets
@@ -876,6 +907,8 @@ SELECT
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
+        -- Mirror the ERROR-strip on category_source so the contract holds: category='Other' via ERROR ↔ category_source=NULL.
+        , CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category_source END AS category_source
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -954,6 +987,7 @@ SELECT
         , f.amount_usd
         , f.buyer_address
         , cf.category
+        , cf.category_source
         , cf.server_url
         , COALESCE(cf.full_server_url, c.full_server_url) AS full_server_url
         , c.server_wallets
@@ -980,6 +1014,7 @@ SELECT
         , amount_usd
         , buyer_address
         , category
+        , category_source
         , server_url
         , full_server_url
         , flattened.value::STRING AS server_wallet
@@ -1000,6 +1035,7 @@ SELECT
         , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
         , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
         , MAX(category) AS category
+        , MAX(category_source) AS category_source
         , MAX(server_url) AS server_url
         , MAX(full_server_url) AS full_server_url
     FROM sei_txns_wallets
@@ -1015,6 +1051,8 @@ SELECT
         , t.token_symbol
         , COALESCE(t.all_server_wallets, ARRAY_CONSTRUCT(t.original_seller_address)) AS seller_address
         , COALESCE(CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category END, 'Other') AS category
+        -- Mirror the ERROR-strip on category_source so the contract holds: category='Other' via ERROR ↔ category_source=NULL.
+        , CASE WHEN t.category LIKE 'ERROR:%' THEN NULL ELSE t.category_source END AS category_source
         , t.server_url
         , t.full_server_url
         , t.amount_usd
@@ -1067,6 +1105,7 @@ SELECT
     , token_symbol
     , seller_address
     , category
+    , category_source
     , server_url
     , full_server_url
     , amount_usd
