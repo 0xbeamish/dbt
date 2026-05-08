@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM ondo.prod_core.ez_metrics_by_symbol
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_ondo_ez_metrics_by_symbol

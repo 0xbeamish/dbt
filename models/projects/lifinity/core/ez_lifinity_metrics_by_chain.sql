@@ -2,11 +2,10 @@
     config(
         materialized="table",
         snowflake_warehouse="LIFINITY",
-        database="lifinity",
-        schema="core",
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
-        alias="ez_metrics_by_chain"
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="MORPHO",
-        database="MORPHO",
-        schema="core",
-        alias="ez_metrics_by_vault_manager",
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         group="ez_metrics",
         tags=["ez_metrics", "production"]
     )

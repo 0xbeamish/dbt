@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="PYUSD",
-        database="pyusd",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
         group="realtime",
         tags=["realtime", "ai_agent_enabled", "production"],
     )

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="LIVEPEER",
-        database="livepeer",
-        schema="core",
-        alias="ez_metrics_by_chain",
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         tags=["ai_agent_enabled", "production"]
     )
 }}
