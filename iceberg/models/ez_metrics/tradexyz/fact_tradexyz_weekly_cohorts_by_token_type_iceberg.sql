@@ -5,7 +5,7 @@
         database="ARTEMIS_ICEBERG",
         schema="TRADEXYZ",
         external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
-        alias="fact_tradexyz_weekly_cohorts_by_token_type",
+        alias="fact_weekly_cohorts_by_token_type",
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
             'order_by': 'cohort_week, token_type, week_number'

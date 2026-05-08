@@ -5,7 +5,7 @@
         database="ARTEMIS_ICEBERG",
         schema="TRADFI",
         external_volume="ICEBERG_EXTERNAL_VOLUME_INTERNAL",
-        alias="ez_tradfi_metrics_by_token_type",
+        alias="ez_metrics_by_token_type",
         post_hook = "{{ merge_tags_dict({
             'duckdb': 'true',
             'order_by': 'date, token_type'
