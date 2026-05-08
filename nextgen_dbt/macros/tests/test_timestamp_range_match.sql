@@ -1,10 +1,16 @@
 {% test timestamp_range_match(model, upstream_model, timestamp_column='block_timestamp', upstream_timestamp_column=none) %}
 {#
-    Test that validates timestamp boundaries are consistent between layers.
+    Test that validates date boundaries are consistent between layers.
     Ensures downstream doesn't have a narrower date range than upstream.
 
-    This test catches issues where incremental runs may have created gaps
-    in data coverage between medallion architecture layers.
+    Comparison is at *date* granularity (timestamp_column::date), not raw timestamp.
+    This avoids a within-day race where bronze freezes its max at incremental
+    build time while upstream raw views (Flipside source) keep advancing during
+    the run. For chains whose pipeline duration straddles an upstream refresh
+    (e.g. solana, ~1-6h vs ~20-min Flipside cadence), the timestamp-precision
+    version of this test is racy by construction. Date-level comparison still
+    catches the real coverage bug — a missed day — without false positives
+    from sub-day refresh lag.
 
     Parameters (passed from schema.yml):
       - upstream_model: Required. The upstream model to compare against (use ref()).
@@ -13,11 +19,11 @@
                                    Use this when upstream has a different column name (e.g., Dune RAW uses BLOCK_TIME).
 
     FAILS if:
-      - Downstream min timestamp > upstream min timestamp (missing early data)
-      - Downstream max timestamp < upstream max timestamp (missing recent data)
+      - Downstream min date > upstream min date (missing early data)
+      - Downstream max date < upstream max date (missing recent day)
 
     PASSES if:
-      - Downstream has same or wider timestamp range than upstream
+      - Downstream has same or wider date range than upstream
       - Either table is empty (no data to compare)
 
     Example usage in schema.yml:
@@ -72,19 +78,21 @@
     {{ log("╚════════════════════════════════════════════════════════════════════════════════╝", info=true) }}
     {{ log("", info=true) }}
 
-    {# Run diagnostic query to log results - self-contained query #}
+    {# Run diagnostic query to log results - self-contained query.
+       Compare on date granularity to avoid intra-day race when upstream is a
+       streaming/frequently-refreshed view (Flipside, Goldsky, etc). #}
     {% set diag_query %}
         WITH downstream_range AS (
             SELECT
-                MIN({{ timestamp_column }}) AS min_ts,
-                MAX({{ timestamp_column }}) AS max_ts,
+                MIN({{ timestamp_column }}::date) AS min_ts,
+                MAX({{ timestamp_column }}::date) AS max_ts,
                 COUNT(*) AS row_count
             FROM {{ model }}
         ),
         upstream_range AS (
             SELECT
-                MIN({{ upstream_ts_col }}) AS min_ts,
-                MAX({{ upstream_ts_col }}) AS max_ts,
+                MIN({{ upstream_ts_col }}::date) AS min_ts,
+                MAX({{ upstream_ts_col }}::date) AS max_ts,
                 COUNT(*) AS row_count
             FROM {{ upstream_model }}
         )
@@ -115,9 +123,9 @@
 
     {% if results and results.rows | length > 0 %}
         {% set row = results.rows[0] %}
-        {{ log("📊 TIMESTAMP RANGE COMPARISON:", info=true) }}
+        {{ log("📊 DATE RANGE COMPARISON:", info=true) }}
         {{ log("┌──────────────┬────────────────────────────────┬────────────────────────────────┐", info=true) }}
-        {{ log("│    SOURCE    │           MIN TIMESTAMP        │           MAX TIMESTAMP        │", info=true) }}
+        {{ log("│    SOURCE    │           MIN BLOCK_DATE       │           MAX BLOCK_DATE       │", info=true) }}
         {{ log("├──────────────┼────────────────────────────────┼────────────────────────────────┤", info=true) }}
         {{ log("│ Upstream     │ " ~ (row[3]|string).ljust(30) ~ " │ " ~ (row[4]|string).ljust(30) ~ " │", info=true) }}
         {{ log("│ Downstream   │ " ~ (row[0]|string).ljust(30) ~ " │ " ~ (row[1]|string).ljust(30) ~ " │", info=true) }}
@@ -130,19 +138,22 @@
     {% endif %}
 {% endif %}
 
--- Main test query: Return failing rows (if any)
+-- Main test query: Return failing rows (if any).
+-- Compares on date granularity (timestamp_column::date) to avoid the within-day
+-- race between bronze's incremental snapshot and an upstream view that keeps
+-- advancing during the run.
 WITH downstream_range AS (
     SELECT
-        MIN({{ timestamp_column }}) AS min_ts,
-        MAX({{ timestamp_column }}) AS max_ts,
+        MIN({{ timestamp_column }}::date) AS min_ts,
+        MAX({{ timestamp_column }}::date) AS max_ts,
         COUNT(*) AS row_count
     FROM {{ model }}
 ),
 
 upstream_range AS (
     SELECT
-        MIN({{ upstream_ts_col }}) AS min_ts,
-        MAX({{ upstream_ts_col }}) AS max_ts,
+        MIN({{ upstream_ts_col }}::date) AS min_ts,
+        MAX({{ upstream_ts_col }}::date) AS max_ts,
         COUNT(*) AS row_count
     FROM {{ upstream_model }}
 ),
