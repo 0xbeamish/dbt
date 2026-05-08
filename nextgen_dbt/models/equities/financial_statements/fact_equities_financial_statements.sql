@@ -293,7 +293,7 @@ instant_facts_deduped as (
     where period_type = 'instant'
       and not is_nil
     qualify row_number() over (
-        partition by cik, concept, period_instant, statement_type
+        partition by cik, concept, period_instant::date, statement_type
         order by
             case when currency = 'USD' then 0 else 1 end,
             case when source = 'reported' then 0 else 1 end,
