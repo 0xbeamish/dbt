@@ -2,8 +2,8 @@
     config(
         materialized="table"
         , snowflake_warehouse="ZORA"
-        , database="zora"
-        , schema="core"
+        , database='RESULTS'
+        , schema='EZ_METRICS_BY_DIMENSION'
         , alias="ez_metrics_by_chain",
         tags=["ai_agent_enabled", "production"]
     )

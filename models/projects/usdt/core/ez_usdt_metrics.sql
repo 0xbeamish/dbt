@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="USDT",
-        database="usdt",
-        schema="core",
-        alias="ez_metrics",
+        database='RESULTS',
+        schema='EZ_METRICS',
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",

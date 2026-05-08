@@ -2,8 +2,8 @@
     config(
         materialized="incremental"
         , snowflake_warehouse="ZORA"
-        , database="zora"
-        , schema="core"
+        , database='RESULTS'
+        , schema='EZ_METRICS'
         , alias="ez_metrics"
         , incremental_strategy="merge"
         , unique_key="date"
