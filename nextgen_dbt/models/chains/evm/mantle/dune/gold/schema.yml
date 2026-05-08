@@ -1,0 +1,221 @@
+version: 2
+
+models:
+  - name: gold_mantle_blocks
+    description: "Gold layer view for Mantle blocks — production column projection from Bronze via gold_columns('evm', 'blocks')"
+    config:
+      materialized: view
+      database: GOLD
+      schema: MANTLE
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis"
+        data_type: number(38,0)
+      - name: block_hash
+        description: "32-byte Keccak-256 hash of the block header (lowercase hex)"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp (converted from Dune's America/Los_Angeles)"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Block date provided directly by Dune for clustering and optimized joins"
+        data_type: date
+      - name: transaction_count
+        description: "NULL-padded for Mantle — not provided by Dune source"
+        data_type: number(38,0)
+      - name: size
+        data_type: number(38,0)
+      - name: miner
+      - name: extra_data
+        description: "NULL-padded for Mantle — not provided by Dune source"
+      - name: parent_hash
+      - name: logs_bloom
+        description: "NULL-padded for Mantle — not provided by Dune source"
+      - name: nonce
+        data_type: number(38,0)
+      - name: gas_used
+      - name: gas_limit
+      - name: base_fee_per_gas
+      - name: receipts_root
+      - name: state_root
+      - name: transactions_root
+      - name: block_burn
+        description: "Computed — gas_used * base_fee_per_gas (MNT burned in block)"
+      - name: additional_chain_metadata
+        description: "VARIANT — consensus.{difficulty, total_difficulty}"
+        data_type: variant
+      - name: artemis_chain_id
+      - name: chain
+        description: "Always 'mantle'"
+      - name: vm_type
+        description: "Always 'evm'"
+      - name: source_system
+        description: "Always 'dune'"
+      - name: ingested_at
+      - name: updated_at
+      - name: source_row_hash
+
+  - name: gold_mantle_transactions
+    description: "Gold layer view for Mantle transactions — production column projection from Bronze via gold_columns('evm', 'transactions')"
+    config:
+      materialized: view
+      database: GOLD
+      schema: MANTLE
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+      - name: block_timestamp
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: from_address
+      - name: to_address
+      - name: origin_function_signature
+      - name: value
+        description: "Amount of native MNT transferred in token units. Precision source of truth is value_precise_raw."
+        data_type: float
+      - name: tx_fee
+        description: "Total fee including OP-Stack L1 settlement: (gas_used * gas_price + l1_fee) / 1e18"
+        data_type: float
+      - name: tx_succeeded
+        data_type: boolean
+      - name: gas_used
+        data_type: number(38,0)
+      - name: effective_gas_price
+        data_type: float
+      - name: transaction_index
+        data_type: number(38,0)
+      - name: chain
+        description: "Always 'mantle'"
+      - name: artemis_chain_id
+      - name: tx_type
+        description: "EIP-2718 numeric. Mantle system txns use 126 (OP-Stack deposit)"
+        data_type: number(38,0)
+      - name: gas_price
+        data_type: float
+      - name: max_fee_per_gas
+        data_type: float
+      - name: max_priority_fee_per_gas
+        data_type: float
+      - name: value_precise_raw
+        description: "Wei as numeric string; precision source of truth (converted from VALUE_BINARY uint256)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT — l1_settlement_data.{l1_fee, l1_gas_used, l1_gas_price, l1_fee_scalar, l1_block_number, l1_timestamp, l1_tx_origin} + chain_specific_fees.priority_fee_per_gas"
+        data_type: variant
+      - name: input_data
+      - name: ingested_at
+      - name: source_row_hash
+
+  - name: gold_mantle_events
+    description: "Gold layer view for Mantle events — production column projection from Bronze via gold_columns('evm', 'events')"
+    config:
+      materialized: view
+      database: GOLD
+      schema: MANTLE
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+      - name: block_timestamp
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        data_type: date
+      - name: transaction_hash
+        data_type: varchar(16777216)
+      - name: transaction_index
+      - name: event_index
+      - name: contract_address
+      - name: topics
+        data_type: variant
+      - name: topic_0
+      - name: topic_1
+      - name: topic_2
+      - name: topic_3
+      - name: data
+      - name: event_removed
+        description: "Always false — Dune doesn't track reorgs"
+        data_type: boolean
+      - name: origin_function_signature
+        description: "NULL — Dune doesn't provide in logs"
+      - name: tx_succeeded
+        description: "NULL — Dune doesn't provide in logs"
+      - name: topic_data
+      - name: tx_from_address
+        description: "From Dune logs (no tx join needed)"
+      - name: tx_to_address
+        description: "From Dune logs (no tx join needed)"
+      - name: additional_chain_metadata
+        description: "NULL for Mantle L2 — no chain-specific event fields"
+        data_type: variant
+      - name: artemis_chain_id
+      - name: chain
+        description: "Always 'mantle'"
+      - name: vm_type
+        description: "Always 'evm'"
+      - name: source_system
+        description: "Always 'dune'"
+      - name: ingested_at
+      - name: updated_at
+      - name: source_row_hash
+
+  - name: gold_mantle_traces
+    description: "Gold layer view for Mantle traces — production column projection from Bronze via gold_columns('evm', 'traces')"
+    config:
+      materialized: view
+      database: GOLD
+      schema: MANTLE
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+      - name: block_timestamp
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        data_type: date
+      - name: transaction_hash
+        data_type: varchar(16777216)
+      - name: transaction_index
+      - name: trace_index
+        data_type: number(19,0)
+      - name: from_address
+      - name: to_address
+      - name: input
+      - name: output
+      - name: type
+      - name: identifier
+      - name: sub_traces
+        data_type: number(18,0)
+      - name: value
+        description: "MNT in token units (float). Precision source of truth is value_precise_raw."
+        data_type: float
+      - name: value_precise_raw
+        description: "Wei as NUMBER(38,0), converted from VALUE_BINARY uint256"
+        data_type: number(38,0)
+      - name: value_precise
+      - name: value_hex
+      - name: gas
+      - name: gas_used
+      - name: tx_from_address
+      - name: tx_to_address
+      - name: origin_function_signature
+      - name: trace_succeeded
+        data_type: boolean
+      - name: error_reason
+      - name: revert_reason
+      - name: tx_succeeded
+        data_type: boolean
+      - name: additional_chain_metadata
+        description: "VARIANT — trace_details.{call_type, address, code, refund_address}"
+        data_type: variant
+      - name: artemis_chain_id
+      - name: chain
+        description: "Always 'mantle'"
+      - name: vm_type
+        description: "Always 'evm'"
+      - name: source_system
+        description: "Always 'dune'"
+      - name: ingested_at
+      - name: updated_at
+      - name: source_row_hash

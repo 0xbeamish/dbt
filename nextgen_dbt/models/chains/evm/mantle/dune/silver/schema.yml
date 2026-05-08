@@ -1,0 +1,18 @@
+version: 2
+models:
+  - name: silver_mantle_blocks
+    description: "DISABLED — Silver pass-through deprecated. Gold reads from Bronze directly."
+    config:
+      enabled: false
+  - name: silver_mantle_transactions
+    description: "DISABLED — Silver pass-through deprecated. Gold reads from Bronze directly."
+    config:
+      enabled: false
+  - name: silver_mantle_events
+    description: "DISABLED — Silver pass-through deprecated. Dune provides tx_from/tx_to in Bronze, no enrichment needed."
+    config:
+      enabled: false
+  - name: silver_mantle_traces
+    description: "DISABLED — Silver pass-through deprecated. Gold reads from Bronze directly."
+    config:
+      enabled: false

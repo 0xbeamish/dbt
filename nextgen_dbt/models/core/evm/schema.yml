@@ -485,6 +485,25 @@ models:
           numeric_tolerance: 1e-6
           timestamp_columns: [block_timestamp]
       - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_core', 'mantle']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: mantle
+          legacy_table: fact_mantle_token_transfers
+          unique_key: [transaction_hash, event_index]
+          include_columns:
+            - transaction_hash
+            - event_index
+            - contract_address
+            - from_address
+            - to_address
+            - amount_raw
+            - block_timestamp
+          numeric_columns: [amount_raw]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      - compare_to_legacy:
           tags: ['legacy_comparison', 'legacy_comparison_core', 'optimism']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
@@ -1122,6 +1141,37 @@ models:
               '0x176211869ca2b568f2a7d4ee941e073a821ee1ff',
               '0xa219439258ca9da29e9cc4ce5596924745e12b93',
               '0xaca92e438df0b2401ff60da7e4337b687a2435da'
+            )
+          include_columns:
+            - transaction_hash
+            - event_index
+            - from_address
+            - to_address
+            - amount_native
+            - block_timestamp
+          numeric_columns: [amount_native]
+          numeric_tolerance: 1e-6
+          timestamp_columns: [block_timestamp]
+      # Mantle: compare nextgen stablecoin subset vs legacy stablecoin transfers
+      - compare_to_legacy:
+          tags: ['legacy_comparison', 'legacy_comparison_stablecoins', 'mantle']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+          chain_filter: mantle
+          legacy_table: fact_mantle_stablecoin_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+            event_index: index
+            amount_native: amount
+          extra_where: >-
+            contract_address IN (
+              '0x09bc4e0d864854c6afb6eb9a9cdf58ac190d0df9',
+              '0x201eba5cc46d216ce6dc03f6a759e8e766e956ae',
+              '0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34',
+              '0x00000000efe302beaa2b3e6e1b18d08d69a9012a',
+              '0x5be26527e817998a7206475496fde1e68957c5a6'
             )
           include_columns:
             - transaction_hash

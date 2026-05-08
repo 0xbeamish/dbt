@@ -266,6 +266,12 @@ sources:
         description: "Legacy Linea stablecoin metrics (all transfers, per address/contract/date)"
       - name: fact_linea_stablecoin_metrics_p2p
         description: "Legacy Linea stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
+      # Mantle (token_transfers + stablecoin_transfers referenced by compare_to_legacy in core/evm/schema.yml;
+      # stablecoin_metrics_all + _p2p declared in §1.7 below)
+      - name: fact_mantle_token_transfers
+        description: "Legacy Mantle token transfers table"
+      - name: fact_mantle_stablecoin_transfers
+        description: "Legacy Mantle stablecoin transfers table"
       # Monad
       - name: fact_monad_token_transfers
         description: "Legacy Monad token transfers table"

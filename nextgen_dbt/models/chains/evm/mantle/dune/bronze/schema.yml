@@ -1,0 +1,279 @@
+version: 2
+models:
+  - name: bronze_mantle_blocks
+    description: "BRONZE layer for Mantle blocks - normalized, typed from Dune (ZKSYNC_DUNE.MANTLE.BLOCKS)"
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: MANTLE
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: block_hash
+        description: "The unique 32-byte Keccak-256 hash of the block header (lowercase hex from Dune HASH_HEX)"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles to UTC)"
+        data_type: timestamp_ntz(9)
+        tests:
+          - not_null
+      - name: block_date
+        description: "Block date from Dune — clustering key and delete+insert unique_key"
+        data_type: date
+        tests:
+          - not_null
+      - name: transaction_count
+        description: "Number of transactions in the block (NULL-padded — Dune Mantle blocks don't provide)"
+      - name: size
+        description: "Block size in bytes"
+        data_type: number(38,0)
+      - name: miner
+        description: "Address that produced the block (normalized to lowercase)"
+      - name: extra_data
+        description: "NULL-padded for Mantle (not available in Dune)"
+      - name: parent_hash
+        description: "Hash of the previous block"
+      - name: logs_bloom
+        description: "NULL-padded for Mantle (not available in Dune)"
+      - name: nonce
+        description: "Block nonce converted from hex to number"
+        data_type: number(38,0)
+      - name: gas_used
+      - name: gas_limit
+      - name: base_fee_per_gas
+      - name: receipts_root
+      - name: state_root
+      - name: transactions_root
+      - name: block_burn
+        description: "Computed metric - gas_used * base_fee_per_gas (MNT burned in block)"
+      - name: additional_chain_metadata
+        description: "VARIANT — packs consensus.difficulty, consensus.total_difficulty"
+        data_type: variant
+      - name: source_unique_id
+      - name: artemis_chain_id
+        tests:
+          - not_null
+      - name: chain
+      - name: vm_type
+        tests:
+          - not_null
+      - name: source_system
+        description: "Always 'dune' for this table"
+      - name: ingested_at
+      - name: updated_at
+      - name: source_row_hash
+
+  - name: bronze_mantle_transactions
+    description: "BRONZE layer for Mantle transactions - normalized from Dune. VALUE_BINARY/GAS_PRICE_BINARY → NUMBER(38,0). OP-Stack L1 fees packed into additional_chain_metadata."
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: MANTLE
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+      - name: block_timestamp
+        data_type: timestamp_ntz(9)
+        tests:
+          - not_null
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null
+      - name: transaction_hash
+        description: "Unique 66-character identifier (normalized to lowercase)"
+        data_type: varchar(16777216)
+        tests:
+          - not_null
+      - name: from_address
+        data_type: varchar(16777216)
+      - name: to_address
+      - name: origin_function_signature
+      - name: value
+        description: "MNT transferred in native token units (float, for display). Source of truth = value_precise_raw (wei)."
+        data_type: float
+      - name: value_precise_raw
+        description: "Wei as numeric string; precision source of truth (converted from VALUE_BINARY uint256)"
+        data_type: varchar(16777216)
+      - name: value_precise
+        description: "MNT as numeric string"
+      - name: tx_fee
+        description: "Total fee (includes OP-Stack L1 settlement): (gas_used * gas_price + l1_fee) / 1e18"
+        data_type: float
+      - name: tx_fee_precise
+        description: "Total fee in wei as string (gas_used * gas_price + l1_fee)"
+      - name: tx_succeeded
+        data_type: boolean
+      - name: tx_type
+        description: "EIP-2718 numeric. Mantle system txns use type 126 (OP-Stack deposit)"
+        data_type: number(38,0)
+      - name: nonce
+      - name: transaction_index
+      - name: input_data
+      - name: gas_price
+        description: "Effective gas price in wei (Dune provides post-EIP-1559 effective directly)"
+      - name: effective_gas_price
+      - name: gas_used
+      - name: gas_limit
+      - name: cumulative_gas_used
+      - name: max_fee_per_gas
+      - name: max_priority_fee_per_gas
+      - name: access_list
+      - name: additional_chain_metadata
+        description: "VARIANT — packs l1_settlement_data.{l1_fee, l1_gas_used, l1_gas_price, l1_fee_scalar, l1_block_number, l1_timestamp, l1_tx_origin} + chain_specific_fees.priority_fee_per_gas"
+        data_type: variant
+      - name: source_unique_id
+      - name: artemis_chain_id
+        tests:
+          - not_null
+      - name: chain
+      - name: vm_type
+        tests:
+          - not_null
+      - name: source_system
+        description: "Always 'dune' for this table"
+      - name: ingested_at
+      - name: updated_at
+      - name: source_row_hash
+
+  - name: bronze_mantle_events
+    description: "BRONZE layer for Mantle events - normalized from Dune logs. Topics array constructed from TOPIC0_HEX..TOPIC3_HEX. Dune provides tx_from/tx_to inline."
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: MANTLE
+    columns:
+      - name: block_number
+      - name: block_timestamp
+        data_type: timestamp_ntz(9)
+        tests:
+          - not_null
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null
+      - name: transaction_hash
+        data_type: varchar(16777216)
+        tests:
+          - not_null
+      - name: transaction_index
+      - name: event_index
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: topics
+        description: "VARIANT array built via ARRAY_COMPACT(ARRAY_CONSTRUCT(TOPIC0_HEX..TOPIC3_HEX))"
+        data_type: variant
+      - name: topic_0
+      - name: topic_1
+      - name: topic_2
+      - name: topic_3
+      - name: data
+      - name: event_removed
+        description: "Always false for Dune source (Dune doesn't track reorgs)"
+        data_type: boolean
+      - name: tx_from_address
+        description: "Transaction sender address (from Dune logs; no tx join needed)"
+      - name: tx_to_address
+        description: "Transaction recipient address (from Dune logs; no tx join needed)"
+      - name: origin_function_signature
+        description: "NULL — Dune doesn't provide in logs"
+      - name: tx_succeeded
+        description: "NULL — Dune doesn't provide in logs"
+      - name: topic_data
+      - name: artemis_chain_id
+        tests:
+          - not_null
+      - name: chain
+      - name: vm_type
+        tests:
+          - not_null
+      - name: source_unique_id
+        description: "MD5 of (tx_hash, event_index) — Dune doesn't provide a dedicated event ID"
+      - name: additional_chain_metadata
+        description: "NULL for Mantle L2 (no chain-specific event fields)"
+        data_type: variant
+      - name: source_system
+        description: "Always 'dune' for this table"
+      - name: ingested_at
+      - name: updated_at
+      - name: source_row_hash
+
+  - name: bronze_mantle_traces
+    description: "BRONZE layer for Mantle traces - normalized from Dune. VALUE_BINARY → NUMBER(38,0) (no FLOAT). trace_index computed via ROW_NUMBER on JSON-parsed TRACE_ADDRESS. Packs trace_details (call_type, address, code, refund_address) into additional_chain_metadata."
+    config:
+      materialized: incremental
+      database: BRONZE
+      schema: MANTLE
+    columns:
+      - name: block_number
+      - name: block_timestamp
+        data_type: timestamp_ntz(9)
+        tests:
+          - not_null
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null
+      - name: transaction_hash
+        data_type: varchar(16777216)
+        tests:
+          - not_null
+      - name: transaction_index
+      - name: trace_index
+        description: "Sequential index of trace within the transaction's execution (ROW_NUMBER over numeric-array sort of identifier)"
+        data_type: number(19,0)
+        tests:
+          - not_null
+      - name: from_address
+      - name: to_address
+      - name: input
+      - name: output
+      - name: type
+      - name: identifier
+        description: "Serialized TRACE_ADDRESS (JSON array string)"
+      - name: sub_traces
+        data_type: number(18,0)
+      - name: value
+        description: "MNT transferred in native token units (float, for display). Source of truth = value_precise_raw."
+        data_type: float
+      - name: value_precise_raw
+        description: "Wei as NUMBER(38,0); converted from VALUE_BINARY uint256"
+        data_type: number(38,0)
+      - name: value_precise
+      - name: value_hex
+        description: "Original VALUE_BINARY hex representation"
+      - name: gas
+      - name: gas_used
+      - name: tx_from_address
+      - name: tx_to_address
+      - name: origin_function_signature
+        description: "NULL — Dune doesn't provide"
+      - name: trace_succeeded
+        data_type: boolean
+      - name: error_reason
+      - name: revert_reason
+      - name: tx_succeeded
+        data_type: boolean
+      - name: source_unique_id
+        description: "MD5 of (tx_hash, trace_address)"
+      - name: additional_chain_metadata
+        description: "VARIANT — packs trace_details.{call_type, address, code, refund_address}"
+        data_type: variant
+      - name: artemis_chain_id
+        tests:
+          - not_null
+      - name: chain
+      - name: vm_type
+        tests:
+          - not_null
+      - name: source_system
+        description: "Always 'dune' for this table"
+      - name: ingested_at
+      - name: updated_at
+      - name: source_row_hash

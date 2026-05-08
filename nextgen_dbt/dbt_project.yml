@@ -479,6 +479,34 @@ models:
               +database: GOLD
               +schema: LINEA
               +materialized: incremental
+        # Mantle via Dune — ZKSYNC_DUNE.MANTLE.{BLOCKS, TRANSACTIONS, LOGS, TRACES}
+        # Dune is the only upstream source provisioned for Mantle (no Goldsky/Flipside/SonarX).
+        # RAW layer uses VALUE_BINARY / GAS_PRICE_BINARY → NUMBER(38,0) for uint256 precision.
+        # OP-Stack L2: packs L1_FEE, L1_GAS_USED, L1_GAS_PRICE into additional_chain_metadata.
+        mantle:
+          +group: mantle
+          +tags: ["mantle"]
+          dune:
+            raw:
+              +tags: ["staging"]
+              +database: RAW
+              +schema: MANTLE
+              +materialized: incremental
+            bronze:
+              +tags: ["intermediate"]
+              +database: BRONZE
+              +schema: MANTLE
+              +materialized: incremental
+            silver:
+              +tags: ["intermediate"]
+              +database: SILVER
+              +schema: MANTLE
+              +materialized: incremental
+            gold:
+              +tags: ["production", "observation"]
+              +database: GOLD
+              +schema: MANTLE
+              +materialized: incremental
         # Soneium via Goldsky
         soneium:
           +group: soneium

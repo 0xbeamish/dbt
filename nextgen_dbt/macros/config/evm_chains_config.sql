@@ -20,6 +20,7 @@
   {% set chains = [
     {'name': 'ethereum',   'model_ref': 'gold_ethereum',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'traces', 'transactions']},
     {'name': 'linea',      'model_ref': 'gold_linea',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'traces', 'transactions']},
+    {'name': 'mantle',     'model_ref': 'gold_mantle',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'abstract',   'model_ref': 'gold_abstract',   'available_facts': ['blocks', 'events', 'transactions'],           'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'codex',      'model_ref': 'gold_codex',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'ink',        'model_ref': 'gold_ink',        'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},

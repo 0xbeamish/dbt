@@ -1,0 +1,332 @@
+version: 2
+
+models:
+
+  - name: raw_mantle_blocks
+    description: "RAW layer for Mantle blocks - extracted from Dune source (ZKSYNC_DUNE.MANTLE.BLOCKS)"
+    config:
+      materialized: incremental
+      database: RAW
+      schema: MANTLE
+    columns:
+      - name: TIME
+        description: "Block timestamp (TIMESTAMP_LTZ in Dune — Bronze converts to UTC timestamp_ntz)"
+        tests:
+          - not_null:
+              name: raw_mantle_blocks_time_not_null
+              where: "number != 0"
+      - name: NUMBER
+        description: "Sequential counter representing the position of a block in the blockchain since genesis"
+        tests:
+          - not_null:
+              name: raw_mantle_blocks_number_not_null
+      - name: GAS_LIMIT
+        description: "Maximum gas allowed for all transactions in this block"
+      - name: GAS_USED
+        description: "Total gas consumed by all transactions in the block"
+      - name: DIFFICULTY
+        description: "Block difficulty value (post-merge PoS chains report 0)"
+      - name: TOTAL_DIFFICULTY
+        description: "Cumulative difficulty of the chain up to and including this block"
+      - name: SIZE
+        description: "Block size in bytes"
+      - name: BASE_FEE_PER_GAS
+        description: "Base fee per gas unit in wei (EIP-1559)"
+      - name: HASH
+        description: "Binary-encoded 32-byte Keccak-256 hash of the block header"
+      - name: HASH_HEX
+        description: "Hex-encoded 32-byte Keccak-256 hash of the block header"
+      - name: PARENT_HASH
+        description: "Binary-encoded hash of the previous block"
+      - name: PARENT_HASH_HEX
+        description: "Hex-encoded hash of the previous block"
+      - name: MINER
+        description: "Binary-encoded address that produced the block"
+      - name: MINER_HEX
+        description: "Hex-encoded address that produced the block"
+      - name: NONCE
+        description: "Binary-encoded block nonce value"
+      - name: NONCE_HEX
+        description: "Hex-encoded block nonce value"
+      - name: STATE_ROOT
+        description: "Binary-encoded Merkle root of the entire blockchain state after executing this block"
+      - name: STATE_ROOT_HEX
+        description: "Hex-encoded Merkle root of the entire blockchain state"
+      - name: TRANSACTIONS_ROOT
+        description: "Binary-encoded Merkle root of all transactions in the block"
+      - name: TRANSACTIONS_ROOT_HEX
+        description: "Hex-encoded Merkle root of all transactions in the block"
+      - name: RECEIPTS_ROOT
+        description: "Binary-encoded Merkle root of all transaction receipts in the block"
+      - name: RECEIPTS_ROOT_HEX
+        description: "Hex-encoded Merkle root of all transaction receipts in the block"
+      - name: DATE
+        description: "Block date (Dune provides directly) — used as unique_key for delete+insert incremental"
+        tests:
+          - not_null:
+              name: raw_mantle_blocks_date_not_null
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+
+  - name: raw_mantle_transactions
+    description: "RAW layer for Mantle transactions - extracted from Dune source (ZKSYNC_DUNE.MANTLE.TRANSACTIONS). OP-Stack L2 includes L1_* fee columns."
+    config:
+      materialized: incremental
+      database: RAW
+      schema: MANTLE
+    columns:
+      - name: block_time
+        description: "Block timestamp (TIMESTAMP_LTZ in Dune — Bronze converts to UTC timestamp_ntz)"
+        tests:
+          - not_null:
+              name: raw_mantle_transactions_block_time_not_null
+      - name: block_number
+        description: "Block number containing this transaction"
+      - name: value
+        description: "(PROVENANCE ONLY — Dune FLOAT representation, NOT used in Bronze) Amount of native MNT transferred; Bronze reads value_binary for precision"
+      - name: value_binary
+        description: "Hex-encoded uint256 value (Bronze converts to NUMBER(38,0))"
+      - name: gas_limit
+        description: "Gas limit set by the transaction sender"
+      - name: gas_price
+        description: "(PROVENANCE ONLY — Dune FLOAT representation, NOT used in Bronze) Bronze reads gas_price_binary for precision"
+      - name: gas_price_binary
+        description: "Hex-encoded uint256 gas price in wei (Bronze converts to NUMBER(38,0))"
+      - name: gas_used
+        description: "Gas consumed by this transaction"
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit (EIP-1559), in wei"
+      - name: max_priority_fee_per_gas
+        description: "Maximum priority fee per gas unit (EIP-1559), in wei"
+      - name: priority_fee_per_gas
+        description: "Actual priority fee per gas unit for this transaction, in wei"
+      - name: nonce
+        description: "Transaction nonce (sender's transaction count)"
+      - name: index
+        description: "Position of the transaction within the block"
+      - name: success
+        description: "Boolean indicating transaction success (true) or revert (false)"
+      - name: from
+        description: "Binary-encoded address that sent the transaction"
+      - name: from_hex
+        description: "Hex-encoded address that sent the transaction"
+      - name: to
+        description: "Binary-encoded destination address of the transaction"
+      - name: to_hex
+        description: "Hex-encoded destination address of the transaction"
+      - name: block_hash
+        description: "Binary-encoded hash of the block containing this transaction"
+      - name: block_hash_hex
+        description: "Hex-encoded hash of the block containing this transaction"
+      - name: data
+        description: "Binary-encoded transaction input data"
+      - name: data_hex
+        description: "Hex-encoded transaction input data"
+      - name: hash
+        description: "Binary-encoded unique transaction hash"
+      - name: hash_hex
+        description: "Hex-encoded unique transaction hash"
+        tests:
+          - not_null:
+              name: raw_mantle_transactions_hash_hex_not_null
+      - name: type
+        description: "Transaction envelope type as string (e.g., Legacy, DynamicFee, AccessList, Blob, '126' for Mantle system txns)"
+      - name: access_list
+        description: "Access list (EIP-2930) as ARRAY"
+      - name: chain_id
+        description: "Chain ID — NULL on ~46% of Mantle system transactions (type '126'); use 'mantle' literal downstream"
+      - name: block_date
+        description: "Block date for clustering and delete+insert incremental"
+        tests:
+          - not_null:
+              name: raw_mantle_transactions_block_date_not_null
+      - name: l1_gas_used
+        description: "(OP-Stack L2) L1 gas used for data posting"
+      - name: l1_gas_price
+        description: "(OP-Stack L2) L1 gas price in wei"
+      - name: l1_fee
+        description: "(OP-Stack L2) L1 data-posting fee in wei — total tx fee = gas_used * gas_price + l1_fee"
+      - name: l1_fee_scalar
+        description: "(OP-Stack L2) L1 fee scalar multiplier"
+      - name: l1_block_number
+        description: "(OP-Stack L2) L1 block number at which this tx was settled"
+      - name: l1_timestamp
+        description: "(OP-Stack L2) L1 timestamp (unix epoch seconds) of the settling L1 block"
+      - name: l1_tx_origin
+        description: "(OP-Stack L2) Binary-encoded L1 tx origin address (if settled via L1-initiated message)"
+      - name: l1_tx_origin_hex
+        description: "(OP-Stack L2) Hex-encoded L1 tx origin address"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+
+  - name: raw_mantle_events
+    description: "RAW layer for Mantle events - extracted from Dune source (ZKSYNC_DUNE.MANTLE.LOGS). Dune provides TX_FROM_HEX, TX_TO_HEX, BLOCK_DATE directly."
+    config:
+      materialized: incremental
+      database: RAW
+      schema: MANTLE
+    columns:
+      - name: BLOCK_TIME
+        description: "Block timestamp (TIMESTAMP_LTZ in Dune — Bronze converts to UTC timestamp_ntz)"
+        tests:
+          - not_null:
+              name: raw_mantle_events_block_time_not_null
+      - name: BLOCK_NUMBER
+        description: "Block number containing this event"
+      - name: BLOCK_HASH
+        description: "Binary-encoded hash of the block containing this event"
+      - name: BLOCK_HASH_HEX
+        description: "Hex-encoded hash of the block containing this event"
+      - name: CONTRACT_ADDRESS
+        description: "Binary-encoded smart contract address that emitted this event"
+      - name: CONTRACT_ADDRESS_HEX
+        description: "Hex-encoded smart contract address that emitted this event"
+      - name: TOPIC0
+        description: "Binary-encoded event signature hash (topic_0)"
+      - name: TOPIC0_HEX
+        description: "Hex-encoded event signature hash (topic_0)"
+      - name: TOPIC1
+        description: "Binary-encoded first indexed event parameter"
+      - name: TOPIC1_HEX
+        description: "Hex-encoded first indexed event parameter"
+      - name: TOPIC2
+        description: "Binary-encoded second indexed event parameter"
+      - name: TOPIC2_HEX
+        description: "Hex-encoded second indexed event parameter"
+      - name: TOPIC3
+        description: "Binary-encoded third indexed event parameter"
+      - name: TOPIC3_HEX
+        description: "Hex-encoded third indexed event parameter"
+      - name: DATA
+        description: "Binary-encoded non-indexed event parameters"
+      - name: DATA_HEX
+        description: "Hex-encoded non-indexed event parameters"
+      - name: TX_HASH
+        description: "Binary-encoded transaction hash that emitted this event"
+      - name: TX_HASH_HEX
+        description: "Hex-encoded transaction hash that emitted this event"
+        tests:
+          - not_null:
+              name: raw_mantle_events_tx_hash_not_null
+      - name: INDEX
+        description: "Position of the event within the block (log_index)"
+      - name: TX_INDEX
+        description: "Position of the transaction within the block"
+      - name: BLOCK_DATE
+        description: "Block date provided directly by Dune (used as unique_key for delete+insert incremental)"
+        tests:
+          - not_null:
+              name: raw_mantle_events_block_date_not_null
+      - name: TX_FROM
+        description: "Binary-encoded transaction sender address (provided by Dune in logs)"
+      - name: TX_FROM_HEX
+        description: "Hex-encoded transaction sender address (Dune optimization — no tx join needed in Silver)"
+      - name: TX_TO
+        description: "Binary-encoded transaction recipient address (provided by Dune in logs)"
+      - name: TX_TO_HEX
+        description: "Hex-encoded transaction recipient address (Dune optimization — no tx join needed in Silver)"
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+
+  - name: raw_mantle_traces
+    description: "RAW layer for Mantle traces - extracted from Dune source (ZKSYNC_DUNE.MANTLE.TRACES). VALUE_BINARY is precision source of truth; Dune FLOAT value kept for provenance only."
+    config:
+      materialized: incremental
+      database: RAW
+      schema: MANTLE
+    columns:
+      - name: BLOCK_TIME
+        description: "Block timestamp (TIMESTAMP_LTZ in Dune — Bronze converts to UTC timestamp_ntz)"
+        tests:
+          - not_null:
+              name: raw_mantle_traces_block_time_not_null
+      - name: BLOCK_NUMBER
+        description: "Block number containing this trace"
+      - name: VALUE
+        description: "(PROVENANCE ONLY — Dune FLOAT representation, NOT used in Bronze) Bronze reads VALUE_BINARY for precision"
+      - name: VALUE_BINARY
+        description: "Hex-encoded uint256 value (Bronze converts to NUMBER(38,0))"
+      - name: GAS
+        description: "Gas allocated to this trace execution"
+      - name: GAS_USED
+        description: "Actual gas consumed by this trace execution"
+      - name: BLOCK_HASH
+        description: "Binary-encoded hash of the block containing this trace"
+      - name: BLOCK_HASH_HEX
+        description: "Hex-encoded hash of the block containing this trace"
+      - name: SUCCESS
+        description: "Boolean indicating if the trace executed successfully"
+      - name: TX_INDEX
+        description: "Position of the parent transaction within its block"
+      - name: TX_FROM
+        description: "Binary-encoded transaction sender address"
+      - name: TX_FROM_HEX
+        description: "Hex-encoded transaction sender address"
+      - name: TX_TO
+        description: "Binary-encoded transaction recipient address"
+      - name: TX_TO_HEX
+        description: "Hex-encoded transaction recipient address"
+      - name: SUB_TRACES
+        description: "Count of immediate child traces spawned by this trace (NUMBER(19,0))"
+      - name: ERROR
+        description: "Technical reason for trace failure"
+      - name: TX_SUCCESS
+        description: "Boolean indicating if the parent transaction succeeded"
+      - name: TX_HASH
+        description: "Binary-encoded transaction hash"
+      - name: TX_HASH_HEX
+        description: "Hex-encoded transaction hash"
+        tests:
+          - not_null:
+              name: raw_mantle_traces_tx_hash_not_null
+      - name: FROM
+        description: "Binary-encoded address that initiated this internal call"
+      - name: FROM_HEX
+        description: "Hex-encoded address that initiated this internal call"
+      - name: TO
+        description: "Binary-encoded destination address for this internal call"
+      - name: TO_HEX
+        description: "Hex-encoded destination address for this internal call"
+      - name: TRACE_ADDRESS
+        description: "ARRAY describing the trace's position in the execution tree (VARIANT in RAW, serialized in Bronze)"
+      - name: TYPE
+        description: "Type of EVM operation (call, create, selfdestruct, reward, suicide)"
+      - name: ADDRESS
+        description: "Binary-encoded contract address created by CREATE traces"
+      - name: ADDRESS_HEX
+        description: "Hex-encoded contract address created by CREATE traces"
+      - name: CODE
+        description: "Binary-encoded bytecode deployed by CREATE traces"
+      - name: CODE_HEX
+        description: "Hex-encoded bytecode deployed by CREATE traces"
+      - name: CALL_TYPE
+        description: "Call subtype (call, delegatecall, staticcall, callcode)"
+      - name: INPUT
+        description: "Binary-encoded input data for this trace (function call data)"
+      - name: INPUT_HEX
+        description: "Hex-encoded input data for this trace"
+      - name: OUTPUT
+        description: "Binary-encoded output data from trace execution"
+      - name: OUTPUT_HEX
+        description: "Hex-encoded output data from trace execution"
+      - name: REFUND_ADDRESS
+        description: "Binary-encoded beneficiary of SELFDESTRUCT traces"
+      - name: REFUND_ADDRESS_HEX
+        description: "Hex-encoded beneficiary of SELFDESTRUCT traces"
+      - name: REVERT_REASON
+        description: "Human-readable revert message from contract require/revert statements"
+      - name: BLOCK_DATE
+        description: "Block date provided directly by Dune (used as unique_key for delete+insert incremental)"
+        tests:
+          - not_null:
+              name: raw_mantle_traces_block_date_not_null
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into RAW layer"
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
