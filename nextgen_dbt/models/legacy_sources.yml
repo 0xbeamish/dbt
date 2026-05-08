@@ -219,11 +219,23 @@ sources:
       - name: fact_ethereum_token_transfers
         description: "Legacy Ethereum token transfers table"
       - name: fact_ethereum_stablecoin_transfers
-        description: "Legacy Ethereum stablecoin transfers table"
+        description: "Legacy Ethereum stablecoin transfers table — Phase 1.5 comparison cube source for unique_active_addresses derivation if extended past initial 5-metric set."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 72, period: hour}
+        loaded_at_field: block_timestamp::timestamp
       - name: fact_ethereum_stablecoin_metrics_all
-        description: "Legacy Ethereum stablecoin metrics (all transfers, per address/contract/date)"
+        description: "Legacy Ethereum stablecoin metrics (all transfers, per address/contract/date) — Phase 1.5 comparison cube source for stablecoin_transfer_volume_all + stablecoin_dau."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 72, period: hour}
+        loaded_at_field: date::timestamp
       - name: fact_ethereum_stablecoin_metrics_p2p
-        description: "Legacy Ethereum stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
+        description: "Legacy Ethereum stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql) — Phase 1.5 comparison cube source for stablecoin_transfer_volume_p2p."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 72, period: hour}
+        loaded_at_field: date::timestamp
       # HyperEVM
       - name: fact_hyperevm_token_transfers
         description: "Legacy HyperEVM token transfers table"
@@ -380,6 +392,17 @@ sources:
         description: "Legacy Sui stablecoin metrics (per-address per-contract per-date)"
       - name: fact_ton_stablecoin_metrics_all
         description: "Legacy Ton stablecoin metrics (per-address per-contract per-date)"
+
+      # Stablecoin breakdown silver — read by Quality Hub comparison module via
+      # {{ source('LEGACY_PROD', '...') }}. Phase 1.5 comparison cube source for
+      # stablecoin_supply + stablecoin_tokenholder_count (per-address per-contract per-date
+      # breakdown with is_wallet flag). Master plan §11 A4 (freshness block additive).
+      - name: agg_daily_stablecoin_breakdown_with_labels_silver
+        description: "Legacy stablecoin supply + holder breakdown (per-address per-contract per-chain per-date, with is_wallet flag) — Phase 1.5 comparison cube source for stablecoin_supply + stablecoin_tokenholder_count."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 72, period: hour}
+        loaded_at_field: date::timestamp
 
       # DefiLlama gold tables — read by Quality Hub external_pegs module via
       # {{ source('LEGACY_PROD', '...') }}. Master plan §11 A4 (freshness block additive).

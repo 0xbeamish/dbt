@@ -1081,6 +1081,11 @@ models:
         +materialized: view
       _shared:
         +materialized: incremental
+      comparison:
+        +tags: ["quality_hub", "comparison"]
+        +snowflake_warehouse: ANALYTICS_XL
+        # vw_comparison_<metric>.sql files are views; agg_comparison_*.sql files set
+        # materialized=incremental in their own config() blocks (delete+insert daily).
 
     # =============================================================================
     # OBSERVABILITY - Monitoring and audit trail tables
@@ -1403,6 +1408,40 @@ vars:
           warn:
             warn_delta: 5
             fail_delta: 50
+      # Phase 1.5 comparison cube thresholds. Mirror of contracts/validation_thresholds.yml
+      # modules.comparison block. See that file for the warn × 5 = fail authoring guide.
+      comparison:
+        metrics:
+          stablecoin_transfer_volume_all:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 1000000000
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_transfer_volume_p2p:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 250000000
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_supply:
+            warn_relative: 0.0005
+            fail_relative: 0.0025
+            absolute_floor: 500000000
+            direction: bidirectional
+            parity_status: pending_phase_2
+          stablecoin_dau:
+            warn_relative: 0.0001
+            fail_relative: 0.0005
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_tokenholder_count:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 100
+            direction: bidirectional
+            parity_status: pending_phase_2
       external_pegs:
         sources:
           coingecko:

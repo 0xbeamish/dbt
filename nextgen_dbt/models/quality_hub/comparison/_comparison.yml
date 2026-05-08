@@ -1,0 +1,302 @@
+version: 2
+
+# Phase 1.5 comparison cube family — line-item-level comparison surface for
+# legacy / nextgen / external value drift across the 5 ratified metric pairs.
+#
+# Master plan: Artemis-xyz/artemis-quality-hub#12 + comparison-charts-plan.md
+# Lens V1 (data shape): documentation/lenses/lens-v1-data-shape.md (PR #38)
+# Threshold config: ../../../contracts/validation_thresholds.yml (modules.comparison.metrics.*)
+
+models:
+
+  # ---------- Per-metric long-form views ----------
+
+  - name: vw_comparison_stablecoin_transfer_volume_all
+    description: |
+      Stablecoin transfer volume (all branch) per (block_date, chain, contract_address).
+      Long-form: one row per source ∈ {legacy, nextgen}. Sum-additive metric — diffs
+      between sources are pricing-waterfall + intra-day-cutoff noise. parity_status:
+      parity_warn (ratified comparison band).
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen']
+      - name: value
+      - name: tolerance_relative
+      - name: tolerance_absolute
+      - name: abs_diff_vs_lg
+      - name: rel_diff_vs_lg
+      - name: direction
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+
+  - name: vw_comparison_stablecoin_transfer_volume_p2p
+    description: |
+      Stablecoin transfer volume (p2p branch) per (block_date, chain, contract_address).
+      Long-form. Legacy applies tx-level cex_filter + contract-address exclusion at the
+      materialized level; nextgen consumes the parity cube which applies the legacy-
+      methodology macro for apples-to-apples filtering. parity_status: parity_warn.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: vw_comparison_stablecoin_supply
+    description: |
+      Stablecoin supply per (block_date, chain, contract_address). THREE-WAY long-form:
+      legacy + nextgen + external (CoinGecko). Nextgen reads from
+      vw_evm_address_balances_labeled directly (agg_daily_token_supply ships
+      enabled=false until Phase 2.2 prod-enable PR ratifies). parity_status:
+      pending_phase_2 — UX renders an unratified badge.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen', 'external']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: vw_comparison_stablecoin_dau
+    description: |
+      Stablecoin DAU (distinct senders) per (block_date, chain, contract_address).
+      Long-form. Distinct-count metric — non-additive across labeled_transfer_type
+      rows in the parity cube; nextgen reads vw_evm_token_transfers_labeled directly
+      and consumes apply_legacy_methodology_filters macro (master plan §3 lock #3 —
+      single source of truth for the legacy methodology chain across the parity cube
+      and this view; byte-identical compiled SQL). parity_status: parity_warn.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: vw_comparison_stablecoin_tokenholder_count
+    description: |
+      Stablecoin holder count (distinct addresses with non-zero balance) per
+      (block_date, chain, contract_address). Long-form. BALANCE-side filter: inline
+      (`balance_native > 0` + chain + token_asset_class), NOT the transfer-side legacy
+      methodology macro — balance snapshots have no transfer-only methodology stack
+      to consolidate. See file header for /weigh-development-paths rationale.
+      parity_status: pending_phase_2.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  # ---------- Pivoted cubes ----------
+
+  - name: agg_comparison_chain_contract_date
+    description: |
+      Phase 1.5 contract-grain comparison cube. Wide-form: one row per (run_date,
+      block_date, chain, contract_address, metric) with legacy_value / nextgen_value /
+      external_value as columns + paired diff/status (lg-nx and nx-ext axes) + worst-of
+      status_overall. Daily incremental; delete+insert over the unique key. ETH-only;
+      Phase 2 multi-chain reshapes by widening the `chain` filter, no grain change.
+      Drill-down query feed (Lens V1 §4.2).
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+      - name: metric
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - stablecoin_transfer_volume_all
+                - stablecoin_transfer_volume_p2p
+                - stablecoin_supply
+                - stablecoin_dau
+                - stablecoin_tokenholder_count
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+      - name: legacy_value
+      - name: nextgen_value
+      - name: external_value
+      - name: abs_diff_lg_nx
+      - name: rel_diff_lg_nx
+      - name: status_lg_nx
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: abs_diff_nx_ext
+      - name: rel_diff_nx_ext
+      - name: status_nx_ext
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: status_overall
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: agg_comparison_chain_date
+    description: |
+      Phase 1.5 chain-grain comparison cube. Wide-form: one row per (run_date,
+      block_date, chain, metric) with legacy_value / nextgen_value / external_value
+      + paired diff/status. Sum-additive metrics (transfer_volume_{all,p2p}, supply)
+      roll up from agg_comparison_chain_contract_date via SUM. Non-additive metrics
+      (dau, tokenholder_count) re-derive at chain grain (COUNT(DISTINCT) is not closed
+      under SUM). Daily incremental. Chart-feed for the time-series overlay (Lens V1 §4.1).
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - stablecoin_transfer_volume_all
+                - stablecoin_transfer_volume_p2p
+                - stablecoin_supply
+                - stablecoin_dau
+                - stablecoin_tokenholder_count
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+      - name: status_lg_nx
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: status_overall
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: agg_comparison_homepage
+    description: |
+      Phase 1.5 comparison homepage feed for the TT-7 strip. One row per (run_date,
+      metric, chain) — 5 rows on ETH per snapshot. Carries latest_status,
+      latest_rel_diff_lg_nx, latest_legacy/nextgen/external_value at the most recent
+      block_date, plus days_in_breach_30d (trailing 30d count of warn/fail rows).
+      Reads from agg_comparison_chain_date. Daily incremental.
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - stablecoin_transfer_volume_all
+                - stablecoin_transfer_volume_p2p
+                - stablecoin_supply
+                - stablecoin_dau
+                - stablecoin_tokenholder_count
+      - name: chain
+        tests:
+          - not_null
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+      - name: latest_status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: days_in_breach_30d

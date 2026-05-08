@@ -101,6 +101,62 @@ modules:
         warn_delta: 5
         fail_delta: 50
 
+  comparison:
+    # Phase 1.5 comparison cube thresholds. Per-metric warn / fail bands feed the
+    # `agg_comparison_*` cubes' status column.
+    #
+    # AUTHORING GUIDE — warn × 5 = fail derivation (master plan §F-RECON, Bolton reconciliation):
+    #
+    #   warn_relative = parity_index.tolerance.relative   (mirror of metrics_parity_index.yml)
+    #   fail_relative = warn_relative × 5                 (constitutional, master plan §8 lock #4)
+    #
+    # The 5x factor matches the existing migration_validation.parity_drift derivation in this
+    # same file (warn 0.001 / fail 0.005 → 5x on `all` and `p2p` branches). Drift here without
+    # an accompanying edit in metrics_parity_index.yml means the hub disagrees with the parity
+    # gate. Threshold edits are PRs against BOTH this file AND dbt_project.yml vars mirror.
+    #
+    # absolute_usd_floor / absolute_floor mirror parity_index.tolerance.absolute_usd /
+    # absolute. status downgrades from 'warn' to 'pass' when abs_diff is below the floor —
+    # protects against tolerance noise on small-volume contracts.
+    #
+    # parity_status mirrors metrics_parity_index.yml.parity_status — UX surfaces an
+    # "unratified" badge for `pending_phase_2` rows so operators don't mistake them for
+    # ratified parity comparisons (master plan §F-PARITY, Bolton recommendation).
+    # `absolute_floor` units vary per metric — USD for transfer-volume + supply, count for
+    # DAU + holders. Single key keeps the dispatcher simple; per-metric units document via
+    # the metric name + the per-metric description in _comparison.yml.
+    metrics:
+      stablecoin_transfer_volume_all:
+        warn_relative: 0.001              # parity_index.tolerance.relative
+        fail_relative: 0.005              # warn × 5
+        absolute_floor: 1000000000        # USD; parity_index.tolerance.absolute_usd
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_transfer_volume_p2p:
+        warn_relative: 0.001
+        fail_relative: 0.005
+        absolute_floor: 250000000         # USD
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_supply:
+        warn_relative: 0.0005
+        fail_relative: 0.0025
+        absolute_floor: 500000000         # USD
+        direction: bidirectional
+        parity_status: pending_phase_2
+      stablecoin_dau:
+        warn_relative: 0.0001
+        fail_relative: 0.0005
+        absolute_floor: 1                 # discrete-count floor (addresses)
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_tokenholder_count:
+        warn_relative: 0.001
+        fail_relative: 0.005
+        absolute_floor: 100               # discrete-count floor (addresses)
+        direction: bidirectional
+        parity_status: pending_phase_2
+
   external_pegs:
 
     # Source registry per master plan §11 A1 reshape.

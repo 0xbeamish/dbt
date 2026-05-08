@@ -1,0 +1,170 @@
+{{ config(
+    alias="agg_comparison_chain_contract_date",
+    materialized="incremental",
+    unique_key=["run_date", "block_date", "chain", "contract_address", "metric"],
+    incremental_strategy="delete+insert",
+    on_schema_change="append_new_columns",
+    database="CORE",
+    schema="QUALITY_HUB",
+    snowflake_warehouse="ANALYTICS_XL",
+    tags=["quality_hub", "comparison"]
+) }}
+
+{#
+    Phase 1.5 comparison cube — contract-grain. Daily incremental.
+    Wide-form pivot: one row per (run_date, block_date, chain, contract_address, metric)
+    with legacy_value / nextgen_value / external_value as columns + paired diff/status.
+
+    Source: UNION ALL of the 5 vw_comparison_<metric> views, then pivot by source to
+    wide form. Three diff axes:
+      - lg-vs-nx (primary parity axis): every metric
+      - nx-vs-ext (external sanity axis): only stablecoin_supply Phase 1.5
+      - status_overall: worst-of (lg-nx, nx-ext); 'fail' > 'warn' > 'pass' > 'info'
+
+    Master plan §1.2 cube grain lock + §F-PARITY: parity_status column propagates
+    from vw_comparison_<metric> per-row → agg cube row. UX renders unratified badge
+    on pending_phase_2 metrics.
+
+    Materialization — delete+insert over (run_date, metric, chain, contract_address).
+    run_date = current_date at materialization time; the daily Dagster schedule appends
+    today's snapshot. Daily cadence per master plan §6.
+
+    Cross-ref: Lens V1 §3.2 + §4.2 (drill-down query pattern).
+#}
+
+with all_sources as (
+    select * from {{ ref('vw_comparison_stablecoin_transfer_volume_all') }}
+    union all
+    select * from {{ ref('vw_comparison_stablecoin_transfer_volume_p2p') }}
+    union all
+    select * from {{ ref('vw_comparison_stablecoin_supply') }}
+    union all
+    select * from {{ ref('vw_comparison_stablecoin_dau') }}
+    union all
+    select * from {{ ref('vw_comparison_stablecoin_tokenholder_count') }}
+),
+
+-- Restrict the daily incremental to a small window. The views internally cap at
+-- 90d trailing, but the cube only persists the most recent run_date per snapshot
+-- to keep the daily delete+insert bounded. Backfills extend the window via the
+-- usual delete+insert path on a one-off run.
+latest_window as (
+    select *
+    from all_sources
+    {% if is_incremental() %}
+    where block_date >= dateadd('day', -7, current_date)
+    {% endif %}
+),
+
+pivoted as (
+    select
+        block_date,
+        chain,
+        contract_address,
+        metric,
+        max(parity_status)        as parity_status,
+        max(tolerance_relative)   as tolerance_relative,
+        max(tolerance_absolute)   as tolerance_absolute,
+        max(direction)            as direction,
+        max(case when source = 'legacy'   then value end) as legacy_value,
+        max(case when source = 'nextgen'  then value end) as nextgen_value,
+        max(case when source = 'external' then value end) as external_value
+    from latest_window
+    group by 1, 2, 3, 4
+),
+
+-- Per-row threshold dispatch. The macro emits a CASE expression keyed on metric,
+-- materialized once so Snowflake doesn't re-evaluate it across both diff axes.
+with_thresholds as (
+    select
+        p.*,
+        {{ build_threshold_case_expr('comparison', 'metrics', 'warn_relative',  'p.metric') }} as warn_relative,
+        {{ build_threshold_case_expr('comparison', 'metrics', 'fail_relative',  'p.metric') }} as fail_relative,
+        {{ build_threshold_case_expr('comparison', 'metrics', 'absolute_floor', 'p.metric') }} as abs_floor
+    from pivoted p
+),
+
+with_diffs as (
+    select
+        block_date,
+        chain,
+        contract_address,
+        metric,
+        parity_status,
+        tolerance_relative,
+        tolerance_absolute,
+        direction,
+        legacy_value,
+        nextgen_value,
+        external_value,
+
+        -- Primary parity axis: legacy vs nextgen
+        abs(coalesce(nextgen_value, 0) - coalesce(legacy_value, 0))::float as abs_diff_lg_nx,
+        case
+            when legacy_value is null or nextgen_value is null then null
+            else abs(nextgen_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+        end::float as rel_diff_lg_nx,
+        case
+            when legacy_value is null or nextgen_value is null then 'info'
+            when abs(nextgen_value - legacy_value) < abs_floor then 'pass'
+            when abs(nextgen_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+                 >= fail_relative then 'fail'
+            when abs(nextgen_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+                 >= warn_relative then 'warn'
+            else 'pass'
+        end::varchar as status_lg_nx,
+
+        -- Secondary axis: nextgen vs external (only fires when external_value populated)
+        case
+            when external_value is null or nextgen_value is null then null
+            else abs(external_value - nextgen_value)
+        end::float as abs_diff_nx_ext,
+        case
+            when external_value is null or nextgen_value is null then null
+            else abs(external_value - nextgen_value)
+                 / nullif(greatest(abs(external_value), abs(nextgen_value)), 0)
+        end::float as rel_diff_nx_ext,
+        case
+            when external_value is null or nextgen_value is null then 'info'
+            when abs(external_value - nextgen_value) < abs_floor then 'pass'
+            when abs(external_value - nextgen_value)
+                 / nullif(greatest(abs(external_value), abs(nextgen_value)), 0)
+                 >= fail_relative then 'fail'
+            when abs(external_value - nextgen_value)
+                 / nullif(greatest(abs(external_value), abs(nextgen_value)), 0)
+                 >= warn_relative then 'warn'
+            else 'pass'
+        end::varchar as status_nx_ext
+    from with_thresholds
+)
+
+select
+    current_date::date as run_date,
+    block_date,
+    chain,
+    contract_address,
+    metric,
+    parity_status,
+    tolerance_relative,
+    tolerance_absolute,
+    direction,
+    legacy_value,
+    nextgen_value,
+    external_value,
+    abs_diff_lg_nx,
+    rel_diff_lg_nx,
+    status_lg_nx,
+    abs_diff_nx_ext,
+    rel_diff_nx_ext,
+    status_nx_ext,
+    -- Worst-of across axes; 'fail' > 'warn' > 'pass' > 'info'.
+    case
+        when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'
+        when status_lg_nx = 'warn' or status_nx_ext = 'warn' then 'warn'
+        when status_lg_nx = 'pass' or status_nx_ext = 'pass' then 'pass'
+        else 'info'
+    end::varchar as status_overall
+from with_diffs
