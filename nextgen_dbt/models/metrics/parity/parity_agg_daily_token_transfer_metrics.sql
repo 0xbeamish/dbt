@@ -79,81 +79,14 @@
     contract={"enforced": true}
 ) }}
 
--- ===========================================================================
--- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 for missing prices
--- ===========================================================================
--- Legacy waterfall_stablecoin_prices.sql:39 falls back to `else 1` when the price feed has
--- no entry. For stablecoin contracts (universe filter on token_asset_class below), this
--- means "1 native unit = $1". We materialize amount_usd_legacy = COALESCE(amount_usd,
--- amount_native) — when amount_usd is NULL (missing price), use amount_native (already
--- decimals-corrected at the labeled view layer). Applied universally per ratify §6.3
--- (Chris msg 1844). Note: the 22 hand-curated regional overrides (flex-usd, celo-*, etc.)
--- in the legacy waterfall are NOT replicated here — issue #4198 is the upstream nextgen
--- port. Until #4198 lands, regional stablecoins absorb residual parity drift on the 22
--- specific coingecko_ids.
-with stablecoin_transfers_priced as (
-    select
-        ttl.* exclude (amount_usd),
-        coalesce(ttl.amount_usd, ttl.amount_native) as amount_usd_legacy
-    from {{ ref("vw_evm_token_transfers_labeled") }} ttl
-    where (
-        {{ build_date_cte_filter(date_column='ttl.block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() and needs_model_build() -%}
-        {% set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
-        {% if bridge_has_rows %}
-        or ttl.contract_address in (select contract_address from _sc_detected_contracts)
-        {% endif %}
-        {%- endif %}
-        {%- if fully_backfill_chains|length > 0 %}
-        or {{ build_chain_in_clause(fully_backfill_chains, table_alias='ttl') }}
-        {%- endif %}
-    )
-      and ttl.token_asset_class = 'stablecoin'
-      {%- if only_run_chains|length > 0 %}
-      and {{ build_chain_in_clause(only_run_chains, table_alias='ttl') }}
-      {%- endif %}
-),
-
--- ===========================================================================
--- Phase 2a — NULL/zero amount filter + self-transfer filter (universe-wide)
--- ===========================================================================
--- NULL/zero amount filter mirrors legacy `where amount_usd > 0` from
--- p2p_stablecoin_transfers.sql:18 + the upstream stablecoin_transfers macros. Removes
--- rows where the COALESCE-to-1 fallback produced 0 (zero-amount transfers — typically
--- approval events or test transactions).
---
--- Self-transfer filter mirrors legacy `where from_address != to_address` from
--- p2p_stablecoin_transfers.sql:111. Applied universally per ratify §6.4 (#4071 scope
--- expanded from artemis-only to all branches in the parity cube — confirmed by Chris
--- msg 1846).
-stablecoin_transfers_filtered as (
-    select *
-    from stablecoin_transfers_priced
-    where amount_usd_legacy is not null
-      and amount_usd_legacy > 0
-      and from_address != to_address
-),
-
--- ===========================================================================
--- Phase 2b — intra-CEX/intra-MM exclusion (same-app pairs only)
--- ===========================================================================
--- Mirrors legacy's intra_cex_tx_filter semantic. Per ratify §6.2 (Chris msg 1842): mirror
--- legacy's actual filter — same-app market_maker pairs only; preserve cross-MM as
--- legitimate p2p. cex_internal label rows are a SUBSET of this filter (pre-classified
--- same-app cex pair at #4125); the explicit predicate here also catches MM same-app pairs
--- that haven't been re-labeled (Bolton #4268 cascade residual — #4125 fix didn't extend
--- to market_maker). Applied universally so the exclusion semantic is consistent across
--- all parity branches at the cube layer.
-stablecoin_transfers_clean as (
-    select *
-    from stablecoin_transfers_filtered
-    where not (
-        coalesce(from_sub_category_id, '') in ('cex', 'market_maker')
-        and coalesce(to_sub_category_id, '') in ('cex', 'market_maker')
-        and from_application_id = to_application_id
-        and from_application_id is not null
-    )
-),
+{{ apply_legacy_methodology_filters(
+    source_ref=ref('vw_evm_token_transfers_labeled'),
+    source_alias='ttl',
+    lookback_days=lookback_days,
+    fully_backfill_chains=fully_backfill_chains,
+    only_run_chains=only_run_chains,
+    bridge_table_name='_sc_detected_contracts'
+) }}
 
 -- ===========================================================================
 -- Phase 3 — aggregate at production cube grain (mirrors agg_daily_token_transfer_metrics)
