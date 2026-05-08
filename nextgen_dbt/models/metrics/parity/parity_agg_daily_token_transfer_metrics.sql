@@ -14,9 +14,12 @@
    in tests against legacy fact_<chain>_stablecoin_metrics_* directly. Production cubes
    stay nextgen-correct ("raw flow" semantics; no legacy filters baked in).
 
-   Path C (per ratify §6.8): legacy semantic encoded INLINE in SQL with comments — no
-   apply_legacy_X() macros wrapping legacy logic. CTE-per-filter layering (priced → filtered
-   → clean → daily_metrics) for readability; each CTE writes the SQL inline.
+   Legacy semantic lives in the `apply_legacy_methodology_filters` macro
+   (`nextgen_dbt/macros/comparison/`) — extracted from this cube via PR #4380 so Phase 1.5
+   distinct-count comparison views can apply identical filters when reading from
+   `vw_evm_token_transfers_labeled` direct. CTE-per-filter layering (priced → filtered →
+   clean → daily_metrics) preserved for readability; the macro emits Phase 1 / 2a / 2b
+   verbatim, this cube provides Phase 3 + final select.
 
    Encoded legacy semantics (with source-of-truth references):
    - COALESCE-to-1 for missing stablecoin prices  (mirrors waterfall_stablecoin_prices.sql:39)
