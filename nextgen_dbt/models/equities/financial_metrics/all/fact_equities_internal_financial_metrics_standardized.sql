@@ -189,6 +189,33 @@ majority_units as (
     ) = 1
 ),
 
+/* ── Concept arrays: aggregate ALL concept-dimension pairs per metric group
+   BEFORE the dedup filter, so the array captures every variant (not just the winner).
+   DISTINCT is on the full OBJECT — two rows with same concept but different decimals
+   or display_value produce separate array entries (intentional: preserves XBRL detail). ── */
+concept_arrays as (
+    select
+        ticker,
+        coalesce(artemis_metric, concept_dimension) as _group_key,
+        fiscal_year,
+        fiscal_period,
+        ARRAY_AGG(OBJECT_CONSTRUCT(
+            'concept', concept,
+            'dimensions', dimensions,
+            'numeric_value', value,
+            'display_value', display_value,
+            'period_instant', period_instant,
+            'decimals', decimals,
+            'unit_ref', unit_ref,
+            'dimension_key', dimension_key,
+            'statement_type', statement_type,
+            'is_nil', is_nil
+        )) as xbrl_concept_dimensions
+    from deduped_by_id
+    where _id_rn = 1
+    group by ticker, _group_key, fiscal_year, fiscal_period
+),
+
 {# ── Canonical unit from dim_equity_metrics (highest priority, from metric_units pipeline) ── #}
 dim_metric_units as (
     select distinct metric_key, unit as dim_unit
@@ -203,7 +230,7 @@ dim_metric_units as (
 select
     d.unique_id,
     d.accession_number,
-    coalesce(dc.cik, d.cik) as cik,
+    lpad(coalesce(d.cik, cast(dc.cik as varchar)), 10, '0') as cik,
     d.ticker,
     coalesce(dc.company_name, d.company_name) as company_name,
     d.fiscal_year,
@@ -215,7 +242,6 @@ select
     d.concept,
     d.concept_dimension,
     d._artemis_metric as artemis_metric,
-    d._label as label,
     d.value,
     dmu.dim_unit as unit,
     d.statement_type,
@@ -235,9 +261,7 @@ select
     d.source_document,
     d.source_system,
     d.ingested_at,
-    d.dimensions,
-    d.concept_name,
-    d.norm_concept_name
+    ca.xbrl_concept_dimensions
 from deduped_by_artemis d
 left join period_dates pd
     on d.ticker = pd.ticker
@@ -253,6 +277,11 @@ left join majority_units mu
     and d._label = mu._label
 left join dim_metric_units dmu
     on d._artemis_metric = dmu.metric_key
+left join concept_arrays ca
+    on d.ticker = ca.ticker
+    and coalesce(d._artemis_metric, d.concept_dimension) = ca._group_key
+    and d.fiscal_year = ca.fiscal_year
+    and d.fiscal_period = ca.fiscal_period
 where d._artemis_rn = 1
 {# Junk data filter: exclude quarterly metrics with annual-length dates
    when the fiscal year has very few quarterly metrics. #}

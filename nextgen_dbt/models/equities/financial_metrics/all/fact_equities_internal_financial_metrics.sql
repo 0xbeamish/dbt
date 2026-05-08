@@ -123,8 +123,8 @@ base_enriched as (
         b.filing_date,
         b.report_date,
         b.concept,
+        b.concept_dimension,
         b.artemis_metric,
-        b.label,
         coalesce(mo.value, qa.fixed_value, b.value) as value,
         coalesce(mo.unit, b.unit) as unit,
         b.statement_type,
@@ -148,6 +148,7 @@ base_enriched as (
             else b.source_system
         end as source_system,
         b.ingested_at,
+        b.xbrl_concept_dimensions,
         0 as _is_override
     from base b
     left join qa_deduped qa
@@ -171,7 +172,7 @@ override_net_new as (
     select
         md5(mo.ticker || '|' || mo.fiscal_year || '|' || mo.fiscal_period || '|' || mo.artemis_metric || '|manual_override') as unique_id,
         null::varchar as accession_number,
-        dc.cik,
+        lpad(cast(dc.cik as varchar), 10, '0') as cik,
         mo.ticker,
         dc.company_name,
         mo.fiscal_year,
@@ -181,8 +182,8 @@ override_net_new as (
         null::date as filing_date,
         null::date as report_date,
         null::varchar as concept,
+        null::varchar as concept_dimension,
         mo.artemis_metric,
-        null::varchar as label,
         mo.value,
         mo.unit,
         null::varchar as statement_type,
@@ -201,6 +202,7 @@ override_net_new as (
         null::varchar as source_document,
         'manual_override' as source_system,
         current_timestamp() as ingested_at,
+        null::variant as xbrl_concept_dimensions,
         1 as _is_override
     from manual_overrides mo
     left join base b
@@ -245,8 +247,8 @@ select
     combined.filing_date,
     combined.report_date,
     combined.concept,
+    combined.concept_dimension,
     combined.artemis_metric,
-    combined.label,
     combined.value,
     coalesce(combined.unit, dmu.dim_unit) as unit,
     combined.statement_type,
@@ -265,6 +267,7 @@ select
     combined.source_document,
     combined.source_system,
     combined.ingested_at,
+    combined.xbrl_concept_dimensions,
     case
         when tr.ticker is null then 'actual'
         when combined.fiscal_year * 10 + case combined.fiscal_period

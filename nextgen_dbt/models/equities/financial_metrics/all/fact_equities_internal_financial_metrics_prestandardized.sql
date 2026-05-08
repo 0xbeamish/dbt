@@ -38,10 +38,15 @@ with xbrl as (
         concept_name,
         label,
         numeric_value as value,
+        display_value,
         is_numeric,
         unit_ref as currency,
+        unit_ref,
         period_type,
-        null::varchar as statement_type,
+        period_instant,
+        decimals,
+        dimension_key,
+        statement_type,
         null::varchar as statement_description,
         null::float as presentation_order,
         null::varchar as parent_concept,
@@ -57,7 +62,8 @@ with xbrl as (
         'sec_edgar' as source_system,
         ingested_at,
         null::varchar as source_document,
-        dimensions
+        dimensions,
+        is_nil
     from {{ ref('silver_facts_final') }}
     where label is not null
 ),
@@ -142,7 +148,12 @@ ir_extract as (
         ir.concept_name,
         ir.label,
         ir.value,
+        null::float as display_value,
         ir.currency,
+        null::varchar as unit_ref,
+        null::timestamp_tz as period_instant,
+        null::text as decimals,
+        null::varchar as dimension_key,
         ir.statement_type,
         ir.statement_description,
         null as presentation_order, {# IR extracts have no statement ordering #}
@@ -210,7 +221,12 @@ ir_extract_upgraded as (
         ir.concept_name,
         ir.label,
         coalesce(xb.value, ir.value * sf.factor) as value,
+        ir.display_value,
         ir.currency,
+        ir.unit_ref,
+        ir.period_instant,
+        ir.decimals,
+        ir.dimension_key,
         ir.statement_type,
         ir.statement_description,
         ir.presentation_order,
@@ -284,9 +300,14 @@ xbrl_dated as (
         x.concept_name,
         x.label,
         x.value,
+        x.display_value,
         x.is_numeric,
         x.currency,
+        x.unit_ref,
         x.period_type,
+        x.period_instant,
+        x.decimals,
+        x.dimension_key,
         x.statement_type,
         x.statement_description,
         x.presentation_order,
@@ -303,7 +324,8 @@ xbrl_dated as (
         x.source_system,
         x.ingested_at,
         x.source_document,
-        x.dimensions
+        x.dimensions,
+        x.is_nil
     from xbrl x
     left join xbrl_periods xp
         on x.ticker = xp.ticker
@@ -363,9 +385,14 @@ select
     END as concept_dimension,
     label,
     value,
+    display_value,
     is_numeric,
     currency as unit,
+    unit_ref,
     period_type,
+    period_instant,
+    decimals,
+    dimension_key,
     statement_type,
     statement_description,
     presentation_order,
@@ -384,8 +411,7 @@ select
     ingested_at,
     source_document,
     dimensions,
-    concept_name,
-    {{ normalize_concept_name('concept_name') }} as norm_concept_name
+    is_nil
 from xbrl_dated
 
 union all
@@ -393,7 +419,7 @@ union all
 select
     unique_id,
     accession_number,
-    null::integer as cik,
+    null::varchar as cik,
     ticker,
     null::varchar as company_name,
     fiscal_year,
@@ -421,9 +447,14 @@ select
     END as concept_dimension,
     label,
     value,
+    display_value,
     null::boolean as is_numeric,
     currency as unit,
+    unit_ref,
     null::varchar as period_type,
+    period_instant,
+    decimals,
+    dimension_key,
     statement_type,
     statement_description,
     presentation_order,
@@ -442,8 +473,7 @@ select
     ingested_at,
     source_document,
     dimensions,
-    concept_name,
-    {{ normalize_concept_name('concept_name') }} as norm_concept_name
+    null::boolean as is_nil
 from ir_extract_upgraded
 
 union all
@@ -451,7 +481,7 @@ union all
 select
     unique_id,
     accession_number,
-    null::integer as cik,
+    null::varchar as cik,
     ticker,
     company_name,
     fiscal_year,
@@ -470,9 +500,14 @@ select
     END as concept_dimension,
     label,
     value,
+    null::float as display_value,
     null::boolean as is_numeric,
     currency as unit,
+    null::varchar as unit_ref,
     null::varchar as period_type,
+    null::timestamp_tz as period_instant,
+    null::text as decimals,
+    null::varchar as dimension_key,
     statement_type,
     statement_description,
     presentation_order,
@@ -491,6 +526,5 @@ select
     ingested_at,
     null::varchar as source_document,
     null::variant as dimensions,
-    concept_name,
-    {{ normalize_concept_name('concept_name') }} as norm_concept_name
+    null::boolean as is_nil
 from {{ ref('gold_private_company_financial_metrics') }}

@@ -15,8 +15,14 @@
     Fact: Equities Financial Statements
 
     API-facing model for rendered financial statements. Joins the
-    gold_statement_tree scaffold to silver_facts_final to attach
+    gold_statement_tree scaffold to a unified fact pool to attach
     fact values to each line item.
+
+    Unified fact pool:
+      - Primary: mapped concepts from fact_equities_internal_financial_metrics
+        (LATERAL FLATTEN of xbrl_concept_dimensions array)
+      - Fallback: unmapped concepts from silver_facts_final (anti-join on
+        cik, concept, fiscal_year, fiscal_period)
 
     Fact join is split by period_type:
       - Duration facts: joined on (cik, concept, fiscal_year, fiscal_period)
@@ -29,13 +35,16 @@
     'line_item_missing' when no matching fact exists.
 
     Incremental: merge on statement_row_id with 3-day trigger window
-    on the newer of gold_statement_tree or silver_facts_final.
+    on the newer of gold_statement_tree, internal_financial_metrics,
+    or silver_facts_final.
 
     Grain: one row per (cik, fiscal_year, fiscal_period, statement_type, concept, sort_path)
-    Source: ref('gold_statement_tree'), ref('silver_facts_final')
+    Source: ref('gold_statement_tree'),
+            ref('fact_equities_internal_financial_metrics'),
+            ref('silver_facts_final')
 */
 
-/* Identify triggered groups from BOTH sources */
+/* ── Identify triggered groups from ALL sources ── */
 {% if is_incremental() %}
 {% set trigger_threshold %}
     (select coalesce(max(ingested_at), '1900-01-01'::timestamp_ntz) - interval '3 days'
@@ -48,7 +57,14 @@ with triggered_tree_groups as (
     where ingested_at > {{ trigger_threshold }}
 ),
 
-triggered_fact_groups as (
+triggered_ifm_groups as (
+    select distinct cik, fiscal_year, fiscal_period
+    from {{ ref('fact_equities_internal_financial_metrics') }}
+    where ingested_at > {{ trigger_threshold }}
+      and source_system in ('sec_edgar', 'sec_8k')
+),
+
+triggered_sff_groups as (
     select distinct cik, fiscal_year, fiscal_period
     from {{ ref('silver_facts_final') }}
     where ingested_at > {{ trigger_threshold }}
@@ -58,7 +74,9 @@ triggered_fact_groups as (
 triggered_groups as (
     select * from triggered_tree_groups
     union
-    select * from triggered_fact_groups
+    select * from triggered_ifm_groups
+    union
+    select * from triggered_sff_groups
 ),
 
 tree as (
@@ -70,14 +88,83 @@ tree as (
         and t.fiscal_period = g.fiscal_period
 ),
 
-all_facts as (
-    select f.*
+/* Primary: mapped concepts from internal_financial_metrics (FLATTEN array) */
+primary_facts as (
+    select
+        m.cik,
+        m.ticker,
+        m.company_name,
+        m.fiscal_year,
+        m.fiscal_period,
+        elem.value:concept::varchar as concept,
+        null::varchar as label,
+        elem.value:numeric_value::float as numeric_value,
+        elem.value:display_value::float as display_value,
+        elem.value:numeric_value::varchar as value,
+        elem.value:unit_ref::varchar as unit_ref,
+        elem.value:unit_ref::varchar as currency,
+        case when elem.value:period_instant is not null then 'instant' else 'duration' end as period_type,
+        elem.value:period_instant::timestamp_tz as period_instant,
+        elem.value:decimals::varchar as decimals,
+        elem.value:dimension_key::varchar as dimension_key,
+        coalesce(elem.value:statement_type::varchar, m.statement_type) as statement_type,
+        false as is_nil,
+        m.source_system as source,
+        m.filing_date,
+        m.report_date,
+        m.primary_document_url,
+        m.html_anchor_id,
+        m.source_line,
+        null::varchar as source_file,
+        null::varchar as fiscal_year_end,
+        m.ingested_at,
+        m.accession_number,
+        m.period_start_date,
+        m.period_end_date
+    from {{ ref('fact_equities_internal_financial_metrics') }} m
+    inner join triggered_groups g
+        on m.cik = g.cik
+        and m.fiscal_year = g.fiscal_year
+        and m.fiscal_period = g.fiscal_period,
+    lateral flatten(input => m.xbrl_concept_dimensions) elem
+    where m.source_system in ('sec_edgar', 'sec_8k')
+      and m.xbrl_concept_dimensions is not null
+      and (elem.value:dimension_key::varchar = 'undimensioned' or elem.value:dimension_key is null)
+      and not coalesce(elem.value:is_nil::boolean, false)
+),
+
+/* Fallback: unmapped concepts from silver_facts_final */
+fallback_facts as (
+    select
+        f.cik, f.ticker, f.company_name, f.fiscal_year, f.fiscal_period,
+        f.concept, f.label, f.numeric_value, f.display_value, f.value,
+        f.unit_ref, f.currency, f.period_type, f.period_instant, f.decimals,
+        f.dimension_key, f.statement_type, f.is_nil,
+        f.source, f.filing_date, f.report_date,
+        f.primary_document_url, f.html_anchor_id, f.source_line,
+        f.source_file, f.fiscal_year_end,
+        f.ingested_at, f.accession_number, f.period_start_date, f.period_end_date
     from {{ ref('silver_facts_final') }} f
     inner join triggered_groups g
         on f.cik = g.cik
         and f.fiscal_year = g.fiscal_year
         and f.fiscal_period = g.fiscal_period
+    left join primary_facts p
+        on p.cik = f.cik
+        and p.concept = f.concept
+        and p.fiscal_year = f.fiscal_year
+        and p.fiscal_period = f.fiscal_period
+        and (f.period_type = 'duration'
+             or p.period_instant = f.period_instant)
     where f.dimension_key = 'undimensioned'
+      and not f.is_nil
+      and p.cik is null
+),
+
+all_facts as (
+    select * from primary_facts
+    union all
+    select * from fallback_facts
 ),
 
 {% else %}
@@ -85,12 +172,79 @@ with tree as (
     select * from {{ ref('gold_statement_tree') }}
 ),
 
+/* Primary: mapped concepts from internal_financial_metrics (FLATTEN array) */
+primary_facts as (
+    select
+        m.cik,
+        m.ticker,
+        m.company_name,
+        m.fiscal_year,
+        m.fiscal_period,
+        elem.value:concept::varchar as concept,
+        null::varchar as label,
+        elem.value:numeric_value::float as numeric_value,
+        elem.value:display_value::float as display_value,
+        elem.value:numeric_value::varchar as value,
+        elem.value:unit_ref::varchar as unit_ref,
+        elem.value:unit_ref::varchar as currency,
+        case when elem.value:period_instant is not null then 'instant' else 'duration' end as period_type,
+        elem.value:period_instant::timestamp_tz as period_instant,
+        elem.value:decimals::varchar as decimals,
+        elem.value:dimension_key::varchar as dimension_key,
+        coalesce(elem.value:statement_type::varchar, m.statement_type) as statement_type,
+        false as is_nil,
+        m.source_system as source,
+        m.filing_date,
+        m.report_date,
+        m.primary_document_url,
+        m.html_anchor_id,
+        m.source_line,
+        null::varchar as source_file,
+        null::varchar as fiscal_year_end,
+        m.ingested_at,
+        m.accession_number,
+        m.period_start_date,
+        m.period_end_date
+    from {{ ref('fact_equities_internal_financial_metrics') }} m,
+    lateral flatten(input => m.xbrl_concept_dimensions) elem
+    where m.source_system in ('sec_edgar', 'sec_8k')
+      and m.xbrl_concept_dimensions is not null
+      and (elem.value:dimension_key::varchar = 'undimensioned' or elem.value:dimension_key is null)
+      and not coalesce(elem.value:is_nil::boolean, false)
+),
+
+/* Fallback: unmapped concepts from silver_facts_final */
+fallback_facts as (
+    select
+        f.cik, f.ticker, f.company_name, f.fiscal_year, f.fiscal_period,
+        f.concept, f.label, f.numeric_value, f.display_value, f.value,
+        f.unit_ref, f.currency, f.period_type, f.period_instant, f.decimals,
+        f.dimension_key, f.statement_type, f.is_nil,
+        f.source, f.filing_date, f.report_date,
+        f.primary_document_url, f.html_anchor_id, f.source_line,
+        f.source_file, f.fiscal_year_end,
+        f.ingested_at, f.accession_number, f.period_start_date, f.period_end_date
+    from {{ ref('silver_facts_final') }} f
+    left join primary_facts p
+        on p.cik = f.cik
+        and p.concept = f.concept
+        and p.fiscal_year = f.fiscal_year
+        and p.fiscal_period = f.fiscal_period
+        and (f.period_type = 'duration'
+             or p.period_instant = f.period_instant)
+    where f.dimension_key = 'undimensioned'
+      and not f.is_nil
+      and p.cik is null
+),
+
 all_facts as (
-    select *
-    from {{ ref('silver_facts_final') }}
-    where dimension_key = 'undimensioned'
+    select * from primary_facts
+    union all
+    select * from fallback_facts
 ),
 {% endif %}
+
+/* ── Steps 2-3: dedup + join (copy-paste from main) ── */
 
 /* Concept aliases: maps orphan concepts to their reference tree concept.
    reference_tree_class controls which tree class(es) each alias applies to.
@@ -105,20 +259,16 @@ concept_aliases as (
 ),
 
 /* Period boundaries: start/end dates from duration facts for instant alignment.
-   Used to map preferred_label_role to the correct period_instant.
    Uses mode (most common date pair) rather than MIN/MAX to handle heterogeneous
-   durations — e.g., 52/53-week filers where comparative facts from different
-   filings land in the same fiscal period with slightly different dates.
-   period_end_instant adds +1 day to compensate for silver_facts_base adjusting
-   duration period_end_date by -1 day while leaving period_instant unmodified.
-   If no duration facts exist for a period (instant-only), pb is NULL and
-   instant joins gracefully produce no match (line_item_missing). */
+   durations. period_end_instant adds +1 day to compensate for silver_facts_base
+   adjusting duration period_end_date by -1 day while leaving period_instant
+   unmodified. */
 period_boundaries as (
     select
         cik, fiscal_year, fiscal_period,
-        period_start_date,
-        period_end_date,
-        dateadd('day', 1, period_end_date) as period_end_instant
+        period_start_date::date as period_start_date,
+        period_end_date::date as period_end_date,
+        dateadd('day', 1, period_end_date)::date as period_end_instant
     from (
         select
             cik, fiscal_year, fiscal_period,
@@ -134,13 +284,9 @@ period_boundaries as (
     ) = 1
 ),
 
-/* Instant facts: keyed by period_instant (not fiscal period) so we can
-   reach across period boundaries for periodStartLabel alignment.
-   e.g., beginning balance of FY 2025 = ending balance classified as FY 2024.
+/* Instant facts: keyed by period_instant for cross-period alignment.
    Prefers reported over derived because derived_q4 facts have NULL filing_date
-   which would otherwise sort first in DESC order, losing deep link traceability.
-   Duration facts_deduped does not need this preference because derived duration
-   facts don't collide on the same (cik, concept, fiscal_year, fiscal_period) key. */
+   which would otherwise sort first in DESC order, losing deep link traceability. */
 instant_facts_deduped as (
     select *
     from all_facts
@@ -156,7 +302,6 @@ instant_facts_deduped as (
 ),
 
 /* Duration facts deduped: one row per (cik, concept, fiscal_year, fiscal_period).
-   Duration only — instant facts are handled separately via period_instant alignment.
    Prefer USD for multi-currency edge cases. */
 facts_deduped as (
     select *
@@ -171,11 +316,7 @@ facts_deduped as (
     ) = 1
 ),
 
-/* Concept → artemis_metric via dim_equity_metric_mappings.
-   Normalizes original_metric_name with to_snake_case so that both
-   llm_universe_match (already snake) and label_normalization (mixed-case)
-   entries produce a key matching our CamelCase-to-snake concept join.
-   Qualify ensures 1:1 mapping per concept_snake to prevent row fan-out. */
+/* Concept → artemis_metric via dim_equity_metric_mappings. */
 unit_overrides as (
     select original_unit_ref, final_unit_ref
     from {{ ref('metric_unit_override_mapping_seed') }}
@@ -231,8 +372,6 @@ joined as (
         coalesce(f.numeric_value, fi.numeric_value, f_alias.numeric_value, fi_alias.numeric_value) as numeric_value,
         coalesce(f.display_value, fi.display_value, f_alias.display_value, fi_alias.display_value) as display_value,
         coalesce(f.value, fi.value, f_alias.value, fi_alias.value) as value,
-        /* unit_ref resolution: seed override > raw unit_ref > 'nominal' default.
-           Null unit_ref (e.g., text-only facts with no XBRL unit) defaults to nominal. */
         coalesce(
             uo.final_unit_ref,
             coalesce(f.unit_ref, fi.unit_ref, f_alias.unit_ref, fi_alias.unit_ref),
@@ -277,13 +416,12 @@ joined as (
 
     /* Instant fact — direct concept match via period_instant.
        periodStartLabel → beginning balance (period_instant = period_start_date).
-       All others → ending balance (period_instant = period_end_date + 1 day,
-       because silver_facts_base adjusts duration end dates -1 day but
-       leaves period_instant unmodified). */
+       All others → ending balance (period_instant = period_end_date + 1 day).
+       Cast to DATE to avoid TIMESTAMP_TZ vs DATE timezone mismatch. */
     left join instant_facts_deduped fi
         on t.cik = fi.cik
         and t.concept = fi.concept
-        and fi.period_instant = case
+        and fi.period_instant::date = case
             when t.preferred_label_role ilike '%periodStartLabel%'
             then pb.period_start_date
             else pb.period_end_instant
@@ -310,7 +448,7 @@ joined as (
     left join instant_facts_deduped fi_alias
         on t.cik = fi_alias.cik
         and a.orphan_concept = fi_alias.concept
-        and fi_alias.period_instant = case
+        and fi_alias.period_instant::date = case
             when t.preferred_label_role ilike '%periodStartLabel%'
             then pb.period_start_date
             else pb.period_end_instant

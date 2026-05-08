@@ -15,19 +15,20 @@
     Fact: Equities Dimensional Breakdowns
 
     API-facing model for dimensional facts (revenue by segment, assets by
-    geography, etc.). Flattens the dimensions VARIANT from silver_facts_final
-    and joins to silver_definitions_tree for disclosure context (role_uri,
-    hypercube_concept). Labels resolved from raw sources at this layer.
+    geography, etc.). Primary source is fact_equities_internal_financial_metrics
+    (flattened xbrl_concept_dimensions for dimensioned rows). Fallback to
+    silver_facts_final for dimensioned rows not covered by IFM.
 
     - INNER JOIN to gold_definitions_tree for role/hypercube context
-      (explicitly excludes facts whose axis/member lacks a hypercube 'all' link)
     - Dedup collapses multi-dimensional fan-out, preserves role-level separation
     - axis_category and metric_category for BE filtering
 
     Incremental: merge on breakdown_id with 3-day trigger window on ingested_at.
     Grain: one row per (cik, fiscal_year, fiscal_period, concept, dimension_axis,
            dimension_member, role_uri)
-    Source: ref('silver_facts_final'), ref('gold_definitions_tree')
+    Source: ref('fact_equities_internal_financial_metrics'),
+            ref('silver_facts_final'),
+            ref('gold_definitions_tree')
 */
 
 {% if is_incremental() %}
@@ -36,32 +37,66 @@
      from {{ this }})
 {% endset %}
 
-with triggered_groups as (
+with triggered_ifm_groups as (
+    select distinct cik, fiscal_year, fiscal_period
+    from {{ ref('fact_equities_internal_financial_metrics') }}
+    where ingested_at > {{ trigger_threshold }}
+      and source_system in ('sec_edgar', 'sec_8k')
+),
+
+triggered_sff_groups as (
     select distinct cik, fiscal_year, fiscal_period
     from {{ ref('silver_facts_final') }}
     where ingested_at > {{ trigger_threshold }}
       and dimension_key != 'undimensioned'
 ),
 
-source_facts as (
-    select f.*
-    from {{ ref('silver_facts_final') }} f
+triggered_groups as (
+    select * from triggered_ifm_groups
+    union
+    select * from triggered_sff_groups
+),
+
+/* Primary: dimensioned elements from IFM array */
+primary_flattened as (
+    select
+        m.accession_number,
+        m.cik,
+        m.ticker,
+        m.company_name,
+        m.fiscal_year,
+        m.fiscal_period,
+        elem.value:concept::varchar as concept,
+        null::varchar as label,
+        elem.value:numeric_value::float as numeric_value,
+        elem.value:numeric_value::varchar as value,
+        elem.value:unit_ref::varchar as unit_ref,
+        elem.value:unit_ref::varchar as currency,
+        elem.value:decimals::varchar as decimals,
+        m.period_start_date,
+        m.period_end_date,
+        elem.value:period_instant::timestamp_tz as period_instant,
+        m.filing_date,
+        m.source_system as source,
+        m.ingested_at,
+        elem.value:dimension_key::varchar as dimension_key,
+        dim.value:axis::varchar as dimension_axis,
+        coalesce(dim.value:member::varchar, dim.value:value::varchar) as dimension_member,
+        coalesce(dim.value:member_label::varchar, dim.value:value::varchar) as dimension_member_label
+    from {{ ref('fact_equities_internal_financial_metrics') }} m
     inner join triggered_groups g
-        on f.cik = g.cik
-        and f.fiscal_year = g.fiscal_year
-        and f.fiscal_period = g.fiscal_period
-    where f.dimension_key != 'undimensioned'
+        on m.cik = g.cik and m.fiscal_year = g.fiscal_year and m.fiscal_period = g.fiscal_period,
+    lateral flatten(input => m.xbrl_concept_dimensions) elem,
+    lateral flatten(input => elem.value:dimensions) dim
+    where m.source_system in ('sec_edgar', 'sec_8k')
+      and m.xbrl_concept_dimensions is not null
+      and elem.value:dimension_key::varchar != 'undimensioned'
+      and elem.value:dimensions is not null
+      and array_size(elem.value:dimensions) > 0
 ),
 
-{% else %}
-with source_facts as (
-    select *
-    from {{ ref('silver_facts_final') }}
-    where dimension_key != 'undimensioned'
-),
-{% endif %}
-
-flattened as (
+/* Fallback: silver_facts_final for dimensioned rows not in primary */
+fallback_flattened as (
     select
         f.accession_number,
         f.cik,
@@ -82,12 +117,109 @@ flattened as (
         f.filing_date,
         f.source,
         f.ingested_at,
+        f.dimension_key,
         d.value:axis::varchar as dimension_axis,
         coalesce(d.value:member::varchar, d.value:value::varchar) as dimension_member,
         coalesce(d.value:member_label::varchar, d.value:value::varchar) as dimension_member_label
-    from source_facts f,
-        lateral flatten(input => f.dimensions) d
+    from {{ ref('silver_facts_final') }} f
+    inner join triggered_groups g
+        on f.cik = g.cik and f.fiscal_year = g.fiscal_year and f.fiscal_period = g.fiscal_period
+    cross join lateral flatten(input => f.dimensions) d
+    left join primary_flattened p
+        on f.cik = p.cik
+        and f.concept = p.concept
+        and f.fiscal_year = p.fiscal_year
+        and f.fiscal_period = p.fiscal_period
+        and f.dimension_key = p.dimension_key
+    where f.dimension_key != 'undimensioned'
+      and p.cik is null
 ),
+
+flattened as (
+    select * from primary_flattened
+    union all
+    select * from fallback_flattened
+),
+
+{% else %}
+with primary_flattened as (
+    select
+        m.accession_number,
+        m.cik,
+        m.ticker,
+        m.company_name,
+        m.fiscal_year,
+        m.fiscal_period,
+        elem.value:concept::varchar as concept,
+        null::varchar as label,
+        elem.value:numeric_value::float as numeric_value,
+        elem.value:numeric_value::varchar as value,
+        elem.value:unit_ref::varchar as unit_ref,
+        elem.value:unit_ref::varchar as currency,
+        elem.value:decimals::varchar as decimals,
+        m.period_start_date,
+        m.period_end_date,
+        elem.value:period_instant::timestamp_tz as period_instant,
+        m.filing_date,
+        m.source_system as source,
+        m.ingested_at,
+        elem.value:dimension_key::varchar as dimension_key,
+        dim.value:axis::varchar as dimension_axis,
+        coalesce(dim.value:member::varchar, dim.value:value::varchar) as dimension_member,
+        coalesce(dim.value:member_label::varchar, dim.value:value::varchar) as dimension_member_label
+    from {{ ref('fact_equities_internal_financial_metrics') }} m,
+    lateral flatten(input => m.xbrl_concept_dimensions) elem,
+    lateral flatten(input => elem.value:dimensions) dim
+    where m.source_system in ('sec_edgar', 'sec_8k')
+      and m.xbrl_concept_dimensions is not null
+      and elem.value:dimension_key::varchar != 'undimensioned'
+      and elem.value:dimensions is not null
+      and array_size(elem.value:dimensions) > 0
+),
+
+fallback_flattened as (
+    select
+        f.accession_number,
+        f.cik,
+        f.ticker,
+        f.company_name,
+        f.fiscal_year,
+        f.fiscal_period,
+        f.concept,
+        f.label,
+        f.numeric_value,
+        f.value,
+        f.unit_ref,
+        f.currency,
+        f.decimals,
+        f.period_start_date,
+        f.period_end_date,
+        f.period_instant,
+        f.filing_date,
+        f.source,
+        f.ingested_at,
+        f.dimension_key,
+        d.value:axis::varchar as dimension_axis,
+        coalesce(d.value:member::varchar, d.value:value::varchar) as dimension_member,
+        coalesce(d.value:member_label::varchar, d.value:value::varchar) as dimension_member_label
+    from {{ ref('silver_facts_final') }} f
+    cross join lateral flatten(input => f.dimensions) d
+    left join primary_flattened p
+        on f.cik = p.cik
+        and f.concept = p.concept
+        and f.fiscal_year = p.fiscal_year
+        and f.fiscal_period = p.fiscal_period
+        and f.dimension_key = p.dimension_key
+    where f.dimension_key != 'undimensioned'
+      and p.cik is null
+),
+
+flattened as (
+    select * from primary_flattened
+    union all
+    select * from fallback_flattened
+),
+{% endif %}
 
 joined as (
     select

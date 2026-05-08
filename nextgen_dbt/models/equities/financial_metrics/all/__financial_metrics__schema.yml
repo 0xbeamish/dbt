@@ -130,18 +130,20 @@ models:
         description: "Date the financial data was reported"
       - name: concept
         description: "XBRL concept identifier (null for IR extracts)"
+      - name: concept_dimension
+        description: "Concept with optional dimensional suffix (e.g., concept|SegmentMember). Stable across quarters after period suffix stripping."
       - name: artemis_metric
-        description: "Canonical Artemis metric key, mapped from label via metric registry with snake_case fallback"
+        description: "Canonical Artemis metric key, mapped from concept_dimension via dim_equity_metric_mappings"
         tests:
           - not_null
-      - name: label
-        description: "Human-readable metric label"
       - name: value
         description: "Metric value (precision-upgraded from EDGAR when IR value matches within 5%)"
         tests:
           - not_null
       - name: unit
         description: "Unit of measurement (e.g., USD, EUR, shares)"
+      - name: xbrl_concept_dimensions
+        description: "ARRAY of OBJECTs containing all concept/dimension variants in this metric group (concept, dimensions, numeric_value, display_value, period_instant, decimals, unit_ref, dimension_key, statement_type, is_nil)"
       - name: statement_type
         description: "Financial statement type (IS, BS, CF, SE, CI)"
       - name: statement_description
@@ -168,6 +170,8 @@ models:
         description: "HTML anchor for linking to specific section"
       - name: source_line
         description: "Source page or line reference"
+      - name: source_section
+        description: "Source section within the filing document"
       - name: source_system
         description: "Data source: sec_edgar or ir_extract"
       - name: ingested_at
@@ -197,6 +201,16 @@ models:
       - name: value
         tests:
           - not_null
+      - name: display_value
+        description: "XBRL display value (float). NULL for IR extract and private company rows."
+      - name: unit_ref
+        description: "XBRL unit reference (e.g., 'iso4217:USD'). NULL for IR extract and private company rows."
+      - name: period_instant
+        description: "XBRL period instant timestamp for balance sheet items. NULL for duration facts and non-XBRL rows."
+      - name: decimals
+        description: "XBRL decimals precision attribute. NULL for non-XBRL rows."
+      - name: dimension_key
+        description: "XBRL dimension key ('undimensioned' for consolidated facts). NULL for non-XBRL rows."
 
   - name: fact_equities_internal_financial_metrics_standardized
     description: >

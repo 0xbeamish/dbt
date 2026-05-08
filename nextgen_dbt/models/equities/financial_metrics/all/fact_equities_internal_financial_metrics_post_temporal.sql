@@ -140,7 +140,7 @@ fill_formatted as (
     select
         md5(f.ticker || '|' || f.fiscal_year || '|' || f.fiscal_period || '|' || f.artemis_metric || '|' || f.source_system) as unique_id,
         null::varchar                           as accession_number,
-        dc.cik                                  as cik,
+        lpad(cast(dc.cik as varchar), 10, '0')   as cik,
         f.ticker,
         coalesce(dc.company_name, f.company_name) as company_name,
         f.fiscal_year,
@@ -150,8 +150,8 @@ fill_formatted as (
         null::date                              as filing_date,
         null::date                              as report_date,
         null::varchar                           as concept,
+        null::varchar                           as concept_dimension,
         f.artemis_metric,
-        null::varchar                           as label,
         f.value,
         mu.unit,
         null::varchar                           as statement_type,
@@ -167,9 +167,11 @@ fill_formatted as (
         null::varchar                           as xbrl_instance_url,
         null::varchar                           as html_anchor_id,
         null::number                            as source_line,
+        null::varchar                           as source_section,
         null::varchar                           as source_document,
         f.source_system,
-        f.ingested_at
+        f.ingested_at,
+        null::variant                           as xbrl_concept_dimensions
     from fill_deduped f
     left join dim_companies dc
         on f.ticker = dc.ticker
@@ -202,8 +204,8 @@ select
     filing_date,
     report_date,
     concept,
+    concept_dimension,
     artemis_metric,
-    label,
     value,
     unit,
     statement_type,
@@ -219,9 +221,11 @@ select
     xbrl_instance_url,
     html_anchor_id,
     source_line,
+    source_section,
     source_document,
     source_system,
-    ingested_at
+    ingested_at,
+    xbrl_concept_dimensions
 from combined
 qualify row_number() over (
     partition by ticker,
