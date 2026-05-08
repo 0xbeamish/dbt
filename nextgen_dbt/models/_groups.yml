@@ -281,3 +281,19 @@ groups:
     owner:
       name: Akhil
       email: akhil@artemisanalytics.xyz
+
+  # =========================================================================
+  # TVM CHAINS
+  # =========================================================================
+  - name: ton
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: tvm_all
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: tvm_core
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz

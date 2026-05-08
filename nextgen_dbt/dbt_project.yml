@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/coingecko_token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds", "models/metrics/seeds"]
+seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/coingecko_token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/chains/tvm/ton/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds", "models/metrics/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -1030,6 +1030,39 @@ models:
           +database: GOLD
           +schema: SVM
           +materialized: view
+      # -----------------------------------------------------------------------
+      # TVM chains (TON Virtual Machine — ton-index source family)
+      # -----------------------------------------------------------------------
+      tvm:
+        +meta:
+          domain: "crypto"
+        # TON via ton-index LANDING_DATABASE AVRO feeds
+        ton:
+          +group: ton
+          +tags: ["ton"]
+          landing:
+            raw:
+              +tags: ["staging"]
+              +database: RAW
+              +schema: TON
+              +materialized: view
+            bronze:
+              +tags: ["intermediate"]
+              +database: BRONZE
+              +schema: TON
+              +materialized: incremental
+            gold:
+              +tags: ["production", "observation"]
+              +database: GOLD
+              +schema: TON
+              +materialized: view
+        # Unified TVM fact tables (UNION ALL across TVM chains)
+        _all:
+          +group: tvm_all
+          +tags: ["tvm_facts"]
+          +database: GOLD
+          +schema: TVM
+          +materialized: view
 
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
@@ -1047,6 +1080,12 @@ models:
         +tags: ["svm"]
         +database: GOLD
         +schema: SVM
+        +materialized: view
+      tvm:
+        +enabled: true
+        +tags: ["tvm"]
+        +database: GOLD
+        +schema: TVM
         +materialized: view
 
     # =============================================================================
@@ -1262,6 +1301,11 @@ vars:
   allow_full_refresh_solana_native_transfers: false
   allow_full_refresh_solana_transactions: false
   allow_full_refresh_solana_blocks: false
+  # TVM full refresh protection — per-model granularity
+  allow_full_refresh_ton_token_transfers: false
+  allow_full_refresh_ton_native_transfers: false
+  allow_full_refresh_ton_transactions: false
+  allow_full_refresh_ton_blocks: false
   # Metrics-mart Phase 1.1: full-refresh gate for agg_daily_token_transfer_metrics.
   # Pair with --full-refresh to actually drop+rebuild; otherwise the protect_from_full_refresh
   # tag + this var together fall back to a normal incremental even when --full-refresh is passed.
@@ -1538,6 +1582,12 @@ seeds:
       +column_types:
         chain_id_number: varchar  # Cosmos chains use string IDs (e.g., 'pio-mainnet-1')
     dim_chain_contract_addresses_seed: {}
+
+    # TVM/TON jetton contracts — stablecoin + commodity jettons (decimals lookup for Bronze).
+    # Replaces legacy fact_ton_stablecoin_contracts. Extensible via future rows.
+    ton_jetton_contracts_seed:
+      +database: RAW
+      +schema: TON
 
     # Pricing overrides (pre-CoinGecko-feed dates, e.g., Ethereum genesis 2015-07-29)
     coingecko_price_overrides_seed:

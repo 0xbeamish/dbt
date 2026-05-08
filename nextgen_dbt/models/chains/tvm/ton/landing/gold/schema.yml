@@ -1,0 +1,269 @@
+version: 2
+
+models:
+  - name: gold_ton_token_transfers
+    description: >
+      Gold layer view for TON jetton transfers — schema-enforced projection
+      from Bronze via gold_columns('tvm', 'token_transfers'). Universal feed
+      (NOT stablecoin-scoped). TEP-74 pre-decoded transfer/mint/burn events
+      from ton-index.
+    config:
+      materialized: view
+      database: GOLD
+      schema: TON
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "Timestamp of the jetton event."
+        data_type: timestamp_ntz
+      - name: block_date
+        description: "Date extracted from block_timestamp."
+        data_type: date
+      - name: block_number
+        description: "NULL — jetton events AVRO does not surface seqno directly."
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Parent transaction hash (base64, case-preserve)."
+        data_type: varchar
+      - name: event_index
+        description: "Parent transaction logical time (tx_lt)."
+        data_type: number(38,0)
+      - name: from_address
+        description: "Resolved EOA owner of the source jetton wallet (workchain:hex-upper). NULL for mints."
+        data_type: varchar
+      - name: to_address
+        description: "Resolved EOA owner of the destination jetton wallet (workchain:hex-upper). NULL for burns."
+        data_type: varchar
+      - name: amount
+        description: "Jetton amount (decimal-adjusted, NUMBER(38,18))."
+        data_type: number(38,18)
+      - name: contract_address
+        description: "Jetton master contract (workchain:hex-upper, case-preserve)."
+        data_type: varchar
+      - name: transfer_category
+        description: "Classification: 'transfer', 'mint', or 'burn'."
+        data_type: varchar
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier."
+        data_type: varchar
+      - name: chain
+        description: "Chain name ('ton')."
+        data_type: varchar
+      - name: vm_type
+        description: "Virtual machine type ('tvm')."
+        data_type: varchar
+      - name: source_system
+        description: "Data provider ('ton_index')."
+        data_type: varchar
+      - name: source_unique_id
+        description: "Composite PK string: tx_hash|tx_lt|jetton_wallet|destination."
+        data_type: varchar
+      - name: additional_chain_metadata
+        description: "Jetton wallet, response_destination, raw amount, resolved decimals, fallback flag, forward TON amount, comment, query_id, trace_id."
+        data_type: variant
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — Gold is a view, re-evaluated on every SELECT."
+        data_type: timestamp_ntz
+
+  - name: gold_ton_native_transfers
+    description: >
+      Gold layer view for TON native-TON flows (gas-fee scope) — schema-enforced
+      projection from Bronze via gold_columns('tvm', 'native_transfers').
+      One row per transaction representing the TON consumed for that tx.
+      True peer-to-peer flows require a future messages AVRO feed.
+    config:
+      materialized: view
+      database: GOLD
+      schema: TON
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "Parent transaction timestamp."
+        data_type: timestamp_ntz
+      - name: block_date
+        description: "Date extracted from block_timestamp."
+        data_type: date
+      - name: block_number
+        description: "NULL — derivation does not join back to blocks."
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Parent transaction hash (base64, case-preserve)."
+        data_type: varchar
+      - name: event_index
+        description: "Logical time (lt) — stable event ordering inside a tx."
+        data_type: number(38,0)
+      - name: from_address
+        description: "Account that paid the fee (workchain:hex-upper, case-preserve)."
+        data_type: varchar
+      - name: to_address
+        description: "NULL — fees flow to validators/system at tx granularity."
+        data_type: varchar
+      - name: amount
+        description: "Fee in TON (total_fees_nano / 1e9) at NUMBER(38,18)."
+        data_type: number(38,18)
+      - name: additional_chain_metadata
+        description: "native_transfer_source='gas_fee', original nanoTON amount, trace_id."
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier."
+        data_type: varchar
+      - name: chain
+        description: "Chain name ('ton')."
+        data_type: varchar
+      - name: vm_type
+        description: "Virtual machine type ('tvm')."
+        data_type: varchar
+      - name: source_system
+        description: "Data provider ('ton_index')."
+        data_type: varchar
+      - name: source_unique_id
+        description: "Composite identifier: transaction_hash|event_index."
+        data_type: varchar
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — Gold is a view."
+        data_type: timestamp_ntz
+
+  - name: gold_ton_transactions
+    description: >
+      Gold layer view for TON transactions — schema-enforced projection from
+      Bronze via gold_columns('tvm', 'transactions'). All TON transactions.
+      Fee in TON (divided by 1e9 from source nanoTON at Bronze).
+    config:
+      materialized: view
+      database: GOLD
+      schema: TON
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "Transaction timestamp (AVRO `now`)."
+        data_type: timestamp_ntz
+      - name: block_date
+        description: "Date extracted from block_timestamp."
+        data_type: date
+      - name: block_number
+        description: "Block seqno (workchain+shard block id)."
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "TON transaction hash (base64, case-preserve)."
+        data_type: varchar
+      - name: transaction_account
+        description: "Transaction account (workchain:hex-upper, case-preserve)."
+        data_type: varchar
+      - name: tx_lt
+        description: "Logical time (lt) — monotonic per account."
+        data_type: number(38,0)
+      - name: fee
+        description: "Total transaction fee in TON (NUMBER(38,18))."
+        data_type: number(38,18)
+      - name: succeeded
+        description: "TRUE if the transaction did not abort."
+        data_type: boolean
+      - name: descr
+        description: "Transaction kind ('ord' ordinary, 'tick_tock' system)."
+        data_type: varchar
+      - name: orig_status
+        description: "Account status before tx."
+        data_type: varchar
+      - name: end_status
+        description: "Account status after tx."
+        data_type: varchar
+      - name: additional_chain_metadata
+        description: "Per-phase fee breakdown, workchain/shard/mc_block_seqno, success flags, code hash, trace/prev-trans pointers."
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier."
+        data_type: varchar
+      - name: chain
+        description: "Chain name ('ton')."
+        data_type: varchar
+      - name: vm_type
+        description: "Virtual machine type ('tvm')."
+        data_type: varchar
+      - name: source_system
+        description: "Data provider ('ton_index')."
+        data_type: varchar
+      - name: source_unique_id
+        description: "tx_hash."
+        data_type: varchar
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — Gold is a view."
+        data_type: timestamp_ntz
+
+  - name: gold_ton_blocks
+    description: >
+      Gold layer view for TON blocks — schema-enforced projection from Bronze
+      via gold_columns('tvm', 'blocks'). Derived representation: TON has no
+      dedicated blocks AVRO feed; blocks are reconstructed from transactions
+      (DISTINCT (workchain, shard, seqno, mc_block_seqno)).
+    config:
+      materialized: view
+      database: GOLD
+      schema: TON
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "MIN of tx.now across transactions inside the block — closest available block-header proxy."
+        data_type: timestamp_ntz
+      - name: block_date
+        description: "Date extracted from block_timestamp."
+        data_type: date
+      - name: block_number
+        description: "Block seqno within (workchain, shard)."
+        data_type: number(38,0)
+      - name: workchain
+        description: "Workchain ID (-1 masterchain, 0 basechain)."
+        data_type: number(38,0)
+      - name: shard
+        description: "Shard bitmask."
+        data_type: number(38,0)
+      - name: mc_block_seqno
+        description: "Masterchain block reference."
+        data_type: number(38,0)
+      - name: transaction_count
+        description: "Number of transactions inside this block."
+        data_type: number(38,0)
+      - name: additional_chain_metadata
+        description: "Redundant copies of mc_block_seqno and shard (also first-class columns)."
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain identifier."
+        data_type: varchar
+      - name: chain
+        description: "Chain name ('ton')."
+        data_type: varchar
+      - name: vm_type
+        description: "Virtual machine type ('tvm')."
+        data_type: varchar
+      - name: source_system
+        description: "Data provider ('ton_index')."
+        data_type: varchar
+      - name: source_unique_id
+        description: "Composite key: workchain:shard:seqno."
+        data_type: varchar
+      - name: source_row_hash
+        description: "MD5 hash of mutable fields for change detection."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time — Gold is a view."
+        data_type: timestamp_ntz

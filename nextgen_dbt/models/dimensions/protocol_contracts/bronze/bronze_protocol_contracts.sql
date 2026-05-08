@@ -62,8 +62,21 @@ select
 
     -- ============================================================================
     -- CONTRACT NATURAL KEY (the on-chain identifier)
+    --
+    -- Address-case discipline: blanket LOWER() corrupts case-sensitive VM
+    -- addresses (Base58/Base32/Base64-url have distinct upper/lower symbols).
+    -- Gate LOWER() on vm_type per data-hive-mind feedback:
+    --   case-preserve: svm, xrpl, tvm, stellar
+    --   lowercase    : everything else (evm, movevm, nearvm, cosmos, etc.)
+    -- Surrogate key (above) keeps lower() universally to preserve merge
+    -- behavior for existing rows; the visible contract_address column flips
+    -- to case-preserved for case-sensitive VMs so downstream joins work.
     -- ============================================================================
-    lower(nullif(pc.contract_address, '')) as contract_address,
+    case
+        when cl.vm_type in ('svm', 'xrpl', 'tvm', 'stellar')
+            then nullif(pc.contract_address, '')
+        else lower(nullif(pc.contract_address, ''))
+    end as contract_address,
 
     -- ============================================================================
     -- PROTOCOL DIMENSION (group all protocol-related fields together)
@@ -83,8 +96,13 @@ select
 
     -- ============================================================================
     -- PARENT-CHILD RELATIONSHIP
+    -- (Same address-case rule as contract_address above.)
     -- ============================================================================
-    lower(nullif(pc.parent_contract_address, '')) as parent_contract_address,
+    case
+        when cl.vm_type in ('svm', 'xrpl', 'tvm', 'stellar')
+            then nullif(pc.parent_contract_address, '')
+        else lower(nullif(pc.parent_contract_address, ''))
+    end as parent_contract_address,
 
     -- ============================================================================
     -- BRIDGE-SPECIFIC FIELDS (NULL for non-bridges)

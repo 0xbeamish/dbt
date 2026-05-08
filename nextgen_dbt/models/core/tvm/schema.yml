@@ -1,0 +1,189 @@
+version: 2
+
+models:
+  - name: vw_tvm_token_transfers_enriched
+    description: |
+      GOLD.TVM.VW_TOKEN_TRANSFERS_ENRICHED — universal TVM jetton transfers
+      enriched with token identity, decimals, pricing, and protocol contracts
+      classification. NOT stablecoin-scoped.
+
+      Joins fact_tvm_token_transfers to:
+        - gold_protocol_contracts on contract_address (LEFT) → token identity,
+          asset_class. Non-stablecoin tokens pass through with NULL asset_class.
+        - daily_token_prices_by_chain → price_usd, token_symbol, amount_usd.
+        - gold_protocol_contracts (pc_from / pc_to) → reserve detection.
+
+      Carries transfer_category {'transfer','mint','burn'} pre-decoded from
+      TEP-74 jetton events. Computes transfer_classification + supply impact
+      flags (mint/burn/release/deposit) for downstream cubes.
+
+      Stablecoin consumers filter `WHERE token_asset_class = 'stablecoin'`
+      at query time — same pattern as the EVM cube. Replaces the previous
+      fact_tvm_stablecoin_token_transfers + vw_tvm_stablecoin_*  layer.
+
+      Address case: TON addresses are case-preserving on the fact table
+      (UPPERCASE hex `0:HEX...` today). gold_protocol_contracts is lowercased
+      at bronze; joins use lower(tt.<col>) at the boundary. Fact-side columns
+      preserved unchanged.
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: amount
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: contract_address
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: transfer_category
+        tests:
+          - accepted_values:
+              values: ['mint', 'burn', 'transfer']
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
+  - name: vw_tvm_token_transfers_labeled
+    description: |
+      GOLD.TVM.VW_TOKEN_TRANSFERS_LABELED — universal TVM token transfers
+      with from/to address labels and P2P classification.
+
+      Reads from vw_tvm_token_transfers_enriched (universal — all token
+      classes); stablecoin consumers filter `WHERE token_asset_class =
+      'stablecoin'` at query time. Adds entity labels from legacy
+      DIM_ALL_ADDRESSES_LABELED_GOLD (swap to nextgen dim_address_labels
+      when it lands). No EOA detection — TON has no EOA concept;
+      is_from_wallet and is_to_wallet are NULL (defaults to TRUE through
+      classify_labeled_transfer_type's COALESCE).
+
+  - name: vw_tvm_token_transfers_asof
+    description: |
+      AUDIT/TIME-TRAVEL view — TVM labeled transfers at any past system time.
+
+      Reads from vw_tvm_token_transfers_enriched. SCD2 join to
+      dim_address_labels is scaffolded but commented out — the nextgen
+      address-labels dim is not yet built for TVM. When ready, uncomment
+      the JOIN and use the `as_of_ts` session variable to pick a system
+      time.
+
+      Mirrors the EVM asof view structurally. NOTE: TVM addresses are
+      case-preserving — DO NOT lower() at the join boundary (unlike EVM).
+
+  - name: fact_tvm_address_balances
+    description: |
+      GOLD.TVM.FACT_ADDRESS_BALANCES — unified TVM address jetton balances at
+      sparse daily grain.
+
+      Computes running cumulative balances from fact_tvm_token_transfers.
+      Each transfer is unpivoted into a credit (to_address) and debit
+      (from_address), aggregated to daily grain, then accumulated via
+      window function. Only rows on dates with transfer activity — no
+      forward-fill at the base layer.
+
+      Stores ONLY native-units balance state (balance_native). Pricing
+      (balance_usd) and dim flags (is_reserve_for_this_token) are
+      computed in vw_tvm_address_balances_enriched. Address labels are
+      computed in vw_tvm_address_balances_labeled.
+
+      PARITY WITH LEGACY (ton.prod_core.ez_ton_address_balances_by_token):
+        End-of-day balance equality holds. Legacy stores per-event
+        balances; this base table stores per-day. The dim_ton_current_balances
+        semantic (per-day collapse) is exactly what this model lands at base.
+
+      KNOWN BY-DESIGN DELTAS vs legacy:
+        (a) Multi-leg jetton routing (~0.6%): nextgen bronze preserves
+            multi-leg events; legacy QUALIFY-tx-hash dedups them.
+            Balances diverge for the small subset of multi-hop addresses.
+        (b) Precision: legacy ::float vs nextgen NUMBER(38,18). For
+            most addresses identical at 6-decimal display.
+
+      COLUMN-MODEL DIVERGENCE FROM EVM:
+        EVM stores balance_raw (uint256 integer cast to FLOAT) and
+        computes balance_native at the enriched view. TVM bronze
+        pre-decimal-adjusts amounts to NUMBER(38,18), so TVM stores
+        balance_native directly at base. The EVM balance_raw layer
+        does not exist for TVM.
+    columns:
+      - name: artemis_chain_id
+        description: Immutable Artemis chain identifier (partition key).
+      - name: chain
+        description: Human-readable chain name (lowercase).
+      - name: vm_type
+        description: Virtual machine type — 'tvm'.
+      - name: block_date
+        description: Date of balance change activity (partition key).
+      - name: address
+        description: Owner address (case-preserving — UPPERCASE hex `0:HEX...` today).
+      - name: contract_address
+        description: Jetton master address (case-preserving — UPPERCASE hex today).
+      - name: daily_credits_native
+        data_type: number(38,18)
+        description: Sum of decimal-adjusted token inflows on this date (positive).
+      - name: daily_debits_native
+        data_type: number(38,18)
+        description: Sum of decimal-adjusted token outflows on this date (negative).
+      - name: daily_net_flow_native
+        data_type: number(38,18)
+        description: Net change on this date (daily_credits_native + daily_debits_native).
+      - name: balance_native
+        data_type: number(38,18)
+        description: |
+          Running cumulative balance (decimal-adjusted) through end of block_date.
+          NUMBER(38,18) preserves precision for jetton supplies; legacy
+          ton.prod_core.ez_ton_address_balances_by_token stored the same
+          balance as ::float and lost low-order digits on large values.
+      - name: transfer_count
+        description: Number of transfers involving this address on this date.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - block_date
+            - address
+            - contract_address
+
+  - name: vw_tvm_address_balances_enriched
+    description: |
+      Enriched address balances view — pricing + token identity + reserve
+      detection (VIEW).
+
+      Joins fact_tvm_address_balances to daily_token_prices_by_chain
+      (balance_usd, price_usd, token_symbol) and gold_protocol_contracts
+      (token identity + is_reserve_for_this_token dim flag).
+
+      Unlike the EVM enriched view, this view does NOT compute balance_native
+      from balance_raw — TVM bronze pre-decimal-adjusts amounts so
+      balance_native is materialized on the base table. This view only
+      adds the pricing layer (_usd) and dim flags.
+
+      Stablecoin filter: WHERE token_asset_class = 'stablecoin'.
+
+  - name: vw_tvm_address_balances_labeled
+    description: |
+      Labeled address balances with entity classification (VIEW).
+
+      Reads from vw_tvm_address_balances_enriched and adds address labels
+      (name, application_id, category_id) from legacy
+      DIM_ALL_ADDRESSES_LABELED_GOLD. No EOA detection — TON has no
+      EOA / smart-contract distinction; is_wallet is NULL.
+
+      Currently uses the LEGACY address labels table (PC_DBT_DB.PROD).
+      When nextgen dim_address_labels lands for TVM, swap the join to use ref().
+
+  - name: vw_tvm_current_balances
+    description: |
+      Current balance per (chain, address, contract) — latest known state (VIEW).
+
+      One row per position from vw_tvm_address_balances_enriched, filtered
+      to the most recent block_date. Equivalent to legacy
+      ton.prod_core.dim_ton_current_balances (which runs
+      MAX_BY(balance_token, block_timestamp)).
+
+      Use for: wallet portfolio queries, current jetton holder counts,
+      API endpoints. Note: balance_usd uses price from last activity
+      date, not today's price.

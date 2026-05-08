@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: TON_INDEX_LANDING
+    database: landing_database
+    schema: prod_landing
+    description: >
+      TON ton-index public-data feeds (AVRO-packed). Single-column VARIANT
+      blob tables fed by the ton-index ingestion pipeline — the same feeds
+      consumed by the legacy PC_DBT_DB.PROD.FACT_TON_* models. There is no
+      Flipside, Dune, or SonarX share for TON on this Snowflake account,
+      so these are the authoritative sources.
+    tables:
+      - name: raw_ton_transactions_avro
+        description: >
+          Per-transaction AVRO variants — ~3.3B rows, ~2.2M/day. Single
+          VARIANT column AVRO_RAW. See docs/superpowers/specs/2026-04-24-
+          nextgen-ton-sources.md for full field inventory (70+ nested keys).
+          Also used to derive raw_ton_blocks (no dedicated blocks feed) and
+          raw_ton_native_transfers (derived from tx fee flows).
+      - name: raw_ton_jetton_events_avro
+        description: >
+          Pre-decoded jetton transfer/mint/burn events (TEP-74 standard).
+          ~780M rows, ~130K/day. Single VARIANT column AVRO_RAW with 17
+          nested keys. source/destination are resolved EOA owners;
+          jetton_wallet is the sender-side wallet contract. amount is a
+          RAW integer — divide by pow(10, jetton_decimals) at Bronze.

@@ -1,0 +1,83 @@
+version: 2
+
+models:
+  - name: fact_tvm_token_transfers
+    description: >
+      Unified TVM token transfers — incremental delete+insert keyed on
+      (artemis_chain_id, block_date). UNION ALL across TVM chains
+      (single-chain today, TON). Carries TON jetton events (TEP-74
+      transfer/mint/burn) classified by transfer_category. Universal
+      feed — NOT stablecoin-scoped. Materialized to give downstream
+      consumers (address_balances, cubes, labeled views) read-cost
+      parity with fact_evm_token_transfers. TON has no generic "events"
+      table in the ton-index source; jetton events ARE the events.
+      fact_tvm_events is intentionally omitted.
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: TVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id
+
+  - name: fact_tvm_native_transfers
+    description: >
+      Unified TVM native transfers — single-chain pass-through today, will
+      become a UNION ALL across TVM chains as they onboard. Currently
+      contains TON native-TON transfers derived from the transactions AVRO
+      (fee + forward_ton flows between accounts). All accounts — NOT
+      stablecoin-scoped, since native TON is the gas token.
+    config:
+      materialized: view
+      database: GOLD
+      schema: TVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - event_index
+            - artemis_chain_id
+
+  - name: fact_tvm_transactions
+    description: >
+      Unified TVM transactions — incremental delete+insert keyed on
+      (artemis_chain_id, block_date). Mirrors fact_evm_transactions
+      materialization. UNION ALL across TVM chains (single-chain today,
+      TON). Currently contains all TON transactions from ton-index
+      RAW_TON_TRANSACTIONS_AVRO (~3.3B rows). Materialized so consumers
+      don't repeatedly re-scan bronze. Fees in TON (divided by 1e9 from
+      source nanoTON at bronze).
+    config:
+      materialized: incremental
+      database: GOLD
+      schema: TVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - artemis_chain_id
+
+  - name: fact_tvm_blocks
+    description: >
+      Unified TVM blocks — single-chain pass-through today, will become a
+      UNION ALL across TVM chains as they onboard. Currently contains TON
+      blocks derived from the transactions AVRO (DISTINCT workchain, shard,
+      seqno, mc_block_seqno). TON has no dedicated blocks feed in ton-index;
+      the derived representation is a minimal tuple-level summary, not a
+      source-of-truth replica.
+    config:
+      materialized: view
+      database: GOLD
+      schema: TVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - block_number
+            - workchain
+            - shard
+            - artemis_chain_id

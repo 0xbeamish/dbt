@@ -25,18 +25,28 @@
             fully_backfill_contracts,
             fully_backfill_addresses
         ) }}
+
+    Case-sensitive VMs (TVM/XRPL/Stellar):
+        Pass preserve_case=true to keep contract/address casing intact.
+        Chain names are always lowercased (lowercase by convention fleet-wide).
+        Without this flag, joins to case-sensitive on-chain identifiers
+        silently miss — Base64-url, Base32, and uppercase-hex addresses
+        all break under blanket .lower(). Same case-discipline as
+        bronze_protocol_contracts (gates LOWER() on vm_type).
 #}
 
-{% macro create_backfill_targets_bridge(table_name, chains=[], contracts=[], addresses=[]) %}
+{% macro create_backfill_targets_bridge(table_name, chains=[], contracts=[], addresses=[], preserve_case=false) %}
     {% set all_targets = [] %}
     {% for chain in chains %}
         {% do all_targets.append("('chain', '" ~ chain | lower ~ "')") %}
     {% endfor %}
     {% for contract in contracts %}
-        {% do all_targets.append("('contract', '" ~ contract | lower ~ "')") %}
+        {%- set contract_value = contract if preserve_case else contract | lower -%}
+        {% do all_targets.append("('contract', '" ~ contract_value ~ "')") %}
     {% endfor %}
     {% for addr in addresses %}
-        {% do all_targets.append("('address', '" ~ addr | lower ~ "')") %}
+        {%- set addr_value = addr if preserve_case else addr | lower -%}
+        {% do all_targets.append("('address', '" ~ addr_value ~ "')") %}
     {% endfor %}
 
     {% if all_targets | length > 0 %}

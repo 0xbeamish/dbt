@@ -1,0 +1,246 @@
+version: 2
+
+models:
+  - name: raw_ton_transactions
+    description: >
+      RAW view over ton-index LANDING_DATABASE.PROD_LANDING.RAW_TON_TRANSACTIONS_AVRO
+      with typed extraction of the ~20 nested keys consumed downstream. 1:1
+      mapping, no address normalization or decimal adjustment. Source is a
+      single VARIANT blob; remaining keys stay accessible through the source.
+      Filtered to block_timestamp >= 2022-06-28 to exclude pre-mainnet-stable
+      backfill artifacts (matches legacy fact_ton_transactions floor).
+    config:
+      materialized: view
+      database: RAW
+      schema: TON
+    columns:
+      - name: tx_hash
+        description: "TON transaction hash (base64, ~44 chars, '=' padded). Case-preserve."
+        data_type: varchar
+      - name: lt
+        description: "Logical time — BIGINT, monotonic per account. Use (lt, tx_hash) for global ordering."
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "Block timestamp (AVRO `now` — unix seconds → TIMESTAMP_NTZ)"
+        data_type: timestamp_ntz
+      - name: account
+        description: "Transaction account (workchain:hex-upper, e.g. '0:B4F6EA...'). Case-preserve."
+        data_type: varchar
+      - name: workchain
+        description: "Workchain ID: -1 masterchain (validator/system tx), 0 basechain (user tx)."
+        data_type: number(38,0)
+      - name: shard
+        description: "Shard bitmask (BIGINT, can be negative)."
+        data_type: number(38,0)
+      - name: seqno
+        description: "Block sequence number within the (workchain, shard)."
+        data_type: number(38,0)
+      - name: mc_block_seqno
+        description: "Masterchain block seqno referencing this shard block."
+        data_type: number(38,0)
+      - name: descr
+        description: "Transaction kind ('ord' ordinary, 'tick_tock' system, …)."
+        data_type: varchar
+      - name: orig_status
+        description: "Account status before tx ('active' / 'uninit' / 'frozen' / 'nonexist')."
+        data_type: varchar
+      - name: end_status
+        description: "Account status after tx."
+        data_type: varchar
+      - name: aborted
+        description: "TRUE if the transaction aborted. tx_succeeded = NOT aborted."
+        data_type: boolean
+      - name: compute_success
+        description: "TRUE if the compute phase succeeded."
+        data_type: boolean
+      - name: action_success
+        description: "TRUE if the action phase succeeded."
+        data_type: boolean
+      - name: total_fees_nano
+        description: "Total transaction fees in nanoTON (1 TON = 1e9 nanoTON). Divide at Bronze."
+        data_type: number(38,0)
+      - name: storage_fees_nano
+        description: "Storage fees collected in nanoTON."
+        data_type: number(38,0)
+      - name: compute_gas_fees_nano
+        description: "Compute-phase gas fees in nanoTON."
+        data_type: number(38,0)
+      - name: action_fees_nano
+        description: "Action-phase total action fees in nanoTON."
+        data_type: number(38,0)
+      - name: fwd_fees_nano
+        description: "Action-phase total forward fees in nanoTON."
+        data_type: number(38,0)
+      - name: account_code_hash
+        description: "Account code hash AFTER the tx — joins to ton_tagged_interfaces for contract-type labels."
+        data_type: varchar
+      - name: prev_trans_hash
+        description: "Predecessor tx hash in this account's linked list."
+        data_type: varchar
+      - name: prev_trans_lt
+        description: "Predecessor tx logical time."
+        data_type: number(38,0)
+      - name: trace_id
+        description: "Cross-transaction message-chain correlation id."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated."
+        data_type: timestamp_ntz
+
+  - name: raw_ton_jetton_events
+    description: >
+      RAW view over ton-index LANDING_DATABASE.PROD_LANDING.RAW_TON_JETTON_EVENTS_AVRO
+      — pre-decoded jetton transfer/mint/burn events (TEP-74 standard).
+      1:1 mapping with typed extraction. amount_raw is the unscaled integer;
+      Bronze decimal-adjusts via join to the stablecoin/jetton contract seed
+      (amount / pow(10, decimals), NUMBER(38,18) output per hard rules —
+      never ::float). Addresses stay uppercase-hex (case-preserve).
+      Filtered to block_timestamp >= 2022-06-28 for consistency with the
+      transactions stream.
+    config:
+      materialized: view
+      database: RAW
+      schema: TON
+    columns:
+      - name: event_type
+        description: "Jetton event enum — 'transfer' (97.2%), 'mint' (2.4%), 'burn' (0.4%)."
+        data_type: varchar
+      - name: tx_hash
+        description: "Parent transaction hash (base64). Case-preserve."
+        data_type: varchar
+      - name: tx_lt
+        description: "Parent transaction logical time."
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "Event timestamp (AVRO `utime` → TIMESTAMP_NTZ)."
+        data_type: timestamp_ntz
+      - name: jetton_master
+        description: "Jetton master contract (workchain:hex-upper) — canonical token id. Case-preserve."
+        data_type: varchar
+      - name: jetton_wallet
+        description: "Per-holder jetton-wallet contract (sender side). Case-preserve."
+        data_type: varchar
+      - name: source
+        description: "Resolved EOA owner of the source jetton wallet (sender). May be NULL for mints."
+        data_type: varchar
+      - name: destination
+        description: "Resolved EOA owner of the destination jetton wallet (receiver). May be NULL for burns."
+        data_type: varchar
+      - name: response_destination
+        description: "Response destination address. Source marker 'addr_none' appears as literal string when no response is configured."
+        data_type: varchar
+      - name: amount_raw
+        description: "Raw integer token amount. Bronze divides by pow(10, decimals) to NUMBER(38,18) — never ::float (precision preservation)."
+        data_type: number(38,0)
+      - name: forward_ton_amount_nano
+        description: "Forward TON amount in nanoTON (attached to the jetton message for contract callbacks)."
+        data_type: number(38,0)
+      - name: query_id
+        description: "User-supplied correlation id (arbitrary string)."
+        data_type: varchar
+      - name: comment
+        description: "User comment payload."
+        data_type: varchar
+      - name: forward_payload
+        description: "Forward payload (encoded message body)."
+        data_type: varchar
+      - name: custom_payload
+        description: "Custom payload (encoded)."
+        data_type: varchar
+      - name: tx_aborted
+        description: "TRUE if the parent tx aborted. Bronze filters tx_aborted = FALSE."
+        data_type: boolean
+      - name: trace_id
+        description: "Cross-transaction message-chain correlation id."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated."
+        data_type: timestamp_ntz
+
+  - name: raw_ton_blocks
+    description: >
+      RAW view — DERIVED blocks representation. TON has no dedicated blocks
+      AVRO feed; blocks are reconstructed by DISTINCT-ing
+      (workchain, shard, seqno, mc_block_seqno) out of
+      RAW_TON_TRANSACTIONS_AVRO, with block_timestamp = MIN(tx.now) inside
+      the block and tx_count = COUNT(*). This is a minimal summary, not a
+      source-of-truth replica. If a proper blocks feed becomes available,
+      promote to a direct source and deprecate this derivation.
+    config:
+      materialized: view
+      database: RAW
+      schema: TON
+    columns:
+      - name: workchain
+        description: "Workchain ID (-1 masterchain, 0 basechain)."
+        data_type: number(38,0)
+      - name: shard
+        description: "Shard bitmask."
+        data_type: number(38,0)
+      - name: seqno
+        description: "Block sequence number within the (workchain, shard)."
+        data_type: number(38,0)
+      - name: mc_block_seqno
+        description: "Masterchain block reference."
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "MIN of `now` across transactions inside this block — the closest available proxy for block-header timestamp."
+        data_type: timestamp_ntz
+      - name: tx_count
+        description: "Number of transactions inside this block."
+        data_type: number(38,0)
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated."
+        data_type: timestamp_ntz
+
+  - name: raw_ton_native_transfers
+    description: >
+      RAW view — DERIVED native-transfer representation scoped to gas-fee
+      flows. The ton-index source set exposed here has no message-level
+      feed (no raw_ton_messages_avro) where peer-to-peer native-TON
+      transfers would live. For this rollout, native_transfers are the
+      nanoTON consumed by the network per transaction (storage + compute +
+      action + forward fees). Parallels EVM's native_transfer_source='gas_fee'
+      rows. Extensible — add raw_ton_message_transfers later and UNION at
+      bronze/family layer.
+    config:
+      materialized: view
+      database: RAW
+      schema: TON
+    columns:
+      - name: transaction_hash
+        description: "Parent transaction hash."
+        data_type: varchar
+      - name: block_timestamp
+        description: "Transaction timestamp."
+        data_type: timestamp_ntz
+      - name: from_address
+        description: "Account that paid the fee (workchain:hex-upper)."
+        data_type: varchar
+      - name: to_address
+        description: "Always NULL — fees flow to validators/system, no discrete recipient at transaction level."
+        data_type: varchar
+      - name: amount_nano
+        description: "Total fee in nanoTON. Bronze divides by 1e9."
+        data_type: number(38,0)
+      - name: event_index
+        description: "Logical time (lt) — strictly monotonic per account, used as stable event ordering inside a tx."
+        data_type: number(38,0)
+      - name: trace_id
+        description: "Cross-transaction message-chain correlation id."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the record was ingested into this layer."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated."
+        data_type: timestamp_ntz

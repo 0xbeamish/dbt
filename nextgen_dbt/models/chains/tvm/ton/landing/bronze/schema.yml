@@ -1,0 +1,377 @@
+version: 2
+
+models:
+  - name: bronze_ton_transactions
+    description: >
+      Bronze layer for TON transactions sourced from ton-index
+      RAW_TON_TRANSACTIONS_AVRO. All transactions (no filter). Per-phase fee
+      columns are packed into additional_chain_metadata; top-level `fee` is
+      total_fees divided by 1e9 (nanoTON → TON) at NUMBER(38,18) precision
+      per hard rules (NOT ::float). Addresses (`transaction_account`) stay
+      UPPERCASE hex (workchain:hex-upper — case-preserve).
+      tx_succeeded = NOT aborted.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: TON
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the transaction was produced (AVRO `now`)."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering."
+        data_type: date
+        tests:
+          - not_null
+      - name: block_number
+        description: "Block seqno (workchain+shard block id). NOT globally unique across shards."
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "TON transaction hash (base64, 44 chars, '=' padded). Case-preserve."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transaction_account
+        description: "Transaction account (workchain:hex-upper). Case-preserve."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: tx_lt
+        description: "Logical time (lt) — monotonic per account."
+        data_type: number(38,0)
+      - name: fee
+        description: "Total transaction fee in TON (total_fees_nano / 1e9 at NUMBER(38,18))."
+        data_type: number(38,18)
+      - name: succeeded
+        description: "TRUE if the transaction did NOT abort (NOT aborted)."
+        data_type: boolean
+      - name: descr
+        description: "Transaction kind ('ord' ordinary, 'tick_tock' system, …)."
+        data_type: varchar
+      - name: orig_status
+        description: "Account status before the tx."
+        data_type: varchar
+      - name: end_status
+        description: "Account status after the tx."
+        data_type: varchar
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name — always 'ton'."
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['ton']
+      - name: vm_type
+        description: "VM type — always 'tvm'."
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'ton_index'."
+        data_type: varchar
+      - name: source_unique_id
+        description: "Source system unique identifier (tx_hash)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: additional_chain_metadata
+        description: "Per-phase fee breakdown, workchain/shard/mc_block_seqno, compute/action success flags, code hash, trace/prev-trans pointers."
+        data_type: variant
+      - name: source_row_hash
+        description: "MD5 hash of mutable content fields for change detection."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the row was last updated in Bronze."
+        data_type: timestamp_ntz
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id
+
+  - name: bronze_ton_token_transfers
+    description: >
+      Bronze layer for TON jetton transfers (universal — NOT
+      stablecoin-scoped). Sources pre-decoded TEP-74 events from
+      RAW_TON_JETTON_EVENTS with event_type in {'transfer','mint','burn'}
+      mapping 1:1 to transfer_category. amount = amount_raw /
+      pow(10, decimals) at NUMBER(38,18) precision (NOT ::float).
+      Decimals from ton_jetton_contracts_seed, fallback to 9 (TON native
+      default) with a boolean flag recorded in additional_chain_metadata.
+      Composite PK (tx_hash, tx_lt, jetton_wallet, destination) — multi-leg
+      jetton routing preserved (~0.6% of rows). Filters out tx_aborted=TRUE.
+      Addresses stay UPPERCASE hex (case-preserve).
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: TON
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp when the jetton event occurred (AVRO `utime`)."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp."
+        data_type: date
+        tests:
+          - not_null
+      - name: block_number
+        description: "NULL — jetton events AVRO does not surface seqno directly. Reserve for future join to blocks."
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Parent transaction hash (base64). Case-preserve."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: event_index
+        description: "Parent transaction logical time (tx_lt) — stable ordering key inside the tx."
+        data_type: number(38,0)
+      - name: from_address
+        description: "Resolved EOA owner of the source jetton wallet (sender). NULL for mints."
+        data_type: varchar
+      - name: to_address
+        description: "Resolved EOA owner of the destination jetton wallet (receiver). NULL for burns."
+        data_type: varchar
+      - name: amount
+        description: "Token amount (decimal-adjusted): amount_raw / pow(10, decimals). NUMBER(38,18) — not float."
+        data_type: number(38,18)
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Jetton master contract (workchain:hex-upper). Case-preserve. Canonical token id."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_category
+        description: "Classification: 'transfer', 'mint', or 'burn'."
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['mint', 'burn', 'transfer']
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name — always 'ton'."
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['ton']
+      - name: vm_type
+        description: "VM type — always 'tvm'."
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'ton_index'."
+        data_type: varchar
+      - name: source_unique_id
+        description: "Composite PK string: tx_hash|tx_lt|jetton_wallet|destination."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: additional_chain_metadata
+        description: "Jetton-wallet (sender-side contract), response_destination, raw amount, resolved decimals, fallback flag, forward TON amount, comment, query_id, trace_id."
+        data_type: variant
+      - name: source_row_hash
+        description: "MD5 hash of mutable content fields for change detection."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the row was last updated in Bronze."
+        data_type: timestamp_ntz
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id
+
+  - name: bronze_ton_native_transfers
+    description: >
+      Bronze layer for TON native-TON flows, scoped to gas-fee consumption
+      per transaction (parallels EVM native_transfer_source='gas_fee').
+      One row per tx: from_address = fee payer, to_address = NULL,
+      amount = total_fees_nano / 1e9 at NUMBER(38,18). event_index = lt
+      (logical time, stable per-account ordering). True peer-to-peer
+      native-TON flows live in the messages layer, which is not yet
+      exposed to this project; extensible when that feed becomes available.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: TON
+    columns:
+      - name: block_timestamp
+        description: "UTC timestamp of the parent transaction."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp."
+        data_type: date
+        tests:
+          - not_null
+      - name: block_number
+        description: "NULL — the derivation does not join back to blocks; add later if needed."
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Parent transaction hash (base64). Case-preserve."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: event_index
+        description: "Logical time (lt) — strictly monotonic per account, stable event ordering."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: from_address
+        description: "Account that paid the fee (workchain:hex-upper). Case-preserve."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: to_address
+        description: "Always NULL at this layer — fees flow to validators/system, no discrete recipient at tx granularity."
+        data_type: varchar
+      - name: amount
+        description: "Fee in TON (total_fees_nano / 1e9) at NUMBER(38,18). NOT ::float."
+        data_type: number(38,18)
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name — always 'ton'."
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['ton']
+      - name: vm_type
+        description: "VM type — always 'tvm'."
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'ton_index'."
+        data_type: varchar
+      - name: source_unique_id
+        description: "Composite identifier: transaction_hash|event_index."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: additional_chain_metadata
+        description: "native_transfer_source='gas_fee', original nanoTON amount, trace_id."
+        data_type: variant
+      - name: source_row_hash
+        description: "MD5 hash of mutable content fields for change detection."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the row was last updated in Bronze."
+        data_type: timestamp_ntz
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id
+
+  - name: bronze_ton_blocks
+    description: >
+      Bronze layer for TON blocks, materialized from the derived
+      RAW_TON_BLOCKS view (DISTINCT tuple over RAW_TON_TRANSACTIONS_AVRO).
+      block_number = seqno; workchain, shard, and mc_block_seqno are
+      surfaced as first-class columns because a TON block is uniquely
+      identified by (workchain, shard, seqno) — seqno alone is not unique
+      across shards. transaction_count is COUNT(*) per block.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: TON
+    columns:
+      - name: block_timestamp
+        description: "MIN of tx.now across transactions inside the block — closest available block-header proxy."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp."
+        data_type: date
+        tests:
+          - not_null
+      - name: block_number
+        description: "Block seqno within the (workchain, shard)."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: workchain
+        description: "Workchain ID (-1 masterchain, 0 basechain)."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: shard
+        description: "Shard bitmask (BIGINT, can be negative)."
+        data_type: number(38,0)
+      - name: mc_block_seqno
+        description: "Masterchain block reference."
+        data_type: number(38,0)
+      - name: transaction_count
+        description: "Number of transactions inside this block."
+        data_type: number(38,0)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name — always 'ton'."
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['ton']
+      - name: vm_type
+        description: "VM type — always 'tvm'."
+        data_type: varchar
+      - name: source_system
+        description: "Source system — always 'ton_index'."
+        data_type: varchar
+      - name: source_unique_id
+        description: "Composite key: workchain:shard:seqno."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: additional_chain_metadata
+        description: "mc_block_seqno, shard (also surfaced as first-class columns)."
+        data_type: variant
+      - name: source_row_hash
+        description: "MD5 hash of mutable content fields for change detection."
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze."
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the row was last updated in Bronze."
+        data_type: timestamp_ntz
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id
