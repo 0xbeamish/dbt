@@ -101,6 +101,16 @@ modules:
         warn_delta: 5
         fail_delta: 50
 
+    # Threshold breach summary — synthetic page-level signal aggregating the
+    # other 5 migration_validation signals. Path A dbt-side emission per
+    # cross-fleet alignment 2026-05-08 (Erlich + Bolton): keep dbt as single
+    # source of truth, hub stays a passive renderer.
+    # value = count of fail/warn rows across the 5 sibling signals on the run_date.
+    # status: value=0 → pass; 1<=value<warn → warn never (warn_above=1); value>=fail_above → fail.
+    threshold_breach_summary:
+      warn_above: 1                  # >=1 sibling signal in fail/warn → warn
+      fail_above: 10                 # >=10 sibling signals in fail/warn → fail (overload signal)
+
   comparison:
     # Phase 1.5 comparison cube thresholds. Per-metric warn / fail bands feed the
     # `agg_comparison_*` cubes' status column.

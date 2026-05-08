@@ -8,36 +8,77 @@
 ) }}
 
 {#
-    A↔C agreement bucket per (date, universe, chain) — surfaces drift between the
+    A↔C agreement per (block_date, universe, chain) — surfaces drift between the
     legacy waterfall (A path) and the nextgen canonical pricing path (C path).
 
-    Phase 1 SHAPE — DEFERRED to Bolton + Peter coordination per master plan §11 A5.
+    Sourced from `agg_comparison_chain_contract_date` (Phase 1.5 comparison cube
+    family, PR #4382) — implements LEVERAGE 1 from Bolton's Lens V1 review (PR #38).
+    Reads the per-contract `rel_diff_lg_nx` + `status_lg_nx` from the comparison
+    cube on the headline parity metric (`stablecoin_transfer_volume_all`); aggregates
+    to (date, universe, chain) grain with pass/warn/fail counts + the headline
+    agreement_rate.
 
-    Lens B §1.2 specified joining `LEGACY_PROD.fact_<chain>_stablecoin_metrics_all`
-    to `gold_coingecko_daily_token_observations` at id-grain and computing the
-    per-row agreement bucket. Peter's amendment A5 calls that re-implementation —
-    the join logic already lives in `nextgen_dbt/macros/tests/test_compare_to_legacy.sql`.
+    Why this metric: `stablecoin_transfer_volume_all` is the canonical "is the
+    nextgen data right?" signal — it carries the highest semantic weight on the
+    parity surface and is the primary driver of legacy→nextgen migration
+    confidence. Other metrics (p2p, supply, dau, holders) get drill-down via
+    direct queries on `agg_comparison_chain_contract_date`; the headline
+    a_c_agreement signal stays single-metric for clear semantics.
 
-    Recommended path (pending Peter sign-off in PR review):
-      (a) Read elementary's `elementary_test_results` for invocations of the
-          `compare_to_legacy` schema test against the relevant nextgen models
-          (gold_coingecko_daily_token_observations, agg_daily_token_transfer_metrics).
-      (b) If elementary's grain doesn't expose per-(date, universe, chain) buckets,
-          fall back to Bolton's audit_findings persistence pattern (see the sibling
-          vw_migration_validation_audit_findings stub) and adapt that shape.
+    Status semantic uses `status_lg_nx` from the comparison cube (already applies
+    the threshold YAML's `comparison.metrics.<metric>.warn_relative` / `fail_relative`
+    bands per master plan §F-RECON warn × 5 = fail). 'pass' rows have
+    rel_diff_lg_nx within the warn band; 'warn' / 'fail' rows breach. 'info' rows
+    have NULL rel_diff (legacy or nextgen value missing).
 
-    Phase 1 ships the contract scaffold so downstream models (agg_migration_validation_summary)
-    can reference this view by name. The view returns zero rows until Bolton/Peter
-    fix the join shape during review.
-
-    Cross-ref: Master plan §11 A5; Lens B §1.2 + §1.5.
+    Cross-ref:
+    - Lens V1 §LEVERAGE 1 (PR #38 review).
+    - Master plan §11 A5 — this view's deferral now closed.
+    - PR-B comparison cube family: `agg_comparison_chain_contract_date`.
 #}
 
+with comparable as (
+    select
+        block_date,
+        chain,
+        contract_address,
+        rel_diff_lg_nx,
+        status_lg_nx
+    from {{ ref('agg_comparison_chain_contract_date') }}
+    where metric = 'stablecoin_transfer_volume_all'
+      and run_date = (
+          select max(run_date) from {{ ref('agg_comparison_chain_contract_date') }}
+      )
+      and block_date >= dateadd('day', -30, current_date)
+)
+
 select
-    cast(null as date)    as block_date,
-    cast(null as varchar) as universe,
-    cast(null as varchar) as chain,
-    cast(null as varchar) as agreement_bucket,
-    cast(null as number)  as row_count,
-    cast(null as float)   as agreement_rate
-where 1 = 0
+    block_date,
+    'stablecoin'::varchar                                                       as universe,
+    chain,
+    count(*)                                                                    as comparable_row_count,
+    sum(case when status_lg_nx = 'pass' then 1 else 0 end)                      as pass_count,
+    sum(case when status_lg_nx = 'warn' then 1 else 0 end)                      as warn_count,
+    sum(case when status_lg_nx = 'fail' then 1 else 0 end)                      as fail_count,
+    sum(case when status_lg_nx = 'info' then 1 else 0 end)                      as info_count,
+    -- Headline agreement_rate: fraction of contracts whose lg-nx comparison is
+    -- within the warn band on the comparison cube. Excludes info rows (NULL
+    -- rel_diff_lg_nx) from both numerator and denominator so missing-data
+    -- contracts don't depress the headline. status='pass' = within warn band.
+    sum(case when status_lg_nx = 'pass' then 1 else 0 end)::float
+        / nullif(sum(case when status_lg_nx in ('pass', 'warn', 'fail') then 1 else 0 end), 0)
+        as agreement_rate,
+    -- Drill-down: agreement at tighter tolerance bands than the comparison
+    -- cube's warn threshold. Operators eyeballing tile drift can see how
+    -- many contracts are within 1% / 5% / 10% to triangulate.
+    sum(case when rel_diff_lg_nx < 0.01  then 1 else 0 end)::float
+        / nullif(sum(case when rel_diff_lg_nx is not null then 1 else 0 end), 0)
+        as agree_within_1pct_rate,
+    sum(case when rel_diff_lg_nx < 0.05  then 1 else 0 end)::float
+        / nullif(sum(case when rel_diff_lg_nx is not null then 1 else 0 end), 0)
+        as agree_within_5pct_rate,
+    sum(case when rel_diff_lg_nx < 0.10  then 1 else 0 end)::float
+        / nullif(sum(case when rel_diff_lg_nx is not null then 1 else 0 end), 0)
+        as agree_within_10pct_rate
+from comparable
+group by 1, 2, 3

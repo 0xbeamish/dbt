@@ -1408,6 +1408,12 @@ vars:
           warn:
             warn_delta: 5
             fail_delta: 50
+        # Threshold breach summary — synthetic page-level aggregation of the
+        # other 5 migration_validation signals. Path A dbt-side emission per
+        # cross-fleet alignment 2026-05-08 (Erlich + Bolton).
+        threshold_breach_summary:
+          warn_above: 1
+          fail_above: 10
       # Phase 1.5 comparison cube thresholds. Mirror of contracts/validation_thresholds.yml
       # modules.comparison block. See that file for the warn × 5 = fail authoring guide.
       comparison:

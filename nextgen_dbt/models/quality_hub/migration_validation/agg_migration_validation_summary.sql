@@ -20,8 +20,10 @@
       - migration_validation.null_rates
       - migration_validation.watermarks
       - migration_validation.audit_findings
-    (threshold_breach_summary is the 6th hub signal but it is computed in-app from the
-    other rows; no dbt signal_key for it.)
+      - migration_validation.threshold_breach_summary
+        (synthetic page-level aggregation; Path A dbt-side emission per cross-fleet
+        alignment 2026-05-08 — keep dbt as single source of truth, hub stays a passive
+        renderer.)
 
     Sub-keys (e.g. null_rate.amount_usd, watermark.cube_consumers, parity_drift.all)
     are rolled up at this layer via WORST-CASE STATUS — worst rank across sub-keys becomes
@@ -29,22 +31,17 @@
     Grain: (run_date, universe, chain). Phase 1 universe is 'stablecoin', chain is 'ethereum'
     (multi-chain rollout is post-Phase-1 per the master plan ETH-only scope).
 
-    Phase 1 fires real data on `null_rates` and `watermarks`. The other three signals
-    surface as 0-row CTEs because their upstream views are stubs / incomplete:
-      - a_c_agreement       — vw_*_a_c_agreement is a stub per master plan §11 A5
-                              (defer concrete shape to Bolton/Peter coordination).
-      - coverage_gap        — A path (legacy waterfall fact) not registered as a source;
-                              b_only/c_only counts unknowable until follow-up PR.
-      - audit_findings      — audit persistence pattern not yet implemented (the
-                              validate-stablecoin-contracts skill is on a separate branch).
+    Phase 1.5 wire-up: a_c_agreement + coverage_gap now emit real data (item 1+2 of the
+    4 unwired KPI tiles dispatch 2026-05-08). audit_findings stays a 0-row stub until
+    upstream PR #4088 (validate-stablecoin-contracts) lands the audit persistence target.
 
     parity_drift is intentionally NOT emitted as a signal_key — it isn't on the hub's
     expected list. The underlying view (vw_migration_validation_parity_cube_diff) still
     materialises and is available for drill-down via direct query.
 
-    Threshold values flow through the `build_threshold_case_expr` macro on the
-    null_rate / watermark_age_hours sub-keys; the rolled-up summary row has threshold_warn
-    and threshold_fail = NULL (no single threshold for a worst-case rollup — drill-down
+    Threshold values flow through the `read_validation_threshold` /
+    `build_threshold_case_expr` macros on the leaf signals; the rolled-up summary row's
+    threshold_warn / threshold_fail are NULL for worst-case rollups (drill-down
     surfaces the per-sub-key thresholds via the underlying views).
 
     Cross-ref: master plan §11 + signal-shape fix dispatch 2026-05-08; lib/hub/signals.ts.
@@ -54,30 +51,59 @@ with a_c_agreement as (
     select
         current_date as run_date,
         'migration_validation.a_c_agreement' as signal_key,
-        object_construct('universe', coalesce(universe, 'stablecoin'), 'chain', chain) as grain_keys,
-        sha1(concat_ws('|', coalesce(universe, 'stablecoin'), coalesce(chain, ''))) as grain_keys_hash,
+        object_construct('universe', universe, 'chain', chain) as grain_keys,
+        sha1(concat_ws('|', universe, chain)) as grain_keys_hash,
         agreement_rate as value,
         cast(null as float) as threshold_warn,
         cast(null as float) as threshold_fail,
-        0 as status_rank
+        case
+            when agreement_rate is null then 0
+            when agreement_rate < ({{ read_validation_threshold('migration_validation', 'a_c_agreement.stablecoin_universe', 'fail_below') }}) then 3
+            when agreement_rate < ({{ read_validation_threshold('migration_validation', 'a_c_agreement.stablecoin_universe', 'warn_below') }}) then 2
+            else 1
+        end as status_rank
     from {{ ref('vw_migration_validation_a_c_agreement') }}
     where chain = 'ethereum'
+      and block_date = (
+          select max(block_date) from {{ ref('vw_migration_validation_a_c_agreement') }}
+          where chain = 'ethereum'
+      )
 ),
 
 coverage_gap as (
-    -- Phase 1 emits 0 rows: A path (legacy waterfall fact) not registered, so
-    -- b_only / c_only counts are unknowable. Hub renders "no data" tile.
+    -- b_only / c_only counts from the FULL OUTER JOIN of legacy A path vs nextgen
+    -- C path in vw_migration_validation_coverage_shape. Status is worst-of the
+    -- two threshold checks: any single-side overcount in the warn/fail band
+    -- raises the rollup verdict. value = max(b_only_count, c_only_count) so the
+    -- chart engine can plot the worst-case-only count as a single number.
     select
         current_date as run_date,
         'migration_validation.coverage_gap' as signal_key,
-        object_construct('universe', 'stablecoin', 'chain', chain) as grain_keys,
-        sha1(concat_ws('|', 'stablecoin', chain)) as grain_keys_hash,
-        cast(null as float) as value,
+        object_construct('universe', universe, 'chain', chain) as grain_keys,
+        sha1(concat_ws('|', universe, chain)) as grain_keys_hash,
+        greatest(coalesce(b_only_count, 0), coalesce(c_only_count, 0))::float as value,
         cast(null as float) as threshold_warn,
         cast(null as float) as threshold_fail,
-        0 as status_rank
+        greatest(
+            case
+                when b_only_count is null then 0
+                when b_only_count >= ({{ read_validation_threshold('migration_validation', 'coverage_gap.b_only', 'fail_above') }}) then 3
+                when b_only_count >= ({{ read_validation_threshold('migration_validation', 'coverage_gap.b_only', 'warn_above') }}) then 2
+                else 1
+            end,
+            case
+                when c_only_count is null then 0
+                when c_only_count >= ({{ read_validation_threshold('migration_validation', 'coverage_gap.c_only', 'fail_above') }}) then 3
+                when c_only_count >= ({{ read_validation_threshold('migration_validation', 'coverage_gap.c_only', 'warn_above') }}) then 2
+                else 1
+            end
+        ) as status_rank
     from {{ ref('vw_migration_validation_coverage_shape') }}
-    where false
+    where chain = 'ethereum'
+      and block_date = (
+          select max(block_date) from {{ ref('vw_migration_validation_coverage_shape') }}
+          where chain = 'ethereum'
+      )
 ),
 
 null_rates as (
@@ -124,7 +150,8 @@ watermarks as (
 audit_findings as (
     -- vw_migration_validation_audit_findings has no `chain` column (audit grain is
     -- run_at + audit_name + severity); the Phase 1 ETH-only filter doesn't apply.
-    -- View returns 0 rows in Phase 1 anyway (audit persistence not yet implemented).
+    -- View returns 0 rows in Phase 1 anyway (audit persistence not yet implemented;
+    -- blocked on upstream PR #4088 validate-stablecoin-contracts skill landing).
     select
         current_date as run_date,
         'migration_validation.audit_findings' as signal_key,
@@ -137,12 +164,51 @@ audit_findings as (
     from {{ ref('vw_migration_validation_audit_findings') }}
 ),
 
+-- Synthesize the page-level threshold_breach_summary signal by counting
+-- warn+fail rows across the OTHER 5 sibling signals on the run_date. Computed
+-- locally over the prior CTEs (no read of the downstream agg_quality_hub_summary
+-- — that would be a circular dep). Path A dbt-side emission per cross-fleet
+-- alignment 2026-05-08 (Erlich + Bolton): keep dbt as the single source of
+-- truth for signal rows; hub renders the value + status as a normal tile.
+sibling_signals as (
+    select 'migration_validation.a_c_agreement'  as signal_key, status_rank from a_c_agreement
+    union all
+    select 'migration_validation.coverage_gap'   as signal_key, status_rank from coverage_gap
+    union all
+    select 'migration_validation.null_rates'     as signal_key, status_rank from null_rates
+    union all
+    select 'migration_validation.watermarks'     as signal_key, status_rank from watermarks
+    union all
+    select 'migration_validation.audit_findings' as signal_key, status_rank from audit_findings
+),
+
+threshold_breach_summary as (
+    select
+        current_date as run_date,
+        'migration_validation.threshold_breach_summary' as signal_key,
+        object_construct('universe', 'all_signals_in_module') as grain_keys,
+        sha1('migration_validation.threshold_breach_summary') as grain_keys_hash,
+        sum(case when status_rank in (2, 3) then 1 else 0 end)::float as value,
+        cast({{ read_validation_threshold('migration_validation', 'threshold_breach_summary', 'warn_above') }} as float) as threshold_warn,
+        cast({{ read_validation_threshold('migration_validation', 'threshold_breach_summary', 'fail_above') }} as float) as threshold_fail,
+        case
+            when sum(case when status_rank in (2, 3) then 1 else 0 end)
+                 >= ({{ read_validation_threshold('migration_validation', 'threshold_breach_summary', 'fail_above') }}) then 3
+            when sum(case when status_rank in (2, 3) then 1 else 0 end)
+                 >= ({{ read_validation_threshold('migration_validation', 'threshold_breach_summary', 'warn_above') }}) then 2
+            when sum(case when status_rank in (2, 3) then 1 else 0 end) = 0 then 1
+            else 1
+        end as status_rank
+    from sibling_signals
+),
+
 unioned as (
     select * from a_c_agreement
     union all select * from coverage_gap
     union all select * from null_rates
     union all select * from watermarks
     union all select * from audit_findings
+    union all select * from threshold_breach_summary
 )
 
 select
