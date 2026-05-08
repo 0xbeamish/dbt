@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: fact_nearvm_stablecoin_token_transfers
+    description: |
+      Stablecoin-scoped NEARVM token transfers as a single view.
+
+      COMPOSITION: filters fact_nearvm_token_transfers (the unified NEARVM
+      rollup at GOLD.NEARVM.FACT_TOKEN_TRANSFERS, containing both NEP-141
+      fungible-token transfers AND native NEAR transfers — TRANSFER_TYPE
+      ∈ {native, nep141}) down to stablecoin contracts via gold_protocol_contracts
+      (asset_class='stablecoin', is_current=true).
+
+      Native NEAR transfers (contract_address='near') will not match a
+      stablecoin protocol_contracts row and fall out naturally — no manual
+      transfer_type filter needed.
+
+      Address case: NEAR account-based addresses (lowercase canonical).
+
+  - name: vw_nearvm_stablecoin_token_transfers_enriched
+    description: |
+      Enriched NEARVM stablecoin token transfers view. Joins
+      fact_nearvm_stablecoin_token_transfers to gold_protocol_contracts for
+      symbol/decimals/asset_class and vw_coingecko_daily_token_observations_by_chain
+      for pricing (#4387; was daily_token_prices_by_chain pre-#4387).
+      Computes amount_native (passthrough — NEARVM amount is pre-decimal-adjusted),
+      amount_usd, price_usd. Adds reserve detection on from/to addresses via
+      pc_from / pc_to joins to gold_protocol_contracts.
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: amount
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: contract_address
+        description: "NEAR account-based addresses (lowercase canonical)."
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: transfer_category
+        tests:
+          - accepted_values:
+              values: ['mint', 'burn', 'transfer']
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
+  - name: vw_nearvm_stablecoin_token_transfers_labeled
+    description: >
+      Stablecoin token transfers enriched with from/to address labels and P2P
+      classification. Uses legacy DIM_ALL_ADDRESSES_LABELED_GOLD (swap when
+      nextgen labels ship for NearVM). No EOA detection — NEAR account-based
+      addressing has no protocol-level EOA/contract distinction;
+      is_from_wallet and is_to_wallet are NULL.

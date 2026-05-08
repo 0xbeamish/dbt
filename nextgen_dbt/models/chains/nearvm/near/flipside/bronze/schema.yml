@@ -1,0 +1,219 @@
+version: 2
+
+models:
+  - name: bronze_near_blocks
+    description: >
+      Bronze layer for NEAR blocks. All blocks (no filter). Non-universal NEAR
+      fields (block_author, epoch_id, next_epoch_id, gas_price_yocto,
+      total_supply_yocto, validator_reward_yocto, chunks_included,
+      latest_protocol_version) packed into additional_chain_metadata.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: NEAR
+    columns:
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: block_number
+        data_type: number
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: artemis_chain_id
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+
+  - name: bronze_near_transactions
+    description: >
+      Bronze layer for NEAR transactions. All transactions (no filter). fee is
+      FLOAT NEAR (decimal-adjusted from NUMBER(38,0) yoctoNEAR); raw yoctoNEAR
+      kept in additional_chain_metadata.fee_yocto. Address-format flags
+      (implicit_hex / named) for signer and receiver recorded in metadata.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: NEAR
+    columns:
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: transaction_hash
+        data_type: varchar
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: tx_signer
+        data_type: varchar
+      - name: tx_receiver
+        data_type: varchar
+      - name: fee
+        data_type: float
+      - name: artemis_chain_id
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+
+  - name: bronze_near_token_transfers
+    description: >
+      Bronze layer for NEAR NEP-141 + native-wrapped token transfers, NOT
+      stablecoin-scoped. Sourced from FACT_TOKEN_TRANSFERS with a JOIN to deduped
+      DIM_FT_CONTRACT_METADATA for decimals. amount is decimal-adjusted FLOAT;
+      amount_raw NUMBER(38,0) preserved in additional_chain_metadata. Internal
+      near_deposit credits (TRANSFER_TYPE='native' AND TRANSFER_ACTION='Deposit')
+      filtered out. transfer_category ∈ {mint, burn, transfer, other}.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: NEAR
+    columns:
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: transaction_hash
+        data_type: varchar
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: event_index
+        data_type: number
+      - name: from_address
+        data_type: varchar
+      - name: to_address
+        data_type: varchar
+      - name: amount
+        data_type: float
+      - name: contract_address
+        data_type: varchar
+      - name: transfer_category
+        data_type: varchar
+      - name: artemis_chain_id
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: source_unique_id
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+          - unique:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+
+  - name: bronze_near_native_transfers
+    description: >
+      Bronze layer for native NEAR transfers extracted from EZ_ACTIONS
+      (ACTION_NAME='Transfer'). from_address = receipt_predecessor_id
+      (truer "from" than tx_signer under Delegate meta-transactions). amount
+      is FLOAT NEAR (decimal-adjusted from yoctoNEAR); raw yoctoNEAR preserved
+      in additional_chain_metadata.amount_yocto. Meta-tx metadata
+      (is_delegated, tx_signer, receipt_signer_id) packed in metadata so P2P
+      classification downstream can resolve true origin without EZ_ACTIONS
+      re-read. Zero-deposit rows dropped; TX_SUCCEEDED and RECEIPT_SUCCEEDED
+      required.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: NEAR
+    columns:
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: transaction_hash
+        data_type: varchar
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: event_index
+        data_type: number
+      - name: from_address
+        data_type: varchar
+      - name: to_address
+        data_type: varchar
+      - name: amount
+        data_type: float
+      - name: artemis_chain_id
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - name: source_unique_id
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+          - unique:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE

@@ -426,3 +426,10 @@ sources:
           warn_after: {count: 36, period: hour}
           error_after: {count: 72, period: hour}
         loaded_at_field: date::timestamp
+
+      # Address labels — read by non-EVM core/* labeled views (XRPL, NearVM,
+      # MoveVM, Stellar, etc.) via {{ source('LEGACY_PROD',
+      # 'dim_all_addresses_labeled_gold') }}. TODO: Replace with
+      # ref("dim_address_labels") once nextgen address labels dim is built.
+      - name: dim_all_addresses_labeled_gold
+        description: "Legacy address labels (per-chain). Sourced by non-EVM stablecoin labeled views; will retire when the nextgen address labels dim lands."

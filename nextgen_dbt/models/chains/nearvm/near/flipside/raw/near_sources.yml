@@ -1,0 +1,30 @@
+version: 2
+
+sources:
+  - name: NEAR_FLIPSIDE
+    database: near_flipside
+    schema: core
+    description: "Flipside NEAR core tables — pre-decoded blockchain data (genesis 2020-07-21 → now)."
+    tables:
+      - name: fact_blocks
+        description: "Raw block header data from NEAR (185M+ rows)."
+      - name: fact_transactions
+        description: "Raw transaction data from NEAR (5.3B+ rows). TRANSACTION_FEE is yoctoNEAR NUMBER(38,0)."
+      - name: fact_token_transfers
+        description: >
+          Raw FT + native transfers (25B+ rows). AMOUNT_UNADJ is raw integer as TEXT
+          in contract base units. TRANSFER_TYPE ∈ {native, nep141}. TRANSFER_ACTION
+          includes 'Transfer', 'Deposit', 'ft_transfer', 'ft_mint', 'ft_burn',
+          'near_deposit', 'near_withdraw', etc. Filter out TRANSFER_ACTION='Deposit'
+          for native rows — those are internal credits, not user transfers.
+      - name: ez_actions
+        description: >
+          Receipt × action flattened (22B+ rows). ACTION_NAME ∈ {FunctionCall, Transfer,
+          Delegate, AddKey, Stake, CreateAccount, ...}. ACTION_DATA OBJECT contains
+          {"deposit": yoctoNEAR} for Transfer actions. Source of native NEAR transfers.
+      - name: dim_ft_contract_metadata
+        description: >
+          FT contract metadata (NAME, SYMBOL, DECIMALS). NOT unique on CONTRACT_ADDRESS —
+          cross-chain bridges add multiple rows per contract with SOURCE_CHAIN /
+          CROSSCHAIN_TOKEN_CONTRACT. Dedup at RAW via QUALIFY ROW_NUMBER (prefer
+          SOURCE_CHAIN IS NULL, then MODIFIED_TIMESTAMP DESC).

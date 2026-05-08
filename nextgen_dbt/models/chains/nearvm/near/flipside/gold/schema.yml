@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: gold_near_blocks
+    description: "Gold view over bronze_near_blocks — nearvm.blocks schema."
+    config:
+      materialized: view
+      database: GOLD
+      schema: NEAR
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - block_number
+            - artemis_chain_id
+
+  - name: gold_near_transactions
+    description: |
+      Gold view over bronze_near_transactions — nearvm.transactions schema.
+
+      NEAR EXECUTION MODEL: NEAR is async — a transaction (signed by the
+      account owner) generates one or more receipts (the unit of execution
+      on a shard). gold_near_transactions is keyed at the TRANSACTION
+      grain (one row per tx_hash). The receipt-grain detail surfaces in
+      gold_near_native_transfers and gold_near_token_transfers, which
+      derive from receipt-level actions and carry receipt_id /
+      receipt_predecessor_id / receipt_signer_id in
+      additional_chain_metadata.
+    config:
+      materialized: view
+      database: GOLD
+      schema: NEAR
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - artemis_chain_id
+
+  - name: gold_near_token_transfers
+    description: |
+      Gold view over bronze_near_token_transfers — nearvm.token_transfers
+      schema. RECEIPT-GRAIN: one row per (action / receipt) tuple, not per
+      transaction; a single tx_hash may produce multiple rows when its
+      receipts trigger multiple NEP-141 transfers.
+    config:
+      materialized: view
+      database: GOLD
+      schema: NEAR
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id
+
+  - name: gold_near_native_transfers
+    description: |
+      Gold view over bronze_near_native_transfers — nearvm.native_transfers
+      schema. RECEIPT-GRAIN: one row per Transfer action on a successful
+      receipt (extracted from EZ_ACTIONS with ACTION_NAME='Transfer'),
+      not per transaction. receipt_id / receipt_predecessor_id /
+      receipt_signer_id are surfaced in additional_chain_metadata so
+      downstream classification can resolve the true P2P origin without
+      re-reading EZ_ACTIONS.
+    config:
+      materialized: view
+      database: GOLD
+      schema: NEAR
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id

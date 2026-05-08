@@ -283,6 +283,18 @@ groups:
       email: akhil@artemisanalytics.xyz
 
   # =========================================================================
+  # NEARVM CHAINS
+  # =========================================================================
+  - name: near
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: nearvm_all
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  # =========================================================================
   # TVM CHAINS
   # =========================================================================
   - name: ton

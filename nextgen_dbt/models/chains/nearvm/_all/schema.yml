@@ -1,0 +1,87 @@
+version: 2
+
+models:
+  - name: fact_nearvm_blocks
+    description: >
+      Unified NEARVM blocks — single-chain pass-through today, will become a
+      UNION ALL across NEARVM chains as they onboard. Currently contains all
+      NEAR blocks.
+    config:
+      materialized: view
+      database: GOLD
+      schema: NEARVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - block_number
+            - artemis_chain_id
+
+  - name: fact_nearvm_transactions
+    description: >
+      Unified NEARVM transactions — single-chain pass-through today, will
+      become a UNION ALL across NEARVM chains as they onboard. Currently
+      contains all NEAR transactions (no filtering).
+    config:
+      materialized: view
+      database: GOLD
+      schema: NEARVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - artemis_chain_id
+
+  - name: fact_nearvm_token_transfers
+    description: >
+      Unified NEARVM token transfers — single-chain pass-through today, will
+      become a UNION ALL across NEARVM chains as they onboard. Currently
+      contains NEAR NEP-141 + native-wrapped transfers derived from Flipside
+      FACT_TOKEN_TRANSFERS (TRANSFER_TYPE ∈ {native, nep141}). Not
+      stablecoin-scoped; all contracts pass through. The
+      fact_nearvm_stablecoin_token_transfers slot is reserved for a future
+      stablecoin-scoped view.
+    config:
+      materialized: view
+      database: GOLD
+      schema: NEARVM
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id
+
+  - name: fact_nearvm_native_transfers
+    description: >
+      Unified NEARVM native transfers — single-chain pass-through today, will
+      become a UNION ALL across NEARVM chains as they onboard. Currently
+      contains native NEAR transfers extracted from EZ_ACTIONS
+      (ACTION_NAME='Transfer', TRANSFER_ACTION != 'Deposit'). All accounts —
+      NOT stablecoin-scoped; native NEAR is the gas token.
+
+      RECEIPT-GRAIN — CROSS-VM DIVERGENCE: NEAR's parallel-execution model
+      fans a single transaction across many receipts; EZ_ACTIONS.action_index
+      is unique within a receipt, NOT within a transaction. The carried-
+      through `event_index` is therefore receipt-grain, and (tx_hash,
+      event_index) is NOT unique on NEAR — a single tx that spawned N
+      receipts each emitting a Transfer at action_index=0 will produce N
+      rows colliding on (tx_hash, event_index). This is the correct shape
+      of the underlying chain. EVM/MoveVM/SVM analyst joins on (tx_hash,
+      event_index) DO yield 1:1 cardinality; on NEAR they will not. The
+      natural unique key is `source_unique_id` (Flipside ACTIONS_ID — a
+      surrogate over (tx_hash, receipt_id, action_index)); receipt_id is
+      pinned in additional_chain_metadata for receipt-resolved joins.
+    config:
+      materialized: view
+      database: GOLD
+      schema: NEARVM
+    tests:
+      # Receipt-grain natural key — mirrors fact_nearvm_token_transfers.
+      # (block_date, tx_hash, event_index, chain) is intentionally NOT
+      # asserted unique on NEAR; see the description for receipt-fanout
+      # rationale and the cross-VM divergence note.
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - source_unique_id

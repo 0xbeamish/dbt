@@ -277,6 +277,17 @@ Provisioned 2026-04-15 under `PC_DBT_ROLE`. All auto-suspend 60s, auto-resume en
 | `NEXTGEN_SOLANA_XL` | X-Large | Upper arg of `dynamic_warehouse_prehook('NEXTGEN_SOLANA_SMALL', 'NEXTGEN_SOLANA_XL')` — activated automatically on full-refresh runs via `flags.FULL_REFRESH`. Also used by legacy-comparison tests (`snowflake_warehouse: NEXTGEN_SOLANA_XL`). |
 | `NEXTGEN_SOLANA_2XL` | 2X-Large | Reserved for large manual catch-up runs (e.g., enabling detection with a large backlog). Use via `--vars '{"override_warehouse": "NEXTGEN_SOLANA_2XL"}'`. |
 
+### NEARVM (NEAR)
+
+Provisioned 2026-04-24 under `PC_DBT_ROLE`. All auto-suspend 60s, auto-resume enabled. Confirm with `SHOW WAREHOUSES LIKE 'NEXTGEN_NEAR_%'`. NEAR upstream is ~25B token_transfers + ~22B EZ_ACTIONS + ~17B logs — 3-5× Solana scale, so the default tier is LARGE (not SMALL) and the upper tier on full-refresh is 2XL.
+
+| Warehouse | Size | Use |
+|-----------|------|-----|
+| `NEXTGEN_NEAR_SMALL` | Small | Dev-only baseline (`--target dev` + `only_run_chains=['near']` with narrow filters). Not used in prod model configs. |
+| `NEXTGEN_NEAR_LARGE` | Large | Default for incremental runs on NEAR bronze models. Used via `snowflake_warehouse='NEXTGEN_NEAR_LARGE'` and the lower arg of `dynamic_warehouse_prehook`. |
+| `NEXTGEN_NEAR_XL` | X-Large | Mid-tier; available for ad-hoc large backfills via `override_warehouse`. |
+| `NEXTGEN_NEAR_2XL` | 2X-Large | Upper arg of `dynamic_warehouse_prehook('NEXTGEN_NEAR_LARGE', 'NEXTGEN_NEAR_2XL')` — activated automatically on full-refresh runs via `flags.FULL_REFRESH`. Also available for legacy-parity tests. |
+
 ### EVM
 
 Per-chain warehouses (`NEXTGEN_<CHAIN>_<SIZE>`) plus chain-agnostic pool (`NEXTGEN_EVM_<SIZE>`). Used via `dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')` by default. Chain-specific warehouses are used by per-chain models where the compute needs diverge from the EVM default. See `SHOW WAREHOUSES LIKE 'NEXTGEN_%'` for the current fleet.

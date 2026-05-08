@@ -1,0 +1,52 @@
+version: 2
+
+models:
+  - name: raw_near_blocks
+    description: "RAW view over NEAR_FLIPSIDE.CORE.FACT_BLOCKS — 1:1 mirror of source with type casting only."
+    config:
+      materialized: view
+      database: RAW
+      schema: NEAR
+
+  - name: raw_near_transactions
+    description: >
+      RAW view over NEAR_FLIPSIDE.CORE.FACT_TRANSACTIONS. TRANSACTION_FEE kept as
+      NUMBER(38,0) yoctoNEAR to preserve precision through RAW; decimal-adjust at Gold.
+    config:
+      materialized: view
+      database: RAW
+      schema: NEAR
+
+  - name: raw_near_ft_transfers
+    description: >
+      RAW view over NEAR_FLIPSIDE.CORE.FACT_TOKEN_TRANSFERS — raw FT + native-wrapped
+      NEAR transfers (25B+ rows). AMOUNT_UNADJ preserved as TEXT (raw integer in
+      contract base units); cast to NUMBER(38,0) at Bronze.
+    config:
+      materialized: view
+      database: RAW
+      schema: NEAR
+
+  - name: raw_near_native_transfers
+    description: >
+      RAW view over NEAR_FLIPSIDE.CORE.EZ_ACTIONS filtered to ACTION_NAME='Transfer'.
+      ACTION_DATA OBJECT holds {"deposit": yoctoNEAR string}. TRANSFER_ACTION='Deposit'
+      rows are kept here (internal credits); filtered out at Bronze.
+    config:
+      materialized: view
+      database: RAW
+      schema: NEAR
+
+  - name: raw_near_ft_contract_metadata
+    description: >
+      RAW deduped view over NEAR_FLIPSIDE.CORE.DIM_FT_CONTRACT_METADATA. Source is NOT
+      unique on CONTRACT_ADDRESS — cross-chain bridges add multiple rows per contract.
+      Deduped QUALIFY ROW_NUMBER prefers SOURCE_CHAIN IS NULL, then MODIFIED_TIMESTAMP DESC.
+    config:
+      materialized: view
+      database: RAW
+      schema: NEAR
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - contract_address

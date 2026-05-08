@@ -1064,6 +1064,42 @@ models:
           +schema: TVM
           +materialized: view
 
+      # -----------------------------------------------------------------------
+      # NEARVM chains (NEAR + future near-compatible chains such as Aurora)
+      # Mirrors SVM layout: RAW → Bronze → Gold (no silver), sources are
+      # pre-decoded so no decoded_events layer.
+      # -----------------------------------------------------------------------
+      nearvm:
+        +meta:
+          domain: "crypto"
+        # NEAR via Flipside
+        near:
+          +group: near
+          +tags: ["near"]
+          flipside:
+            raw:
+              +tags: ["staging"]
+              +database: RAW
+              +schema: NEAR
+              +materialized: view
+            bronze:
+              +tags: ["intermediate"]
+              +database: BRONZE
+              +schema: NEAR
+              +materialized: incremental
+            gold:
+              +tags: ["production", "observation"]
+              +database: GOLD
+              +schema: NEAR
+              +materialized: view
+        # Unified NEARVM fact tables (UNION ALL across NEARVM chains)
+        _all:
+          +group: nearvm_all
+          +tags: ["nearvm_facts"]
+          +database: GOLD
+          +schema: NEARVM
+          +materialized: view
+
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
     # =============================================================================
@@ -1301,6 +1337,11 @@ vars:
   allow_full_refresh_solana_native_transfers: false
   allow_full_refresh_solana_transactions: false
   allow_full_refresh_solana_blocks: false
+  # NEARVM full refresh protection — per-model granularity
+  allow_full_refresh_near_token_transfers: false
+  allow_full_refresh_near_native_transfers: false
+  allow_full_refresh_near_transactions: false
+  allow_full_refresh_near_blocks: false
   # TVM full refresh protection — per-model granularity
   allow_full_refresh_ton_token_transfers: false
   allow_full_refresh_ton_native_transfers: false
