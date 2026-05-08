@@ -4,7 +4,6 @@
         , snowflake_warehouse="MULTIVERSX"
         , database='RESULTS'
         , schema='EZ_METRICS'
-        , alias="ez_metrics"
         , incremental_strategy="merge"
         , unique_key="date"
         , on_schema_change="append_new_columns"
