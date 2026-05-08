@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM syrup.prod_core.ez_metrics_by_pool_type
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_syrup_ez_metrics_by_pool_type

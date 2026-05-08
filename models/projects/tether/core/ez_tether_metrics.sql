@@ -1,10 +1,9 @@
 {{
     config(
         materialized = 'incremental',
-        database = 'tether',
-        schema = 'core',
+        database = 'RESULTS',
+        schema = 'EZ_METRICS',
         snowflake_warehouse = 'TETHER',
-        alias = 'ez_metrics',
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",

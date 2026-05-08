@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="SONNE_FINANCE",
-        database="sonne_finance",
-        schema="core",
-        alias="ez_metrics_by_chain",
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
     )
