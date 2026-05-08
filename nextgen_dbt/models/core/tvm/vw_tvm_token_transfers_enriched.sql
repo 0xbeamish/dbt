@@ -12,7 +12,9 @@
      1. gold_protocol_contracts on contract_address → token identity
         (symbol, asset_class, protocol_code). LEFT JOIN — non-stablecoin
         rows pass through with NULL token_asset_class.
-     2. daily_token_prices_by_chain → price_usd / token_symbol.
+     2. vw_coingecko_daily_token_observations_by_chain
+        (nextgen_dbt/models/dimensions/coingecko_token_prices/gold/) →
+        price_usd / token_symbol per (price_date, chain, contract).
      3. gold_protocol_contracts (pc_from / pc_to) → reserve detection
         on from_address / to_address.
 
@@ -66,9 +68,9 @@ select
     -- value. amount_native is a passthrough alias for EVM-cube column-shape
     -- parity (amount_raw → amount_native → amount_usd).
     tt.amount as amount_native,
-    tt.amount * p.price as amount_usd,
-    p.price as price_usd,
-    coalesce(p.symbol, pc.token_symbol) as token_symbol,
+    tt.amount * p.price_usd as amount_usd,
+    p.price_usd as price_usd,
+    coalesce(p.token_symbol, pc.token_symbol) as token_symbol,
 
     -- Reserve detection (from protocol_contracts dim on from/to addresses).
     -- Mirrors fact_evm_token_transfers_enriched: address must be a reserve
@@ -141,8 +143,8 @@ left join {{ ref("gold_protocol_contracts") }} pc
     on tt.contract_address = pc.contract_address
     and tt.artemis_chain_id = pc.artemis_chain_id
     and pc.is_current = true
-left join {{ ref("daily_token_prices_by_chain") }} p
-    on tt.block_date = p.date
+left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
+    on tt.block_date = p.price_date
     and tt.chain = p.chain
     and lower(tt.contract_address) = p.contract_address
 left join {{ ref('gold_protocol_contracts') }} pc_from

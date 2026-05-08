@@ -9,7 +9,9 @@
 {# Enriched address balances view — pricing + token identity + reserve flags.
 
    Joins fact_tvm_address_balances to:
-     1. daily_token_prices_by_chain → price_usd (per (date, chain, contract))
+     1. vw_coingecko_daily_token_observations_by_chain
+        (nextgen_dbt/models/dimensions/coingecko_token_prices/gold/) →
+        price_usd / token_symbol per (price_date, chain, contract).
      2. gold_protocol_contracts (pc_token) on contract_address →
         token identity (symbol, asset_class, protocol_code, contract_type)
      3. gold_protocol_contracts (pc_addr) on address →
@@ -26,8 +28,9 @@
    ADDRESS CASE: TVM contract_address / address are case-preserving on
    the fact table (UPPERCASE hex `0:HEX...` today). gold_protocol_contracts
    is lowercased at bronze. All protocol_contracts joins use
-   lower(ab.<col>) at the boundary; daily_token_prices_by_chain
-   contract_address is also lowercased. Fact-side columns are preserved.
+   lower(ab.<col>) at the boundary; the new pricing view's
+   contract_address (sourced from gold_coingecko_token_contracts) is
+   also lowercased. Fact-side columns are preserved.
 
    This is an address:date:token:balance dataset with token identity and
    reserve flags materialized at the view. Consumers decide how to USE
@@ -48,12 +51,12 @@ select
     ab.transfer_count,
 
     -- PRICING (USD = native * daily price)
-    ab.balance_native * p.price as balance_usd,
-    ab.daily_credits_native * p.price as daily_credits_usd,
-    ab.daily_debits_native * p.price as daily_debits_usd,
-    ab.daily_net_flow_native * p.price as daily_net_flow_usd,
-    p.price as price_usd,
-    coalesce(p.symbol, pc_token.token_symbol) as token_symbol,
+    ab.balance_native * p.price_usd as balance_usd,
+    ab.daily_credits_native * p.price_usd as daily_credits_usd,
+    ab.daily_debits_native * p.price_usd as daily_debits_usd,
+    ab.daily_net_flow_native * p.price_usd as daily_net_flow_usd,
+    p.price_usd as price_usd,
+    coalesce(p.token_symbol, pc_token.token_symbol) as token_symbol,
 
     -- TOKEN IDENTITY (what token is this?)
     pc_token.protocol_code,
@@ -74,8 +77,8 @@ select
     ) as is_reserve_for_this_token
 
 from {{ ref("fact_tvm_address_balances") }} ab
-left join {{ ref("daily_token_prices_by_chain") }} p
-    on ab.block_date = p.date
+left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
+    on ab.block_date = p.price_date
     and ab.chain = p.chain
     and lower(ab.contract_address) = p.contract_address
 left join {{ ref("gold_protocol_contracts") }} pc_token
