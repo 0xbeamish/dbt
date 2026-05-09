@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: fact_xrpl_transactions
+    description: >
+      Unified XRPL transactions — single-chain pass-through today, will become
+      a UNION ALL across XRPL chains as they onboard. Currently contains all
+      Ripple (XRP Ledger) transactions across every TRANSACTION_TYPE
+      (Payment, OfferCreate, TrustSet, AMMDeposit, NFTokenMint, etc.). No
+      filtering applied; stablecoin scoping lives downstream.
+    config:
+      materialized: view
+      database: GOLD
+      schema: XRPL
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - artemis_chain_id
+
+  - name: fact_xrpl_token_transfers
+    description: >
+      Unified XRPL token transfers — single-chain pass-through today, will
+      become a UNION ALL across XRPL chains as they onboard. Currently contains
+      Ripple PRICED_TRANSFERS rows: native XRP + IOU value movements from
+      direct_payment, path_payment, escrow, check, payment_channel, etc.
+      Unfiltered — stablecoin scoping applied downstream.
+    config:
+      materialized: view
+      database: GOLD
+      schema: XRPL
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - transfer_index
+            - transfer_type
+            - from_address
+            - to_address
+            - contract_address
+            - symbol
+            - artemis_chain_id
+
+  - name: fact_xrpl_address_balances
+    description: >
+      Unified XRPL address balances — single-chain pass-through today, will
+      become a UNION ALL across XRPL chains as they onboard. Currently contains
+      Ripple trust-line balances reduced to end-of-day per (account, token,
+      date). Covers native XRP accounts + IOU trust-lines. Unfiltered —
+      stablecoin scoping applied downstream.
+    config:
+      materialized: view
+      database: GOLD
+      schema: XRPL
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - address
+            - contract_address
+            - symbol
+            - artemis_chain_id

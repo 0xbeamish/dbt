@@ -1,0 +1,338 @@
+version: 2
+
+models:
+  - name: bronze_ripple_transactions
+    description: >
+      Bronze layer for all XRPL transactions — no filter (needed for
+      fundamentals parity with legacy fact_ripple_fundamental_metrics). Packs
+      non-universal fields (MEMOS, SIGNERS, EXTRA_TRANSACTION_FIELDS,
+      TICKET_SEQUENCE, TXN_SIGNATURE, SIGNING_PUB_KEY, SOURCE_TAG,
+      ACCOUNT_TRANSACTION_ID, LAST_LEDGER_SEQUENCE, LEDGER_HASH, TIMESTAMP unix,
+      DELIVERED_AMOUNT) into additional_chain_metadata VARIANT.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: RIPPLE
+    tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_ripple_transactions')
+          compare_date_column: datetime
+          name: bronze_ripple_transactions_rowcount_matches_raw
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
+      - timestamp_range_match:
+          upstream_model: ref('raw_ripple_transactions')
+          upstream_timestamp_column: datetime
+          name: bronze_ripple_transactions_timestamp_range_matches_raw
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
+      # XRPL ledgers close every 3-5s. The cube-level 2-day recency is too loose
+      # to catch SONARX_XRP share staleness in time. This sub-hour bronze
+      # recency catches ingestion lag / share revocation early. The 60-minute
+      # error pairs with the gokustats freshness sensor on SONARX_XRP.XRP_SHARE
+      # (gokustats #5465).
+      - dbt_utils.recency:
+          datepart: minute
+          field: block_timestamp
+          interval: 30
+          config:
+            severity: warn
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
+      - dbt_utils.recency:
+          datepart: minute
+          field: block_timestamp
+          interval: 60
+          config:
+            severity: error
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
+    columns:
+      - name: block_timestamp
+        description: "Ledger close timestamp (from DATETIME)"
+        data_type: timestamp_ntz(0)
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering"
+        data_type: date
+        tests:
+          - not_null
+      - name: block_number
+        description: "XRPL ledger sequence number (LEDGER_INDEX)"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "XRPL transaction hash"
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transaction_index
+        description: "Position of the transaction within the ledger"
+        data_type: number(38,0)
+      - name: transaction_type
+        description: "XRPL transaction type (Payment, OfferCreate, TrustSet, ...)"
+        data_type: varchar
+      - name: account
+        description: "Originating account (base58 r... address)"
+        data_type: varchar
+      - name: fee
+        description: "Fee in XRP (decimal-normalized)"
+        data_type: float
+      - name: source_fee
+        description: "Fee in drops (10^-6 XRP) — precision preserved"
+        data_type: number(38,0)
+      - name: usd_fee
+        description: "Fee in USD (Sonarverse-priced)"
+        data_type: float
+      - name: succeeded
+        description: "True iff transaction_result='tesSUCCESS'"
+        data_type: boolean
+      - name: transaction_result
+        description: "Full XRPL result code (tesSUCCESS, tecPATH_DRY, ...)"
+        data_type: varchar
+      - name: flags
+        description: "Bitmap of transaction flags"
+        data_type: number(38,0)
+      - name: sequence
+        description: "Account-unique transaction sequence"
+        data_type: number(38,0)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Chain name — always 'ripple'"
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['ripple']
+      - name: vm_type
+        description: "VM type — always 'xrpl'"
+        data_type: varchar
+      - name: source_system
+        description: "Data provider — 'sonarx'"
+        data_type: varchar
+      - name: source_unique_id
+        description: "Transaction hash (unique per chain)"
+        data_type: varchar
+      - name: additional_chain_metadata
+        description: "VARIANT — packs ledger_hash, timestamp_unix, last_ledger_sequence, memos, signers, delivered_amount, extra_transaction_fields, ticket_sequence, txn_signature, signing_pub_key, source_tag, account_transaction_id"
+        data_type: variant
+      - name: source_row_hash
+        description: "MD5 of mutable payload columns (excludes DATE_CREATED/DATE_UPDATED Sonarverse load timestamps)"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the row was last updated"
+        data_type: timestamp_ntz
+
+  - name: bronze_ripple_token_transfers
+    description: >
+      Bronze layer for XRPL value movements (native XRP + IOU transfers) from
+      PRICED_TRANSFERS. Unfiltered (stablecoin scoping is downstream). Applies
+      symbol hex-ASCII decode, derives is_native_xrp flag, preserves
+      TRANSFER_INDEX=-999 sentinel in composite PK.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: RIPPLE
+    tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_ripple_priced_transfers')
+          compare_date_column: datetime
+          name: bronze_ripple_token_transfers_rowcount_matches_raw
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
+      - timestamp_range_match:
+          upstream_model: ref('raw_ripple_priced_transfers')
+          upstream_timestamp_column: datetime
+          name: bronze_ripple_token_transfers_timestamp_range_matches_raw
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
+    columns:
+      - name: block_timestamp
+        description: "Ledger close timestamp"
+        data_type: timestamp_ntz(0)
+        tests:
+          - not_null
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering"
+        data_type: date
+        tests:
+          - not_null
+      - name: block_number
+        description: "XRPL ledger sequence number"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "XRPL transaction hash producing the transfer"
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transaction_index
+        description: "Position of the transaction within the ledger"
+        data_type: number(38,0)
+      - name: transfer_index
+        description: "Position of the transfer within the transaction. -999 is a SonarX sentinel for 'main transfer' — preserved as-is."
+        data_type: number(19,0)
+      - name: transfer_type
+        description: "direct_payment, path_payment, escrow, check, payment_channel, ..."
+        data_type: varchar
+      - name: from_address
+        description: "Sender base58 r... address (case-preserved)"
+        data_type: varchar
+      - name: to_address
+        description: "Receiver base58 r... address (case-preserved)"
+        data_type: varchar
+      - name: contract_address
+        description: "IOU issuer address (NULL for native XRP, case-preserved)"
+        data_type: varchar
+      - name: symbol
+        description: "Token ticker — hex-decoded to ASCII when input was 40-char uppercase hex (RLUSD, Xoge, etc.)"
+        data_type: varchar
+      - name: amount
+        description: "Decimal-normalized transfer amount (XRP units for native, token units for IOU — Sonarverse-normalized)"
+        data_type: float
+      - name: source_value
+        description: "Raw ledger-native value (drops for XRP, token units for IOU)"
+        data_type: float
+      - name: amount_usd
+        description: "Sonarverse-priced USD notional (may be NULL when pricing feed unavailable, e.g. BBRL placeholder-bbrl — NOT filtered)"
+        data_type: float
+      - name: is_native_xrp
+        description: "True iff symbol='XRP' AND contract_address IS NULL"
+        data_type: boolean
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar
+      - name: chain
+        description: "Chain name — always 'ripple'"
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['ripple']
+      - name: vm_type
+        description: "VM type — always 'xrpl'"
+        data_type: varchar
+      - name: source_system
+        description: "Data provider — 'sonarx'"
+        data_type: varchar
+      - name: source_unique_id
+        description: "Composite hash identifying the transfer within its transaction"
+        data_type: varchar
+      - name: additional_chain_metadata
+        description: "VARIANT — packs ledger_hash, timestamp_unix, raw pre-decode symbol, source_value_native"
+        data_type: variant
+      - name: source_row_hash
+        description: "MD5 of mutable payload columns (excludes DATE_CREATED/DATE_UPDATED)"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the row was last updated"
+        data_type: timestamp_ntz
+
+  - name: bronze_ripple_address_balances
+    description: >
+      Bronze layer for XRPL end-of-day balances (native XRP accounts + IOU
+      trust-lines) reduced from per-tx TOKEN_BALANCES. Output is sparse — one
+      row per (address, contract, symbol, date) where balance changed that
+      day. Flow decomposition derived from Sonarverse's `difference` column.
+    config:
+      materialized: incremental
+      unique_key: ["artemis_chain_id", "block_date"]
+      incremental_strategy: delete+insert
+      database: BRONZE
+      schema: RIPPLE
+    tests:
+      # SONARX_XRP_BALANCES is a separate share from SONARX_XRP (transactions)
+      # with independent revocation risk. Recency-test parity with
+      # bronze_ripple_transactions catches share staleness early. Daily grain —
+      # 30h warn / 60h error matches the SONARX_XRP_BALANCES daily refresh
+      # cadence (gokustats #5465 freshness sensor).
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_date
+          interval: 30
+          config:
+            severity: warn
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_date
+          interval: 60
+          config:
+            severity: error
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
+    columns:
+      - name: block_date
+        description: "Date of the balance snapshot"
+        data_type: date
+        tests:
+          - not_null
+      - name: address
+        description: "Account whose balance changed (base58 r... address)"
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Token issuer address (NULL for native XRP)"
+        data_type: varchar
+      - name: symbol
+        description: "Decoded token ticker (from SYMBOL_DECODED with fallback to raw SYMBOL)"
+        data_type: varchar
+      - name: balance
+        description: "End-of-day balance (decimal-normalized)"
+        data_type: float
+      - name: previous_balance
+        description: "Balance just before the last change of the day"
+        data_type: float
+      - name: daily_net_flow_native
+        description: "Sum of all balance changes for this (address, contract, symbol) on this day"
+        data_type: float
+      - name: usd_balance
+        description: "USD notional of end-of-day balance"
+        data_type: float
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar
+      - name: chain
+        description: "Chain name — always 'ripple'"
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ['ripple']
+      - name: vm_type
+        description: "VM type — always 'xrpl'"
+        data_type: varchar
+      - name: source_system
+        description: "Data provider — 'sonarx'"
+        data_type: varchar
+      - name: source_unique_id
+        description: "MD5 of (address, contract, symbol, block_date) — deterministic per-row identifier"
+        data_type: varchar
+      - name: additional_chain_metadata
+        description: "VARIANT — packs daily_credits_native, daily_debits_native flow breakdown"
+        data_type: variant
+      - name: source_row_hash
+        description: "MD5 of mutable payload columns (balance, previous_balance, daily_net_flow, usd_balance)"
+        data_type: varchar
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the row was last updated"
+        data_type: timestamp_ntz

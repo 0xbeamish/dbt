@@ -1,0 +1,127 @@
+version: 2
+
+models:
+  - name: fact_xrpl_stablecoin_token_transfers
+    description: |
+      GOLD.XRPL.FACT_STABLECOIN_TOKEN_TRANSFERS — stablecoin-scoped XRPL
+      issuer-token transfers. Filters fact_xrpl_token_transfers (which carries
+      both native XRP and IOU value movements, unfiltered) to the rows whose
+      (artemis_chain_id, contract_address) matches a stablecoin entry in
+      gold_protocol_contracts. Native XRP rows fall out automatically because
+      contract_address IS NULL on native rows.
+
+      ANALYST CAVEAT — RLUSD-XRPL SEEDING GAP: XRPL stablecoin issuers
+      (RLUSD-XRPL, USDC-XRPL, OUSG-XRPL, USDB-XRPL, BBRL-XRPL) are NOT YET
+      in `gold_protocol_contracts` at this PR's merge. Until those rows seed
+      (via PR #4340), this fact and downstream cube
+      (`agg_daily_xrpl_token_transfer_metrics` →
+      CORE.METRICS.DAILY_XRPL_TOKEN_TRANSFER_METRICS) produce ZERO rows.
+      Dashboards keyed on `chain='ripple'` for stablecoin volume will be
+      empty until that seed lands — confirm merge order with the seed PR.
+
+      ADDRESS CASE: XRPL issuer addresses are Base58 (case-preserving — Ripple's
+      r... format). gold_protocol_contracts is case-preserving for xrpl (xrpl is
+      in the case-preserve set in bronze_protocol_contracts.sql), so both join
+      sides are in canonical Base58 form — NO lower() applied.
+    columns:
+      - name: transaction_hash
+        description: "XRPL transaction hash (uppercase hex per Ripple convention)."
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: amount
+        description: "Decimal-normalized value (Sonarverse VALUE — pre-decimal-adjusted, human-readable for both native XRP and IOU)."
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: contract_address
+        description: "XRPL issuer addresses (Base58, case-preserving — Ripple's r... format)."
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: is_native_xrp
+        description: >
+          ALWAYS FALSE on this scoped fact — native XRP rows are excluded by
+          the inner join to gold_protocol_contracts (native rows have
+          contract_address IS NULL; the dim has no NULL-address entries).
+          Column is preserved for column-shape parity with the upstream
+          fact_xrpl_token_transfers and to make the invariant explicit.
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "= false"
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
+  - name: vw_xrpl_stablecoin_token_transfers_enriched
+    description: |
+      Enriched XRPL stablecoin token transfers view. Joins
+      fact_xrpl_stablecoin_token_transfers to gold_protocol_contracts for
+      symbol/decimals and vw_coingecko_daily_token_observations_by_chain for pricing.
+      Computes amount_native, amount_usd, price_usd. Adds reserve detection
+      via pc_from / pc_to joins, transfer_classification, and supply impact
+      flags (mint/burn hardcoded false today — XRPL has no protocol-level
+      mint/burn op for IOUs).
+
+      SYMBOL NOTE: XRPL has dual token identity. The upstream `symbol` is
+      the issuer-defined ticker (decoded hex→ASCII at bronze for non-standard
+      40-char hex codes). The canonical Artemis ticker comes from
+      gold_protocol_contracts. We emit both — `upstream_symbol` (raw bronze)
+      and `token_symbol` (2-tier coalesce: price feed → dim).
+
+      ANALYST CAVEATS (PR #4053 review):
+
+      • BBRL `placeholder-bbrl` cgid → NULL `amount_usd` / `price_usd` for
+        all BBRL-XRPL rows until the operator-verified Coingecko id replaces
+        the placeholder. BRL-pegged volume aggregations
+        (`SUM(amount_usd) WHERE peg_currency='BRL'`) will be NULL-skewed.
+        Mirrored in PR #4340's `ripple_bbrl` protocol entry — NULL-cgid
+        treatment is consistent across this PR and #4340.
+
+      • mint/burn flags `is_supply_increase_mint` / `is_supply_decrease_burn`
+        ALWAYS FALSE on XRPL today. XRPL has no protocol-level mint/burn op
+        for IOUs (issuer-mediated TrustSet payments are the analog;
+        deferred). Do NOT read these flags as "no mint/burn activity" —
+        they are not yet wired. Reserve-flow flags
+        (`is_supply_increase_release` / `is_supply_decrease_deposit`) ARE
+        wired; they emit zero today only because no XRPL treasury rows are
+        in `gold_protocol_contracts` yet.
+
+      • LEDGER CADENCE: XRPL closes ledgers every ~3-5s — much faster than
+        EVM blocks. Sub-hourly tests / freshness windows recommended.
+
+      LEGACY COMPARISON: not wired as a dbt compare_to_legacy test today —
+      legacy XRPL stablecoin coverage does not exist in a directly comparable
+      shape. Validate via aggregate parity checks once XRPL stablecoin
+      issuers seed into gold_protocol_contracts.
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: amount
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: contract_address
+        description: "XRPL issuer address (Base58, case-preserving — NOT lowercased on output)."
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
+  - name: vw_xrpl_stablecoin_token_transfers_labeled
+    description: >
+      XRPL stablecoin token transfers enriched with from/to address labels and
+      P2P classification. Uses legacy DIM_ALL_ADDRESSES_LABELED_GOLD (swap
+      when nextgen labels ship). No EOA detection — XRPL has no smart
+      contracts at the protocol level; every account is signer-controlled,
+      so is_from_wallet and is_to_wallet are NULL. Mirrors SVM precedent.

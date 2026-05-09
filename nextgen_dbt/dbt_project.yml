@@ -1100,6 +1100,40 @@ models:
           +schema: NEARVM
           +materialized: view
 
+      # -----------------------------------------------------------------------
+      # XRPL chains
+      # -----------------------------------------------------------------------
+      xrpl:
+        +meta:
+          domain: "crypto"
+        # Ripple (XRP Ledger) via SonarX (SONARX_XRP + SONARX_XRP_BALANCES shares)
+        ripple:
+          +group: ripple
+          +tags: ["ripple"]
+          sonarx:
+            raw:
+              +tags: ["staging"]
+              +database: RAW
+              +schema: RIPPLE
+              +materialized: view
+            bronze:
+              +tags: ["intermediate"]
+              +database: BRONZE
+              +schema: RIPPLE
+              +materialized: incremental
+            gold:
+              +tags: ["production", "observation"]
+              +database: GOLD
+              +schema: RIPPLE
+              +materialized: view
+        # Unified XRPL fact tables (UNION ALL across XRPL chains)
+        _all:
+          +group: xrpl_all
+          +tags: ["xrpl_facts"]
+          +database: GOLD
+          +schema: XRPL
+          +materialized: view
+
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
     # =============================================================================
@@ -1122,6 +1156,12 @@ models:
         +tags: ["tvm"]
         +database: GOLD
         +schema: TVM
+        +materialized: view
+      xrpl:
+        +enabled: true
+        +tags: ["xrpl"]
+        +database: GOLD
+        +schema: XRPL
         +materialized: view
 
     # =============================================================================
@@ -1347,6 +1387,10 @@ vars:
   allow_full_refresh_ton_native_transfers: false
   allow_full_refresh_ton_transactions: false
   allow_full_refresh_ton_blocks: false
+  # XRPL full refresh protection — per-model granularity
+  allow_full_refresh_ripple_transactions: false
+  allow_full_refresh_ripple_token_transfers: false
+  allow_full_refresh_ripple_address_balances: false
   # Metrics-mart Phase 1.1: full-refresh gate for agg_daily_token_transfer_metrics.
   # Pair with --full-refresh to actually drop+rebuild; otherwise the protect_from_full_refresh
   # tag + this var together fall back to a normal incremental even when --full-refresh is passed.

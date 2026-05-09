@@ -1,0 +1,48 @@
+version: 2
+
+sources:
+  - name: SONARX_XRP
+    database: SONARX_XRP
+    schema: XRP_SHARE
+    description: >
+      Sonarverse inbound data share for XRP Ledger. Imported from
+      SONARVERSE.WEB3_EAST_1.SV_PROD_SHARE_XRP_SHARE. Authoritative upstream
+      for ripple transactions + priced value movements. Share privilege
+      oddity — SHOW TABLES returns empty but direct SELECT with full FQN
+      works. Revocation risk: if upstream revokes (as happened to
+      SONARX_NOBLE), nextgen ripple models break silently — Dagster
+      freshness sensor should be wired against both source tables.
+    tables:
+      - name: TRANSACTIONS
+        description: >
+          1 row per XRPL transaction across every TRANSACTION_TYPE
+          (Payment, OfferCreate, TrustSet, AMMDeposit, NFTokenMint, OracleSet,
+          Clawback, EscrowCreate, PaymentChannelClaim, etc.). DELIVERED_AMOUNT
+          is VARIANT — either a drops scalar (native XRP) or an IOU object
+          {currency, issuer, value}.
+      - name: PRICED_TRANSFERS
+        description: >
+          1 row per value-movement inside a transaction (multiple rows per
+          Payment when path_payment or IOU ripple route crosses hops).
+          TRANSFER_INDEX defaults to -999 for the main transfer of a
+          transaction — this sentinel must be preserved through Bronze (NOT
+          coerced to NULL) per plan decision. SYMBOL arrives either as 3-char
+          ASCII ticker (XRP, USD, RLUSD) or 40-char uppercase hex-encoded
+          blob for non-standard tokens — bronze layer decodes hex→ASCII.
+          USD_VALUE is pre-priced by Sonarverse.
+
+  - name: SONARX_XRP_BALANCES
+    database: SONARX_XRP_BALANCES
+    schema: XRP_SHARE_BALANCES
+    description: >
+      Sonarverse inbound data share for XRP Ledger trust-line balances.
+      Imported from SONARVERSE.WEB3_EAST_1.SV_PROD_SHARE_XRP_BALANCES; sibling
+      to SONARX_XRP, added 2025-04-03. Per-tx balance change per ledger
+      node — bronze layer reduces to end-of-day snapshot.
+    tables:
+      - name: TOKEN_BALANCES
+        description: >
+          1 row per trust-line balance change per ledger node. Covers native
+          XRP account balances + IOU trust-lines. Already ships SYMBOL_DECODED
+          (hex→ASCII); main-share PRICED_TRANSFERS must decode the same way
+          for cross-table consistency.

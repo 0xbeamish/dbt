@@ -1,0 +1,249 @@
+version: 2
+
+models:
+  - name: gold_ripple_transactions
+    description: "Gold layer view for Ripple (XRP Ledger) transactions — schema-enforced projection from Bronze via gold_columns('xrpl', 'transactions')."
+    config:
+      materialized: view
+      database: GOLD
+      schema: RIPPLE
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "Ledger close timestamp"
+        data_type: timestamp_ntz(0)
+      - name: block_date
+        description: "Date extracted from block_timestamp"
+        data_type: date
+      - name: block_number
+        description: "XRPL ledger sequence number"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "XRPL transaction hash"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Position within the ledger"
+        data_type: number(38,0)
+      - name: transaction_type
+        description: "XRPL transaction type"
+        data_type: varchar(16777216)
+      - name: account
+        description: "Originating account (base58 r... address)"
+        data_type: varchar(16777216)
+      - name: fee
+        description: "Fee in XRP (decimal-normalized)"
+        data_type: float
+      - name: source_fee
+        description: "Fee in drops (10^-6 XRP)"
+        data_type: number(38,0)
+      - name: usd_fee
+        description: "Fee in USD"
+        data_type: float
+      - name: succeeded
+        description: "True iff transaction_result='tesSUCCESS'"
+        data_type: boolean
+      - name: transaction_result
+        description: "Full XRPL result code"
+        data_type: varchar(16777216)
+      - name: flags
+        description: "Bitmap of transaction flags"
+        data_type: number(38,0)
+      - name: sequence
+        description: "Account-unique transaction sequence"
+        data_type: number(38,0)
+      - name: additional_chain_metadata
+        description: "VARIANT extras"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name — 'ripple'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "VM type — 'xrpl'"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "'sonarx'"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Transaction hash (unique per chain)"
+        data_type: varchar(16777216)
+      - name: source_row_hash
+        description: "MD5 content hash (excludes Sonarverse load timestamps)"
+        data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time (gold is a view)"
+        data_type: timestamp_ntz(9)
+
+  - name: gold_ripple_token_transfers
+    description: |
+      Gold layer view for Ripple token transfers (native XRP + IOU) —
+      schema-enforced projection from Bronze via gold_columns('xrpl',
+      'token_transfers'). Unfiltered; stablecoin scoping downstream.
+
+      ANALYST CAVEATS (vs. legacy ez_ripple_metrics, surfaced for dashboard
+      coordination — see PR #4053 review):
+
+      • +25% ROW COUNT vs. legacy. Legacy filters `SUCCESS=TRUE`; nextgen
+        Bronze (and this gold view) carries ALL rows including failed
+        transactions — intentional, follows SVM precedent of preserving raw
+        signal. For legacy-parity row counts, JOIN to `gold_ripple_transactions`
+        on `transaction_hash` and filter `WHERE succeeded = TRUE`. Analysts
+        running failed-payment / fraud analytics keep the unfiltered view.
+
+      • ~91% USD VOLUME vs. legacy. Legacy uses ez-metrics pricing; nextgen
+        uses Sonarverse inline `USD_VALUE` (the `amount_usd` column here, and
+        Coingecko via `vw_coingecko_daily_token_observations_by_chain` in the
+        downstream stablecoin enriched view). Pricing-source delta (~9% lower),
+        NOT a data-quality delta — do not file as a discrepancy.
+
+      • TRANSFER_INDEX = -999 SENTINEL. The composite PK preserves -999 as
+        the sentinel for "main transfer of the transaction" (vs. positionally-
+        indexed sub-transfers). Do NOT filter the sentinel out — it is the
+        canonical row, not a placeholder.
+
+      LEDGER CADENCE: XRPL closes ledgers every ~3-5s. Tests configured for
+      legacy slower-cadence chains may not be tight enough; hourly/sub-hourly
+      validation windows recommended for ripple.
+    config:
+      materialized: view
+      database: GOLD
+      schema: RIPPLE
+      contract: {enforced: true}
+    columns:
+      - name: block_timestamp
+        description: "Ledger close timestamp"
+        data_type: timestamp_ntz(0)
+      - name: block_date
+        description: "Date extracted from block_timestamp"
+        data_type: date
+      - name: block_number
+        description: "XRPL ledger sequence number"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "XRPL transaction hash producing the transfer"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Position of the transaction within the ledger"
+        data_type: number(38,0)
+      - name: transfer_index
+        description: "Position of the transfer within the transaction (-999 = main)"
+        data_type: number(19,0)
+      - name: transfer_type
+        description: "direct_payment, path_payment, escrow, check, payment_channel, ..."
+        data_type: varchar(16777216)
+      - name: from_address
+        description: "Sender base58 r... address (case-preserved)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Receiver base58 r... address (case-preserved)"
+        data_type: varchar(16777216)
+      - name: contract_address
+        description: "IOU issuer address (NULL for native XRP)"
+        data_type: varchar(16777216)
+      - name: symbol
+        description: "Decoded token ticker"
+        data_type: varchar(16777216)
+      - name: amount
+        description: "Decimal-normalized transfer amount"
+        data_type: float
+      - name: source_value
+        description: "Ledger-native raw value (drops for XRP, token units for IOU)"
+        data_type: float
+      - name: amount_usd
+        description: "Sonarverse-priced USD notional (NULL when no price feed)"
+        data_type: float
+      - name: is_native_xrp
+        description: "True iff symbol='XRP' AND contract_address IS NULL"
+        data_type: boolean
+      - name: additional_chain_metadata
+        description: "VARIANT extras (ledger_hash, timestamp_unix, raw_symbol, source_value_native)"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name — 'ripple'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "VM type — 'xrpl'"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "'sonarx'"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "Composite row ID hash"
+        data_type: varchar(32)
+      - name: source_row_hash
+        description: "MD5 content hash"
+        data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time (gold is a view)"
+        data_type: timestamp_ntz(9)
+
+  - name: gold_ripple_address_balances
+    description: "Gold layer view for Ripple end-of-day balances — schema-enforced projection from Bronze via gold_columns('xrpl', 'address_balances'). Covers native XRP accounts + IOU trust-lines; unfiltered."
+    config:
+      materialized: view
+      database: GOLD
+      schema: RIPPLE
+      contract: {enforced: true}
+    columns:
+      - name: block_date
+        description: "Date of the balance snapshot"
+        data_type: date
+      - name: address
+        description: "Account (base58 r... address, case-preserved)"
+        data_type: varchar(16777216)
+      - name: contract_address
+        description: "IOU issuer (NULL for native XRP)"
+        data_type: varchar(16777216)
+      - name: symbol
+        description: "Decoded token ticker"
+        data_type: varchar(16777216)
+      - name: balance
+        description: "End-of-day balance (decimal-normalized)"
+        data_type: float
+      - name: previous_balance
+        description: "Balance just before the last change of the day"
+        data_type: float
+      - name: daily_net_flow_native
+        description: "Sum of the day's balance changes"
+        data_type: float
+      - name: usd_balance
+        description: "USD notional of end-of-day balance"
+        data_type: float
+      - name: additional_chain_metadata
+        description: "VARIANT extras (daily_credits_native, daily_debits_native)"
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name — 'ripple'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "VM type — 'xrpl'"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "'sonarx'"
+        data_type: varchar(16777216)
+      - name: source_unique_id
+        description: "MD5 of (address, contract, symbol, block_date)"
+        data_type: varchar(32)
+      - name: source_row_hash
+        description: "MD5 content hash"
+        data_type: varchar(32)
+      - name: ingested_at
+        description: "Timestamp when the row was first materialized in Bronze"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "CURRENT_TIMESTAMP at query time (gold is a view)"
+        data_type: timestamp_ntz(9)

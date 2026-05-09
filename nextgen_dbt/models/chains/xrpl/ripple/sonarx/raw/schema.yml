@@ -1,0 +1,248 @@
+version: 2
+
+models:
+  - name: raw_ripple_transactions
+    description: "RAW view over SONARX_XRP.XRP_SHARE.TRANSACTIONS — 1:1 mirror of source schema with type casting only. DELIVERED_AMOUNT stays VARIANT (native drops string OR IOU object). MEMOS/SIGNERS/EXTRA_TRANSACTION_FIELDS stay VARIANT."
+    config:
+      materialized: view
+      database: RAW
+      schema: RIPPLE
+    columns:
+      - name: ledger_index
+        description: "XRPL ledger sequence number (equivalent to block number)"
+        data_type: number(38,0)
+      - name: timestamp
+        description: "UNIX seconds when the ledger closed"
+        data_type: number(38,0)
+      - name: datetime
+        description: "Human-readable timestamp when the ledger closed"
+        data_type: timestamp_ntz(0)
+      - name: ledger_hash
+        description: "Unique ledger identifier"
+        data_type: varchar
+      - name: transaction_hash
+        description: "Unique transaction hash"
+        data_type: varchar
+      - name: transaction_index
+        description: "Position of the transaction within the ledger"
+        data_type: number(38,0)
+      - name: account
+        description: "Originating account (base58 r... address)"
+        data_type: varchar
+      - name: transaction_type
+        description: "XRPL transaction type (Payment, OfferCreate, TrustSet, AMMDeposit, NFTokenMint, etc.)"
+        data_type: varchar
+      - name: source_fee
+        description: "Fee paid in drops (1 XRP = 10^6 drops)"
+        data_type: number(38,0)
+      - name: fee
+        description: "Fee converted to XRP (decimal-normalized)"
+        data_type: float
+      - name: usd_fee
+        description: "Fee converted to USD"
+        data_type: float
+      - name: sequence
+        description: "Account-unique transaction sequence"
+        data_type: number(38,0)
+      - name: account_transaction_id
+        description: "Optional hash of a related transaction"
+        data_type: varchar
+      - name: flags
+        description: "Bitmap of transaction flags (e.g. tfPartialPayment=0x00020000)"
+        data_type: number(38,0)
+      - name: last_ledger_sequence
+        description: "Last ledger the transaction can be included in"
+        data_type: number(38,0)
+      - name: memos
+        description: "Arbitrary memos attached to the transaction"
+        data_type: variant
+      - name: signers
+        description: "Multi-signature list"
+        data_type: variant
+      - name: source_tag
+        description: "Arbitrary integer tag (exchange destination-tag equivalent)"
+        data_type: number(38,0)
+      - name: signing_pub_key
+        description: "Public key used to sign the transaction"
+        data_type: varchar
+      - name: ticket_sequence
+        description: "Ticket-based sequence override (when used)"
+        data_type: number(38,0)
+      - name: txn_signature
+        description: "Raw transaction signature"
+        data_type: varchar
+      - name: transaction_result
+        description: "XRPL result code (tesSUCCESS, tecPATH_DRY, tecPATH_PARTIAL, ...)"
+        data_type: varchar
+      - name: delivered_amount
+        description: "Actual amount delivered to the destination. VARIANT — scalar drops string (native XRP) OR object {currency, issuer, value} (IOU)."
+        data_type: variant
+      - name: success
+        description: "Convenience boolean — true iff transaction_result='tesSUCCESS'"
+        data_type: boolean
+      - name: extra_transaction_fields
+        description: "Type-specific extras (amounts, trust-set limits, escrow conditions, etc.)"
+        data_type: object
+      - name: date_created
+        description: "Sonarverse load timestamp — exclude from content hashes"
+        data_type: timestamp_ntz(9)
+      - name: date_updated
+        description: "Sonarverse last-updated timestamp — exclude from content hashes"
+        data_type: timestamp_ntz(9)
+      - name: ingested_at
+        description: "Timestamp when the record was materialized in this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_ripple_priced_transfers
+    description: "RAW view over SONARX_XRP.XRP_SHARE.PRICED_TRANSFERS — 1:1 mirror of source. TRANSFER_INDEX=-999 sentinel preserved as-is. SYMBOL may arrive 3-char ASCII OR 40-char uppercase hex — bronze decodes."
+    config:
+      materialized: view
+      database: RAW
+      schema: RIPPLE
+    columns:
+      - name: ledger_index
+        description: "XRPL ledger sequence number"
+        data_type: number(38,0)
+      - name: timestamp
+        description: "UNIX seconds when the ledger closed"
+        data_type: number(38,0)
+      - name: datetime
+        description: "Human-readable timestamp when the ledger closed"
+        data_type: timestamp_ntz(0)
+      - name: ledger_hash
+        description: "Ledger unique identifier"
+        data_type: varchar
+      - name: transaction_index
+        description: "Position of the transaction within the ledger"
+        data_type: number(38,0)
+      - name: transaction_hash
+        description: "Transaction hash"
+        data_type: varchar
+      - name: transfer_type
+        description: "Transfer classification (direct_payment, path_payment, escrow, check, payment_channel, ...)"
+        data_type: varchar(22)
+      - name: transfer_index
+        description: "Position of the transfer inside the transaction. Defaults to -999 for the main transfer — preserved as-is (do NOT coerce to NULL)."
+        data_type: number(19,0)
+      - name: from_address
+        description: "Sender base58 r... address"
+        data_type: varchar
+      - name: to_address
+        description: "Receiver base58 r... address"
+        data_type: varchar
+      - name: token_address
+        description: "IOU issuer address (NULL/empty for native XRP)"
+        data_type: varchar
+      - name: symbol
+        description: "Token ticker — 3-char ASCII for standard symbols (XRP, USD, RLUSD) OR 40-char uppercase hex for non-standard tokens (e.g. 524C555344000000000000000000000000000000 = RLUSD padded)"
+        data_type: varchar
+      - name: source_value
+        description: "Raw pre-decimal value — drops (10^-6 XRP) for native XRP, ledger-native units for IOU"
+        data_type: float
+      - name: value
+        description: "Decimal-normalized amount (XRP units for native, token units for IOU)"
+        data_type: float
+      - name: usd_value
+        description: "Sonarverse-priced USD notional of the transfer"
+        data_type: float
+      - name: date_created
+        description: "Sonarverse load timestamp — exclude from content hashes"
+        data_type: timestamp_ntz(9)
+      - name: date_updated
+        description: "Sonarverse last-updated timestamp — exclude from content hashes"
+        data_type: timestamp_ntz(9)
+      - name: ingested_at
+        description: "Timestamp when the record was materialized in this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_ripple_token_balances
+    description: "RAW view over SONARX_XRP_BALANCES.XRP_SHARE_BALANCES.TOKEN_BALANCES — 1:1 mirror of source. Per-tx trust-line balance changes. Carries raw SYMBOL + ships SYMBOL_DECODED for cross-table decode-consistency."
+    config:
+      materialized: view
+      database: RAW
+      schema: RIPPLE
+    columns:
+      - name: ledger_index
+        description: "XRPL ledger sequence number"
+        data_type: number(38,0)
+      - name: timestamp
+        description: "UNIX seconds when the ledger closed"
+        data_type: number(38,0)
+      - name: datetime
+        description: "Human-readable timestamp when the ledger closed"
+        data_type: timestamp_ntz(0)
+      - name: ledger_hash
+        description: "Ledger unique identifier"
+        data_type: varchar
+      - name: transaction_hash
+        description: "Transaction hash producing the balance change"
+        data_type: varchar
+      - name: transaction_index
+        description: "Position of the transaction within the ledger"
+        data_type: number(38,0)
+      - name: node_index
+        description: "Index of the ledger node entry modified"
+        data_type: number(38,0)
+      - name: node_type
+        description: "Type of ledger node (AccountRoot, RippleState, ...)"
+        data_type: varchar
+      - name: trust_line_index
+        description: "Identifier for the trust-line (VARCHAR — may encode composite)"
+        data_type: varchar
+      - name: account_address
+        description: "Account (base58 r... address) whose balance changed"
+        data_type: varchar
+      - name: token_address
+        description: "Token issuer (NULL for native XRP)"
+        data_type: varchar
+      - name: symbol
+        description: "Raw symbol — 3-char ASCII OR 40-char uppercase hex"
+        data_type: varchar
+      - name: symbol_decoded
+        description: "Sonarverse-decoded symbol (ASCII ticker). Bronze should prefer this over raw SYMBOL."
+        data_type: varchar
+      - name: balance
+        description: "Post-change balance (decimal-normalized)"
+        data_type: float
+      - name: previous_balance
+        description: "Pre-change balance (decimal-normalized)"
+        data_type: float
+      - name: difference
+        description: "balance - previous_balance (signed)"
+        data_type: float
+      - name: usd_balance
+        description: "USD notional of post-change balance"
+        data_type: float
+      - name: usd_previous_balance
+        description: "USD notional of pre-change balance"
+        data_type: float
+      - name: usd_difference
+        description: "USD notional delta"
+        data_type: float
+      - name: source_previous_balance
+        description: "Pre-change balance in ledger-native units (drops for XRP)"
+        data_type: number(38,0)
+      - name: source_balance
+        description: "Post-change balance in ledger-native units"
+        data_type: number(38,0)
+      - name: source_difference
+        description: "Delta in ledger-native units"
+        data_type: number(38,0)
+      - name: date_created
+        description: "Sonarverse load timestamp — exclude from content hashes"
+        data_type: timestamp_ntz(9)
+      - name: date_updated
+        description: "Sonarverse last-updated timestamp — exclude from content hashes"
+        data_type: timestamp_ntz(9)
+      - name: ingested_at
+        description: "Timestamp when the record was materialized in this layer"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when the record was last updated"
+        data_type: timestamp_ntz
