@@ -28,7 +28,11 @@ with card_payments as (
     from {{ ref('fact_solana_stablecoin_card_payments') }}
     WHERE 1=1 
     {% if is_incremental() %}
-        AND date >= (select max(date) from {{ this }})
+        {% if var("backfill_date", none) %}
+            AND date >= DATE('{{ var("backfill_date") }}')
+        {% else %}
+            AND date >= (select max(date) from {{ this }})
+        {% endif %}
     {% endif %}
     group by 1, 2
 ),
@@ -38,7 +42,11 @@ p2p_payments as (
     from {{ ref('fact_solana_stablecoin_p2p_payments') }}
     WHERE 1=1 
     {% if is_incremental() %}
-        AND date >= (select max(date) from {{ this }})
+        {% if var("backfill_date", none) %}
+            AND date >= DATE('{{ var("backfill_date") }}')
+        {% else %}
+            AND date >= (select max(date) from {{ this }})
+        {% endif %}
     {% endif %}
     group by 1, 2
 ),
@@ -48,7 +56,11 @@ b2b_payments as (
     from {{ ref('fact_solana_stablecoin_b2b_payments') }}
     WHERE 1=1 
     {% if is_incremental() %}
-        AND date >= (select max(date) from {{ this }})
+        {% if var("backfill_date", none) %}
+            AND date >= DATE('{{ var("backfill_date") }}')
+        {% else %}
+            AND date >= (select max(date) from {{ this }})
+        {% endif %}
     {% endif %}
     group by 1, 2
 ),
