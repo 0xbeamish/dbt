@@ -17,4 +17,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from RESULTS.EZ_METRICS_BY_DIMENSION.ez_wisdomtree_ez_metrics_by_chain
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_wisdomtree_metrics_by_chain

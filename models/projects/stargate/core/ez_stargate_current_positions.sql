@@ -3,9 +3,8 @@
     config(
         materialized="table",
         snowflake_warehouse="STARGATE",
-        database="stargate",
-        schema="core",
-        alias="ez_current_positions",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
 }}
 

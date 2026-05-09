@@ -23,7 +23,7 @@ select
     * EXCLUDE(created_on, modified_on)
     , created_on::TIMESTAMP_NTZ(6) as created_on
     , modified_on::TIMESTAMP_NTZ(6) as modified_on
-FROM pyusd.prod_core.ez_metrics
+FROM RESULTS.EZ_METRICS.ez_pyusd_metrics
 WHERE
     1=1
 {% if is_incremental() %}
