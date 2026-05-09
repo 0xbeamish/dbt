@@ -155,6 +155,27 @@ realtime_yesterday_today_unioned as (
         with identical `coingecko_timestamp_ms`, leaving 2 dupe rows per overlapping date —
         ~556K dupe pairs in production silver).
     #}
+    {#
+        INCREMENTAL FILTER (#4233 regression fix follow-up): mirror the
+        lookback + correction-bridge filter applied to bronze_price /
+        attribute_rollup / override_rows above. Both
+        bronze_coingecko_prices_yesterday and bronze_coingecko_prices_today
+        are themselves merge-incremental tables that ACCUMULATE one row per
+        (coingecko_id, target_date) per run — they keep historical
+        "yesterday" / "today" snapshots indefinitely. Without this filter,
+        every silver run pulled the entire history of those tables in,
+        which then anchored token_date_bounds.first_date back to the
+        earliest realtime snapshot per token. token_date_spine then emitted
+        out-of-lookback dates into staging; delete+insert deleted only
+        the lookback window but inserted historical-date rows on top of
+        existing target rows — producing 665K+ (coingecko_token_id,
+        price_date) duplicates accumulating in
+        silver_coingecko_daily_token_observations.
+
+        Aligning the realtime filter to the standard lookback window
+        keeps staging dates within the delete+insert predicate, so old
+        target rows are properly replaced rather than duplicated.
+    #}
     select
         lower(coingecko_id)                                  as coingecko_token_id,
         date                                                 as price_date,
@@ -164,6 +185,12 @@ realtime_yesterday_today_unioned as (
         coingecko_timestamp_ms,
         source_table
     from {{ ref("bronze_coingecko_prices_yesterday") }}
+    {% if is_incremental() %}
+    where {{ build_date_cte_filter('date', lookback_days=lookback_days) }}
+        or (lower(coingecko_id), date) in (
+            select coingecko_token_id, price_date from _cg_correction_bridge
+        )
+    {% endif %}
 
     union all
 
@@ -176,6 +203,12 @@ realtime_yesterday_today_unioned as (
         coingecko_timestamp_ms,
         source_table
     from {{ ref("bronze_coingecko_prices_today") }}
+    {% if is_incremental() %}
+    where {{ build_date_cte_filter('date', lookback_days=lookback_days) }}
+        or (lower(coingecko_id), date) in (
+            select coingecko_token_id, price_date from _cg_correction_bridge
+        )
+    {% endif %}
 ),
 
 realtime_yesterday_today as (
