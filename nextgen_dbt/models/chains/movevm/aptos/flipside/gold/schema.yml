@@ -1,0 +1,158 @@
+version: 2
+
+models:
+  - name: gold_aptos_blocks
+    description: "Production Aptos blocks. 15 columns via gold_columns('movevm', 'blocks'). Direct from Bronze (Silver disabled)."
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null, unique]
+      - name: block_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: first_version
+        data_type: number(38,0)
+        description: "Aptos global tx version range — start version in this pseudo-block."
+      - name: last_version
+        data_type: number(38,0)
+        description: "Aptos global tx version range — end version in this pseudo-block."
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: chain
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: gold_aptos_transactions
+    description: "Production Aptos transactions. 21 columns via gold_columns('movevm', 'transactions'). Direct from Bronze (Silver disabled). transaction_index carries the Aptos global VERSION (Move tx sequence)."
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Aptos global VERSION — unique across all blocks."
+        tests: [not_null, unique]
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: tx_succeeded
+        data_type: boolean
+        tests: [not_null]
+      - name: sender
+        data_type: varchar
+        description: "Lowercased hex address; null for non-user-initiated tx types."
+      - name: tx_fee
+        data_type: float
+        description: "Gas fee in APT (gas_unit_price * gas_used / 10^8)."
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: chain
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: gold_aptos_events
+    description: "Production Aptos events. 21 columns via gold_columns('movevm', 'events'). Direct from Bronze (Flipside pre-decodes Move events). event_type is fully-qualified Move type."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_index, event_index]
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Aptos global VERSION."
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_type
+        data_type: varchar
+        description: "Fully-qualified Move type: 0x<addr>::<module>::<Event>."
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: chain
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: gold_aptos_transfer_legs
+    description: "Production Aptos transfer LEGS (one row per DepositEvent/WithdrawEvent). 27 columns via gold_columns('movevm', 'transfer_legs'). Direct from Bronze (Silver disabled). Pairing into one-row-per-transfer happens at core/movevm/fact_movevm_token_transfers via build_movevm_leg_pair_reconstruction."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, event_index, leg_id]
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: leg_id
+        data_type: varchar
+        description: "Flipside fact_transfers_id — surrogate per leg."
+        tests: [not_null]
+      - name: transfer_event
+        data_type: varchar
+        description: "WithdrawEvent (sender side) | DepositEvent (receiver side)."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["WithdrawEvent", "DepositEvent"]
+      - name: account_address
+        data_type: varchar
+        description: "Lowercased hex; the leg's owner (sender on Withdraw, receiver on Deposit)."
+        tests: [not_null]
+      - name: token_address
+        data_type: varchar
+        description: "Move token type (legacy coin) or fungible-asset address."
+        tests: [not_null]
+      - name: amount
+        data_type: float
+        description: "Decimals-adjusted amount."
+      - name: amount_raw
+        data_type: number(38,0)
+      - name: module_type
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ["coin", "fungible_asset"]
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: chain
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]

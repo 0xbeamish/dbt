@@ -1,0 +1,155 @@
+version: 2
+
+models:
+  - name: bronze_aptos_blocks
+    description: "Normalized Aptos blocks with movevm gold schema alignment. Flipside metadata packed into additional_chain_metadata."
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null, unique]
+      - name: block_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: first_version
+        data_type: number(38,0)
+        description: "Aptos global tx version range — start version included in this pseudo-block."
+      - name: last_version
+        data_type: number(38,0)
+        description: "Aptos global tx version range — end version included in this pseudo-block."
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: bronze_aptos_transactions
+    description: "Normalized Aptos transactions. MoveVM has sender at tx level (unlike Cosmos). tx_fee_raw = gas_unit_price * gas_used (octas); tx_fee is that divided by 10^8."
+    columns:
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Aptos global VERSION — unique across all blocks."
+        tests: [not_null, unique]
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: tx_succeeded
+        data_type: boolean
+        tests: [not_null]
+      - name: sender
+        data_type: varchar
+        description: "Lowercased hex address; null for non-user-initiated tx types (block_metadata, state_checkpoint, genesis, validator)."
+      - name: tx_fee
+        data_type: float
+        description: "Gas fee in APT (decimals-adjusted: gas_unit_price * gas_used / 10^8)."
+      - name: tx_fee_raw
+        data_type: varchar
+        description: "Gas fee in octas (raw atomic unit; gas_unit_price * gas_used)."
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: bronze_aptos_events
+    description: "Normalized Aptos events. Fully-qualified Move event_type. event_data VARIANT (pre-decoded at Flipside)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_index, event_index]
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Aptos global VERSION."
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_type
+        data_type: varchar
+        description: "Fully-qualified Move type: 0x<addr>::<module>::<Event>."
+        tests: [not_null]
+      - name: event_data
+        data_type: variant
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: bronze_aptos_transfer_legs
+    description: "Normalized Aptos transfer LEGS (one row per DepositEvent/WithdrawEvent). amount is decimals-adjusted via LEFT JOIN DIM_TOKENS; amount_raw preserves integer. Pairing happens at core/movevm/fact_movevm_token_transfers via build_movevm_leg_pair_reconstruction."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, event_index, transfer_event, account_address]
+    columns:
+      - name: leg_id
+        data_type: varchar
+        description: "Flipside fact_transfers_id — stable per leg, surrogate PK."
+        tests: [not_null, unique]
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: transaction_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: transfer_event
+        data_type: varchar
+        tests:
+          - accepted_values:
+              values: ["DepositEvent", "WithdrawEvent"]
+      - name: account_address
+        data_type: varchar
+        description: "Lowercased hex — leg owner's Aptos account."
+        tests: [not_null]
+      - name: token_address
+        data_type: varchar
+        description: "Lowercased hex — Move fungible store or legacy coin::T type address."
+        tests: [not_null]
+      - name: store_address
+        data_type: varchar
+        description: "Lowercased hex — Move object holding the balance (fungible-asset module only; null for legacy coin)."
+      - name: amount_raw
+        data_type: number(38,0)
+        description: "Raw integer amount."
+        tests: [not_null]
+      - name: amount
+        data_type: float
+        description: "Decimals-adjusted amount = amount_raw / pow(10, DIM_TOKENS.DECIMALS). coalesce(decimals, 0) for unknown tokens."
+      - name: module_type
+        data_type: varchar
+        description: "coin (legacy, creation_number populated) | fungible_asset (new, creation_number null)"
+        tests:
+          - accepted_values:
+              values: ["coin", "fungible_asset"]
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: source_row_hash
+        data_type: varchar
+        tests: [not_null]

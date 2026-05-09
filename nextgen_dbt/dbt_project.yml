@@ -997,6 +997,38 @@ models:
           +schema: COSMOS
           +materialized: incremental
 
+      # =========================================================================
+      # MOVEVM CHAINS
+      # =========================================================================
+      movevm:
+        # Aptos via Flipside
+        aptos:
+          +group: aptos
+          flipside:
+            raw:
+              +database: RAW
+              +schema: APTOS
+              +materialized: incremental
+            bronze:
+              +database: BRONZE
+              +schema: APTOS
+              +materialized: incremental
+            silver:
+              +database: SILVER
+              +schema: APTOS
+              +materialized: incremental
+            gold:
+              +database: GOLD
+              +schema: APTOS
+              +materialized: incremental
+        # Unified MoveVM fact tables (UNION ALL across chains)
+        _all:
+          +enabled: true
+          +group: movevm_all
+          +database: GOLD
+          +schema: MOVEVM
+          +materialized: incremental
+
       # -----------------------------------------------------------------------
       # SVM chains
       # -----------------------------------------------------------------------
@@ -1349,6 +1381,7 @@ vars:
   # All other enabled chains are excluded entirely. Default [] = all enabled chains.
   only_run_chains: []
   allow_full_refresh_cosmos_unified: false
+  allow_full_refresh_movevm_unified: false
   # Backfill contracts: List of contract addresses to force full reprocessing
   fully_backfill_contracts: []
   # Backfill addresses: List of addresses to force full balance reprocessing
@@ -1371,6 +1404,7 @@ vars:
   # Full refresh protection: must be explicitly enabled per model
   allow_full_refresh_evm_address_balances: false
   allow_full_refresh_evm_native_transfers: false
+  allow_full_refresh_movevm_address_balances: false
   # SVM full refresh protection — per-model granularity
   allow_full_refresh_solana_token_transfers: false
   allow_full_refresh_solana_address_balances: false

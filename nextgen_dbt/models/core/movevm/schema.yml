@@ -1,0 +1,254 @@
+version: 2
+
+models:
+  - name: fact_movevm_token_transfers
+    description: |
+      Cross-chain MoveVM token transfers (paired). Consumes the leg-level
+      fact_movevm_transfer_legs and reconstructs one row per transfer via
+      build_movevm_leg_pair_reconstruction. Materialized incremental at
+      GOLD.MOVEVM.FACT_TOKEN_TRANSFERS. Delete+insert on [artemis_chain_id,
+      block_date]; clustered on [artemis_chain_id, block_date].
+
+      transfer_category emits transfer (paired legs) | mint (lone DepositEvent)
+      | burn (lone WithdrawEvent). Aptos today; Sui rides the same macro via
+      movevm_chains_config().
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, transaction_hash, event_index]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: contract_address
+        data_type: varchar
+        tests: [not_null]
+      - name: transfer_category
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["transfer", "mint", "burn"]
+
+  - name: fact_movevm_stablecoin_token_transfers
+    description: |
+      Stablecoin-scoped MoveVM token transfers (Aptos today; Sui will join the
+      MoveVM family via movevm_chains_config()). Filters
+      fact_movevm_token_transfers to contracts where
+      gold_protocol_contracts.asset_class='stablecoin' AND is_current=true.
+      Materialized as a view at GOLD.MOVEVM.FACT_STABLECOIN_TOKEN_TRANSFERS.
+
+      ADDRESS CASE: MoveVM addresses are 0x-prefixed 64-hex (canonical hex is
+      lowercase). lower() is applied at the join boundary defensively to match
+      gold_protocol_contracts' canonicalization, mirroring SVM's pattern.
+
+  - name: vw_movevm_stablecoin_token_transfers_enriched
+    description: |
+      Enriched MoveVM stablecoin token transfers view. Joins
+      fact_movevm_stablecoin_token_transfers to gold_protocol_contracts for
+      symbol/decimals and vw_coingecko_daily_token_observations_by_chain for pricing.
+      Computes amount_native (Bronze decimals-adjusts via DIM_TOKENS),
+      amount_usd, price_usd. Adds reserve detection on from/to legs.
+
+      LEGACY COMPARISON: not yet wired as a dbt compare_to_legacy test —
+      legacy fact_aptos_stablecoin_transfers row-level shape may diverge
+      (leg-pair reconstruction differs); validate via aggregate queries on
+      daily SUM(amount) per (block_date, contract_address) once the cube
+      lands in prod.
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: amount
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: contract_address
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: transfer_category
+        tests:
+          - accepted_values:
+              values: ['mint', 'burn', 'transfer']
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
+  - name: vw_movevm_stablecoin_token_transfers_labeled
+    description: >
+      Stablecoin token transfers enriched with from/to address labels and P2P
+      classification. Uses legacy DIM_ALL_ADDRESSES_LABELED_GOLD (swap when
+      nextgen labels ship). No EOA detection — MoveVM has no EOA concept on
+      bronze today; is_from_wallet and is_to_wallet are NULL (mirrors SVM).
+
+  - name: vw_movevm_token_transfers_enriched
+    description: |
+      Generic enriched MoveVM token transfers view — all tokens (not just
+      stablecoins). Mirrors vw_evm_token_transfers_enriched. Reads from
+      fact_movevm_token_transfers (paired transfers via the leg-pair macro)
+      and joins gold_protocol_contracts (token + from + to sides),
+      vw_coingecko_daily_token_observations_by_chain, and emits decimals-adjusted amount_native,
+      amount_usd, price_usd, transfer_classification, and supply impact flags.
+
+      Differences from EVM's enriched view:
+        - No event_metadata join (MoveVM has no ABI decoding pipeline;
+          transfer_category comes directly from the leg-pair macro).
+        - 2-tier symbol coalesce (price feed → protocol_contracts) — same as
+          the SVM/MoveVM stablecoin enriched views; bump to 3-tier if symbol
+          coverage gaps appear post-backfill.
+        - amount is already decimals-adjusted at Bronze via DIM_TOKENS, so
+          amount_native is a passthrough (no division here, unlike EVM where
+          amount_raw is divided by CG decimals at view time).
+
+      Stablecoin consumers can filter `WHERE token_asset_class = 'stablecoin'`
+      on this view, OR use vw_movevm_stablecoin_token_transfers_enriched
+      (pre-filtered fact source). The cube uses the latter today; future
+      non-stablecoin consumers (DEX volume, native APT analytics) read from here.
+    columns:
+      - name: transaction_hash
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: contract_address
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: transfer_category
+        tests:
+          - accepted_values:
+              values: ['mint', 'burn', 'transfer']
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+
+  - name: vw_movevm_token_transfers_labeled
+    description: >
+      Generic labeled MoveVM token transfers view — all tokens. Reads from
+      vw_movevm_token_transfers_enriched and joins legacy
+      DIM_ALL_ADDRESSES_LABELED_GOLD twice (from + to) for entity classification
+      plus the classify_labeled_transfer_type macro for P2P / CEX / DeFi
+      bucketing. No EOA detection — MoveVM has no EOA concept (mirrors SVM
+      labeled view); is_from_wallet/is_to_wallet are NULL, COALESCE-treated as
+      TRUE downstream. Replace the legacy DIM join with ref('dim_address_labels')
+      when nextgen labels land for MoveVM.
+
+  - name: fact_movevm_address_balances
+    description: |
+      Cross-chain MoveVM address-level token balances. Computes running
+      cumulative balances from fact_movevm_token_transfers via daily-flow
+      unpivot and SUM() OVER() window. Materialized incremental at
+      GOLD.MOVEVM.ADDRESS_BALANCES; delete+insert on [artemis_chain_id,
+      block_date]; clustered on [artemis_chain_id, block_date].
+
+      transfer_category gates which leg participates: 'transfer' contributes
+      both from (debit) and to (credit), 'mint' contributes only to (credit),
+      'burn' contributes only from (debit). Mirrors fact_evm_address_balances
+      with the EVM zero-address sentinel filter replaced by the category gate
+      (the leg-pair macro emits NULL for the absent side on lone mints/burns).
+
+      Native APT note: Aptos gas burn happens at gas_used * gas_unit_price per
+      transaction OUTSIDE of transfer events, so for native APT
+      (0x1::aptos_coin::AptosCoin) `balance_native − on-chain-actual ≈ cumulative
+      gas spend`. This matches EVM's behavior (EVM balances also exclude gas
+      spend); not reconciled here. The reserve flag is empty today on MoveVM
+      (no treasury/bridge rows seeded in gold_protocol_contracts) and
+      auto-flips when seeded.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, address, contract_address, block_date]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: chain
+        data_type: varchar
+        tests: [not_null]
+      - name: vm_type
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["movevm"]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: address
+        data_type: varchar
+        tests: [not_null]
+      - name: contract_address
+        data_type: varchar
+        tests: [not_null]
+      - name: balance_raw
+        data_type: float
+      - name: daily_credits_raw
+        data_type: float
+      - name: daily_debits_raw
+        data_type: float
+      - name: daily_net_flow_raw
+        data_type: float
+      - name: transfer_count
+        data_type: number
+
+  - name: vw_movevm_address_balances_enriched
+    description: |
+      Enriched MoveVM address-balances view. Joins fact_movevm_address_balances
+      to gold_chains_metadata (enforced_token_decimals), coingecko_contract_metadata
+      (per-token decimals fallback), vw_coingecko_daily_token_observations_by_chain (price + symbol),
+      and gold_protocol_contracts twice (token side for identity, address side for
+      is_reserve_for_this_token flag). Decimal-adjusts and USD-converts balances
+      and daily flows. Reserve flag is materialized as a boolean — consumers decide
+      how to use it (e.g., exclude treasuries from circulating supply).
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: contract_address
+        tests: [not_null]
+      - name: block_date
+        tests: [not_null]
+
+  - name: vw_movevm_address_balances_labeled
+    description: |
+      Labeled MoveVM address-balances view. Reads from
+      vw_movevm_address_balances_enriched and joins legacy
+      DIM_ALL_ADDRESSES_LABELED_GOLD for entity classification (label_name,
+      entity_type, etc.). No is_wallet / EOA detection — every Aptos account is
+      a Move resource account, so the EOA distinction collapses (mirrors SVM's
+      labeled view). Replace the legacy join with ref('dim_address_labels')
+      when nextgen address-labels lands.
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: contract_address
+        tests: [not_null]
+      - name: block_date
+        tests: [not_null]
+
+  - name: vw_movevm_current_balances
+    description: |
+      Current MoveVM address-level balances — the most recent row per
+      (artemis_chain_id, address, contract_address) from
+      vw_movevm_address_balances_enriched via QUALIFY ROW_NUMBER. Use for wallet
+      portfolio queries, current holder counts, "what does this address hold
+      now?" API endpoints. balance_usd uses the price from the LAST ACTIVITY
+      DATE; for mark-to-market, re-join vw_coingecko_daily_token_observations_by_chain at the
+      target date.
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: contract_address
+        tests: [not_null]
+      - name: block_date
+        tests: [not_null]

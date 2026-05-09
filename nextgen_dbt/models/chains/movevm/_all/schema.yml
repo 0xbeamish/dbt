@@ -1,0 +1,99 @@
+version: 2
+
+models:
+  - name: fact_movevm_blocks
+    description: "Unified MoveVM blocks across all chains. Delete+insert on [artemis_chain_id, block_date]. Clustered by artemis_chain_id, block_date."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, block_number]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: _dbt_load_type
+        description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"
+
+  - name: fact_movevm_transactions
+    description: "Unified MoveVM transactions across all chains. Delete+insert on [artemis_chain_id, block_date]. transaction_index carries the Aptos global VERSION (Move tx sequence)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, transaction_hash]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: _dbt_load_type
+        description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"
+
+  - name: fact_movevm_events
+    description: "Unified MoveVM events across all chains. Delete+insert on [artemis_chain_id, block_date]. event_type is fully-qualified Move type (0x<addr>::<module>::<Event>). event_data pre-decoded at source."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, transaction_index, event_index]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: transaction_index
+        data_type: number(38,0)
+        description: "Aptos global VERSION (Move transaction sequence)."
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: _dbt_load_type
+        description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"
+
+  - name: fact_movevm_transfer_legs
+    description: "Unified MoveVM transfer LEGS across all chains (one row per DepositEvent/WithdrawEvent). Delete+insert on [artemis_chain_id, block_date]. Pairing into one-row-per-transfer happens at core/movevm/fact_movevm_token_transfers via build_movevm_leg_pair_reconstruction. Amounts decimals-adjusted at Bronze via DIM_TOKENS."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [artemis_chain_id, transaction_hash, event_index, leg_id]
+    columns:
+      - name: artemis_chain_id
+        data_type: varchar
+        tests: [not_null]
+      - name: block_date
+        data_type: date
+        tests: [not_null]
+      - name: transaction_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: leg_id
+        data_type: varchar
+        description: "Flipside fact_transfers_id — surrogate per leg."
+        tests: [not_null]
+      - name: transfer_event
+        data_type: varchar
+        description: "WithdrawEvent | DepositEvent."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ["WithdrawEvent", "DepositEvent"]
+      - name: account_address
+        data_type: varchar
+        description: "Lowercased hex; the leg's owner."
+        tests: [not_null]
+      - name: token_address
+        data_type: varchar
+        tests: [not_null]
+      - name: _dbt_load_type
+        description: "Observability: FULL_REFRESH, NEW_CHAIN, INCREMENTAL, BACKFILL, or NEW_CHAIN_BACKFILL"

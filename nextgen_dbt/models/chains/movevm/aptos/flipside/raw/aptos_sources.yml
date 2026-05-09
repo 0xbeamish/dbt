@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: APTOS_FLIPSIDE
+    database: APTOS_FLIPSIDE
+    schema: CORE
+    description: "Flipside data share for Aptos blockchain (MoveVM). Pre-decoded at source; FACT_TRANSFERS stores DepositEvent/WithdrawEvent legs separately."
+    tables:
+      - name: FACT_BLOCKS
+      - name: FACT_TRANSACTIONS
+      - name: FACT_EVENTS
+      - name: FACT_TRANSFERS
+      - name: DIM_TOKENS

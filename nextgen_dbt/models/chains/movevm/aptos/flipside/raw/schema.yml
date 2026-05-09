@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: raw_aptos_blocks
+    description: "RAW extraction from APTOS_FLIPSIDE.CORE.FACT_BLOCKS. Type casting only, no transforms. Epoch-0 sentinels filtered (BLOCK_TIMESTAMP >= 2022-10-01)."
+    columns:
+      - name: block_number
+        data_type: number(38,0)
+        tests: [not_null, unique]
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests: [not_null]
+      - name: block_hash
+        data_type: varchar
+        tests: [not_null]
+
+  - name: raw_aptos_transactions
+    description: "RAW extraction from APTOS_FLIPSIDE.CORE.FACT_TRANSACTIONS. BLOCK_NUMBER is VARIANT at source — cast to NUMBER here. VERSION is global tx sequence (PK)."
+    columns:
+      - name: version
+        data_type: number(38,0)
+        tests: [not_null, unique]
+      - name: tx_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: block_timestamp
+        data_type: timestamp_ntz
+        tests: [not_null]
+
+  - name: raw_aptos_events
+    description: "RAW extraction from APTOS_FLIPSIDE.CORE.FACT_EVENTS. ~16.5B rows. event_type is fully-qualified Move type. EVENT_DATA pre-decoded at source (VARIANT)."
+    columns:
+      - name: version
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_type
+        data_type: varchar
+        tests: [not_null]
+
+  - name: raw_aptos_transfers
+    description: "RAW extraction from APTOS_FLIPSIDE.CORE.FACT_TRANSFERS. Leg-level: one row per DepositEvent/WithdrawEvent. AMOUNT is raw integer — Bronze divides by DIM_TOKENS.DECIMALS."
+    columns:
+      - name: fact_transfers_id
+        data_type: varchar
+        tests: [not_null, unique]
+      - name: version
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: event_index
+        data_type: number(38,0)
+        tests: [not_null]
+      - name: tx_hash
+        data_type: varchar
+        tests: [not_null]
+      - name: transfer_event
+        data_type: varchar
+        description: "Enum: DepositEvent | WithdrawEvent"
+        tests:
+          - accepted_values:
+              values: ["DepositEvent", "WithdrawEvent"]

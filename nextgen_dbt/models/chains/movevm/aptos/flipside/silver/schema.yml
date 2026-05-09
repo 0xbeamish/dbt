@@ -1,0 +1,27 @@
+version: 2
+
+models:
+  - name: silver_aptos_blocks
+    description: "DEPRECATED — Gold reads directly from Bronze."
+    config:
+      enabled: false
+
+  - name: silver_aptos_transactions
+    description: "DEPRECATED — Gold reads directly from Bronze (no enrichment needed; sender + tx_fee computed at Bronze)."
+    config:
+      enabled: false
+
+  - name: silver_aptos_events
+    description: "DEPRECATED — Gold reads directly from Bronze (Flipside pre-decodes Move events)."
+    config:
+      enabled: false
+
+  - name: silver_aptos_transfer_legs
+    description: >
+      DEPRECATED — Gold reads directly from Bronze (leg-level). Leg-pair
+      reconstruction (WithdrawEvent + DepositEvent → one row per transfer) moved
+      to core/movevm/fact_movevm_token_transfers, which calls the
+      build_movevm_leg_pair_reconstruction macro against fact_movevm_transfer_legs.
+      Logic is shared across MoveVM chains (Aptos + Sui).
+    config:
+      enabled: false

@@ -299,6 +299,22 @@ groups:
       email: akhil@artemisanalytics.xyz
 
   # =========================================================================
+  # MOVEVM CHAINS
+  # =========================================================================
+  - name: aptos
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: movevm_all
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: movevm_core
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  # =========================================================================
   # NEARVM CHAINS
   # =========================================================================
   - name: near
