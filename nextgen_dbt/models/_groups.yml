@@ -170,6 +170,10 @@ groups:
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz
+  - name: katana
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
   - name: linea
     owner:
       name: Chris

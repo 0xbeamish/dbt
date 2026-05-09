@@ -36,6 +36,7 @@
     {'name': 'gnosis',     'model_ref': 'gold_gnosis',     'available_facts': [],                                               'enabled_facts': []},
     {'name': 'hyperevm',   'model_ref': 'gold_hyperevm',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'kaia',       'model_ref': 'gold_kaia',       'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
+    {'name': 'katana',     'model_ref': 'gold_katana',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'monad',      'model_ref': 'gold_monad',      'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'optimism',   'model_ref': 'gold_optimism',   'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},
     {'name': 'plasma',     'model_ref': 'gold_plasma',     'available_facts': ['blocks', 'events', 'traces', 'transactions'], 'enabled_facts': ['blocks', 'events', 'transactions']},

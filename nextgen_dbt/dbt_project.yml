@@ -277,6 +277,31 @@ models:
               +database: GOLD
               +schema: KAIA
               +materialized: incremental
+        # Katana via Dune (events + traces only — ZKSYNC_DUNE.KATANA ships only LOGS + TRACES)
+        katana:
+          +group: katana
+          +tags: ["katana"]
+          dune:
+            raw:
+              +tags: ["staging"]
+              +database: RAW
+              +schema: KATANA
+              +materialized: incremental
+            bronze:
+              +tags: ["intermediate"]
+              +database: BRONZE
+              +schema: KATANA
+              +materialized: incremental
+            silver:
+              +tags: ["intermediate"]
+              +database: SILVER
+              +schema: KATANA
+              +materialized: incremental
+            gold:
+              +tags: ["production", "observation"]
+              +database: GOLD
+              +schema: KATANA
+              +materialized: incremental
         # Abstract via Goldsky
         abstract:
           +group: abstract

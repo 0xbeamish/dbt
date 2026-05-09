@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: KATANA_DUNE
+    database: ZKSYNC_DUNE
+    schema: KATANA
+    description: "Dune Analytics Katana blockchain tables (routed under ZKSYNC_DUNE because Katana is an Agglayer/ZK Stack chain). Full EVM suite: blocks, transactions, logs, traces."
+    tables:
+      - name: blocks
+        description: "Raw block data from Katana blockchain"
+      - name: transactions
+        description: "Raw transaction data from Katana blockchain (includes OP-Stack L1 settlement fields and ZK-rollup batch metadata)"
+      - name: logs
+        description: "Raw event logs from Katana blockchain"
+      - name: traces
+        description: "Raw internal transaction traces from Katana blockchain"

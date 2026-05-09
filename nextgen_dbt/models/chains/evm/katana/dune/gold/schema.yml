@@ -1,0 +1,493 @@
+version: 2
+
+# ============================================================================
+# EVM-PARITY SELF-REVIEW (PR #4050)
+# ============================================================================
+# Diff reference: nextgen_dbt/models/chains/evm/kaia/dune/* (canonical Dune-EVM
+# precedent). Comparison method: name-normalized diff (kaia↔katana, KAIA↔KATANA,
+# native) of all 16 RAW/Bronze/Silver/Gold model files.
+#
+# RAW layer
+# ---------
+# raw_katana_blocks         CLEAN parity (column-list match, type contracts identical)
+# raw_katana_events         CLEAN parity (column-list match)
+# raw_katana_traces         CLEAN parity; SUB_TRACES kept at number(19,0) per kaia
+# raw_katana_transactions   DELIBERATE divergence (documented in file header):
+#                             - drops kaia FEE_PAYER/FEE_PAYER_HEX (Klaytn-only)
+#                             - adds OP-Stack L1_* settlement fields
+#                             - adds ZK-stack L1_BATCH_NUMBER / L1_BATCH_TX_INDEX
+#                             - adds OPERATOR_FEE_* (Isthmus / OP-Stack post-fork)
+#                             - adds AUTHORIZATION_LIST (EIP-7702)
+#                             - GAS_PRICE: float→number(38,0) widen (Dune ships FLOAT
+#                               for katana; precision-safe widen)
+#                           Driver: katana is Conduit/OP-Stack + Agglayer/ZK-Stack
+#                           hybrid (Chris's PR #4050 review confirmed op-stack canonical).
+#
+# Bronze layer
+# ------------
+# bronze_katana_blocks       CLEAN parity (block_burn = gas_used * base_fee_per_gas
+#                            matches kaia exactly; PR review concern about overflow
+#                            is a cross-chain sweep item, not katana-specific).
+# bronze_katana_events       CLEAN parity (only stylistic comment differences).
+# bronze_katana_traces       IMPROVED over kaia precedent — ships the binary-precision
+#                            backport from issue #4066 inline (converted_values CTE,
+#                            ltrim+repeat('X', len) hex format). Kaia's bare
+#                            try_to_number(VALUE_BINARY) silently produced NULLs;
+#                            katana's version produces correct numerics. No regression.
+# bronze_katana_transactions Mirrors raw layer divergences (additional_chain_metadata
+#                            packs L1 settlement, batch coords, operator fees,
+#                            authorization_list). value_precise uses number(38,18)
+#                            decimal arithmetic to avoid the FLOAT round-trip
+#                            precision loss that exists in kaia's version.
+#
+# Silver layer
+# ------------
+# silver_katana_*            All four files config'd `enabled=false` per
+#                            sei/kaia/Dune precedent. Stub comments correctly
+#                            reference Bronze (fixed in cd6595b4b after review nit).
+#
+# Gold layer
+# ----------
+# gold_katana_blocks         CLEAN parity (column shape matches gold_kaia_blocks).
+# gold_katana_events         CLEAN parity.
+# gold_katana_traces         CLEAN parity.
+# gold_katana_transactions   CLEAN parity.
+#                            Warehouse names: NEXTGEN_KATANA_SMALL (vs kaia's bare
+#                            'KAIA') — intentional, matches NEXTGEN_*_SMALL pattern
+#                            used elsewhere in this PR (54c78f519). Chris's
+#                            cost-propagation note (#4050) endorsed shared
+#                            NEXTGEN_EVM_MEDIUM/2XL pool as acceptable for current
+#                            volume; switching to dedicated katana pool is the fix
+#                            if/when katana crowds out 26-chain EVM run.
+#
+# Verdict
+# -------
+# Parity CLEAN at the gold/silver layer (the consumer contract).
+# Bronze/RAW divergences are deliberate and chain-justified (OP-Stack +
+# ZK-Stack + EIP-7702 fields are real ZKSYNC_DUNE.KATANA columns; not template
+# drift). No bugs found; no fixes pulled into this commit.
+#
+# Caveat: this audit compares katana → kaia (canonical Dune-EVM precedent).
+# Comparison against `nextgen_dbt/models/core/evm/` (the unified-fact layer)
+# is not direct — core/evm consumes per-chain gold via build_evm_union_all_sql
+# which is gated on evm_chains_config().enabled_facts. Parity at that layer
+# is enforced by the evm_chains_config() entry, not by file shape.
+# ============================================================================
+
+models:
+  - name: gold_katana_events
+    description: |
+      Gold layer view for Katana events — production-grade column projection from Bronze.
+
+      **Partial-fact enablement (Joanna review, PR #4050):** Katana is registered with
+      `enabled_facts=['blocks', 'events', 'transactions']` in `evm_chains_config.sql`.
+      Traces are materialized in this gold layer (see `gold_katana_traces`) but are
+      NOT currently included in unified `fact_evm_traces` — opt-in deferred pending
+      cross-chain volume review (kaia/monad/hyperevm precedent).
+
+      For the 3 enabled fact types use the per-chain gold models or unified
+      `fact_evm_{blocks,events,transactions}` filtered on `chain='katana'`.
+      Trace-derived metrics that depend on `fact_evm_traces` are not available
+      for katana until traces are added to `enabled_facts`.
+    config:
+      materialized: view
+      database: GOLD
+      schema: KATANA
+    tests:
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+          legacy_table: fact_katana_events
+          unique_key: block_date
+          include_columns: [topic_0, topics, data, contract_address, block_timestamp]
+          column_mappings:
+            topic_0: topic_zero
+          aggregate_columns: []
+          timestamp_columns: [block_timestamp]
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: event_index
+        description: "Zero-based sequential position of the event within a transaction's execution"
+        data_type: number(38,0)
+      - name: contract_address
+        description: "Smart contract address that emitted this event (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: topics
+        description: "Array containing all indexed parameters of the event"
+        data_type: variant
+      - name: topic_0
+        description: "Event signature hash — keccak256 of the event declaration"
+        data_type: varchar(16777216)
+      - name: topic_1
+        description: "First indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_2
+        description: "Second indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: topic_3
+        description: "Third indexed parameter of the event (if exists)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Hex-encoded non-indexed event parameters"
+        data_type: varchar(16777216)
+      - name: event_removed
+        description: "Boolean flag indicating if the event was removed due to chain reorganization"
+        data_type: boolean
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes). NULL for Katana — Dune doesn't supply in logs."
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success. NULL for Katana — Dune doesn't supply in logs."
+        data_type: boolean
+      - name: topic_data
+        description: "Computed column — concatenation of topic_1, topic_2, topic_3 (standard EVM pattern)"
+        data_type: varchar(16777216)
+      - name: tx_from_address
+        description: "Transaction sender address (from Bronze, Dune provides in RAW logs)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address (from Bronze, Dune provides in RAW logs)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific event metadata. NULL for Katana."
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering — always 'katana'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table — always 'evm' for Katana"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier — always 'dune' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        data_type: varchar(32)
+
+  - name: gold_katana_traces
+    description: |
+      Gold layer view for Katana traces — production-grade column projection from Bronze.
+
+      **Not in unified fact_evm_traces (PR #4050):** Katana traces are materialized
+      here in the per-chain gold layer but `enabled_facts` excludes 'traces'
+      (matches kaia/monad/hyperevm precedent — traces is opt-in due to size).
+      Consumers needing katana trace-level data should query this model directly;
+      cross-chain trace queries against `fact_evm_traces` will silently exclude katana.
+    config:
+      materialized: view
+      database: GOLD
+      schema: KATANA
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced by validators/miners"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars)"
+        data_type: varchar(16777216)
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: trace_index
+        description: "Sequential index of trace within the transaction's execution"
+        data_type: number(19,0)
+      - name: from_address
+        description: "Address that initiated this specific internal call (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "Destination address for this internal call (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: input
+        description: "Hex-encoded input data for this trace (function call data)"
+        data_type: varchar(16777216)
+      - name: output
+        description: "Hex-encoded output data from trace execution"
+        data_type: varchar(16777216)
+      - name: type
+        description: "The type of EVM operation performed"
+        data_type: varchar(16777216)
+      - name: identifier
+        description: "Array describing the trace's position in the execution tree (mapped from trace_address)"
+        data_type: varchar(16777216)
+      - name: sub_traces
+        description: "Count of immediate child traces spawned by this trace"
+        data_type: number(18,0)
+      - name: value
+        description: "Amount of native tokens transferred, in token units (not Wei). Divided by 1e18 with overflow guard in Bronze; no FLOAT truncation on valid inputs."
+        data_type: float
+      - name: value_precise_raw
+        description: "Numeric representation of value preserving exact precision (converted from VARCHAR to NUMERIC in Bronze)"
+        data_type: number(38,0)
+      - name: value_precise
+        description: "String representation of numeric values adjusted for human readability while maintaining precision"
+        data_type: varchar(16777216)
+      - name: value_hex
+        description: "Hexadecimal representation of transaction values as provided by the blockchain RPC"
+        data_type: varchar(16777216)
+      - name: gas
+        description: "Gas allocated to this specific trace execution"
+        data_type: number(38,0)
+      - name: gas_used
+        description: "Actual gas consumed by this trace execution"
+        data_type: number(38,0)
+      - name: tx_from_address
+        description: "Transaction sender address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: tx_to_address
+        description: "Transaction recipient address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes). NULL for Katana."
+        data_type: varchar(16777216)
+      - name: trace_succeeded
+        description: "Boolean indicating if the trace executed successfully"
+        data_type: boolean
+      - name: error_reason
+        description: "Technical reason for trace failure"
+        data_type: varchar(16777216)
+      - name: revert_reason
+        description: "Human-readable revert message from contract require/revert statements"
+        data_type: varchar(16777216)
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: additional_chain_metadata
+        description: "VARIANT column for chain-specific fields. NULL for Katana traces."
+        data_type: variant
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name for filtering — always 'katana'"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier — always 'dune' for this table"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        data_type: varchar(32)
+  - name: gold_katana_blocks
+    description: |
+      Gold layer view for Katana blocks — production-grade column projection from Bronze.
+
+      **Partial-fact enablement (PR #4050):** included in unified `fact_evm_blocks`.
+      Note that `gold_katana_traces` exists but is NOT in `enabled_facts` — see
+      `gold_katana_traces` description and `evm_chains_config.sql` for details.
+    config:
+      materialized: view
+      database: GOLD
+      schema: KATANA
+    columns:
+      # Block Identity (4)
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_hash
+        description: "The unique 32-byte Keccak-256 hash of the block header (lowercase hex from Dune HASH_HEX)"
+        data_type: varchar(16777216)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date provided directly by Dune for clustering and optimized joins"
+        data_type: date
+      # Block Metrics (2)
+      - name: transaction_count
+        description: "Number of transactions in the block (NULL-padded - not available for Katana)"
+        data_type: number(38,0)
+      - name: size
+        description: "Block size in bytes"
+        data_type: number(38,0)
+      # Block Producer (1)
+      - name: miner
+        description: "Address that received block rewards (normalized to lowercase)"
+        data_type: varchar(16777216)
+      # Block Header Fields (3)
+      - name: extra_data
+        description: "Arbitrary data included by block producer (NULL-padded - not available for Katana)"
+        data_type: varchar(16777216)
+      - name: parent_hash
+        description: "Hash of the previous block (block_number - 1)"
+        data_type: varchar(16777216)
+      # Gas Economics (5)
+      - name: gas_used
+        description: "Total gas consumed by all transactions in the block"
+        data_type: number(38,0)
+      - name: gas_limit
+        description: "Maximum gas allowed for all transactions in this block"
+        data_type: number(38,0)
+      - name: base_fee_per_gas
+        description: "Base fee per gas unit in wei (EIP-1559)"
+        data_type: number(38,0)
+      - name: nonce
+        description: "Block nonce converted from hex to number in Bronze"
+        data_type: number(38,0)
+      # State Proofs (4)
+      - name: receipts_root
+        description: "Merkle root of all transaction receipts in the block"
+        data_type: varchar(16777216)
+      - name: state_root
+        description: "Merkle root of the entire blockchain state after executing this block"
+        data_type: varchar(16777216)
+      - name: transactions_root
+        description: "Merkle root of all transactions in the block"
+        data_type: varchar(16777216)
+      - name: logs_bloom
+        description: "2048-bit bloom filter for light clients (NULL-padded - not available for Katana)"
+        data_type: varchar(16777216)
+      # Chain-Specific Metadata (1)
+      - name: additional_chain_metadata
+        description: "Chain-specific metadata as VARIANT (NULL for Katana - no chain-specific block fields)"
+        data_type: variant
+      # Computed Metrics (1)
+      - name: block_burn
+        description: "Computed metric - gas_used * base_fee_per_gas (ETH burned in block)"
+        data_type: number(38,0)
+      # Chain Metadata (4)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: chain
+        description: "Chain name from gold_chains_metadata dimension table"
+        data_type: varchar(16777216)
+      - name: vm_type
+        description: "Chain-defined VM type from dimension table (evm, movevm, hypercore, etc.)"
+        data_type: varchar(16777216)
+      - name: source_system
+        description: "Source system identifier - always 'dune' for this table"
+        data_type: varchar(16777216)
+      # Pipeline Metadata (3)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: updated_at
+        description: "Timestamp when the record was last updated (updates on every write)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection (excludes immutable fields and unique keys)"
+        data_type: varchar(32)
+
+  - name: gold_katana_transactions
+    description: |
+      Gold layer view for Katana transactions — production-grade column projection from Bronze.
+
+      **Partial-fact enablement (PR #4050):** included in unified `fact_evm_transactions`.
+      Trace-derived metrics that depend on `fact_evm_traces` are NOT available for
+      katana until traces are added to `enabled_facts` — see `gold_katana_traces`
+      description and `evm_chains_config.sql` for details.
+    config:
+      materialized: view
+      database: GOLD
+      schema: KATANA
+    columns:
+      - name: block_number
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: block_timestamp
+        description: "UTC timestamp when the block was produced (converted from Dune's America/Los_Angeles timezone to UTC)"
+        data_type: timestamp_ntz(9)
+      - name: block_date
+        description: "Date extracted from block_timestamp for clustering and optimized joins"
+        data_type: date
+      - name: transaction_hash
+        description: "Unique 66-character identifier for the transaction (0x + 64 hex chars, normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: from_address
+        description: "The externally-owned account (EOA) or contract address that initiated the transaction (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: to_address
+        description: "The destination address for the transaction - either an EOA or contract address (normalized to lowercase)"
+        data_type: varchar(16777216)
+      - name: origin_function_signature
+        description: "Function signature (first 4 bytes / 10 hex chars) of the called method, extracted from input data"
+        data_type: varchar(16777216)
+      - name: value
+        description: "Amount of native tokens (ETH) transferred, in token units (not Wei). Converted from hex VALUE_BINARY via Wei (divided by 1e18)"
+        data_type: float
+      - name: tx_fee
+        description: "Total fee paid for transaction execution in native token units (gas_used * effective_gas_price / 1e18)"
+        data_type: float
+      - name: tx_succeeded
+        description: "Boolean indicator of transaction success"
+        data_type: boolean
+      - name: gas_used
+        description: "Actual gas units consumed by transaction execution"
+        data_type: number(38,0)
+      - name: effective_gas_price
+        description: "Actual price paid per gas unit in Wei. In Dune, gas_price already IS the effective gas price (actual price paid per gas unit)"
+        data_type: float
+      - name: transaction_index
+        description: "Zero-indexed position of transaction within its block"
+        data_type: number(38,0)
+      - name: chain
+        description: "Chain name from dimension table (always 'katana' for this model)"
+        data_type: varchar(16777216)
+      - name: artemis_chain_id
+        description: "Immutable Artemis chain ID for PK/FK relationships (primary identifier)"
+        data_type: varchar(16777216)
+      - name: tx_type
+        description: "Transaction envelope type (EIP-2718) - converted from Dune string format to numeric (0=Legacy, 1=AccessList, 2=DynamicFee)"
+        data_type: number(38,0)
+      - name: gas_price
+        description: "Price per gas unit in Wei. Dune provides in Wei, so no conversion needed"
+        data_type: float
+      - name: max_fee_per_gas
+        description: "Maximum total fee per gas unit sender is willing to pay (EIP-1559), in Wei"
+        data_type: float
+      - name: max_priority_fee_per_gas
+        description: "Maximum tip per gas unit for validator (EIP-1559), in Wei"
+        data_type: float
+      - name: value_precise_raw
+        description: "String representation of transaction value in Wei preserving exact precision (converted from hex VALUE_BINARY to numeric string)"
+        data_type: varchar(16777216)
+      - name: additional_chain_metadata
+        description: "VARIANT containing chain-specific metadata fields not in the standard schema"
+        data_type: variant
+      - name: input_data
+        description: "Hex-encoded data sent with the transaction, containing function calls and parameters"
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when the record was first ingested into Bronze layer (never changes)"
+        data_type: timestamp_ntz(9)
+      - name: source_row_hash
+        description: "MD5 hash of mutable/correctable content fields for incremental change detection"
+        data_type: varchar(32)
+

@@ -1,0 +1,408 @@
+version: 2
+
+models:
+  - name: raw_katana_events
+    description: "Raw layer incremental table over Dune logs (events) with explicit type enforcement. Preserves Dune column names AS-IS (uppercase). All renames happen in BRONZE layer."
+    config:
+      materialized: incremental
+      unique_key: BLOCK_DATE
+      incremental_strategy: delete+insert
+      database: RAW
+      schema: KATANA
+    columns:
+      - name: BLOCK_TIME
+        description: "Block timestamp as provided by Dune (timestamp_ntz). Will be mapped to block_timestamp in Bronze."
+        data_type: timestamp_ntz
+      - name: BLOCK_NUMBER
+        description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"
+        data_type: number(38,0)
+      - name: BLOCK_HASH
+        description: "Block hash (native binary format as supplied by Dune)"
+        data_type: varchar(16777216)
+      - name: BLOCK_HASH_HEX
+        description: "Block hash (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: CONTRACT_ADDRESS
+        description: "Smart contract address that emitted this event (native binary format as supplied by Dune)"
+        data_type: varchar(16777216)
+      - name: CONTRACT_ADDRESS_HEX
+        description: "Smart contract address that emitted this event (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: TOPIC0
+        description: "Event signature hash — keccak256 of the event declaration (native binary format)"
+        data_type: varchar(16777216)
+      - name: TOPIC0_HEX
+        description: "Event signature hash (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: TOPIC1
+        description: "First indexed parameter (native binary format)"
+        data_type: varchar(16777216)
+      - name: TOPIC1_HEX
+        description: "First indexed parameter (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: TOPIC2
+        description: "Second indexed parameter (native binary format)"
+        data_type: varchar(16777216)
+      - name: TOPIC2_HEX
+        description: "Second indexed parameter (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: TOPIC3
+        description: "Third indexed parameter (native binary format)"
+        data_type: varchar(16777216)
+      - name: TOPIC3_HEX
+        description: "Third indexed parameter (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: DATA
+        description: "Non-indexed event parameters (native binary format)"
+        data_type: varchar(16777216)
+      - name: DATA_HEX
+        description: "Non-indexed event parameters (hex format)"
+        data_type: varchar(16777216)
+      - name: TX_HASH
+        description: "Transaction hash (native binary format)"
+        data_type: varchar(16777216)
+      - name: TX_HASH_HEX
+        description: "Transaction hash (hex format, 0x-prefixed). Part of unique key."
+        data_type: varchar(16777216)
+      - name: INDEX
+        description: "Zero-based sequential position of the event within a transaction's execution. Part of unique key."
+        data_type: number(38,0)
+      - name: TX_INDEX
+        description: "Zero-indexed position of transaction within its block. Will be mapped to transaction_index in Bronze."
+        data_type: number(38,0)
+      - name: BLOCK_DATE
+        description: "Date provided directly by Dune — no computation needed"
+        data_type: date
+      - name: TX_FROM
+        description: "Transaction sender address (native binary format). Dune provides in logs — no join needed in Silver."
+        data_type: varchar(16777216)
+      - name: TX_FROM_HEX
+        description: "Transaction sender address (hex format). Will be mapped to tx_from_address in Bronze."
+        data_type: varchar(16777216)
+      - name: TX_TO
+        description: "Transaction recipient address (native binary format)."
+        data_type: varchar(16777216)
+      - name: TX_TO_HEX
+        description: "Transaction recipient address (hex format). Will be mapped to tx_to_address in Bronze."
+        data_type: varchar(16777216)
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_katana_traces
+    description: "Raw layer incremental table over Dune traces — selects all columns AS-IS from source. No transformations; all transformations happen in BRONZE layer."
+    config:
+      materialized: incremental
+      unique_key: BLOCK_DATE
+      incremental_strategy: delete+insert
+      database: RAW
+      schema: KATANA
+    columns:
+      - name: BLOCK_TIME
+        description: "Block timestamp from Dune (America/Los_Angeles timezone). Converted to UTC in Bronze."
+        data_type: timestamp_ntz
+      - name: BLOCK_NUMBER
+        description: "Block number"
+        data_type: number(38,0)
+      - name: VALUE
+        description: "Trace value in Wei as Dune FLOAT. Overflow guard (max uint256 from failed traces) applied in Bronze."
+        data_type: float
+      - name: VALUE_BINARY
+        description: "Trace value as hex string for precise conversion"
+        data_type: varchar(16777216)
+      - name: GAS
+        description: "Gas allocated to this trace execution"
+        data_type: number(38,0)
+      - name: GAS_USED
+        description: "Actual gas consumed by this trace execution"
+        data_type: number(38,0)
+      - name: BLOCK_HASH
+        description: "Block hash (native binary format)"
+        data_type: varchar(16777216)
+      - name: BLOCK_HASH_HEX
+        description: "Block hash (hex format, 0x-prefixed)"
+        data_type: varchar(16777216)
+      - name: SUCCESS
+        description: "Trace execution success status"
+        data_type: boolean
+      - name: TX_INDEX
+        description: "Transaction position within block"
+        data_type: number(38,0)
+      - name: TX_FROM
+        description: "Transaction sender address (native binary format)"
+        data_type: varchar(16777216)
+      - name: TX_FROM_HEX
+        description: "Transaction sender address (hex format). Mapped to tx_from_address in Bronze."
+        data_type: varchar(16777216)
+      - name: TX_TO
+        description: "Transaction recipient address (native binary format)"
+        data_type: varchar(16777216)
+      - name: TX_TO_HEX
+        description: "Transaction recipient address (hex format). Mapped to tx_to_address in Bronze."
+        data_type: varchar(16777216)
+      - name: SUB_TRACES
+        description: "Count of immediate child traces spawned by this trace"
+        data_type: number(19,0)
+      - name: ERROR
+        description: "Technical reason for trace failure. Mapped to error_reason in Bronze."
+        data_type: varchar(16777216)
+      - name: TX_SUCCESS
+        description: "Transaction success status. Mapped to tx_succeeded in Bronze."
+        data_type: boolean
+      - name: TX_HASH
+        description: "Transaction hash (native binary format)"
+        data_type: varchar(16777216)
+      - name: TX_HASH_HEX
+        description: "Transaction hash (hex format, 0x-prefixed). Part of unique key."
+        data_type: varchar(16777216)
+      - name: FROM
+        description: "Trace sender address (native binary format). Reserved word, quoted in SQL."
+        data_type: varchar(16777216)
+      - name: FROM_HEX
+        description: "Trace sender address (hex format). Mapped to from_address in Bronze."
+        data_type: varchar(16777216)
+      - name: TO
+        description: "Trace recipient address (native binary format). Reserved word, quoted in SQL."
+        data_type: varchar(16777216)
+      - name: TO_HEX
+        description: "Trace recipient address (hex format). Mapped to to_address in Bronze."
+        data_type: varchar(16777216)
+      - name: TRACE_ADDRESS
+        description: "JSON array of trace position in execution tree (e.g., '[0, 1, 2]'). Dune provides as ARRAY, cast to VARCHAR via VARIANT. Part of unique key."
+        data_type: varchar(16777216)
+      - name: TYPE
+        description: "EVM operation type (CALL, DELEGATECALL, STATICCALL, CREATE, etc.)"
+        data_type: varchar(16777216)
+      - name: ADDRESS
+        description: "Contract address for CREATE traces (native binary format)"
+        data_type: varchar(16777216)
+      - name: ADDRESS_HEX
+        description: "Contract address for CREATE traces (hex format)"
+        data_type: varchar(16777216)
+      - name: CODE
+        description: "Contract bytecode for CREATE traces (native binary format)"
+        data_type: varchar(16777216)
+      - name: CODE_HEX
+        description: "Contract bytecode for CREATE traces (hex format)"
+        data_type: varchar(16777216)
+      - name: CALL_TYPE
+        description: "Call type for CALL traces"
+        data_type: varchar(16777216)
+      - name: INPUT
+        description: "Trace input data (native binary format)"
+        data_type: varchar(16777216)
+      - name: INPUT_HEX
+        description: "Trace input data (hex format). Mapped to input in Bronze."
+        data_type: varchar(16777216)
+      - name: OUTPUT
+        description: "Trace output data (native binary format)"
+        data_type: varchar(16777216)
+      - name: OUTPUT_HEX
+        description: "Trace output data (hex format). Mapped to output in Bronze."
+        data_type: varchar(16777216)
+      - name: REFUND_ADDRESS
+        description: "Refund address for SELFDESTRUCT traces (native binary format)"
+        data_type: varchar(16777216)
+      - name: REFUND_ADDRESS_HEX
+        description: "Refund address for SELFDESTRUCT traces (hex format)"
+        data_type: varchar(16777216)
+      - name: REVERT_REASON
+        description: "Human-readable revert message from contract require/revert statements"
+        data_type: varchar(16777216)
+      - name: BLOCK_DATE
+        description: "Block date from Dune"
+        data_type: date
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
+  - name: raw_katana_blocks
+    description: "Raw layer incremental table over Dune blocks - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer."
+    config:
+      materialized: incremental
+      unique_key: DATE
+      incremental_strategy: delete+insert
+      database: RAW
+      schema: KATANA
+    columns:
+      - name: TIME
+        description: "Block timestamp from Dune (timestamp_ntz)"
+        data_type: timestamp_ntz
+      - name: NUMBER
+        description: "Block number"
+        data_type: number(38,0)
+      - name: GAS_LIMIT
+        description: "Gas limit"
+        data_type: number(38,0)
+      - name: GAS_USED
+        description: "Gas used"
+        data_type: number(38,0)
+      - name: DIFFICULTY
+        description: "Difficulty"
+        data_type: number(38,0)
+      - name: TOTAL_DIFFICULTY
+        description: "Total difficulty"
+        data_type: number(38,0)
+      - name: SIZE
+        description: "Block size"
+        data_type: number(38,0)
+      - name: BASE_FEE_PER_GAS
+        description: "Base fee per gas"
+        data_type: number(38,0)
+      - name: HASH
+        description: "Block hash (binary format)"
+        data_type: varchar(16777216)
+      - name: HASH_HEX
+        description: "Block hash (hex format)"
+        data_type: varchar(16777216)
+      - name: PARENT_HASH
+        description: "Parent block hash (binary format)"
+        data_type: varchar(16777216)
+      - name: PARENT_HASH_HEX
+        description: "Parent block hash (hex format)"
+        data_type: varchar(16777216)
+      - name: MINER
+        description: "Miner address (binary format)"
+        data_type: varchar(16777216)
+      - name: MINER_HEX
+        description: "Miner address (hex format)"
+        data_type: varchar(16777216)
+      - name: NONCE
+        description: "Nonce (binary format)"
+        data_type: varchar(16777216)
+      - name: NONCE_HEX
+        description: "Nonce (hex format)"
+        data_type: varchar(16777216)
+      - name: STATE_ROOT
+        description: "State root (binary format)"
+        data_type: varchar(16777216)
+      - name: STATE_ROOT_HEX
+        description: "State root (hex format)"
+        data_type: varchar(16777216)
+      - name: TRANSACTIONS_ROOT
+        description: "Transactions root (binary format)"
+        data_type: varchar(16777216)
+      - name: TRANSACTIONS_ROOT_HEX
+        description: "Transactions root (hex format)"
+        data_type: varchar(16777216)
+      - name: RECEIPTS_ROOT
+        description: "Receipts root (binary format)"
+        data_type: varchar(16777216)
+      - name: RECEIPTS_ROOT_HEX
+        description: "Receipts root (hex format)"
+        data_type: varchar(16777216)
+      - name: DATE
+        description: "Block date"
+        data_type: date
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
+
+  - name: raw_katana_transactions
+    description: "Raw layer incremental table over Dune transactions - selects all columns AS-IS from source. No transformations, no null padding, no schema alignment. All transformations happen in BRONZE layer."
+    config:
+      materialized: incremental
+      unique_key: block_date
+      incremental_strategy: delete+insert
+      database: RAW
+      schema: KATANA
+    columns:
+      - name: block_time
+        description: "Block timestamp as provided by Dune (timestamp_ntz)"
+        data_type: timestamp_ntz
+      - name: block_number
+        description: "Block number"
+        data_type: number(38,0)
+      - name: value
+        description: "Transaction value as provided by Dune (scientific notation string)"
+        data_type: varchar(16777216)
+      - name: value_binary
+        description: "Transaction value as hex string (no 0x prefix) for precise conversion"
+        data_type: varchar(16777216)
+      - name: gas_limit
+        description: "Maximum gas units for the transaction"
+        data_type: number(38,0)
+      - name: gas_price
+        description: "Gas price in Wei"
+        data_type: number(38,0)
+      - name: gas_price_binary
+        description: "Gas price as hex string"
+        data_type: varchar(16777216)
+      - name: gas_used
+        description: "Actual gas consumed"
+        data_type: number(38,0)
+      - name: max_fee_per_gas
+        description: "Maximum fee per gas (EIP-1559)"
+        data_type: number(38,0)
+      - name: max_priority_fee_per_gas
+        description: "Maximum priority fee per gas (EIP-1559)"
+        data_type: number(38,0)
+      - name: priority_fee_per_gas
+        description: "Priority fee per gas"
+        data_type: number(38,0)
+      - name: nonce
+        description: "Transaction nonce"
+        data_type: number(38,0)
+      - name: index
+        description: "Transaction position within block"
+        data_type: number(38,0)
+      - name: success
+        description: "Transaction success status"
+        data_type: boolean
+      - name: from
+        description: "Sender address (hex format)"
+        data_type: varchar(16777216)
+      - name: from_hex
+        description: "Sender address (hex format)"
+        data_type: varchar(16777216)
+      - name: to
+        description: "Recipient address (hex format)"
+        data_type: varchar(16777216)
+      - name: to_hex
+        description: "Recipient address (hex format)"
+        data_type: varchar(16777216)
+      - name: block_hash
+        description: "Block hash (hex format)"
+        data_type: varchar(16777216)
+      - name: block_hash_hex
+        description: "Block hash (hex format)"
+        data_type: varchar(16777216)
+      - name: data
+        description: "Transaction input data (hex format)"
+        data_type: varchar(16777216)
+      - name: data_hex
+        description: "Transaction input data (hex format)"
+        data_type: varchar(16777216)
+      - name: hash
+        description: "Transaction hash (hex format)"
+        data_type: varchar(16777216)
+      - name: hash_hex
+        description: "Transaction hash (hex format)"
+        data_type: varchar(16777216)
+      - name: type
+        description: "Transaction type"
+        data_type: varchar(16777216)
+      - name: access_list
+        description: "EIP-2930 access list"
+        data_type: variant
+      - name: chain_id
+        description: "Chain identifier"
+        data_type: varchar(16777216)
+      - name: block_date
+        description: "Block date"
+        data_type: date
+      - name: ingested_at
+        description: "Timestamp when record was first ingested"
+        data_type: timestamp_ntz
+      - name: updated_at
+        description: "Timestamp when record was last updated"
+        data_type: timestamp_ntz
+
