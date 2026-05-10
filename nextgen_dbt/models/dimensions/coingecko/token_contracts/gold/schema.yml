@@ -65,9 +65,8 @@ seeds:
       resolves. The error message names the specific pair. Workflow:
 
         1. Confirm the collision is legitimate (multi-CG-token cases,
-           not a silver dedup miss). Use the B2 investigation pattern
-           in `/tmp/claude/peter_b2_investigation.md` as a template:
-           query the cg ids on the colliding contract; check
+           not a silver dedup miss). The B2 investigation pattern (PR
+           #4398): query the cg ids on the colliding contract; check
            protocol_contracts; cross-ref CG metadata to identify which
            is canonical.
         2. Add a row to this seed with the canonical cg id and a
@@ -375,24 +374,36 @@ models:
       cg ids per pair. Downstream consumers JOIN on
       `(chain, contract_address)` and need a deterministic single-row
       answer per pair — this view enforces that invariant via a
-      2-rule precedence:
+      3-rule precedence:
 
         1. **`gold_protocol_contracts` cross-ref** — if pc has a row
            for `(chain, contract_address)` with matching `token_symbol`,
            prefer that cg row. Authoritative for stablecoins + known
            protocol tokens.
-        2. **`coingecko_canonical_overrides_seed`** — explicit
-           `(chain, contract_address) → canonical_coingecko_token_id`
-           mapping. See `seeds/coingecko_canonical_overrides_seed.csv`
-           for format + override workflow.
+        2a. **`coingecko_canonical_overrides_seed` (non-NULL canonical
+            cg_id)** — explicit `(chain, contract_address) →
+            canonical_coingecko_token_id` mapping. Pick the cg row
+            whose `coingecko_token_id` matches.
+        2b. **`coingecko_canonical_overrides_seed` (NULL canonical
+            cg_id) → EXPLICIT EXCLUSION** — drop the
+            `(chain, contract_address)` from the view output entirely.
+            Use when CG has no correct cg_id for the on-chain token
+            (e.g. Tempo pathUSD where all 4 CG ids on the contract are
+            wrong). Implemented via anti-join — pair never reaches the
+            rule-1 / rule-2a precedence. Downstream consumers JOINing
+            through this view receive NULL for the excluded pair.
 
-      If neither rule resolves a collision, the view emits both rows and
-      the schema test below fails loud (severity=error) — by design.
-      No heuristic fallback. The error message names the specific pair;
-      engineer adds an override row to the seed.
+      See `seeds/coingecko_canonical_overrides_seed.csv` for format +
+      override workflow.
+
+      If none of the 3 rules resolves a collision, the view emits both
+      rows and the schema test below fails loud (severity=error) — by
+      design. No heuristic fallback. The error message names the
+      specific pair; engineer adds an override row to the seed.
 
       Approach 2 of the B2 deliberation (Chris ratify msg 2566) — fail-
-      loud + explicit override over a form-fit heuristic.
+      loud + explicit override over a form-fit heuristic. NULL-exclusion
+      semantic added per msg 2572 amend (Tempo pathUSD case).
     columns:
       - name: artemis_coingecko_contract_id
       - name: coingecko_token_id

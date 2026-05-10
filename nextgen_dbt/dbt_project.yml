@@ -99,7 +99,7 @@ models:
           +materialized: view
       coingecko:
         # Parent dir for the two CG-related subdomains. Restructured
-        # 2026-05-10 (PR <TBD>) — was sibling dirs
+        # 2026-05-10 (PR #4399) — was sibling dirs
         # `coingecko_token_contracts` + `coingecko_token_prices`,
         # consolidated under `coingecko/{token_contracts,token_prices}`
         # so the hierarchy reflects (identity → price) layering and
@@ -1749,6 +1749,14 @@ seeds:
       +column_types:
         date: date
         price: float
+
+    # Canonical-cg_id overrides for (chain, contract_address) collisions in
+    # `gold_coingecko_token_contracts` — feeds `vw_coingecko_token_contracts_canonical`.
+    # NULL `canonical_coingecko_token_id` means EXPLICIT EXCLUSION (Tempo pathUSD).
+    # See `models/dimensions/coingecko/token_contracts/seeds/CLAUDE.md`.
+    coingecko_canonical_overrides_seed:
+      +database: RAW
+      +schema: COINGECKO_TOKEN_CONTRACTS
 
     # Metric catalog seed — Phase 1.5 analyst-facing discoverability catalog
     metric_catalog_seed:

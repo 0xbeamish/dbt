@@ -8,7 +8,7 @@ aptos,0x50038be55be5b964cfa32cf128b5cf05f123959f286b4cc02b86cafd48945f89,buidl,C
 ethereum,0x1202f5c7b4b9e47a1a484e8b270be34dbbc75055,resolv-usr,Resolv USR canonical; resolv-wstusr is the wrapped-savings variant CG kept,2026-05-10,peter
 ethereum,0xd3fd63209fa2d55b07a0f6db36c2f43900be3094,reservoir-rusd,Reservoir rusd canonical; wrapped-savings-rusd is variant CG kept,2026-05-10,peter
 hyperevm,0x9ba2edc44e0a4632eb4723e81d4142353e1bb160,kinetic-staked-hype,Kinetic vKHYPE canonical; kinetiq-earn-vault is alternate CG ID for same vault token,2026-05-10,peter
-plume,0x0bbcc2c1991d0af8ec6a5ed922e6f5606923fe15,resolv-usr,Resolv USR canonical; wrapped-savings-rusd is variant CG kept,2026-05-10,peter
+plume,0x0bbcc2c1991d0af8ec6a5ed922e6f5606923fe15,wrapped-savings-rusd,Plume 0x0bbc is the Reservoir wsrusd contract (Reservoir's wrapped/savings variant of rusd; chain footprint matches reservoir-rusd's: arbitrum/avalanche/base/bsc/ethereum/hyperevm/katana/plume/sei). CG also maps resolv-usr to this contract (symbol wsrUSD) but that's a CG-side cross-project misattribution — Resolv's wsrUSD is on ethereum 0x1202 where it correctly collides with resolv-wstusr. Override picks wrapped-savings-rusd as canonical to align with the actual on-chain token's parent project,2026-05-10,peter
 katana,0x9893989433e7a383cb313953e4c2365107dc19a7,wrapped-eeth,Canonical wrapped variant preferred over explicit bridge variant,2026-05-10,peter
 plasma,0x9895d81bb462a195b4922ed7de0e3acd007c32cb,wrapped-eth,Canonical wrapped variant preferred over Stargate bridge variant,2026-05-10,peter
 unichain,0x927b51f251480a681271180da4de28d44ec4afb8,wrapped-bitcoin,Canonical wrapped-bitcoin preferred over Unichain-bridged variant,2026-05-10,peter

@@ -335,8 +335,24 @@ models:
   - name: vw_coingecko_daily_token_observations_by_chain
     description: |
       Chain-expanded view: (price_date, chain, contract_address). Inner-joins
-      the daily fact to `gold_coingecko_token_contracts` current slice. Native
-      coins fall out of this view — query the base fact directly for them (F3).
+      the daily fact to `vw_coingecko_token_contracts_canonical` — the
+      `(chain, contract_address)`-unique slice of the contracts dim. The
+      canonical view's 3-rule precedence collapses the ~16 known multi-cg_id
+      collisions to a single deterministic winner per pair, eliminating the
+      2x-4x fan-out the legacy SCD2-base join produced for those contracts.
+
+      Tempo pathUSD pairs (`tempo 0x20c0...01eb73`, `tempo 0x20c0...0e8b50`)
+      drop OUT of this view's output — the canonical view EXCLUDES them
+      via NULL `canonical_coingecko_token_id` in the override seed (CG has
+      no correct cg_id for pathUSD). Downstream LEFT JOINs receive NULL
+      price_usd / NULL token_symbol for those contracts — benign
+      bleed-through, no cascade failure. Pricing follow-up: extend
+      `coingecko_price_overrides_seed` schema to support contract-level
+      overrides so Tempo pathUSD can carry a $1.00 stablecoin peg.
+
+      Native coins fall out of this view — query the base fact directly
+      for them (F3), using `gold_chains_metadata.gas_token_coingecko_id`
+      as the bridge.
     columns:
       - name: price_date
       - name: chain
@@ -347,10 +363,7 @@ models:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [price_date, chain, contract_address]
           config:
-            severity: warn
-            # Fails during token rebrands where two coingecko_token_ids temporarily
-            # share a (chain, contract_address) in the contracts dim. Investigate and
-            # remediate in gold_coingecko_token_contracts; do not suppress.
+            severity: error
 
   - name: vw_coingecko_daily_token_observations_enriched
     description: |
