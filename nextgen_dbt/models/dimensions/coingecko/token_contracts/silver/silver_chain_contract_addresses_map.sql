@@ -33,6 +33,23 @@
 --   - Important: Filter is applied AFTER QUALIFY to preserve priority-based deduplication
 --   - Edge Case: If Bronze is rebuilt (full-refresh), Bronze may send rows that exist in Silver.
 --     In this case, use full-refresh for Silver to ensure updates are processed: `dbt run --full-refresh --select silver_chain_contract_addresses_map`
+--
+-- VULNERABILITY CLASSIFICATION: NON-SCD2 mapping helper with a tied-priority edge case.
+--   The QUALIFY `ORDER BY priority` has no tertiary tiebreaker; when bronze emits two
+--   CG-API rows for the same (chain, contract_address) — both at `priority=1` —
+--   Snowflake resolves the tie non-deterministically across runs. Combined with the
+--   3-col `unique_key=[coingecko_token_id, chain, contract_address]` and the NOT-IN
+--   incremental filter below, distinct cg_id winners across runs accumulate as separate
+--   rows for the same (chain, contract_address) in this silver, surfacing downstream
+--   through `coingecko_contract_metadata`.
+--
+--   The C-path SCD2 dim (`gold_coingecko_token_contracts` →
+--   `vw_coingecko_token_contracts_canonical`) handles the collision case explicitly via
+--   `coingecko_canonical_overrides_seed.csv` (3-rule precedence — pc cross-ref → seed
+--   non-NULL pick → seed NULL=exclusion). Legacy B-path consumers
+--   (`silver_coingecko_token_unified_by_chain` → `daily_token_prices_by_chain`) do not
+--   currently consume that resolution; this model is slated for deprecation when the
+--   legacy B-path retires.
 
 with all_token_metadata as (
     -- Legacy: dim_coingecko_token_map.sql token_metadata CTE UNION (lines 7-42)

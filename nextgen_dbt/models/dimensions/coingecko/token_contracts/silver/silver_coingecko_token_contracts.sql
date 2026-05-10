@@ -31,6 +31,23 @@
 
     Mutable attributes: token_symbol, decimals. Immutable composite SK:
     artemis_coingecko_contract_id = surrogate_key(coingecko_token_id, chain, contract_address).
+
+    Multi-cg-id-per-(chain, contract_address) is INTENTIONAL. CG keeps
+    multiple `coingecko_token_id` values pointing at the same on-chain
+    contract for legitimate reasons — token rebrands where CG retained the
+    legacy id, bridged/OFT variants sharing an address, and CG-side metadata
+    bugs. Each cg id occupies its own SCD2 partition here; this silver
+    preserves all of them as an audit trail.
+
+    The `(chain, contract_address)` JOIN-key invariant downstream consumers
+    expect is NOT enforced at this silver — it is enforced at
+    `vw_coingecko_token_contracts_canonical` via a 3-rule precedence
+    (`gold_protocol_contracts` cross-ref → override seed non-NULL canonical
+    pick → override seed NULL=exclusion). The view's
+    `unique_canonical_chain_contract_address` test fails loud
+    (severity=error) when no rule resolves a collision; engineers reconcile
+    by adding a row to `coingecko_canonical_overrides_seed.csv`. See the
+    seed's `description` in the gold `schema.yml` for the override workflow.
 #}
 
 with union_sources as (
