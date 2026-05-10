@@ -1,5 +1,163 @@
 version: 2
 
+seeds:
+  - name: coingecko_canonical_overrides_seed
+    description: |
+      ## Canonical override seed for `(chain, contract_address)` collisions in `gold_coingecko_token_contracts`
+
+      ### Why this seed exists
+
+      `gold_coingecko_token_contracts` is keyed at the SCD2 natural key
+      `(coingecko_token_id, chain, contract_address)` — that's the silver
+      model's partition key. CoinGecko routinely keeps **multiple
+      `coingecko_token_id` values pointing at the SAME on-chain contract**
+      for legitimate reasons:
+
+        - Token rebrands where CG kept the legacy ID alongside the new
+          one (e.g. `blackrock-usd-institutional-digital-liquidity-fund`
+          + `buidl` for the same Aptos contract).
+        - Bridged variants where CG split a token into a "canonical
+          wrapped" ID and an explicit "bridge variant" ID
+          (e.g. `wrapped-eth` + `stargate-bridged-weth` on Plasma).
+        - OFT / pegged stables that piggyback on an existing contract
+          address (e.g. Plasma USDT vs `usdt0`).
+        - CG-side metadata bugs (e.g. `wrapped-apecoin` metadata wrongly
+          points at canonical `apecoin` contracts on five chains).
+
+      Downstream consumers JOIN on `(chain, contract_address)` — they need
+      a deterministic, single-row answer per pair. The
+      `vw_coingecko_token_contracts_canonical` view enforces that
+      invariant via a 3-rule precedence:
+
+        1. **`gold_protocol_contracts` cross-ref** — if pc has a row for
+           `(chain, contract_address)` and the cg row's `token_symbol`
+           matches `pc.token_symbol`, prefer that cg row. Authoritative
+           for stablecoins + known protocol tokens.
+        2. **This seed (non-NULL `canonical_coingecko_token_id`)** —
+           explicit `(chain, contract_address) →
+           canonical_coingecko_token_id` mapping. Pick the cg row whose
+           `coingecko_token_id` matches.
+        3. **This seed (NULL `canonical_coingecko_token_id`) →
+           EXPLICIT EXCLUSION** — the `(chain, contract_address)` is
+           dropped from the view entirely. Use this when CG has no
+           cg_id that correctly represents the on-chain token (e.g.
+           Tempo's pathUSD, where all 4 CG ids on the contract are
+           wrong). The contract's pricing is then handled outside the
+           CG dim — typically via `coingecko_price_overrides_seed` at a
+           hardcoded peg. Downstream consumers JOINing through this
+           view simply won't find the contract; they need to handle
+           the price separately. Document the alternate-pricing source
+           in the `reason` field.
+
+      If none of the 3 rules resolves a collision, the view emits both
+      rows and the schema test on
+      `vw_coingecko_token_contracts_canonical` fails loud
+      (severity=error). **Intentional fail-loud — no heuristic
+      fallback.** A form-fit fallback (alphabetic, source_rank, etc.)
+      was rejected during the B2 deliberation as non-future-proof: it
+      would mask new CG-side metadata changes instead of surfacing them.
+
+      ### When to add a row
+
+      The schema test on `vw_coingecko_token_contracts_canonical` errors
+      when a new `(chain, contract_address)` collision appears that
+      neither `gold_protocol_contracts` cross-ref nor this seed
+      resolves. The error message names the specific pair. Workflow:
+
+        1. Confirm the collision is legitimate (multi-CG-token cases,
+           not a silver dedup miss). Use the B2 investigation pattern
+           in `/tmp/claude/peter_b2_investigation.md` as a template:
+           query the cg ids on the colliding contract; check
+           protocol_contracts; cross-ref CG metadata to identify which
+           is canonical.
+        2. Add a row to this seed with the canonical cg id and a
+           reason that future readers can audit.
+        3. Re-seed + re-run `vw_coingecko_token_contracts_canonical`;
+           confirm the test goes green.
+
+      ### Schema
+
+      | column | type | nullable | description |
+      |--------|------|----------|-------------|
+      | `chain` | varchar | NO | Lowercase chain slug (matches `gold_chains_metadata.chain`) |
+      | `contract_address` | varchar | NO | Lowercased contract address |
+      | `canonical_coingecko_token_id` | varchar | **YES** | The cg id we want as canonical for this `(chain, contract_address)`. **NULL means EXCLUDE this pair from the canonical view** (use when CG has no correct cg_id for the on-chain token). |
+      | `reason` | varchar | NO | Free-text explanation of WHY this override; future audit trail. For NULL exclusions, also document where pricing is handled (e.g. coingecko_price_overrides_seed peg). |
+      | `added_at` | date | NO | YYYY-MM-DD when the override was added |
+      | `added_by` | varchar | NO | Engineer name |
+
+      ### Tempo `pathUSD` exclusion case
+
+      Tempo has two contracts (`0x20c0...01eb73` and `0x20c0...0e8b50`)
+      that `gold_protocol_contracts` resolves as `pathUSD`. CG has no
+      cg id matching that symbol for either contract — instead CG
+      metadata has 2 incorrect ids per contract (`tether`/`usdt0` and
+      `stargate-bridged-usdc`/`usd-coin` respectively). Both pairs use
+      `canonical_coingecko_token_id = NULL` to EXPLICITLY EXCLUDE the
+      contracts from the canonical view rather than picking a wrong
+      best-effort placeholder.
+
+      Pricing for the excluded contracts is handled separately at a
+      hardcoded $1.00 stablecoin peg via `coingecko_price_overrides_seed`.
+      **Schema gap flagged for follow-up**: the existing
+      `coingecko_price_overrides_seed` is keyed on
+      `(coingecko_id, date)`, not `(chain, contract_address, date)`;
+      adding contract-level price overrides requires either extending
+      the seed schema or creating a sibling
+      `coingecko_price_overrides_by_contract_seed`. That work is OUT
+      OF SCOPE for this PR (its load-bearing change is the canonical
+      view + exclusion semantic). Until the price override lands, the
+      Tempo pathUSD contracts have NO price in the dim — downstream
+      consumers either inherit NULL or pin $1.00 in the cube layer.
+    columns:
+      - name: chain
+        description: Lowercase chain slug (matches `gold_chains_metadata.chain`).
+        tests:
+          - not_null
+      - name: contract_address
+        description: Lowercased contract address.
+        tests:
+          - not_null
+      - name: canonical_coingecko_token_id
+        description: |
+          The CoinGecko token id chosen as canonical for this
+          (chain, contract_address) pair. **Nullable**: NULL means
+          EXPLICIT EXCLUSION — the canonical view drops the
+          (chain, contract_address) entirely. Use when CG has no
+          correct cg_id for the on-chain token; pricing is then
+          handled outside the CG dim (e.g. coingecko_price_overrides
+          peg). The `reason` field MUST document where pricing comes
+          from in the exclusion case.
+        # Intentionally no not_null test — NULL is a valid semantic.
+      - name: reason
+        description: Free-text reason for the override; required for audit trail.
+        tests:
+          - not_null
+      - name: added_at
+        description: Date the override was added (YYYY-MM-DD).
+        tests:
+          - not_null
+      - name: added_by
+        description: Engineer name who added the override.
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_canonical_overrides_chain_contract
+          combination_of_columns:
+            - chain
+            - contract_address
+          config:
+            severity: error
+          meta:
+            description: |
+              The override seed itself must be uniquely keyed on
+              (chain, contract_address). If two rows pick different
+              canonical cg ids for the same pair, the lookup is
+              ambiguous and the canonical view's behaviour is
+              undefined. Prefer one row per pair; update existing rows
+              when the canonical pick changes.
+
 models:
   - name: coingecko_contract_metadata
     description: |
@@ -166,7 +324,25 @@ models:
           combination_of_columns: [chain, contract_address]
           config:
             where: "is_current = true"
-            severity: error
+            # Downgraded from error → warn (B2 / Chris ratify msg 2566).
+            # gold_coingecko_token_contracts is SCD2-keyed at silver's natural
+            # key (coingecko_token_id, chain, contract_address). CoinGecko
+            # routinely keeps multiple cg ids pointing at the same on-chain
+            # contract (rebrands, bridge variants, OFT-style address-sharing,
+            # CG-side metadata bugs). (chain, contract_address) uniqueness
+            # is NOT a load-bearing invariant on the base table — it's only
+            # required at the JOIN-key surface, which is what
+            # vw_coingecko_token_contracts_canonical exposes.
+            #
+            # The warn here is kept as a perpetual canary signaling that a
+            # new collision exists. The hard error is on
+            # vw_coingecko_token_contracts_canonical's
+            # unique_combination_of_columns(chain, contract_address) test —
+            # that test fail-louds when no rule (protocol_contracts cross-ref
+            # OR override seed) resolves the collision, and surfaces the
+            # specific pair needing an override row in
+            # coingecko_canonical_overrides_seed.csv.
+            severity: warn
 
   - name: vw_coingecko_token_contracts_current
     description: |
@@ -186,4 +362,58 @@ models:
             - chain
             - contract_address
           config: {severity: error}
+
+  - name: vw_coingecko_token_contracts_canonical
+    description: |
+      `(chain, contract_address)`-unique slice of `gold_coingecko_token_contracts`.
+
+      CoinGecko routinely keeps multiple `coingecko_token_id` values
+      pointing at the same on-chain contract (rebrands, bridge
+      variants, OFT-style address-sharing, CG-side metadata bugs). The
+      base table is keyed at silver's SCD2 natural key
+      `(coingecko_token_id, chain, contract_address)` and preserves all
+      cg ids per pair. Downstream consumers JOIN on
+      `(chain, contract_address)` and need a deterministic single-row
+      answer per pair — this view enforces that invariant via a
+      2-rule precedence:
+
+        1. **`gold_protocol_contracts` cross-ref** — if pc has a row
+           for `(chain, contract_address)` with matching `token_symbol`,
+           prefer that cg row. Authoritative for stablecoins + known
+           protocol tokens.
+        2. **`coingecko_canonical_overrides_seed`** — explicit
+           `(chain, contract_address) → canonical_coingecko_token_id`
+           mapping. See `seeds/coingecko_canonical_overrides_seed.csv`
+           for format + override workflow.
+
+      If neither rule resolves a collision, the view emits both rows and
+      the schema test below fails loud (severity=error) — by design.
+      No heuristic fallback. The error message names the specific pair;
+      engineer adds an override row to the seed.
+
+      Approach 2 of the B2 deliberation (Chris ratify msg 2566) — fail-
+      loud + explicit override over a form-fit heuristic.
+    columns:
+      - name: artemis_coingecko_contract_id
+      - name: coingecko_token_id
+      - name: chain
+      - name: contract_address
+      - name: token_symbol
+      - name: decimals
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_canonical_chain_contract_address
+          combination_of_columns:
+            - chain
+            - contract_address
+          config:
+            severity: error
+          meta:
+            description: |
+              Load-bearing invariant: every (chain, contract_address)
+              must resolve to a single cg row in this view, either via
+              `gold_protocol_contracts` cross-ref or via
+              `coingecko_canonical_overrides_seed`. Failure means a new
+              collision appeared that neither rule resolves — engineer
+              needs to add an override row.
 

@@ -1,0 +1,17 @@
+chain,contract_address,canonical_coingecko_token_id,reason,added_at,added_by
+arbitrum,0x7f9fbf9bdd3f4105c478b996b648fe6e828a1e98,apecoin,CG metadata: wrapped-apecoin metadata points at apecoin canonical contract; pick apecoin as canonical,2026-05-10,peter
+ethereum,0x4d224452801aced8b2f0aebe155379bb5d594381,apecoin,CG metadata: wrapped-apecoin metadata points at apecoin canonical contract; pick apecoin as canonical,2026-05-10,peter
+hyperevm,0xab11329560fa9c9c860bb21a9342215a1265bbb0,apecoin,CG metadata: wrapped-apecoin metadata points at apecoin canonical contract; pick apecoin as canonical,2026-05-10,peter
+polygon,0xb7b31a6bc18e48888545ce79e83e06003be70930,apecoin,CG metadata: wrapped-apecoin metadata points at apecoin canonical contract; pick apecoin as canonical,2026-05-10,peter
+solana,c1mhyotjprtes9aqcyspnvu2ewayczwmj1jnkearfp1f,apecoin,CG metadata: wrapped-apecoin metadata points at apecoin canonical contract; pick apecoin as canonical,2026-05-10,peter
+aptos,0x50038be55be5b964cfa32cf128b5cf05f123959f286b4cc02b86cafd48945f89,buidl,CG kept legacy ID after BUIDL rebrand,2026-05-10,peter
+ethereum,0x1202f5c7b4b9e47a1a484e8b270be34dbbc75055,resolv-usr,Resolv USR canonical; resolv-wstusr is the wrapped-savings variant CG kept,2026-05-10,peter
+ethereum,0xd3fd63209fa2d55b07a0f6db36c2f43900be3094,reservoir-rusd,Reservoir rusd canonical; wrapped-savings-rusd is variant CG kept,2026-05-10,peter
+hyperevm,0x9ba2edc44e0a4632eb4723e81d4142353e1bb160,kinetic-staked-hype,Kinetic vKHYPE canonical; kinetiq-earn-vault is alternate CG ID for same vault token,2026-05-10,peter
+plume,0x0bbcc2c1991d0af8ec6a5ed922e6f5606923fe15,resolv-usr,Resolv USR canonical; wrapped-savings-rusd is variant CG kept,2026-05-10,peter
+katana,0x9893989433e7a383cb313953e4c2365107dc19a7,wrapped-eeth,Canonical wrapped variant preferred over explicit bridge variant,2026-05-10,peter
+plasma,0x9895d81bb462a195b4922ed7de0e3acd007c32cb,wrapped-eth,Canonical wrapped variant preferred over Stargate bridge variant,2026-05-10,peter
+unichain,0x927b51f251480a681271180da4de28d44ec4afb8,wrapped-bitcoin,Canonical wrapped-bitcoin preferred over Unichain-bridged variant,2026-05-10,peter
+plasma,0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb,tether,protocol_contracts confirms USDT (Tether); usdt0 is OFT variant. Belt-and-suspenders override on top of pc cross-ref rule,2026-05-10,peter
+tempo,0x20c00000000000000000000014f22ca97301eb73,,Tempo 0x20c0...01eb73 is pathUSD per protocol_contracts; CG metadata has no correct cg_id (4 incorrect IDs claim address); EXPLICIT EXCLUSION from canonical view (NULL canonical_coingecko_token_id); pricing handled via $1.00 stablecoin peg in coingecko_price_overrides_seed (separate follow-up — schema needs by-contract extension),2026-05-10,peter
+tempo,0x20c000000000000000000000b9537d11c60e8b50,,Tempo 0x20c0...0e8b50 is pathUSD per protocol_contracts; CG metadata has no correct cg_id (4 incorrect IDs claim address); EXPLICIT EXCLUSION from canonical view (NULL canonical_coingecko_token_id); pricing handled via $1.00 stablecoin peg in coingecko_price_overrides_seed (separate follow-up — schema needs by-contract extension),2026-05-10,peter
