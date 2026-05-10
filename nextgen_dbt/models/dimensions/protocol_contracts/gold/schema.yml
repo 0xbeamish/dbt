@@ -1,5 +1,20 @@
 version: 2
 
+seeds:
+  - name: protocol_contracts_seed
+    description: "Authoritative seed for the protocol_contracts dimension. Each row defines one (chain, vm_type, contract_address) on-chain deployment. The silver SCD2 keys on artemis_protocol_contract_id = concat(artemis_chain_id, ':', lower(contract_address)) — so duplicate (chain, vm_type, contract_address) seed rows break SCD2 invariants downstream regardless of differing protocol_code."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_protocol_contracts_seed_natural_key
+          combination_of_columns:
+            - chain
+            - vm_type
+            - contract_address
+          config:
+            severity: error
+          meta:
+            description: "Fix C preventive: protocol_contracts_seed must be uniquely keyed on (chain, vm_type, contract_address). Catches duplicate-NK seed edits at boundary before they reach silver SCD2 windowing — where they'd manifest as tied lead/lag ordering and non-deterministic is_current selection (mantle bug shape). Per Bolton SCD2 seed audit Section 4."
+
 models:
   - name: gold_protocol_contracts
     description: "Gold layer: Unified protocol contract and special address registry with full historical tracking (SCD Type 2). Contains all protocol-associated addresses: smart contracts (tokens, pools, routers, bridges, vaults), treasury addresses, and special-purpose addresses (fee collectors, multisigs, pegkeepers). Enables joining to protocols dimension via artemis_protocol_id."

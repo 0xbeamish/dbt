@@ -176,7 +176,7 @@ change_detection as (
         *,
         lag(attribute_hash) over (
             partition by artemis_address_label_id
-            order by change_ts
+            order by change_ts asc, attribute_hash asc
         ) as previous_hash
     from all_rows
 ),
@@ -192,7 +192,7 @@ scd_windowing as (
         *,
         lead(change_ts) over (
             partition by artemis_address_label_id
-            order by change_ts
+            order by change_ts asc, attribute_hash asc
         ) as next_change_ts
     from actual_changes
 )

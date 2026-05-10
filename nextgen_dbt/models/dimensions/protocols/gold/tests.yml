@@ -5,7 +5,7 @@ seeds:
     description: "Authoritative seed for the protocols dimension. Each row defines one protocol organization (chain-agnostic). Per-chain contract deployments live in protocol_contracts_seed."
     columns:
       - name: protocol_code
-        description: "Business identifier for the protocol (e.g., 'uniswap', 'aave', 'ondo'). Must be unique across the seed — duplicate protocol_codes break SCD2 invariants in silver_protocols (multiple is_current=true rows). Per-chain variants belong in protocol_contracts_seed, not here."
+        description: "Business identifier for the protocol (e.g., 'uniswap', 'aave', 'ondo'). Must be unique across the seed — duplicate protocol_codes break SCD2 invariants in silver_protocols (multiple is_current=true rows). Per-chain variants belong in protocol_contracts_seed, not here. Column-level `unique` test below is the Fix C preventive boundary defense for this single-column NK; no separate `unique_combination_of_columns` test added — duplicate."
         tests:
           - not_null
           - unique

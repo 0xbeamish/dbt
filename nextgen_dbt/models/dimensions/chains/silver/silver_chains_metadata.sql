@@ -300,7 +300,7 @@ change_detection as (
         *,
         lag(recomputed_attribute_hash) over (
             partition by chain, vm_type
-            order by change_ts, source_rank
+            order by change_ts asc, source_rank asc, recomputed_attribute_hash asc
         ) as previous_hash
     from with_hash
 ),
@@ -314,7 +314,7 @@ scd_windowing as (
         *,
         lead(change_ts) over (
             partition by chain, vm_type
-            order by change_ts, source_rank
+            order by change_ts asc, source_rank asc, recomputed_attribute_hash asc
         ) as next_change_ts
     from actual_changes
 )

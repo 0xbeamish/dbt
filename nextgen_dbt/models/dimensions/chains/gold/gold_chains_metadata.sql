@@ -33,7 +33,7 @@ deduplicated as (
     from combined_sources
     qualify row_number() over (
         partition by chain, vm_type, effective_start_ts
-        order by source_rank
+        order by source_rank asc, attribute_hash asc
     ) = 1
 )
 

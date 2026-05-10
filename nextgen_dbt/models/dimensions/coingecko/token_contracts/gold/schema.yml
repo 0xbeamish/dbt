@@ -157,6 +157,20 @@ seeds:
               undefined. Prefer one row per pair; update existing rows
               when the canonical pick changes.
 
+  - name: dim_chain_contract_addresses_seed
+    description: "Authoritative seed for the coingecko_token_contracts dimension (SCD2 base + legacy silver_chain_contract_addresses_map). Each row defines one (coingecko_token_id, chain, contract_address) mapping. Duplicate natural-key seed rows break SCD2 invariants downstream — preventive boundary defense below."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_dim_chain_contract_addresses_seed_natural_key
+          combination_of_columns:
+            - coingecko_token_id
+            - chain
+            - contract_address
+          config:
+            severity: error
+          meta:
+            description: "Fix C preventive: dim_chain_contract_addresses_seed must be uniquely keyed on (coingecko_token_id, chain, contract_address). Catches duplicate-NK seed edits at boundary before they reach silver SCD2 windowing — where they'd manifest as tied lead/lag ordering and non-deterministic is_current selection (mantle bug shape). Per Bolton SCD2 seed audit Section 4."
+
 models:
   - name: coingecko_contract_metadata
     description: |

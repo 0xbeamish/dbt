@@ -1,5 +1,20 @@
 version: 2
 
+seeds:
+  - name: address_labels_seed
+    description: "Authoritative seed for the address_labels dimension. Each row defines one (chain, vm_type, address) labeled on-chain address. The silver SCD2 keys on artemis_address_label_id = concat(artemis_chain_id, ':', lower(address)) — so duplicate (chain, vm_type, address) seed rows break SCD2 invariants downstream."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_address_labels_seed_natural_key
+          combination_of_columns:
+            - chain
+            - vm_type
+            - address
+          config:
+            severity: error
+          meta:
+            description: "Fix C preventive: address_labels_seed must be uniquely keyed on (chain, vm_type, address). Catches duplicate-NK seed edits at boundary before they reach silver SCD2 windowing — where they'd manifest as tied lead/lag ordering and non-deterministic is_current selection (mantle bug shape). Per Bolton SCD2 seed audit Section 4. Note: the dim is `+enabled: false` in dbt_project.yml currently — preventive defense lands now so when the pathway re-enables (post Phase-1 of the labels framework lifecycle), the boundary test is already in place."
+
 models:
   - name: gold_address_labels
     description: |
