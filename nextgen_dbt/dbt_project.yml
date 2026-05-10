@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko_token_contracts/seeds", "models/dimensions/coingecko_token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/chains/tvm/ton/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds", "models/metrics/seeds"]
+seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko/token_contracts/seeds", "models/dimensions/coingecko/token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/chains/tvm/ton/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds", "models/metrics/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -97,50 +97,59 @@ models:
           +database: GOLD
           +schema: PROTOCOLS_METADATA
           +materialized: view
-      coingecko_token_contracts:
-        +group: coingecko_token_contracts
-        raw:
-          +tags: ["staging"]
-          +database: RAW
-          +schema: COINGECKO
-          +materialized: table
-        bronze:
-          +tags: ["intermediate"]
-          +database: BRONZE
-          +schema: COINGECKO
-          +materialized: table
-        silver:
-          +tags: ["intermediate"]
-          +database: SILVER
-          +schema: COINGECKO
-          +materialized: incremental
-        gold:
-          +tags: ["production"]
-          +database: GOLD
-          +schema: COINGECKO
-          +materialized: view
-      coingecko_token_prices:
-        +group: coingecko_token_prices
-        raw:
-          +tags: ["staging"]
-          +database: RAW
-          +schema: COINGECKO
-          +materialized: table
-        bronze:
-          +tags: ["intermediate"]
-          +database: BRONZE
-          +schema: COINGECKO
-          +materialized: table
-        silver:
-          +tags: ["intermediate"]
-          +database: SILVER
-          +schema: COINGECKO
-          +materialized: incremental
-        gold:
-          +tags: ["production"]
-          +database: GOLD
-          +schema: COINGECKO
-          +materialized: view
+      coingecko:
+        # Parent dir for the two CG-related subdomains. Restructured
+        # 2026-05-10 (PR <TBD>) — was sibling dirs
+        # `coingecko_token_contracts` + `coingecko_token_prices`,
+        # consolidated under `coingecko/{token_contracts,token_prices}`
+        # so the hierarchy reflects (identity → price) layering and
+        # the 3 override seeds (2 in token_contracts, 1 in token_prices)
+        # share a single docs surface (parent README + per-subdir
+        # CLAUDE.md). Model names + schema names unchanged.
+        token_contracts:
+          +group: coingecko_token_contracts
+          raw:
+            +tags: ["staging"]
+            +database: RAW
+            +schema: COINGECKO
+            +materialized: table
+          bronze:
+            +tags: ["intermediate"]
+            +database: BRONZE
+            +schema: COINGECKO
+            +materialized: table
+          silver:
+            +tags: ["intermediate"]
+            +database: SILVER
+            +schema: COINGECKO
+            +materialized: incremental
+          gold:
+            +tags: ["production"]
+            +database: GOLD
+            +schema: COINGECKO
+            +materialized: view
+        token_prices:
+          +group: coingecko_token_prices
+          raw:
+            +tags: ["staging"]
+            +database: RAW
+            +schema: COINGECKO
+            +materialized: table
+          bronze:
+            +tags: ["intermediate"]
+            +database: BRONZE
+            +schema: COINGECKO
+            +materialized: table
+          silver:
+            +tags: ["intermediate"]
+            +database: SILVER
+            +schema: COINGECKO
+            +materialized: incremental
+          gold:
+            +tags: ["production"]
+            +database: GOLD
+            +schema: COINGECKO
+            +materialized: view
       equities:
         +group: equities
         +database: GOLD
