@@ -15,7 +15,7 @@ select
     primary_source,
     primary_value,
     hub_value,
-    rel_diff as value,
+    value,
     threshold_warn,
     threshold_fail,
     status,

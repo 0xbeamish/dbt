@@ -91,6 +91,19 @@ models:
       - name: prod_value
       - name: abs_diff
       - name: rel_diff
+      - name: join_state
+        description: |
+          Row-presence classification for the parity/prod full outer join:
+          joint, nextgen_parity_methodology_missing,
+          nextgen_new_methodology_missing, or missing_both. Naming follows
+          the {source}_{methodology}_missing pattern. Both Phase 1 sides
+          read nextgen source data; they differ in methodology — the parity
+          cube applies legacy methodology (B), the production cube uses the
+          new raw-flow methodology (C). A future A-vs-B-vs-C comparison
+          against actual LEGACY_PROD data will introduce a separate
+          legacy_methodology_missing value for the A side. Missing-side rows
+          intentionally emit NULL diffs so absence is not reported as a 100%
+          value drift.
 
   - name: vw_migration_validation_audit_findings
     description: |

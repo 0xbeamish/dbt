@@ -77,9 +77,15 @@ select
     end                as magnitude_bucket,
     parity_volume_usd  as parity_value,
     prod_volume_usd    as prod_value,
-    abs(coalesce(parity_volume_usd, 0) - coalesce(prod_volume_usd, 0))                       as abs_diff,
-    abs(coalesce(parity_volume_usd, 0) - coalesce(prod_volume_usd, 0))
-        / nullif(greatest(abs(coalesce(parity_volume_usd, 0)), abs(coalesce(prod_volume_usd, 0))), 0) as rel_diff
+    abs(parity_volume_usd - prod_volume_usd) as abs_diff,
+    abs(parity_volume_usd - prod_volume_usd)
+        / nullif(greatest(abs(parity_volume_usd), abs(prod_volume_usd)), 0) as rel_diff,
+    case
+        when parity_volume_usd is null and prod_volume_usd is null then 'missing_both'
+        when prod_volume_usd is null then 'nextgen_new_methodology_missing'
+        when parity_volume_usd is null then 'nextgen_parity_methodology_missing'
+        else 'joint'
+    end as join_state
 from joined
 
 union all
@@ -97,7 +103,13 @@ select
     end                as magnitude_bucket,
     parity_transfer_count as parity_value,
     prod_transfer_count   as prod_value,
-    abs(coalesce(parity_transfer_count, 0) - coalesce(prod_transfer_count, 0))                       as abs_diff,
-    abs(coalesce(parity_transfer_count, 0) - coalesce(prod_transfer_count, 0))::float
-        / nullif(greatest(coalesce(parity_transfer_count, 0), coalesce(prod_transfer_count, 0)), 0) as rel_diff
+    abs(parity_transfer_count - prod_transfer_count)::float as abs_diff,
+    abs(parity_transfer_count - prod_transfer_count)::float
+        / nullif(greatest(parity_transfer_count, prod_transfer_count), 0) as rel_diff,
+    case
+        when parity_transfer_count is null and prod_transfer_count is null then 'missing_both'
+        when prod_transfer_count is null then 'nextgen_new_methodology_missing'
+        when parity_transfer_count is null then 'nextgen_parity_methodology_missing'
+        else 'joint'
+    end as join_state
 from joined

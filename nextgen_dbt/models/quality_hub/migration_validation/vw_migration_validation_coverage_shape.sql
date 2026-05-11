@@ -47,7 +47,7 @@ a_path as (
         date::date              as block_date,
         'ethereum'              as chain,
         lower(contract_address) as contract_address,
-        sum(transfer_count)     as row_count
+        sum(stablecoin_daily_txns) as row_count
     from {{ source('LEGACY_PROD', 'fact_ethereum_stablecoin_metrics_all') }}
     where date >= dateadd('day', -30, current_date)
       and lower(contract_address) in (select contract_address from stablecoin_universe)
