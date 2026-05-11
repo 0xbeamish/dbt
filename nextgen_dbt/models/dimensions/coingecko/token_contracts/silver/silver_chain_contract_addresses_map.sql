@@ -4,8 +4,8 @@
 {{ config(
     alias="chain_contract_addresses_map",
     materialized="incremental",
-    unique_key=["coingecko_token_id", "chain", "contract_address"],
-    incremental_strategy="merge",
+    unique_key=["chain", "contract_address"],
+    incremental_strategy="delete+insert",
     snowflake_warehouse="NEXT_GEN_XL",
     database="SILVER",
     schema="COINGECKO_TOKEN_CONTRACTS"
@@ -23,49 +23,68 @@
 --   - Legacy: QUALIFY row_number() over (partition by lower(chain), lower(address) order by priority) = 1 (line 78)
 --   - NextGen: UNION happens here in Silver (bronze models are already normalized)
 --
--- INCREMENTAL PROCESSING:
---   - Step 1: UNIONs all rows from bronze_chain_contract_addresses_coingecko (priority 1) and bronze_chain_contract_addresses_seed (priority 2)
---   - Step 2: Applies QUALIFY to deduplicate: when multiple rows exist for same (chain, contract_address), keeps the one with lower priority
---   - Step 3: Filters out rows that already exist in Silver (incremental filter - performance optimization for ~25K row table)
---   - Step 4: Merge strategy uses unique_key to insert remaining rows (filter ensures only new rows reach merge)
---   - Unique Key: ["coingecko_token_id", "chain", "contract_address"] - preserves all historical mappings
---   - Merge Strategy: Uses unique_key to insert new rows (existing rows are filtered out in Step 3)
---   - Important: Filter is applied AFTER QUALIFY to preserve priority-based deduplication
---   - Edge Case: If Bronze is rebuilt (full-refresh), Bronze may send rows that exist in Silver.
---     In this case, use full-refresh for Silver to ensure updates are processed: `dbt run --full-refresh --select silver_chain_contract_addresses_map`
+-- INCREMENTAL PROCESSING (post-fix per Bolton silver first-principles audit Section 6):
+--   - `unique_key=[chain, contract_address]` (was 3-col `[coingecko_token_id, chain, contract_address]`).
+--     The downstream join surface is `(chain, contract_address)`; that's the
+--     invariant this silver enforces.
+--   - `incremental_strategy='delete+insert'` (was `merge`). With the 2-col unique_key, every run
+--     DELETEs the staging set's (chain, contract_address) keys from target and INSERTs the
+--     freshly QUALIFY-collapsed staging — guarantees one row per (chain, contract) per run.
+--   - NOT-IN incremental filter REMOVED. The filter previously skipped (cg_id, chain, contract)
+--     already in target — but with the 3-col unique_key + tied-priority QUALIFY, different cg_id
+--     winners across runs ACCUMULATED as separate rows for the same (chain, contract). Without the
+--     filter (and with delete+insert), the merge re-evaluates the (chain, contract) winner every
+--     run and can't carry stale picks forward.
+--   - QUALIFY ORDER BY adds `recomputed_attribute_hash asc` as tertiary tiebreak — matches the
+--     Fix A pattern from PR #4411 (deterministic-by-hash winner when priority ties, e.g., the
+--     16 known multi-cg-id-per-contract pairs where both rows are CG-API source priority=1).
 --
--- VULNERABILITY CLASSIFICATION: NON-SCD2 mapping helper with a tied-priority edge case.
---   The QUALIFY `ORDER BY priority` has no tertiary tiebreaker; when bronze emits two
---   CG-API rows for the same (chain, contract_address) — both at `priority=1` —
---   Snowflake resolves the tie non-deterministically across runs. Combined with the
---   3-col `unique_key=[coingecko_token_id, chain, contract_address]` and the NOT-IN
---   incremental filter below, distinct cg_id winners across runs accumulate as separate
---   rows for the same (chain, contract_address) in this silver, surfacing downstream
---   through `coingecko_contract_metadata`.
---
---   The C-path SCD2 dim (`gold_coingecko_token_contracts` →
+-- VULNERABILITY CLASSIFICATION: non-SCD2 mapping helper. Vulnerable PRE-FIX to tied-priority
+--   QUALIFY (no tertiary tiebreaker) + 3-col unique_key + NOT-IN incremental filter →
+--   silent accumulation of multi-cg-id rows per (chain, contract) across runs in this legacy
+--   silver, surfacing downstream through `coingecko_contract_metadata` view. Fixed by the
+--   above. C-path SCD2 dim (`gold_coingecko_token_contracts` →
 --   `vw_coingecko_token_contracts_canonical`) handles the collision case explicitly via
 --   `coingecko_canonical_overrides_seed.csv` (3-rule precedence — pc cross-ref → seed
---   non-NULL pick → seed NULL=exclusion). Legacy B-path consumers
---   (`silver_coingecko_token_unified_by_chain` → `daily_token_prices_by_chain`) do not
---   currently consume that resolution; this model is slated for deprecation when the
---   legacy B-path retires.
+--   non-NULL pick → seed NULL=exclusion). This legacy silver is slated for deprecation when
+--   the legacy B-path retires per msg 2577's dim_token_identity redesign.
+--
+-- DETECTIVE TEST: see `tests/dimensions/coingecko_token_contracts/assert_silver_chain_contract_addresses_map_chain_contract_unique.sql`
+--   for the (chain, contract_address) uniqueness assertion at severity=error.
 
 with all_token_metadata as (
     -- Legacy: dim_coingecko_token_map.sql token_metadata CTE UNION (lines 7-42)
     -- Combines CoinGecko metadata (priority 1) and seed data (priority 2)
     select * from {{ ref("bronze_chain_contract_addresses_coingecko") }}  -- Legacy: token_metadata CTE (lines 7-32)
-    
+
     union all
-    
+
     select * from {{ ref("bronze_chain_contract_addresses_seed") }}  -- Legacy: manually_added_tokens_seed (lines 33-42)
 ),
 
+-- Compute deterministic tiebreak hash for tied-priority QUALIFY.
+-- Same hash shape as PR #4411 Fix A sweep across SCD2 silvers (chains, protocols,
+-- protocol_contracts, address_labels, coingecko_token_contracts). Inputs include
+-- coingecko_token_id so two different cg_ids on the same (chain, contract_address)
+-- with tied priority (both CG-API source, priority=1) hash to different values →
+-- deterministic pick across runs.
+with_hash as (
+    select
+        *,
+        md5(concat_ws('|',
+            coalesce(coingecko_token_id, ''),
+            coalesce(symbol, ''),
+            coalesce(decimals::varchar, '')
+        )) as recomputed_attribute_hash
+    from all_token_metadata
+),
+
 -- Legacy: dim_coingecko_token_map.sql final SELECT with QUALIFY (lines 70-78)
--- Deduplicate: When multiple rows exist for same (chain, contract_address), keep the one with lower priority
--- Legacy: qualify row_number() over (partition by lower(chain), lower(address) order by priority) = 1 (line 78)
+-- Deduplicate: When multiple rows exist for same (chain, contract_address), keep
+-- the one with lower priority. On priority tie, fall through to the
+-- recomputed_attribute_hash tertiary tiebreak (deterministic across runs).
 deduplicated as (
-    select 
+    select
         coingecko_token_id,
         chain,
         contract_address,
@@ -74,14 +93,14 @@ deduplicated as (
         decimals,
         source_system,
         ingested_at
-    from all_token_metadata
+    from with_hash
     qualify row_number() over (
         partition by lower(chain), lower(contract_address)
-        order by priority
+        order by priority asc, recomputed_attribute_hash asc
     ) = 1
 )
 
-select 
+select
     coingecko_token_id,
     chain,
     contract_address,
@@ -91,17 +110,3 @@ select
     source_system,
     ingested_at
 from deduplicated
-{% if is_incremental() %}
-    -- Incremental filter: Skip rows that already exist in Silver
-    -- Filter is applied AFTER QUALIFY (via CTE) to preserve priority-based deduplication
-    -- Bronze already filters, so this is primarily a performance optimization
-    -- Note: If Bronze is rebuilt, use full-refresh for Silver to ensure updates are processed
-    where (coingecko_token_id, chain, contract_address) not in (
-        select coingecko_token_id, chain, contract_address 
-        from {{ this }}
-        where coingecko_token_id is not null
-          and chain is not null
-          and contract_address is not null
-    )
-{% endif %}
-
