@@ -165,4 +165,19 @@ LEFT JOIN funding_rate_data
 WHERE true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 AND date_spine.date < TO_DATE(SYSDATE())
+{# Refuse to insert a row when none of the required upstream facts have
+   landed for this date yet. Without this guard, the LEFT JOINs above
+   produce a phantom row with all NULL data columns, which then gets
+   pinned in the table by merge_update_columns=[] (project convention)
+   and stays NULL forever even after upstream catches up. The check
+   covers the three independent staging facts driving distinct columns:
+   fact_tradexyz_metrics (perp_volume / perp_dau / perp_fees / open_interest),
+   fact_tradexyz_session_volume (after-hours buckets),
+   fact_tradexyz_market_share (volume_market_share / cumulative).
+   When any single one has data we keep the row (the rest backfill
+   surgically via --vars '{"backfill_columns":[...]}'); when none has
+   data the row is purely speculative and we skip it. #}
+AND (aggregated.date IS NOT NULL
+     OR session_volume_data.date IS NOT NULL
+     OR market_share_data.date IS NOT NULL)
 

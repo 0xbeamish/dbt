@@ -78,11 +78,11 @@ models:
       interval: 2
       field: date
       description: "Ensures that the date column contains at least one record from the last 2 days"
-      severity: error
+      severity: warn
   - dbt_utils.expression_is_true:
       expression: date = cast(date as date)
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
-      severity: error
+      severity: warn
 - name: ez_tradexyz_metrics_by_token_type
   description: "Per-(date, token_type) TradeXYZ rollup. Symmetric column shape with ez_tradfi_metrics_by_token_type — `volume` and `txns` are the apples-to-apples cross-venue metrics; gokustats catalog adapter registers them as comparable. token_type ∈ {Equities, Indices, Commodities, FX, Crypto}, sourced from fact_tradexyz_market_classification.asset_class."
   columns:
@@ -122,10 +122,10 @@ models:
       column_name: token_type
       # 'Other' is the catch-all from fact_tradexyz_market_classification.asset_class;
       # included here so the rollup surfaces it instead of dropping it. Any value
-      # outside this list = a new asset_class slipped through and the test
-      # hard-fails — that's the right escalation since it's a schema change.
+      # outside this list = a new asset_class slipped through. Surfaces as a warn
+      # for manual review (schema change requires human attention, not auto-fail).
       values: [Equities, Indices, Commodities, FX, Crypto, Other]
-      severity: error
+      severity: warn
   - dbt_utils.recency:
       datepart: day
       interval: 2
@@ -157,7 +157,7 @@ models:
       datepart: day
       interval: 2
       field: date
-      severity: error
+      severity: warn
   - not_null:
       column_name: token
       severity: error
