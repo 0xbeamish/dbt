@@ -7,6 +7,10 @@
 - #3193 — Remove Ink `raw_traces_unique_pk` test (4-hour runtime caused auth token expiry)
 - #3194 — Remove 70 redundant uniqueness tests from RAW and Silver layers
 
+> **2026-05-11 update — project-wide test warehouse default**
+>
+> Tests in `artemis_nextgen` now default to `NEXTGEN_TESTING_MEDIUM` via `tests: +snowflake_warehouse:` in `nextgen_dbt/dbt_project.yml` (was: profile fallback to `SMALL`). Where this doc says a test was "downgraded to SMALL" (e.g. Resolution sections below), that wording is historical — those tests now resolve to `NEXTGEN_TESTING_MEDIUM` unless they carry an explicit per-test override. Per-test overrides for heavy chain-table parity tests still win. See `nextgen_dbt/CLAUDE.md` "Tests on Chain Tables" for the current convention. Triggered by the 2026-05-10/11 chain-job timeouts (Solana, BSC, Polygon, Worldchain) where 93.7% of test wall time queued behind `SMALL`'s 8-slot concurrency cap.
+
 ---
 
 ## Table of Contents

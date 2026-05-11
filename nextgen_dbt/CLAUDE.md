@@ -292,23 +292,31 @@ Provisioned 2026-04-24 under `PC_DBT_ROLE`. All auto-suspend 60s, auto-resume en
 
 Per-chain warehouses (`NEXTGEN_<CHAIN>_<SIZE>`) plus chain-agnostic pool (`NEXTGEN_EVM_<SIZE>`). Used via `dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_2XL')` by default. Chain-specific warehouses are used by per-chain models where the compute needs diverge from the EVM default. See `SHOW WAREHOUSES LIKE 'NEXTGEN_%'` for the current fleet.
 
+### Tests (`NEXTGEN_TESTING_MEDIUM`)
+
+Single Medium warehouse, auto-suspend 60s, single-cluster STANDARD. The project-wide default for every test in `artemis_nextgen` (set via `tests: +snowflake_warehouse:` in `nextgen_dbt/dbt_project.yml`).
+
+Originally provisioned for the Sunday-only elementary truth-test job (Linear ART-7577). Now also carries the daily test fleet — ~2.5k tests previously fell through to the profile's `SMALL` warehouse, which has `MAX_CONCURRENCY_LEVEL=8` and no scaling, and caused the 2026-05-10/11 nextgen chain-job timeouts when 93.7% of test wall time queued behind 8 slots. If queue depth ever creeps back up here, escalate by making `NEXTGEN_TESTING_MEDIUM` multi-cluster rather than upsizing.
+
+Tests on TB-scale chain tables (bronze/silver parity tests) should still pin to the chain's own warehouse via per-test `config:` — see "Tests on Chain Tables" below.
+
 ## Tests on Chain Tables
 
-Chain tables (bronze/silver/gold under `models/chains/`) are billions of rows. Bare `- unique` and `- not_null` tests on them do full-table scans on the default warehouse — both wasteful and slow.
+The project-level default for every nextgen test is `NEXTGEN_TESTING_MEDIUM` (see "Tests" warehouse tier above). That default is sized for the long tail of small-data tests — `not_null`, `recency`, `dbt_expectations.*`, and friends — that read tens of MB at most. It is **not** sized for the bronze/silver parity tests that scan full chain fact tables (billions of rows, TBs of data). Those tests will run on Medium but will be slow and may evict useful cache.
 
-**Rule:** never write a bare `- unique` or `- not_null` test on a chain model. Always include both:
+**Rule:** for tests on chain models (anything under `models/chains/`), do not rely on the project-level Medium default. Override per-test with both of these:
 
 - `config.where: "<date_col> >= dateadd('day', -30, current_date)"` — scope to the recent partition. **The filter column must be the model's cluster key** (`set_clustering_key([...])` / `cluster_by`) or, if no cluster key is set, its `unique_key`. Otherwise Snowflake won't prune micro-partitions and the `where` is cosmetic. Almost always `block_date`; falls back to `block_timestamp` or `datetime` only when the model truly has no `block_date`.
-- `config.snowflake_warehouse: <model's warehouse>` — pin the test to the same per-chain warehouse the model itself uses (read it from the model's `.sql` `config()` block).
+- `config.snowflake_warehouse: <model's warehouse>` — pin the test to the same per-chain warehouse the model itself uses (read it from the model's `.sql` `config()` block). Per-test `config:` wins over the project-level default.
 
 ```yaml
-# WRONG — full-table scan, runs on the default warehouse
+# WRONG — full-table scan, falls back to NEXTGEN_TESTING_MEDIUM via project default
 - name: transaction_hash
   tests:
     - unique
     - not_null
 
-# RIGHT — 30-day window, pinned to the model's warehouse
+# RIGHT — 30-day window, pinned to the model's per-chain warehouse
 - name: transaction_hash
   tests:
     - unique:
@@ -324,6 +332,8 @@ Chain tables (bronze/silver/gold under `models/chains/`) are billions of rows. B
 Exception: `not_null` on the date column itself can stay bare — Snowflake metadata satisfies it cheaply, and the `where` filter would short-circuit the check anyway.
 
 The same rule applies when introducing inline tests via `tests: [not_null, unique]` — expand to multi-line block form so each test carries its own `config.where` and `config.snowflake_warehouse`.
+
+Non-chain tests (under `models/metrics/`, `models/dimensions/`, `models/equities/`, etc.) generally do not need a per-test warehouse override — the `NEXTGEN_TESTING_MEDIUM` default is appropriate for them.
 
 ## Long-Running Prod Runs
 

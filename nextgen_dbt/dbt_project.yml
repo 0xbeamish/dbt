@@ -1395,6 +1395,18 @@ models:
             +schema: EQUITIES
             +materialized: table
 
+tests:
+  # Default warehouse for every test in artemis_nextgen.
+  # Routes the long tail of small-data tests (not_null / recency / dbt_expectations / dbt_utils)
+  # off the shared SMALL warehouse so they don't queue behind chain pre-hooks and tests.
+  # Context: 2026-05-10/11 nextgen chain-job timeouts — SMALL hit its 8-concurrency cap
+  # with 93% of test wall time stuck in queue, blowing the 6h Dagster max_runtime budget.
+  # Heavy chain-table tests (bronze/silver parity scans on TB-scale data) should still pin
+  # to their own NEXTGEN_<CHAIN>_<SIZE> warehouse via a per-test `config:` block in schema.yml,
+  # per the "Tests on Chain Tables" rule in nextgen_dbt/CLAUDE.md — those explicit overrides
+  # win over this project default.
+  +snowflake_warehouse: NEXTGEN_TESTING_MEDIUM
+
 vars:
   dbt_date:time_zone: "Etc/UTC"
   # NOTE: lookback_days default is handled by get_lookback_days() macro (default: 3 days)
