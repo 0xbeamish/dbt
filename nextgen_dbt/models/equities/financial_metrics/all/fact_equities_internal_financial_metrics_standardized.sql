@@ -201,6 +201,7 @@ concept_arrays as (
         fiscal_period,
         ARRAY_AGG(OBJECT_CONSTRUCT(
             'concept', concept,
+            'label', label,
             'dimensions', dimensions,
             'numeric_value', value,
             'display_value', display_value,

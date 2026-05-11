@@ -71,7 +71,7 @@ primary_ratios as (
     select
         m.cik, m.ticker, m.company_name, m.fiscal_year, m.fiscal_period,
         elem.value:concept::varchar as concept,
-        null::varchar as label,
+        elem.value:label::varchar as label,
         elem.value:numeric_value::float as numeric_value,
         elem.value:unit_ref::varchar as unit_ref,
         elem.value:unit_ref::varchar as currency,
@@ -117,7 +117,7 @@ with primary_ratios as (
     select
         m.cik, m.ticker, m.company_name, m.fiscal_year, m.fiscal_period,
         elem.value:concept::varchar as concept,
-        null::varchar as label,
+        elem.value:label::varchar as label,
         elem.value:numeric_value::float as numeric_value,
         elem.value:unit_ref::varchar as unit_ref,
         elem.value:unit_ref::varchar as currency,
