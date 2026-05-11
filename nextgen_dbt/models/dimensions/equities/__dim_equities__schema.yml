@@ -240,3 +240,62 @@ models:
         description: "Date this ticker became active"
       - name: valid_to
         description: "Last date this ticker was active (null if it is the current ticker)"
+
+  - name: dim_equity_internal_metric_overrides
+    description: >
+      Consolidated internal financial-metric value overrides. Unions the
+      hand-curated `internal_financial_metrics_override_seed` (priority=1)
+      with the QA agent's admin-approved corrections from
+      `DLT_LANDING.EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS.BG_AGENT_PENDING_CORRECTIONS`
+      (priority=2). One row per
+      (ticker, fiscal_year, fiscal_period, artemis_metric); seed wins ties.
+    meta:
+      domains:
+        - equities
+      query_guidance: >
+        Read-side for any consumer that wants the current authoritative override
+        value for a metric. Consumed by fact_equities_internal_financial_metrics
+        to apply overrides before downstream serving. Small table — no LIMIT
+        required for whole-table scans.
+    config:
+      tags: ['production', 'financial-metrics']
+    columns:
+      - name: override_id
+        description: md5(ticker|fiscal_year|fiscal_period|artemis_metric); stable composite PK.
+        tests:
+          - unique
+          - not_null
+      - name: ticker
+        description: Equity ticker.
+        tests:
+          - not_null
+      - name: fiscal_year
+        description: Fiscal year.
+        tests:
+          - not_null
+      - name: fiscal_period
+        description: Q1 / Q2 / Q3 / Q4 / FY.
+        tests:
+          - not_null
+      - name: artemis_metric
+        description: Canonical metric_key (snake_case).
+        tests:
+          - not_null
+      - name: value
+        description: Override value to apply downstream.
+        tests:
+          - not_null
+      - name: unit
+        description: Unit convention (currency / percentage / share / nominal / ...).
+      - name: override_source
+        description: "'seed' (hand-curated) or 'qa_agent' (admin-approved correction)."
+        tests:
+          - accepted_values:
+              values: ['seed', 'qa_agent']
+      - name: correction_id
+        description: FK to PENDING_CORRECTIONS.correction_id when source='qa_agent'; null for seed rows.
+      - name: approved_by
+        description: Human approver email when source='qa_agent'; null for seed rows.
+      - name: approved_at
+        description: Approval timestamp when source='qa_agent'; null for seed rows.
+

@@ -1,0 +1,86 @@
+version: 2
+
+models:
+  - name: vw_metric_qa_state
+    description: >
+      Per-row QA state view for equity metrics. Joins the standardized fact
+      table to PENDING_CORRECTIONS and derives a single canonical `state`
+      column used by both the agent's skip-already-decided filter and the
+      admin UI inbox. Single source of truth for the state machine.
+    columns:
+      - name: ticker
+        description: Equity ticker.
+        tests:
+          - not_null
+      - name: company_name
+        description: Company name from the standardized fact table.
+      - name: fiscal_year
+        description: Fiscal year.
+        tests:
+          - not_null
+      - name: fiscal_period
+        description: Q1 / Q2 / Q3 / Q4 / FY.
+        tests:
+          - not_null
+      - name: artemis_metric
+        description: Canonical metric_key (snake_case).
+        tests:
+          - not_null
+      - name: value
+        description: Current standardized value for this row.
+      - name: unit
+        description: Unit convention (currency / percentage / share / nominal / ...).
+      - name: ingested_at
+        description: When this fact landed in the standardized table.
+
+      - name: correction_id
+        description: Most recent PENDING_CORRECTIONS row id for this metric.
+      - name: run_id
+        description: Agent run that produced the most recent audit.
+      - name: current_value
+        description: Standardized.value AT THE TIME the agent ran (watermark).
+      - name: proposed_value
+        description: Agent-proposed corrected value when agent_verdict='incorrect'.
+      - name: agent_verdict
+        description: >
+          Original immutable LLM verdict (correct / incorrect / cannot_verify).
+      - name: verdict
+        description: >
+          Current mutable verdict (correct / incorrect / corrected / rejected /
+          cannot_verify). Starts == agent_verdict; admin actions overwrite it.
+      - name: reasoning
+        description: Agent's explanation, citing sources.
+      - name: sources
+        description: JSON array of {url, title, snippet} citations.
+      - name: decided_by
+        description: "Approver email when a human decided; null when only the agent acted."
+      - name: decided_at
+        description: When the verdict was last set (by either agent or human).
+      - name: pending_created_at
+        description: When the most recent agent audit ran.
+
+      - name: state
+        description: >
+          Derived per-row state, one of:
+          'unverified'          — never audited; agent should audit
+          'pending_review'      — agent flagged 'incorrect', awaiting human action
+          'cannot_verify'       — agent could not find sources (re-audited each run)
+          'corrected_live'      — human approved; value already propagated
+          'corrected_in_flight' — human approved; dbt has not rebuilt fact table yet
+          'correct'             — agent or human asserted no change needed
+          'rejected'            — human dismissed the agent's flag
+          'stale_verdict'       — upstream value changed since verdict was set; re-audit
+          'corrected_then_restated' — approved correction superseded by upstream restatement
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - 'unverified'
+                - 'pending_review'
+                - 'cannot_verify'
+                - 'corrected_live'
+                - 'corrected_in_flight'
+                - 'correct'
+                - 'rejected'
+                - 'stale_verdict'
+                - 'corrected_then_restated'

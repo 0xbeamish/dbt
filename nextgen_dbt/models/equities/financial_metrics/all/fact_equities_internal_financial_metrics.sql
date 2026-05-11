@@ -31,7 +31,7 @@
     Source: ref('fact_equities_internal_financial_metrics_post_temporal')
           + source('DLT_QA_CORRECTIONS', 'EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS')
           + source('DLT_TICKER_FISCAL_BOUNDS', 'EQUITIES_TICKER_FISCAL_BOUNDS')
-          + ref('internal_financial_metrics_override_seed')
+          + ref('dim_equity_internal_metric_overrides')
 */
 
 with base as (
@@ -96,7 +96,7 @@ ticker_ranges as (
     group by ticker
 ),
 
-{# ── Manual seed overrides ── #}
+{# ── Manual seed + QA-agent-approved overrides (consolidated dim) ── #}
 manual_overrides as (
     select
         ticker,
@@ -105,7 +105,7 @@ manual_overrides as (
         artemis_metric,
         value,
         unit
-    from {{ ref('internal_financial_metrics_override_seed') }}
+    from {{ ref('dim_equity_internal_metric_overrides') }}
 ),
 
 {# ── Base + QA corrections + fiscal bounds (existing pipeline) ── #}

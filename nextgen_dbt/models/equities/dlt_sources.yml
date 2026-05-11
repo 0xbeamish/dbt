@@ -65,7 +65,7 @@ sources:
           dagster:
             asset_key: ["equities_financial_data_fill"]
   - name: DLT_QA_CORRECTIONS
-    description: "QA-reviewed value corrections for financial metrics"
+    description: "QA-reviewed value corrections + on-demand agent pending corrections"
     database: DLT_LANDING
     schema: EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS
     tables:
@@ -73,6 +73,8 @@ sources:
         meta:
           dagster:
             asset_key: ["equities_financial_data_qa"]
+      - name: BG_AGENT_PENDING_CORRECTIONS
+        description: "Background QA agent's per-row audit log + admin-approval verdicts. Agent appends one row per (ticker, fy, fp, metric, run). Admin actions UPDATE the verdict column in place; agent_verdict is immutable."
   - name: DLT_TICKER_FISCAL_BOUNDS
     description: "Canonical fiscal period date boundaries per ticker"
     database: DLT_LANDING
