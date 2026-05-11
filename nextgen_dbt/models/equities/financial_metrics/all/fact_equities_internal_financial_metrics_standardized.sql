@@ -261,7 +261,6 @@ select
     d.filing_date::date as filing_date,
     d.report_date::date as report_date,
     d.concept,
-    d.concept_dimension,
     d._artemis_metric as artemis_metric,
     d.value,
     dmu.dim_unit as unit,
