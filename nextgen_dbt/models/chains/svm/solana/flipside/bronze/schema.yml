@@ -226,12 +226,20 @@ models:
         description: "Timestamp when the record was last updated"
         data_type: timestamp_ntz
     tests:
-      - timestamp_range_match:
-          upstream_model: ref('raw_solana_events')
-          name: bronze_solana_native_transfers_timestamp_range_matches_raw
+      # Freshness check on bronze — replaces a `timestamp_range_match` test against
+      # `raw_solana_events`. Solana's RAW layer is a view over the Flipside source,
+      # so `MAX(raw.block_timestamp)` advances continuously while bronze materializes
+      # on a schedule — the range comparison can never pass. A rowcount comparison
+      # is also not apples-to-apples here because bronze is a filtered subset of
+      # raw_events (System Program native transfers only). `dbt_utils.recency`
+      # catches what we actually care about: bronze is fresh.
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 36
           config:
             enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_SOLANA_XL
+            snowflake_warehouse: NEXTGEN_SOLANA_SMALL
 
   - name: bronze_solana_stablecoin_address_balances
     description: >
@@ -422,12 +430,6 @@ models:
           config:
             enabled: "{{ not var('test_mode', false) }}"
             snowflake_warehouse: NEXTGEN_SOLANA_XL
-      - timestamp_range_match:
-          upstream_model: ref('raw_solana_transactions')
-          name: bronze_solana_transactions_timestamp_range_matches_raw
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_SOLANA_XL
 
   - name: bronze_solana_blocks
     description: >
@@ -512,12 +514,6 @@ models:
       - date_bounded_rowcount:
           compare_model: ref('raw_solana_blocks')
           name: bronze_solana_blocks_rowcount_matches_raw
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_SOLANA_XL
-      - timestamp_range_match:
-          upstream_model: ref('raw_solana_blocks')
-          name: bronze_solana_blocks_timestamp_range_matches_raw
           config:
             enabled: "{{ not var('test_mode', false) }}"
             snowflake_warehouse: NEXTGEN_SOLANA_XL
