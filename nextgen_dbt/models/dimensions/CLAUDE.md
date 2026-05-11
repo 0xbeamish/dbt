@@ -110,6 +110,8 @@ The dim has **two retire paths** that together satisfy the intentionality axis w
 
 For a dim that needs `is_active` + `deprecated_date` columns ADDED (the typical path for B-1 adoption), **never add columns to a dbt seed before the underlying Snowflake table has the column.** A seed re-materialization against a table missing the column fails with column-not-found, blocking the dim's pipeline until manually resolved.
 
+**Scope:** for SEED-managed tables, dbt seed materialization is already CREATE OR REPLACE TABLE on every run — the natural seed full-refresh on PR merge handles schema additions atomically. The DDL-first ordering below applies to NON-seed tables (Snowflake-only or pipeline-managed) where there is no equivalent atomic refresh path.
+
 ### Required ordering
 
 1. **DDL on Snowflake first.** Add the columns to the seed's target table with safe defaults:
