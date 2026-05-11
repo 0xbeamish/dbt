@@ -30,12 +30,14 @@ WITH
         FROM {{ ref('fact_aleo_public_private_txns') }}
     )
     , bridge_volume AS (
+        -- inflow / outflow / bridge_volume match the repo-wide convention
+        -- (Optimism, CCTP, Arbitrum, Stargate). bridge_volume = gross (in + out).
+        -- Consumers needing signed net flow can compute (inflow - outflow) downstream.
         SELECT
             DATE(block_timestamp) AS date
-            , SUM(IF(direction = 'INBOUND', amount_usd, 0)) AS bridge_inbound
-            , SUM(IF(direction = 'OUTBOUND', amount_usd, 0)) AS bridge_outbound
+            , SUM(IF(direction = 'INBOUND', amount_usd, 0)) AS inflow
+            , SUM(IF(direction = 'OUTBOUND', amount_usd, 0)) AS outflow
             , SUM(amount_usd) AS bridge_volume
-            , SUM(IF(direction = 'INBOUND', amount_usd, -amount_usd)) AS bridge_net
         FROM {{ ref('fact_aleo_bridge_volume') }}
         GROUP BY 1
     )
@@ -67,10 +69,9 @@ SELECT
     , ppt.public_txns
     , ppt.private_txns
     , ppt.private_transfer_volume_native
-    , bv.bridge_inbound
-    , bv.bridge_outbound
+    , bv.inflow
+    , bv.outflow
     , bv.bridge_volume
-    , bv.bridge_net
     , fn.fees_native
     , tin.token_incentives_native
     , ac.active_contracts

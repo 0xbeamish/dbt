@@ -30,10 +30,9 @@ with
             , new_users
             , new_returning_users_ratio
             , private_transfer_volume_native
-            , bridge_inbound
-            , bridge_outbound
+            , inflow
+            , outflow
             , bridge_volume
-            , bridge_net
             , active_contracts
             , deployed_contracts
         from {{ ref('fact_aleo_fundamental_data') }}
@@ -115,11 +114,13 @@ select
     , aleo_metrics.new_users as new_users
     , aleo_metrics.new_returning_users_ratio as new_returning_users_ratio
 
-    -- Bridge Data (already USD — sourced from stablecoin mint_public/burn_public)
-    , aleo_metrics.bridge_inbound as bridge_inbound
-    , aleo_metrics.bridge_outbound as bridge_outbound
+    -- Bridge Data (already USD — sourced from stablecoin mint_public/burn_public).
+    -- inflow / outflow / bridge_volume match the repo-wide chain ez_metrics
+    -- convention (Optimism, CCTP, Arbitrum, Stargate). Net flow can be
+    -- computed downstream as (inflow - outflow); running sum ≈ bridged TVL.
+    , aleo_metrics.inflow as inflow
+    , aleo_metrics.outflow as outflow
     , aleo_metrics.bridge_volume as bridge_volume
-    , aleo_metrics.bridge_net as bridge_net
 
     -- Timestamp Columns
     , sysdate() as created_on
