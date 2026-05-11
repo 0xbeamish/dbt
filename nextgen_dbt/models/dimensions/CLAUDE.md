@@ -85,6 +85,25 @@ Chain retirement is a forking event (a chain dies entirely) rather than a planne
 
 The chains dim has an additional active-list cross-check via `test_chain_assignment_returns_single_row` against `evm_chains_config()` — which independently closes the intentionality axis (consumer-side: "if the chain is registered, it must surface as current"). That cross-check is the natural-absence-dim equivalent of the retire-flag intentionality signal.
 
+### Candidate carve-out: `coingecko_token_contracts`
+
+Carve-out reasoning per the three criteria:
+
+1. **Bronze-driven, not seed-driven.** The dim's SCD2 input is `bronze_chain_contract_addresses_coingecko` (CG-API observations) + `bronze_chain_contract_addresses_seed` (a supplementary manual seed that ADDS rows, not a primary retire surface). There is no editable seed CSV per natural-key to gate via `is_active` / `deprecated_date`.
+2. **Delete-by-absence already works naturally.** When CG-API stops emitting a `(coingecko_token_id, chain, contract_address)` row, silver `change_detection`'s lead/lag boundary closes the prior `is_current=TRUE` row by absence. No explicit retire flag needed for the bronze-side delisting case.
+3. **Explicit exclusion handled elsewhere.** The `coingecko_canonical_overrides_seed` already implements the explicit-exclusion semantic at the view layer via `canonical_coingecko_token_id IS NULL` (Tempo `pathUSD` is the canonical example — CG has no correct cg_id, so the pair is excluded from `vw_coingecko_token_contracts_canonical` entirely). That seed + the canonical view's anti-join close the intentionality axis for cases where the dim-level row exists but should not surface to consumers.
+
+Additional rationale specific to this dim:
+
+- **Intentional multi-cg-id history preservation.** The dim's SCD2 partition is `(coingecko_token_id, chain, contract_address)` — 3-col — precisely because CG legitimately keeps multiple cg_ids pointing at the same on-chain contract (rebrands, bridge variants, OFT-style address-sharing, CG-side metadata bugs). Each cg_id occupies its own SCD2 partition and is retained as an audit trail. Adding canonical retire-flag columns to this dim would muddy that intent — "retire" would have to choose between "retire this cg_id" (per-partition) and "retire this contract" (cross-cg_id), and the dim's natural-key shape resists the latter framing.
+
+The dim has **two retire paths** that together satisfy the intentionality axis without retire-flag columns:
+
+- **Bronze-side absence** (CG stops emitting a cg_id row → silver lead/lag closes its `is_current`). Use when CG itself drops a token.
+- **Canonical-view exclusion** (operator adds a row with `canonical_coingecko_token_id IS NULL` to `coingecko_canonical_overrides_seed`). Use when CG keeps emitting but the on-chain contract should not surface canonically.
+
+**Net:** no `is_active` / `deprecated_date` columns to add at the dim level; canonical-pattern adoption for this dim is the carve-out path, not the retire-flag path. See `coingecko/token_contracts/silver/silver_coingecko_token_contracts.sql` header docstring + `coingecko_canonical_overrides_seed.csv` schema docs for the per-dim narrative.
+
 ---
 
 ## DDL-first ordering — adopting the pattern on an existing dim
@@ -133,7 +152,7 @@ The retire-flag pattern is in mid-adoption across the fleet:
 | `chains` | Carve-out (delete-by-absence) | Forking-event retirement; `test_chain_assignment_returns_single_row` provides intentionality cross-check via `evm_chains_config()`. |
 | `protocol_contracts` | Columns present (`is_active`, `deprecated_date`); silver wiring pending. | B-1 adoption is dbt-only — DDL already exists on Snowflake. |
 | `protocols` | Columns pending DDL + seed; silver wiring pending. | B-2 adoption pending Chris ratify on DDL plan. |
-| `coingecko_token_contracts` | Columns pending DDL + seed; silver wiring pending. | B-3 adoption pending Chris ratify on DDL plan. The `coingecko_canonical_overrides_seed` already implements the intentionality signal at the view layer (NULL = exclusion); the dim-level retire-flag is the SCD2-layer equivalent. |
+| `coingecko_token_contracts` | Carve-out (bronze-driven + canonical-view exclusion). | Bronze-driven SCD2 — no editable seed to gate; delete-by-absence already closes silver `is_current` when CG drops a row. Explicit exclusion lives at the view layer via `coingecko_canonical_overrides_seed` NULL-canonical semantic (Tempo `pathUSD`). Multi-cg-id history is intentionally preserved per partition for audit. See the carve-out section above. |
 | `address_labels` | Columns pending DDL + seed; silver wiring pending. | B-4 adoption pending Chris ratify on DDL plan. Currently `+enabled: false`; cheap to wire while the pathway is dormant. |
 | `events_metadata` | Carve-out (delete-by-absence — events accumulate; no retire semantic). | No seed surface; topics are observed and never retire. |
 
@@ -210,7 +229,7 @@ The hybrid pattern is **forward-aware**: post-Fix-B-N silver wiring, retired NKs
 | `chains` | (bespoke `test_chain_assignment_returns_single_row` cross-checks `evm_chains_config()` registry) | Carve-out — no retire-flag pattern; intentionality lives in the active-list cross-check. |
 | `protocol_contracts` | **HYBRID** | Adopted ahead of Fix B-1 silver wiring (this PR) — seed already has `is_active` + `deprecated_date`; test ships first so Fix B-1 doesn't re-introduce failure noise on first retire. |
 | `protocols` | exactly-1 (legacy shape) | Will evolve as part of Fix B-2 PR (DDL adds `is_active` + `deprecated_date` to seed; same PR adds retire predicate to silver + evolves detective test to hybrid). |
-| `coingecko_token_contracts` | exactly-1 (legacy shape) | Will evolve as part of Fix B-3 PR (bronze-driven dim; retire signal design pending Chris ratify). |
+| `coingecko_token_contracts` | exactly-1 (legacy shape — stays) | Carve-out from the retire-flag pattern (see canonical-pattern doc above). Bronze-driven SCD2 + canonical-view exclusion together cover the intentionality axis without retire-flag columns; the exactly-1 detective test is the right shape because intentional absence is handled upstream (bronze-side CG drop closes `is_current` automatically; canonical-view exclusion drops at view layer, not dim layer — gold rows still exist for excluded contracts). |
 | `address_labels` | exactly-1 (legacy shape, lockstep-disabled with the `+enabled: false` dim) | Will evolve as part of Fix B-4 PR (re-enable + adopt retire-flag together). |
 
 ### Dispatch coupling — codified
