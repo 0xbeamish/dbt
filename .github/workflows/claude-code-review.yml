@@ -52,7 +52,7 @@ jobs:
         uses: anthropics/claude-code-action@5d5c10a4f389689f992ea10bb14dcb6fcc83146d # v1.0.102
         with:
           anthropic_api_key: ${{ env.ANTHROPIC_API_KEY }}
-          allowed_bots: 'artemis-milo-bot'
+          allowed_bots: '*'
           prompt: |
             REPO: ${{ github.repository }}
             PR NUMBER: ${{ github.event.pull_request.number }}
