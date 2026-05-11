@@ -1734,7 +1734,15 @@ seeds:
       +schema: CHAINS_METADATA
       +column_types:
         chain_id_number: varchar  # Cosmos chains use string IDs (e.g., 'pio-mainnet-1')
-    dim_chain_contract_addresses_seed: {}
+    # CoinGecko contract address seed — manually-curated (cg_id, chain, contract) rows
+    # supplementing CG's detail_platforms JSON. Feeds bronze_chain_contract_addresses_seed
+    # → silver_chain_contract_addresses_map + silver_coingecko_token_contracts.
+    # Schema mirrors the sibling CG seeds (coingecko_canonical_overrides_seed +
+    # coingecko_price_overrides_seed) so all three land under their domain schemas
+    # rather than the parent default RAW.SEEDS.
+    dim_chain_contract_addresses_seed:
+      +database: RAW
+      +schema: COINGECKO_TOKEN_CONTRACTS
 
     # TVM/TON jetton contracts — stablecoin + commodity jettons (decimals lookup for Bronze).
     # Replaces legacy fact_ton_stablecoin_contracts. Extensible via future rows.
