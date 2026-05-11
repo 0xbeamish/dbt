@@ -109,14 +109,28 @@ models:
       - yfinance_symbol
       severity: error
   # yfinance occasionally returns 0 or NULL volume_contracts for thinly-traded
-  # contracts on holiday-adjacent dates. Both produce usd_notional=0 or NULL,
-  # which makes the downstream tradexyz_share_of_tradfi ratio undefined. Surface
-  # any negative usd_notional as an error (would indicate a sign-flip bug in
-  # the multiplier logic). Severity warn to allow the model to ship while the
-  # divergent rows are investigated.
+  # contracts on holiday-adjacent dates, which makes the downstream
+  # tradexyz_share_of_tradfi ratio undefined. We can't constrain usd_notional
+  # or close to be non-negative — futures prices can settle negative under
+  # stress (CL=F closed at -$37.63 on 2020-04-20 when Cushing storage filled
+  # up the day before May contract expiry, the lowest WTI settlement in
+  # history). Instead we sign-check the only upstream component that
+  # genuinely can't be negative — volume_contracts — and require close to be
+  # non-zero so a stale yfinance fetch on a holiday-adjacent date still
+  # surfaces.
   - dbt_utils.expression_is_true:
-      expression: "usd_notional IS NULL OR usd_notional >= 0"
+      expression: "volume_contracts IS NULL OR volume_contracts >= 0"
       severity: error
   - dbt_utils.expression_is_true:
-      expression: "close IS NULL OR close > 0"
+      expression: "close IS NULL OR close != 0"
       severity: warn
+  # Defense in depth: volume_contracts >= 0 alone doesn't catch the case
+  # where contract_multiplier itself is wrongly negative — a negative
+  # multiplier × negative close (like 2020-04-20 CL=F) would cancel and
+  # produce a positive usd_notional that passes the volume test. The
+  # multiplier is an unconditional positive invariant (it's the CME/NYMEX
+  # contract size: 100 troy oz, 1000 bbl, $50/pt, etc.), so guard it
+  # directly.
+  - dbt_utils.expression_is_true:
+      expression: "contract_multiplier IS NULL OR contract_multiplier > 0"
+      severity: error
