@@ -143,6 +143,84 @@ Legacy `silver_chain_contract_addresses_map` is a non-SCD2 dedup helper with a s
 
 ---
 
+## Detective test evolution (hybrid pattern, retire-aware)
+
+The Fix D detective tests shipped via PR #4411 assert "exactly 1 current row per NK" unconditionally. That shape was correct PRE-retire-flag-adoption — every NK in every dim was expected to surface a current row, and 0-current was unambiguously a bug.
+
+Once a dim adopts the canonical retire-flag pattern (Fix B-N), a legitimate 0-current state becomes possible (`is_active=FALSE` or `deprecated_date <= current_date`). An unmodified exactly-1 detective test would fire `severity=error` on intentional retires — re-introducing daily Dagster failure noise the moment the dim's first retired row lands.
+
+### The hybrid pattern (canonical shape going forward)
+
+A retire-aware detective test asserts BOTH principle-stack axes:
+
+```sql
+-- Branch 1 — Axis 1 (STRICT, ALWAYS):
+--   count(is_current=TRUE) <= 1 per NK.
+--   Fail on > 1. Catches Fix A regression (silver windowing produces
+--   2+ current rows from tied (change_ts)).
+--
+-- Branch 2 — Axis 2 (PERMISSIVE when retire signal carried):
+--   count(is_current=TRUE) = 1 required ONLY for non-retired NKs.
+--   Retired NKs (is_active=FALSE OR deprecated_date <= current_date in
+--   the seed) are ALLOWED 0 current rows.
+--   Fail on count_current = 0 AND not is_retired. Catches silent-absence
+--   without firing on intentional retires.
+```
+
+Shape (template):
+
+```sql
+with histories as (
+    select <nk_cols>,
+           count(*) as history_count,
+           sum(case when is_current then 1 else 0 end) as current_count
+    from {{ ref('gold_<dim>') }}
+    group by <nk_cols>
+),
+seed_retire_status as (
+    select <nk_cols_normalized>,
+           (coalesce(is_active, TRUE) = FALSE
+               OR (deprecated_date IS NOT NULL AND deprecated_date <= current_date)
+           ) as is_retired
+    from {{ ref('<dim>_seed') }}
+),
+joined as (
+    select h.*, coalesce(s.is_retired, FALSE) as is_retired
+    from histories h
+    left join seed_retire_status s on <join_keys>
+)
+select <nk_cols>, history_count, current_count, is_retired, <failure_reason>
+from joined
+where current_count > 1
+   or (current_count = 0 and not is_retired)
+```
+
+Non-seed-driven NKs (e.g., bronze-discovered contracts) fall through the LEFT JOIN with `is_retired = NULL → coalesce FALSE` → treated as non-retired → exactly-1 still required. Correct semantic: no retire signal exists for those NKs, so silent absence remains a bug shape.
+
+### Forward + backward compatibility
+
+The hybrid pattern is **backwards-compatible**: pre-Fix-B-N silver wiring, retired NKs still surface as `is_current=TRUE` (silver doesn't yet gate on the retire predicate), so branch 2 never fires; test PASSes as it did under the exactly-1 shape.
+
+The hybrid pattern is **forward-aware**: post-Fix-B-N silver wiring, retired NKs drop to `count_current=0` and the test's `is_retired` filter excludes them from branch 2 → no daily failure noise on legitimate retires.
+
+### Per-dim adoption status
+
+| Dim | Detective test shape | Adoption trigger |
+|-----|---------------------|------------------|
+| `chains` | (bespoke `test_chain_assignment_returns_single_row` cross-checks `evm_chains_config()` registry) | Carve-out — no retire-flag pattern; intentionality lives in the active-list cross-check. |
+| `protocol_contracts` | **HYBRID** | Adopted ahead of Fix B-1 silver wiring (this PR) — seed already has `is_active` + `deprecated_date`; test ships first so Fix B-1 doesn't re-introduce failure noise on first retire. |
+| `protocols` | exactly-1 (legacy shape) | Will evolve as part of Fix B-2 PR (DDL adds `is_active` + `deprecated_date` to seed; same PR adds retire predicate to silver + evolves detective test to hybrid). |
+| `coingecko_token_contracts` | exactly-1 (legacy shape) | Will evolve as part of Fix B-3 PR (bronze-driven dim; retire signal design pending Chris ratify). |
+| `address_labels` | exactly-1 (legacy shape, lockstep-disabled with the `+enabled: false` dim) | Will evolve as part of Fix B-4 PR (re-enable + adopt retire-flag together). |
+
+### Dispatch coupling — codified
+
+**When a Fix B-N PR adds retire columns to a seed via DDL, the SAME PR must evolve its detective test to the hybrid shape.** No exceptions: shipping the silver retire predicate without evolving the test creates a daily failure surface on first retire; shipping the test without the silver predicate is harmless (backwards-compatible) but pointless. Bundle both in the Fix B-N PR.
+
+The `protocol_contracts` case (this PR) is a leading exception — the DDL was already in place; the test evolution ships ahead of the silver wiring so Fix B-1 can land cleanly. For B-2/3/4, expect the test evolution to be a same-PR companion to the silver wiring.
+
+---
+
 ## Cross-references
 
 - `bolton_scd2_seed_audit.md` — the 4-fix framing (Fix A/B/C/D) this convention codifies.
