@@ -152,9 +152,9 @@ The override mechanism is preserved end-to-end; it's not deprecated. We just hav
 ### Code references
 - Legacy waterfall macro (untouched, stays in service): `dbt/macros/coingecko/waterfall_stablecoin_prices.sql`
 - Legacy 7-day-avg helper (untouched): `dbt/macros/coingecko/avg_coingecko_price_7d.sql`
-- Nextgen override seed: `nextgen_dbt/models/dimensions/coingecko_token_prices/seeds/coingecko_price_overrides_seed.csv`
-- Silver consumer of the seed (OLD path, by-id grain): `nextgen_dbt/models/dimensions/coingecko_token_prices/silver/silver_coingecko_token_unified.sql:102-118`
-- Silver consumer of the seed (NEW path, daily observations): `nextgen_dbt/models/dimensions/coingecko_token_prices/silver/silver_coingecko_daily_token_observations.sql` (override_rows CTE)
+- Nextgen override seed: `nextgen_dbt/models/dimensions/coingecko/token_prices/seeds/coingecko_price_overrides_seed.csv`
+- Silver consumer of the seed (OLD path, by-id grain): `nextgen_dbt/models/dimensions/coingecko/token_prices/silver/silver_coingecko_token_unified.sql:102-118`
+- Silver consumer of the seed (NEW path, daily observations): `nextgen_dbt/models/dimensions/coingecko/token_prices/silver/silver_coingecko_daily_token_observations.sql` (override_rows CTE)
 
 ---
 

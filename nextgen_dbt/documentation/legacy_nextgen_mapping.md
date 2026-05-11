@@ -368,7 +368,7 @@ Example (base/flipside, transactions and events):
 
 #### Family C — Dimensions (sparse — one binding today)
 
-- **File:** `nextgen_dbt/models/dimensions/coingecko_token_prices/gold/schema.yml` — 1 binding.
+- **File:** `nextgen_dbt/models/dimensions/coingecko/token_prices/gold/schema.yml` — 1 binding.
 - **Model bound:** the daily token-prices-by-chain dimension.
 - **Pattern:** `legacy_table: fact_coingecko_token_date_adjusted_gold`, `unique_key: [coingecko_token_id, price_date]`, `column_mappings: {coingecko_token_id: coingecko_id, price_date: date}`, `severity: warn` (loose during dual-run), no aggregate columns (T+1 pricing reconciliation is row-level).
 - Future dimension bindings (chains, protocol_contracts) are *not* wired today — those dims have `legacy_only` / `nextgen_only` style audits via separate custom tests instead of `compare_to_legacy`.

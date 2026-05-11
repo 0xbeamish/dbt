@@ -3,7 +3,7 @@
 
 `token_asset_class = 'stablecoin'` covers every peg target — USD-pegged (~91% of contracts), FX-pegged (EUR, GBP, JPY, IDR, BRL, TRY, SGD, …; ~9% of contracts), and commodity-backed (XAU / gold). FX-pegged tokens carry the correct `amount_usd` (CoinGecko's USD-denominated price × native amount), but their daily volume is driven by FX rates rather than stablecoin demand, so mixing them into headline "stablecoin volume" introduces FX-driven noise that most consumers don't expect.
 
-**To restrict any branch to USD-pegged stablecoins**, filter `token_peg_currency = 'USD'` on `vw_evm_token_transfers_labeled` (or the cube it feeds). The column is sourced from `gold_protocol_contracts.peg_currency` — populated for every stablecoin row, NULL on non-stablecoins, accepting the ISO 4217 codes documented in the dim's schema.yml.
+**To restrict any branch to USD-pegged stablecoins**, filter `token_peg_currency = 'USD'` on the labeled view appropriate to your VM (`vw_evm_token_transfers_labeled`, `vw_svm_stablecoin_token_transfers_labeled`, and per-VM equivalents share the same `token_peg_currency` column shape — see `__per_vm_cubes_design.md` for the active set), or on the cube it feeds. The column is sourced from `gold_protocol_contracts.peg_currency` — populated for every stablecoin row, NULL on non-stablecoins, accepting the ISO 4217 codes documented in the dim's schema.yml.
 
 A dedicated `usd_stablecoin_*` metric branch (filtered to `peg_currency = 'USD'` at the cube grain) is planned but not yet defined; until then the filter is consumer-applied.
 {% enddocs %}
@@ -29,7 +29,7 @@ A dedicated `usd_stablecoin_*` metric branch (filtered to `peg_currency = 'USD'`
 
 **No rank-1-per-tx collapse** — nextgen deprecates legacy's MEV-suppression artifact (one transfer per tx). All qualifying transfers aggregate honestly. Expect nextgen artemis to exceed legacy artemis by the volume of non-max transfers in multi-transfer txs; 30% tolerance on the parity test is the expected drift band (see §A1).
 
-**Canonical view:** artemis-branch metrics are computed against `GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED` directly, NOT the `agg_daily_token_transfer_metrics` cube. The §1.1 grain collapse dropped the label dims (`from_category_id`, `to_category_id`, `from_sub_category_id`, `to_sub_category_id`, `from_application_id`) required by the filter, so the cube cannot serve artemis reads. See `dim_metric_catalog` rows `artemis_stablecoin_*` for the canonical path.
+**Canonical view:** artemis-branch metrics are computed against the per-VM labeled view (`GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED` for EVM; per-VM equivalents for SVM and the other VMs that have shipped per-VM cubes — see `__per_vm_cubes_design.md`), NOT the per-VM `agg_daily_*_token_transfer_metrics` cube. The §1.1 grain collapse dropped the label dims (`from_category_id`, `to_category_id`, `from_sub_category_id`, `to_sub_category_id`, `from_application_id`) required by the filter, so the cube cannot serve artemis reads. Cross-VM artemis aggregation is the consumer's UNION across per-VM labeled views. See `dim_metric_catalog` rows `artemis_stablecoin_*` for the canonical path.
 
 **Includes FX-pegged + commodity-backed contracts** — see the peg-currency caveat in `stablecoin_metric_branches_overview` for filtering to USD-only.
 {% enddocs %}

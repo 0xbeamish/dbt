@@ -13,7 +13,7 @@
         (symbol, asset_class, protocol_code). LEFT JOIN — non-stablecoin
         rows pass through with NULL token_asset_class.
      2. vw_coingecko_daily_token_observations_by_chain
-        (nextgen_dbt/models/dimensions/coingecko_token_prices/gold/) →
+        (nextgen_dbt/models/dimensions/coingecko/token_prices/gold/) →
         price_usd / token_symbol per (price_date, chain, contract).
      3. gold_protocol_contracts (pc_from / pc_to) → reserve detection
         on from_address / to_address.

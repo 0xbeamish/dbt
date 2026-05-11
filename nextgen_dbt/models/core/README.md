@@ -19,31 +19,41 @@ The `outputs/chain_derived/` folder contains the final transformation layer that
 ## Folder Structure
 
 ```
-outputs/chain_derived/
-├── evm/                    # EVM-specific outputs (ACTIVE)
+nextgen_dbt/models/core/
+├── evm/                    # EVM framework (ACTIVE)
 │   ├── fact_evm_decoded_events.sql
 │   ├── fact_evm_token_transfers.sql
 │   ├── fact_evm_native_transfers.sql
 │   ├── fact_evm_transfers.sql
-│   ├── fact_evm_address_credits.sql
-│   ├── fact_evm_address_debits.sql
-│   └── agg_evm_address_balances.sql
+│   ├── fact_evm_address_balances.sql
+│   └── (etc. — full per-chain UNION + decoded extraction surface)
 │
-├── movevm/                 # MoveVM-specific outputs (PLANNED)
-│   └── PLACEHOLDER.md
+├── svm/                    # Solana framework (ACTIVE)
+│   ├── fact_svm_stablecoin_transfers.sql
+│   └── vw_svm_stablecoin_*_(enriched|labeled).sql
 │
-├── svm/                    # SVM-specific outputs (PLANNED)
-│   └── PLACEHOLDER.md
+├── movevm/                 # MoveVM (Aptos / Sui) framework (ACTIVE)
+│   ├── fact_movevm_address_balances.sql
+│   ├── fact_movevm_stablecoin_token_transfers.sql
+│   └── fact_movevm_token_transfers.sql
 │
-└── unified/                # Cross-VM outputs (DISABLED - see Future State)
-    ├── fact_decoded_events.sql
-    ├── fact_token_transfers.sql
-    ├── fact_native_transfers.sql
-    ├── fact_transfers.sql
-    ├── fact_address_credits.sql
-    ├── fact_address_debits.sql
-    └── agg_address_balances.sql
+├── tvm/                    # TON-VM framework (ACTIVE)
+│   ├── fact_tvm_address_balances.sql
+│   └── vw_tvm_*_(enriched|labeled).sql
+│
+├── nearvm/                 # NEAR framework (ACTIVE)
+│   ├── fact_nearvm_stablecoin_token_transfers.sql
+│   └── vw_nearvm_stablecoin_*_(enriched|labeled).sql
+│
+├── xrpl/                   # XRPL framework (ACTIVE)
+│   ├── fact_xrpl_stablecoin_token_transfers.sql
+│   └── vw_xrpl_stablecoin_*_(enriched|labeled).sql
+│
+└── hypercore/              # Hypercore framework (PLACEHOLDER)
+    └── PLACEHOLDER.md
 ```
+
+(Active framework count + surface shape evolves; cross-check against `nextgen_dbt/models/core/` on disk when the exact set matters. Cross-VM `unified/` outputs are not currently materialized — the per-VM tables remain the consumer-facing surface.)
 
 ---
 
@@ -62,8 +72,9 @@ GOLD.OUTPUTS (Cross-VM outputs: outputs/chain_derived/unified/fact_*)
 ```
 
 **Current State:**
-- ✅ **EVM outputs active**: `fact_evm_*` models process `fact_evm_events`, `fact_evm_transactions`, etc.
-- ❌ **Unified outputs disabled**: `fact_*` models are `enabled=false` (placeholders)
+- ✅ **Per-VM frameworks active**: `evm`, `svm`, `movevm`, `tvm`, `nearvm`, `xrpl` ship live `fact_*` + `vw_*` models per VM. Each framework's models consume per-chain Gold tables and produce VM-scoped outputs (transfers, balances, decoded events).
+- 🚧 **`hypercore` placeholder**: Scaffolding only — no live models yet.
+- ❌ **Cross-VM unified outputs**: Not currently materialized. Per-VM tables are the consumer-facing surface; cross-VM aggregation happens in `models/metrics/cubes/` via per-VM cube + UNION pattern (see `cubes/__per_vm_cubes_design.md`).
 
 **Upstream Dependencies:**
 - `fact_evm_decoded_events` → `chains/evm/all/fact_evm_events`

@@ -64,8 +64,9 @@ nextgen_dbt/
 │       ├── chains/                # Chain metadata (SCD Type 2)
 │       ├── protocols/             # Protocol metadata (SCD Type 2)
 │       ├── protocol_contracts/    # Protocol contract addresses (SCD Type 2)
-│       ├── coingecko_token_contracts/  # Token metadata
-│       ├── coingecko_token_prices/     # Pricing data
+│       ├── coingecko/                    # CoinGecko parent (identity → price)
+│       │   ├── token_contracts/          # Token metadata
+│       │   └── token_prices/             # Pricing data
 │       ├── events_metadata/       # Event signature classification (topic_zero → event_name/type/category)
 │       ├── address_labels/        # Address classification (disabled)
 │       └── equities/              # Equity/stock metadata
@@ -308,7 +309,7 @@ The `build_evm_union_all_sql` macro handles:
 **Shared schemas:**
 - `GOLD.CHAINS_METADATA` - Chain dimension tables
 - `GOLD.PROTOCOLS_METADATA` - Protocol dimension tables + protocol contract addresses
-- `GOLD.COINGECKO` - Pricing data + token metadata (both coingecko_token_prices and coingecko_token_contracts)
+- `GOLD.COINGECKO_TOKEN_PRICES` + `GOLD.COINGECKO_TOKEN_CONTRACTS` - Pricing data + token metadata (sourced from the `dimensions/coingecko/{token_prices,token_contracts}/` model trees)
 - `GOLD.EVENTS_METADATA` - Event signature classification dimension
 - `GOLD.EQUITIES` - Equity/stock metadata
 

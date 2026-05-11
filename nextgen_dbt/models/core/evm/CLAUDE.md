@@ -497,15 +497,15 @@ If dupes found, apply the same CTAS → DELETE → INSERT pattern.
 
 ## Scale Reference
 
-From production validation (last updated 2026-04-03):
+Order-of-magnitude reference for `GOLD.EVM.TOKEN_TRANSFERS`. Refreshed periodically from production; treat quantitative values as indicative, not authoritative — re-validate against `QUERY_HISTORY` + `INFORMATION_SCHEMA.TABLES` when planning a backfill, a warehouse re-size, or a partition-pruning estimate.
 
-| Metric | Value |
-|--------|-------|
-| Total rows | ~66.6B |
-| 3-day incremental (26 chains) | ~98M rows, ~42s CTAS+DELETE+INSERT |
-| Partitions | ~317K |
+| Metric | Order-of-magnitude |
+|--------|--------------------|
+| Total rows | tens of billions (10^10) |
+| 3-day incremental (~26 chains) | low hundreds of millions of rows; tens of seconds CTAS+DELETE+INSERT |
+| Partitions | hundreds of thousands |
 | Cluster key | `(artemis_chain_id, block_date)` |
-| Orphan cleanup (when 0 orphans) | <1s |
-| Orphan cleanup (189 artemis_event_ids, global) | ~40s (scans all partitions) |
-| Orphan cleanup (189 artemis_event_ids, 1 chain) | ~3.5 min (cluster pruning) |
-| CTE new-chain check (`SELECT DISTINCT chain`) | ~35-50s (full table scan, unavoidable) |
+| Orphan cleanup (when 0 orphans) | sub-second |
+| Orphan cleanup (global, hundreds of artemis_event_ids) | tens of seconds (scans all partitions) |
+| Orphan cleanup (1-chain scope, hundreds of artemis_event_ids) | minutes (cluster-pruned) |
+| CTE new-chain check (`SELECT DISTINCT chain`) | tens of seconds (full table scan, unavoidable) |

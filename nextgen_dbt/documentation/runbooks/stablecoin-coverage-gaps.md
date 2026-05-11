@@ -64,10 +64,10 @@ Pick one explicitly and document it. Different consumers will reasonably make di
 
 - **No interpolation.** The oracle does not compute synthetic prices for gap dates. If we don't have a real quote, we don't emit a row.
 - **No forward-fill / backward-fill.** Carrying yesterday's price into today silently overstates stability and hides the gap.
-- **No `else 1` USD default.** Legacy's `waterfall_stablecoin_prices.sql` had a catch-all `else 1` for unknown tokens; the C path explicitly retired that. A token we can't price returns NULL, not a phantom $1. (See `nextgen_dbt/models/dimensions/coingecko_token_prices/CLAUDE.md` "Shape b — gap-day handling" for the design rationale.)
+- **No `else 1` USD default.** Legacy's `waterfall_stablecoin_prices.sql` had a catch-all `else 1` for unknown tokens; the C path explicitly retired that. A token we can't price returns NULL, not a phantom $1. (See `nextgen_dbt/models/dimensions/coingecko/token_prices/CLAUDE.md` "Shape b — gap-day handling" for the design rationale.)
 - **No automatic substitution from external feeds.** If a non-USD-pegged stablecoin needs FX-cross-rate pricing, that lands in the consumer query, not in the oracle. The oracle's job is "what CoinGecko quoted"; transformations belong at the consumer.
 
-The seed CSV `nextgen_dbt/models/dimensions/coingecko_token_prices/seeds/coingecko_price_overrides_seed.csv` exists as a deliberate-override channel, but per #4227 only fills gaps **where we know the price** (e.g., the Ethereum 2015-07-29 genesis presale row at $0.31 — a verifiable historical fact, not a smoothing decision). Per-token gap windows above do NOT qualify for seed overrides because the price genuinely is not known.
+The seed CSV `nextgen_dbt/models/dimensions/coingecko/token_prices/seeds/coingecko_price_overrides_seed.csv` exists as a deliberate-override channel, but per #4227 only fills gaps **where we know the price** (e.g., the Ethereum 2015-07-29 genesis presale row at $0.31 — a verifiable historical fact, not a smoothing decision). Per-token gap windows above do NOT qualify for seed overrides because the price genuinely is not known.
 
 ## Convention: how to add new tokens to this runbook
 
@@ -143,6 +143,6 @@ If the counts shift materially from the table above (new gaps surfaced, old gaps
 - **#4200** — OLD vs NEW gold path swap (related — the cube swap will surface these gaps as user-visible NULLs once cubes consume the C path).
 - **Joanna's (c) verification:** `~/farm-artemis-data/joanna/planning/2026-05-01-c-verification.md`
 - **Joanna's override curation:** `~/farm-artemis-data/joanna/planning/2026-05-01-stablecoin-override-curation.md`
-- **Coingecko domain CLAUDE.md** "Shape b — gap-day handling": `nextgen_dbt/models/dimensions/coingecko_token_prices/CLAUDE.md` — the design rationale for NULL-passthrough vs `else 1`.
+- **Coingecko domain CLAUDE.md** "Shape b — gap-day handling": `nextgen_dbt/models/dimensions/coingecko/token_prices/CLAUDE.md` — the design rationale for NULL-passthrough vs `else 1`.
 - **Bolton's pricing semantic eval:** `~/farm-artemis-data/bolton/planning/2026-05-01-coingecko-pricing-semantic-eval.md` — broader context on legacy vs nextgen pricing semantic divergence (the 22 missing legacy stablecoin overrides; the `else 1` removal).
 - **Cube descriptions** that surface this runbook: `agg_daily_token_transfer_metrics` and the daily-cube grain-projection family in `nextgen_dbt/models/metrics/cubes/schema.yml`.

@@ -652,7 +652,7 @@ Pricing coverage should be near 100% for dates within the CoinGecko price data r
 | `nextgen_dbt/models/chains/evm/_all/fact_evm_transactions.sql` | Nextgen base table |
 | `nextgen_dbt/models/core/evm/vw_evm_token_transfers_enriched.sql` | Pattern to follow (enriched view) |
 | `nextgen_dbt/models/core/evm/vw_evm_token_transfers_labeled.sql` | Pattern to follow (labeled view) |
-| `nextgen_dbt/models/dimensions/coingecko_token_prices/gold/daily_token_prices_by_id.sql` | Native token pricing (keyed by coingecko_id) |
+| `nextgen_dbt/models/dimensions/coingecko/token_prices/gold/daily_token_prices_by_id.sql` | Native token pricing (keyed by coingecko_id) |
 | `nextgen_dbt/models/dimensions/chains/gold/gold_chains_metadata.sql` | Chain -> gas_token_coingecko_id mapping |
 | `nextgen_dbt/models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql` | Contract classification |
 | `nextgen_dbt/models/core/evm/eoa_addresses.sql` | EOA detection dimension |

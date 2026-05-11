@@ -36,35 +36,37 @@ models/dimensions/
 │   ├── silver/silver_protocol_contracts.sql
 │   └── gold/gold_protocol_contracts.sql  # FINAL: GOLD.PROTOCOLS_METADATA.protocol_contracts
 │
-├── coingecko_token_contracts/       # Token contract addresses by chain
-│   ├── raw/
-│   │   ├── raw_chain_contract_addresses_coingecko.sql  # CoinGecko API data
-│   │   └── raw_chain_contract_addresses_seed.sql      # Manual seed data
-│   ├── bronze/
-│   │   ├── bronze_chain_contract_addresses_coingecko.sql
-│   │   └── bronze_chain_contract_addresses_seed.sql
-│   ├── silver/silver_chain_contract_addresses_map.sql
-│   └── gold/coingecko_contract_metadata.sql  # FINAL: GOLD.COINGECKO_TOKEN_CONTRACTS.contract_metadata
-│
-└── coingecko_token_prices/          # Token pricing data
-    ├── raw/                          # CoinGecko API snapshots
-    │   ├── raw_coingecko_metrics_snapshots.sql
-    │   ├── raw_coingecko_token_prices.sql
-    │   ├── raw_coingecko_token_market_caps.sql
-    │   ├── raw_coingecko_token_volumes.sql
-    │   └── raw_coingecko_token_circulating_supply.sql
-    ├── bronze/                       # Normalization + deduplication
-    │   ├── bronze_coingecko_historical_metrics.sql
-    │   ├── bronze_coingecko_latest_metrics_deduplicated_v2.sql
-    │   ├── bronze_coingecko_prices_today.sql
-    │   └── bronze_coingecko_prices_yesterday.sql
-    ├── silver/                       # Unified pricing view
-    │   ├── silver_coingecko_token_unified.sql       # By coingecko_id
-    │   └── silver_coingecko_token_unified_by_chain.sql  # By chain + contract
-    ├── gold/                         # Production pricing tables
-    │   ├── daily_token_prices_by_id.sql    # FINAL: GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_id
-    │   └── daily_token_prices_by_chain.sql # FINAL: GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_chain
-    └── agents/                       # Diagnostic and analysis queries; agentic helper documentation, etc.
+└── coingecko/                       # CoinGecko parent (identity → price hierarchy)
+    ├── README.md                     # Parent overview (3-seed inventory + hierarchy framing)
+    ├── token_contracts/              # Token contract addresses by chain
+    │   ├── raw/
+    │   │   ├── raw_chain_contract_addresses_coingecko.sql  # CoinGecko API data
+    │   │   └── raw_chain_contract_addresses_seed.sql       # Manual seed data
+    │   ├── bronze/
+    │   │   ├── bronze_chain_contract_addresses_coingecko.sql
+    │   │   └── bronze_chain_contract_addresses_seed.sql
+    │   ├── silver/silver_chain_contract_addresses_map.sql
+    │   └── gold/coingecko_contract_metadata.sql  # FINAL: GOLD.COINGECKO_TOKEN_CONTRACTS.contract_metadata
+    │
+    └── token_prices/                 # Token pricing data
+        ├── raw/                       # CoinGecko API snapshots
+        │   ├── raw_coingecko_metrics_snapshots.sql
+        │   ├── raw_coingecko_token_prices.sql
+        │   ├── raw_coingecko_token_market_caps.sql
+        │   ├── raw_coingecko_token_volumes.sql
+        │   └── raw_coingecko_token_circulating_supply.sql
+        ├── bronze/                    # Normalization + deduplication
+        │   ├── bronze_coingecko_historical_metrics.sql
+        │   ├── bronze_coingecko_latest_metrics_deduplicated_v2.sql
+        │   ├── bronze_coingecko_prices_today.sql
+        │   └── bronze_coingecko_prices_yesterday.sql
+        ├── silver/                    # Unified pricing view
+        │   ├── silver_coingecko_token_unified.sql       # By coingecko_id
+        │   └── silver_coingecko_token_unified_by_chain.sql  # By chain + contract
+        ├── gold/                      # Production pricing tables
+        │   ├── daily_token_prices_by_id.sql    # FINAL: GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_id
+        │   └── daily_token_prices_by_chain.sql # FINAL: GOLD.COINGECKO_TOKEN_PRICES.daily_token_prices_by_chain
+        └── agents/                    # Diagnostic and analysis queries; agentic helper documentation, etc.
 ```
 
 ---

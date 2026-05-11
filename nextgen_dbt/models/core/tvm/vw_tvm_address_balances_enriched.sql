@@ -10,7 +10,7 @@
 
    Joins fact_tvm_address_balances to:
      1. vw_coingecko_daily_token_observations_by_chain
-        (nextgen_dbt/models/dimensions/coingecko_token_prices/gold/) →
+        (nextgen_dbt/models/dimensions/coingecko/token_prices/gold/) →
         price_usd / token_symbol per (price_date, chain, contract).
      2. gold_protocol_contracts (pc_token) on contract_address →
         token identity (symbol, asset_class, protocol_code, contract_type)
