@@ -43,10 +43,24 @@ with dim_companies as (
     where price_only is null
 ),
 
+/* ── artemis: auto-mapping ──
+   Concepts prefixed with 'artemis:' come from silver_artemis_calculations
+   (derived metrics like EBITDA, GrossMargin, FCF). They don't need
+   LLM-based mapping since the concept name IS the canonical metric.
+   When concept_dimension starts with 'artemis:', the artemis_metric is
+   auto-derived by stripping the prefix and converting PascalCase to
+   snake_case (e.g., artemis:EBITDA → ebitda, artemis:GrossMargin →
+   gross_margin). This only fires when dim_equity_metric_mappings has
+   no explicit mapping (COALESCE fallback). */
 stg as (
     select
         p.*,
-        m.metric_key as artemis_metric
+        coalesce(
+            m.metric_key,
+            case when p.concept_dimension like 'artemis:%'
+                 then lower(regexp_replace(split_part(p.concept_dimension, ':', 2), '([a-z])([A-Z])', '\\1_\\2'))
+            end
+        ) as artemis_metric
     from {{ ref('fact_equities_internal_financial_metrics_prestandardized') }} p
     left join {{ ref('dim_equity_metric_mappings') }} m
         on p.concept_dimension = m.original_metric_name
@@ -54,7 +68,12 @@ stg as (
     where p.value is not null
       and p.fiscal_period != 'OTHER'
       and (p.concept is null or p.concept not ilike 'dei:%' or p.concept ilike 'dei:EntityCommonStockSharesOutstanding')
-      and m.metric_key is not null
+      and coalesce(
+          m.metric_key,
+          case when p.concept_dimension like 'artemis:%'
+               then lower(regexp_replace(split_part(p.concept_dimension, ':', 2), '([a-z])([A-Z])', '\\1_\\2'))
+          end
+      ) is not null
 ),
 
 /* ── Label-based artemis_metric overrides ──
