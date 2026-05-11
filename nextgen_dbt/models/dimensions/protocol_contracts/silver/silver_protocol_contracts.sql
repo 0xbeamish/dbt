@@ -380,7 +380,23 @@ select
         next_change_ts - interval '0.001 seconds',
         to_timestamp_ntz('9999-12-31')
     ) as effective_end_ts,
-    next_change_ts is null as is_current,
+    -- Fix B-1 retire-flag wiring (Chris ratify msg 2727; predicate per msg 2675).
+    -- is_current = TRUE requires BOTH:
+    --   (a) SCD2 "latest version of this NK" — no successor row exists (next_change_ts is null).
+    --   (b) Retire predicate not tripped — is_active=TRUE AND (deprecated_date IS NULL
+    --       OR deprecated_date > current_date). EXCLUSIVE cutoff: is_current flips to FALSE
+    --       at midnight UTC of the deprecated_date.
+    -- Retired rows ARE still emitted in silver (audit-trail intact per the canonical
+    -- principle stack in `nextgen_dbt/models/dimensions/CLAUDE.md`); only is_current
+    -- flips to FALSE. The 0-current state is the intentional retire shape the hybrid
+    -- detective test (PR #4421) allows for retired NKs.
+    -- coalesce(is_active, TRUE) defensively treats NULL as active (seed default is TRUE;
+    -- legacy rows without the column may surface as NULL).
+    (
+        next_change_ts is null
+        and coalesce(is_active, TRUE) = TRUE
+        and (deprecated_date is null or deprecated_date > current_date)
+    ) as is_current,
 
     -- ============================================================================
     -- AUDIT METADATA
