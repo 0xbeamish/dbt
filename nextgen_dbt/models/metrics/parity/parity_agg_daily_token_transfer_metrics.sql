@@ -1,4 +1,5 @@
 -- metric_hash_version: v2  (bumped from v1 — value semantics shift due to legacy methodology port)
+-- depends_on: {{ ref('gold_protocol_contracts') }}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 {% set only_run_chains = var('only_run_chains', []) %}

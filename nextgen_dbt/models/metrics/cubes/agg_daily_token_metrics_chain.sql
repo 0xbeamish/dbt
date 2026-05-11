@@ -61,7 +61,8 @@
         cleanup_orphan_stablecoin_contracts(
             consumer_model='token_metrics_chain',
             target_fqn='CORE.METRICS.daily_token_metrics_chain',
-            processed_chains=only_run_chains
+            processed_chains=only_run_chains,
+            target_has_contract_address=false
         )
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',

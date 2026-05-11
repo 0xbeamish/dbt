@@ -24,6 +24,7 @@
    metric_hash drops the lower() applied in the EVM cube — case-folding
    case-sensitive per-VM addresses corrupts them, so we hash the raw value.
 #}
+-- depends_on: {{ ref('gold_protocol_contracts') }}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 {% set only_run_chains = var('only_run_chains', []) %}
@@ -31,7 +32,7 @@
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='tvm_token_transfer_metrics',
       bridge_table_name='_sc_tvm_detected_contracts',
       log_header='TVM TOKEN TRANSFER METRICS'

@@ -1,3 +1,4 @@
+-- depends_on: {{ ref('gold_protocol_contracts') }}
 {% set lookback_days = get_lookback_days() %}
 
 {# `bridge_has_rows` gates the source-CTE OR-clause for partition pruning per PR #4308.

@@ -40,14 +40,23 @@
                                   uniquely identifies a token cross-chain. The dim-side
                                   prev.chain filter still scopes the orphan candidate set,
                                   so chainless targets remain chain-correct.
+        target_has_contract_address: bool, default true. Set to false on chain-grain cubes
+                                  (daily_token_metrics_chain[_transfer_type]) whose target
+                                  schema has no contract_address column — the cube aggregates
+                                  across all stablecoin contracts on a chain. When false, the
+                                  macro emits a no-op SELECT and the DELETE is skipped
+                                  entirely. Chain-grain reclassification handling falls back
+                                  to the 7-day CTE lookback OR an explicit full-refresh; the
+                                  cubes' header docstrings document the operational stance.
 
-    Gating: skipped entirely when var('enable_stablecoin_detection', false) is false.
-    Mirrors the additive-detection gate so additive and subtractive paths flip together.
+    Gating: skipped entirely when var('enable_stablecoin_detection', false) is false OR when
+    target_has_contract_address is false (chain-grain). Either gate emits the same no-op
+    SELECT so dbt's post-hook contract is preserved.
 #}
 
-{% macro cleanup_orphan_stablecoin_contracts(consumer_model, target_fqn, processed_chains=[], target_has_chain_column=true) %}
+{% macro cleanup_orphan_stablecoin_contracts(consumer_model, target_fqn, processed_chains=[], target_has_chain_column=true, target_has_contract_address=true) %}
 
-{%- if var('enable_stablecoin_detection', false) -%}
+{%- if var('enable_stablecoin_detection', false) and target_has_contract_address -%}
 
 EXECUTE IMMEDIATE $$
 DECLARE
@@ -105,7 +114,7 @@ $$
 
 {%- else -%}
 
-SELECT 'orphan_stablecoin_cleanup_skipped — enable_stablecoin_detection is false' AS status
+SELECT 'orphan_stablecoin_cleanup_skipped — enable_stablecoin_detection={{ var("enable_stablecoin_detection", false) }} target_has_contract_address={{ target_has_contract_address }}' AS status
 
 {%- endif -%}
 
