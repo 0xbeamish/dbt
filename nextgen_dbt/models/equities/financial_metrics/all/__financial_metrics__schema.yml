@@ -211,17 +211,23 @@ models:
         description: "XBRL decimals precision attribute. NULL for non-XBRL rows."
       - name: dimension_key
         description: "XBRL dimension key ('undimensioned' for consolidated facts). NULL for non-XBRL rows."
+      - name: concept_dimension
+        description: "XBRL concept identifier with optional dimensional suffix (e.g., 'concept|SegmentMember'). For IR extract rows, derived from the label via PascalCase + optional 'non-gaap:' prefix when no XBRL concept is available. Stable across quarters after period-suffix stripping; used as the lookup key for artemis_metric mapping in the downstream _standardized model."
 
   - name: fact_equities_internal_financial_metrics_standardized
     description: >
-      Intermediate table after deduplication and metric mapping. Applies label-based
-      artemis_metric mapping, unit standardization, and junk data filtering.
+      Intermediate table after deduplication and metric mapping. Resolves
+      `artemis_metric` via `dim_equity_metric_mappings` join on `concept_dimension`
+      (plus label-based overrides where mappings are absent), then standardizes
+      units and filters junk data.
     meta:
       query_guidance: >
-        Intermediate pipeline stage after dedup and metric mapping. Applies label-based
-        artemis_metric mapping, unit standardization via heuristics (dim_equity_metrics >
-        EDGAR majority > overall majority), and junk data filtering. Not for analyst
-        queries — feeds downstream into post_temporal and final internal metrics.
+        Intermediate pipeline stage after dedup and metric mapping. Resolves
+        artemis_metric primarily via `dim_equity_metric_mappings.original_metric_name`
+        = `concept_dimension` join, with label-based overrides as a secondary path.
+        Unit standardization uses a heuristics waterfall (dim_equity_metrics > EDGAR
+        majority > overall majority). Junk data filtered. Not for analyst queries —
+        feeds downstream into post_temporal and final internal metrics.
     config:
       tags: ['intermediate', 'fundamentals']
     columns:

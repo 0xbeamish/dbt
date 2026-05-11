@@ -78,3 +78,36 @@ models:
         = TRUE) = 0
       description: "Ensures that there are no nulls in the ez_euler_metrics table occurring after consecutive non-null values"
       severity: warn
+
+- name: ez_euler_metrics_by_token
+  description: "Per-token rollup of Euler protocol metrics — joins fact_euler_data_by_vault to dim_coingecko_token_map on the vault's underlying asset_address to surface the customer-facing token symbol (e.g. USDC) rather than the eToken receipt name."
+  columns:
+  - name: lending_deposits
+    description: "Total amount of tokens deposited (in USD) on the protocol for this token on this date."
+  - name: lending_deposits_native
+    description: "Total amount of tokens deposited in native units for this token on this date."
+  - name: lending_loans
+    description: "Total outstanding loans (in USD) on the protocol for this token on this date."
+  - name: lending_loans_native
+    description: "Total outstanding loans in native units for this token on this date."
+  - name: tvl
+    description: "Total value locked (in USD) for this token on this date."
+  - name: tvl_native
+    description: "Total value locked in native units for this token on this date."
+  - name: lending_interest_fees
+    description: "Gross interest fees (in USD) accrued on this token on this date."
+  - name: fees
+    description: "Alias of lending_interest_fees for standardized fee surface."
+  - name: revenue
+    description: "Protocol revenue (in USD) attributable to this token on this date."
+  - name: utilization_ratio
+    description: "lending_loans / lending_deposits — capital utilization for the token. NULL when deposits are zero."
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - not_null:
+      column_name: token
+      description: "Ensures that the token column is not null for by_token tables"
+      severity: warn

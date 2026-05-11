@@ -177,3 +177,25 @@ models:
         description: "Total taker fees collected on this date (USDC, decimal)."
       - name: revenue
         description: "Net revenue: 75% of fees minus liquidity_rewards minus holding_rewards."
+
+  - name: fact_polymarket_uma_disputes
+    description: |
+      Daily count of UMA-resolution disputes against Polymarket markets, derived from
+      `DisputePrice` events on the Polygon decoded-events table where the requester
+      address matches one of the known Polymarket UMA-resolution modules (legacy v0,
+      UmaCtfAdapter for binary markets, NegRiskUmaCtfAdapter for multi-outcome /
+      neg-risk markets, and CTF Exchange v1 for Dune-parity).
+
+      Used downstream by `ez_polymarket_metrics` (`uma_disputes_count`,
+      `uma_unique_disputers`). Disputes are sparse — incremental lookback is anchored
+      to `current_date()` rather than `MAX(date)` to keep the scan bounded across
+      dispute-free stretches.
+    columns:
+      - name: date
+        description: "UTC date of the dispute event."
+        tests:
+          - not_null
+      - name: uma_disputes_count
+        description: "Number of `DisputePrice` events from Polymarket-resolution requesters on this date."
+      - name: uma_unique_disputers
+        description: "Distinct disputer addresses across the day's disputes."

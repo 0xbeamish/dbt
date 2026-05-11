@@ -100,3 +100,56 @@ models:
       column_name: chain
       description: "Ensures that the chain column is not null for by_chain tables"
       severity: error
+
+- name: ez_spark_metrics_by_token
+  description: "Per-token rollup of Spark Protocol lending metrics — combines interest-rate fees, flashloan fees, and liquidation data into per-(date, symbol) standardized rows."
+  columns:
+  - name: lending_deposits
+    description: "Total amount of tokens deposited (in USD) on the protocol for this token on this date."
+  - name: lending_deposits_native
+    description: "Total amount of tokens deposited in native units for this token on this date."
+  - name: lending_loans
+    description: "Total outstanding loans (in USD) on the protocol for this token on this date."
+  - name: lending_loans_native
+    description: "Total outstanding loans in native units for this token on this date."
+  - name: tvl
+    description: "Total value locked (in USD) for this token on this date."
+  - name: tvl_native
+    description: "Total value locked in native units for this token on this date."
+  - name: interest_rate_fees
+    description: "Interest-rate fees (in USD) accrued on this token's loans on this date."
+  - name: interest_rate_fees_native
+    description: "Interest-rate fees in native units for this token on this date."
+  - name: flashloan_fees
+    description: "Flashloan fees (in USD) collected on this token on this date."
+  - name: flashloan_fees_native
+    description: "Flashloan fees in native units for this token on this date."
+  - name: liquidation_fees
+    description: "Liquidation fees (in USD) collected on this token on this date."
+  - name: liquidation_fees_native
+    description: "Liquidation fees in native units for this token on this date."
+  - name: lending_liquidation_bonus
+    description: "Liquidation bonus paid to liquidators (in USD) on this token on this date."
+  - name: lending_liquidation_bonus_native
+    description: "Liquidation bonus in native units for this token on this date."
+  - name: fees
+    description: "Total fees: interest_rate_fees + flashloan_fees + lending_liquidation_bonus."
+  - name: fees_native
+    description: "Total fees in native units."
+  - name: revenue
+    description: "Protocol revenue (in USD): reserve_factor_revenue + flashloan_fees + liquidation_fees."
+  - name: revenue_native
+    description: "Protocol revenue in native units."
+  - name: lend_apy
+    description: "Annualized supply-side APY for this token on this date."
+  - name: borrow_apy
+    description: "Annualized borrow-side APY for this token on this date."
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - not_null:
+      column_name: token
+      description: "Ensures that the token column is not null for by_token tables"
+      severity: warn

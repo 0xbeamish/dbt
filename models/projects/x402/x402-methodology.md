@@ -136,9 +136,20 @@ Per `(chain, facilitator_address)`, the first match by source priority order win
 
 ## 5. Category and Server Mapping
 
-Transactions are enriched with category and server information from `dim_x402_sellers` (resolution layer over `dim_x402_server_categories` plus manual overrides):
+Transactions are enriched with category and server information from `dim_x402_sellers`, which composes a deterministic priority order over three sources:
 
-- **Category**: The type of service (e.g., "AI", "Data", "Infrastructure"). Hyphens in category names are replaced with spaces. Defaults to `'Other'` if unmatched.
+1. **Manual override seed** (priority 0): a curated seed of seller-wallet → category mappings for the most-frequently-traded sellers. Wins outright when a wallet appears in the seed.
+2. **Deterministic rules engine** (`dim_x402_seller_rules`, priority 1): a rule table that resolves seller categories from unambiguous wallet- or url-pattern signals without invoking the LLM. Added so the LLM call is reserved for genuinely ambiguous sellers; pre-empts the LLM whenever a rule matches.
+3. **LLM-derived seller labels** (`dim_x402_server_categories`, priority 2): the LLM fallback, written by `extract_x402_server_labels.py` for sellers neither the manual seed nor the rules engine resolves.
+
+ERROR / NULL upstream rows are filtered out before category resolution. The resolved category propagates as a column on `fact_x402_all_txns` / `fact_x402_filtered_txns`:
+
+- **`category`** — final resolved category for the row.
+- **`category_source`** — which resolution path produced this row's category. Values: `'manual'` (from override seed), `'rules'` (from deterministic rules engine), `'llm'` (from LLM-derived labels), or NULL when no source resolved (defaults to `'Other'` category but `category_source` stays NULL).
+
+Other enrichment fields:
+
+- **Category**: The type of service (e.g., "AI", "Data", "Infrastructure"). Hyphens in category names are replaced with spaces. Defaults to `'Other'` if no resolution path matches.
 - **Server URL**: The base URL of the server (truncated to the third `/`), used for grouping.
 - **Server wallets**: Array of wallet addresses associated with each server URL, used for circular transaction detection.
 - **Category chain** (bucket): Composite key formatted as `"Category Name (Chainname)"` for the most granular breakdown.
