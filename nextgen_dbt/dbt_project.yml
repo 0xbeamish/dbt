@@ -1714,6 +1714,12 @@ seeds:
     protocols_seed:
       +database: RAW
       +schema: PROTOCOLS_METADATA
+      +column_types:
+        # Fix B-2 retire-flag columns (Chris ratify msg 2756). Explicit types because
+        # all current rows have is_active=True / deprecated_date=empty — dbt's CSV
+        # type-inference would mis-infer deprecated_date as varchar without this hint.
+        is_active: boolean
+        deprecated_date: date
     protocol_contracts_seed:
       +database: RAW
       +schema: PROTOCOLS_METADATA

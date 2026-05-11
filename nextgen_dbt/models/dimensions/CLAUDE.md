@@ -152,8 +152,8 @@ The retire-flag pattern is in mid-adoption across the fleet:
 | Dim | Pattern adoption | Notes |
 |-----|------------------|-------|
 | `chains` | Carve-out (delete-by-absence) | Forking-event retirement; `test_chain_assignment_returns_single_row` provides intentionality cross-check via `evm_chains_config()`. |
-| `protocol_contracts` | Columns present (`is_active`, `deprecated_date`); silver wiring pending. | B-1 adoption is dbt-only — DDL already exists on Snowflake. |
-| `protocols` | Columns pending DDL + seed; silver wiring pending. | B-2 adoption pending Chris ratify on DDL plan. |
+| `protocol_contracts` | **ADOPTED** (PR #4423). Silver `is_current` gated on retire predicate; hybrid detective test (PR #4421) treats retired NKs correctly. | B-1 shipped 2026-05-11. |
+| `protocols` | **ADOPTED** (this PR). Seed CSV gains `is_active` + `deprecated_date` columns (no DDL bridge — dbt seed full-refresh handles the schema change atomically per Chris ratify msg 2757). Silver `is_current` gated on the canonical predicate. Detective test evolved to hybrid pattern. | B-2 shipped via this PR. 0 silent-survivor retirees pre-adoption (Step 1 diagnostic) — pure future-proofing. |
 | `coingecko_token_contracts` | Carve-out (bronze-driven + canonical-view exclusion). | Bronze-driven SCD2 — no editable seed to gate; delete-by-absence already closes silver `is_current` when CG drops a row. Explicit exclusion lives at the view layer via `coingecko_canonical_overrides_seed` NULL-canonical semantic (Tempo `pathUSD`). Multi-cg-id history is intentionally preserved per partition for audit. See the carve-out section above. |
 | `address_labels` | Columns pending DDL + seed; silver wiring pending. | B-4 adoption pending Chris ratify on DDL plan. Currently `+enabled: false`; cheap to wire while the pathway is dormant. |
 | `events_metadata` | Carve-out (delete-by-absence — events accumulate; no retire semantic). | No seed surface; topics are observed and never retire. |
@@ -230,7 +230,7 @@ The hybrid pattern is **forward-aware**: post-Fix-B-N silver wiring, retired NKs
 |-----|---------------------|------------------|
 | `chains` | (bespoke `test_chain_assignment_returns_single_row` cross-checks `evm_chains_config()` registry) | Carve-out — no retire-flag pattern; intentionality lives in the active-list cross-check. |
 | `protocol_contracts` | **HYBRID** | Adopted ahead of Fix B-1 silver wiring (this PR) — seed already has `is_active` + `deprecated_date`; test ships first so Fix B-1 doesn't re-introduce failure noise on first retire. |
-| `protocols` | exactly-1 (legacy shape) | Will evolve as part of Fix B-2 PR (DDL adds `is_active` + `deprecated_date` to seed; same PR adds retire predicate to silver + evolves detective test to hybrid). |
+| `protocols` | **HYBRID** | Adopted in Fix B-2 PR (this PR) — seed CSV gains `is_active` + `deprecated_date`; silver retire predicate + detective test evolution ship together in one PR. |
 | `coingecko_token_contracts` | exactly-1 (legacy shape — stays) | Carve-out from the retire-flag pattern (see canonical-pattern doc above). Bronze-driven SCD2 + canonical-view exclusion together cover the intentionality axis without retire-flag columns; the exactly-1 detective test is the right shape because intentional absence is handled upstream (bronze-side CG drop closes `is_current` automatically; canonical-view exclusion drops at view layer, not dim layer — gold rows still exist for excluded contracts). |
 | `address_labels` | exactly-1 (legacy shape, lockstep-disabled with the `+enabled: false` dim) | Will evolve as part of Fix B-4 PR (re-enable + adopt retire-flag together). |
 
@@ -238,7 +238,7 @@ The hybrid pattern is **forward-aware**: post-Fix-B-N silver wiring, retired NKs
 
 **When a Fix B-N PR adds retire columns to a seed via DDL, the SAME PR must evolve its detective test to the hybrid shape.** No exceptions: shipping the silver retire predicate without evolving the test creates a daily failure surface on first retire; shipping the test without the silver predicate is harmless (backwards-compatible) but pointless. Bundle both in the Fix B-N PR.
 
-The `protocol_contracts` case (this PR) is a leading exception — the DDL was already in place; the test evolution ships ahead of the silver wiring so Fix B-1 can land cleanly. For B-2/3/4, expect the test evolution to be a same-PR companion to the silver wiring.
+The `protocol_contracts` case (PR #4421) was a leading exception — the DDL was already in place; the test evolution shipped ahead of the silver wiring (PR #4423) so Fix B-1 could land cleanly. **For B-2 (this PR), the seed-CSV schema change + silver wiring + test evolution ship together in one PR** — per Chris ratify msg 2757, dbt seed's full-refresh materialization handles the schema change atomically (no DDL bridge needed because the seed is not pipeline-managed). Same single-PR bundling expected for B-4 when it ships.
 
 ---
 

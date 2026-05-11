@@ -46,6 +46,14 @@ select
     nullif(updated_by, '') as updated_by,
     coalesce(nullif(source_system, ''), 'seed') as source_system,
     try_parse_json(nullif(metadata_json, '')) as metadata_json,
+    -- Fix B-2 retire-flag columns (Chris ratify msg 2756). Coerce is_active to boolean
+    -- (defaults to TRUE when blank). deprecated_date passes through.
+    case
+        when upper(coalesce(cast(is_active as varchar), 'TRUE')) = 'TRUE' then true
+        when upper(cast(is_active as varchar)) = 'FALSE' then false
+        else true
+    end as is_active,
+    deprecated_date,
     current_timestamp::timestamp_ntz as observed_at,
     current_timestamp::timestamp_ntz as change_ts  -- Use observed_at as change timestamp for seed
 from source_seed

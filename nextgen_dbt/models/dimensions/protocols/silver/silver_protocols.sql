@@ -58,6 +58,9 @@ existing_rows as (
             developer_contact_x,
             updated_by,
             metadata_json,
+            -- Fix B-2 retire-flag columns (Chris ratify msg 2756).
+            is_active,
+            deprecated_date,
             effective_start_ts as change_ts,
             source_system,
             ingested_at as observed_at,
@@ -90,6 +93,9 @@ existing_rows as (
             null::varchar as developer_contact_x,
             null::varchar as updated_by,
             null::variant as metadata_json,
+            -- Fix B-2 retire-flag columns (Chris ratify msg 2756).
+            null::boolean as is_active,
+            null::date as deprecated_date,
             null::timestamp_ntz as change_ts,
             null::varchar as source_system,
             null::timestamp_ntz as observed_at,
@@ -125,7 +131,10 @@ new_rows_with_hash as (
                 coalesce(developer_contact_email, ''),
                 coalesce(developer_contact_x, ''),
                 -- NOTE: updated_by excluded from hash (audit metadata, not business data)
-                coalesce(to_json(metadata_json)::varchar, '')
+                coalesce(to_json(metadata_json)::varchar, ''),
+                -- Fix B-2 retire-flag columns hashed so retire-event SCD2 versions land.
+                coalesce(cast(is_active as varchar), ''),
+                coalesce(to_char(deprecated_date, 'YYYY-MM-DD'), '')
             )
         ) as attribute_hash,
         {{ dbt_utils.generate_surrogate_key([
@@ -157,6 +166,8 @@ new_rows_with_hash as (
         developer_contact_x,
         updated_by,
         metadata_json,
+        is_active,
+        deprecated_date,
         change_ts,
         source_system,
         observed_at
@@ -189,6 +200,8 @@ all_rows as (
         developer_contact_x,
         updated_by,
         metadata_json,
+        is_active,
+        deprecated_date,
         change_ts,
         source_system,
         observed_at,
@@ -223,6 +236,8 @@ all_rows as (
         developer_contact_x,
         updated_by,
         metadata_json,
+        is_active,
+        deprecated_date,
         change_ts,
         source_system,
         observed_at,
@@ -280,12 +295,29 @@ select
     developer_contact_x,
     updated_by,
     metadata_json,
+    -- Fix B-2 retire-flag columns (Chris ratify msg 2756).
+    is_active,
+    deprecated_date,
     change_ts as effective_start_ts,
     coalesce(
         next_change_ts - interval '0.001 seconds',
         to_timestamp_ntz('9999-12-31')
     ) as effective_end_ts,
-    next_change_ts is null as is_current,
+    -- Fix B-2 retire-flag wiring (Chris ratify msg 2727; predicate per msg 2675).
+    -- is_current = TRUE requires BOTH:
+    --   (a) SCD2 "latest version of this NK" — no successor row exists (next_change_ts is null).
+    --   (b) Retire predicate not tripped — is_active=TRUE AND (deprecated_date IS NULL
+    --       OR deprecated_date > current_date). EXCLUSIVE cutoff: is_current flips to FALSE
+    --       at midnight UTC of the deprecated_date.
+    -- Retired rows ARE still emitted in silver (audit-trail intact per the canonical
+    -- principle stack in `nextgen_dbt/models/dimensions/CLAUDE.md`); only is_current
+    -- flips to FALSE. Mirrors the silver_protocol_contracts.sql pattern from PR #4423.
+    -- coalesce(is_active, TRUE) defensively treats NULL as active.
+    (
+        next_change_ts is null
+        and coalesce(is_active, TRUE) = TRUE
+        and (deprecated_date is null or deprecated_date > current_date)
+    ) as is_current,
     source_system,
     observed_at as ingested_at,
     change_id,

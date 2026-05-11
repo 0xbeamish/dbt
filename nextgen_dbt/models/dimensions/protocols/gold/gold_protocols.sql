@@ -37,6 +37,9 @@ select
     developer_contact_x,
     updated_by,
     metadata_json,
+    -- Fix B-2 retire-flag columns (Chris ratify msg 2756).
+    is_active,
+    deprecated_date,
     effective_start_ts,
     effective_end_ts,
     is_current,

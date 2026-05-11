@@ -30,6 +30,10 @@ select
     developer_contact_x,
     updated_by,
     source_system,
-    metadata_json
+    metadata_json,
+    -- Fix B-2 retire-flag columns (Chris ratify msg 2756). is_active + deprecated_date
+    -- pass through from the seed; bronze normalizes is_active to boolean.
+    is_active,
+    deprecated_date
 from {{ ref("protocols_seed") }}
 
