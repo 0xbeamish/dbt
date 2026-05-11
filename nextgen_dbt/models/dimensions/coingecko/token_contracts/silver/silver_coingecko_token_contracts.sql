@@ -50,6 +50,13 @@
     seed's `description` in the gold `schema.yml` for the override workflow.
 #}
 
+-- Native-pseudo-address filter (per F3 docstring above + Chris ratify msg 2817a):
+-- this dim is hex-contract-only. CG emits synthetic '<chain>:native' / '<chain>:gas'
+-- strings for native coins (ETH, BNB, SOL, ...); they must be excluded here so the
+-- dim's hex-only contract holds. Native coins route via
+-- gold_chains_metadata.gas_token_coingecko_id, not this dim. Detective test
+-- `assert_coingecko_token_contracts_no_native_pseudo_addresses` (severity=error)
+-- fails loud if any pseudo-address leaks past this filter.
 with union_sources as (
     select
         coingecko_token_id,
@@ -64,6 +71,9 @@ with union_sources as (
     where coingecko_token_id is not null
       and chain is not null
       and contract_address is not null
+      and contract_address <> ''
+      and lower(contract_address) not like '%:native'
+      and lower(contract_address) not like '%:gas'
 
     union all
 
@@ -80,6 +90,9 @@ with union_sources as (
     where coingecko_token_id is not null
       and chain is not null
       and contract_address is not null
+      and contract_address <> ''
+      and lower(contract_address) not like '%:native'
+      and lower(contract_address) not like '%:gas'
 ),
 
 bronze_source as (
