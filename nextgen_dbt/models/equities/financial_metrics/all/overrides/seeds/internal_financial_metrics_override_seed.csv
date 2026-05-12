@@ -291,3 +291,5 @@ CRWD,2024,Q2,annual_recurring_revenue,2929500000,currency
 SOFI,2026,Q1,noninterest_income_loan_platform_fees,138255000,currency
 SOFI,2026,Q1,technology_platform_accounts,132874105,nominal
 SOFI,2026,Q1,technology_platform_segment_net_revenue,75086000,currency
+FIGR,2026,Q1,active_partners_in_ecosystem,387,nominal
+FIGR,2026,Q1,consumer_loan_marketplace_volume,2902000000,currency
