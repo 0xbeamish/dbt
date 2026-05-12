@@ -61,15 +61,7 @@
    self-transfers (predecessor == receiver) are NOT excluded at Bronze; they're
    rare for Transfer actions and can be filtered downstream if needed. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'near'
-        and is_current = true
-),
+with {{ chain_assignment('near', 'nearvm') }},
 
 raw_nt as (
     select * from {{ ref("raw_near_native_transfers") }}

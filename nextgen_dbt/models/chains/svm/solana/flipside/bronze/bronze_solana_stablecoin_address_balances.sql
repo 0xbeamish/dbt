@@ -80,15 +80,7 @@ with stablecoin_contracts as (
       and is_current = true
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'solana'
-      and is_current = true
-),
+{{ chain_assignment('solana', 'svm') }},
 
 {# Single scan of raw_solana_token_balances. Filtered to:
      - succeeded tx only

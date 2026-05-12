@@ -27,15 +27,7 @@ with raw_traces as (
     ) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'katana'
-        and is_current = true
-),
+{{ chain_assignment('katana', 'evm') }},
 
 -- Precompute hex→number conversion for Dune's VALUE_BINARY field.
 -- VALUE_BINARY arrives as a zero-padded hex string. Snowflake's try_to_number

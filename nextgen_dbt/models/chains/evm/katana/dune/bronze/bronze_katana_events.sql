@@ -28,16 +28,7 @@ with raw_events as (
     ) }}
 ),
 
-chain_assignment as (
-    -- Get chain metadata from dimension table (source of truth)
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'katana'
-        and is_current = true
-)
+{{ chain_assignment('katana', 'evm') }}
 
 select
     -- Schema alignment: Map Dune columns to standardized schema

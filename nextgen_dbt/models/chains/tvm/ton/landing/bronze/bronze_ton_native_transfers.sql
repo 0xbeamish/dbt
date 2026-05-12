@@ -45,15 +45,7 @@
    tx's sequence — suitable as the stable ordering column for composite
    unique keys downstream. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'ton'
-        and is_current = true
-),
+with {{ chain_assignment('ton', 'tvm') }},
 
 raw_nt as (
     select * from {{ ref("raw_ton_native_transfers") }}

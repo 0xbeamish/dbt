@@ -29,16 +29,7 @@ with raw_traces as (
     -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
 
-chain_assignment as (
-    -- Get chain metadata from dimension table (source of truth)
-    select
-        artemis_chain_id,
-        chain,
-        vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'sei'
-        and is_current = true
-),
+{{ chain_assignment('sei', 'evm') }},
 
 traces_with_hash as (
     select

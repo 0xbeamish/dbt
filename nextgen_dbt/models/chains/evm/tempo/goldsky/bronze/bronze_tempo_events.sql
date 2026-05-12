@@ -24,16 +24,7 @@ with raw_events as (
     -- Gets 1=1 or input date filter depending on incremental strategy and lookback_days
 ),
 
-chain_assignment as (
-    -- Get chain metadata from dimension table (source of truth)
-    select
-        artemis_chain_id,
-        chain,
-        vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'tempo'
-        and is_current = true
-),
+{{ chain_assignment('tempo', 'evm') }},
 
 events_with_hash as (
     select

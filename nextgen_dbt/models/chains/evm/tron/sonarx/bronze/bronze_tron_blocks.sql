@@ -27,15 +27,7 @@ with raw_blocks as (
     where {{ build_date_cte_filter(date_column='datetime', lookback_days=lookback_days) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'tron'
-        and is_current = true
-)
+{{ chain_assignment('tron', 'evm') }}
 
 select
     rb.block_number::number(38,0) as block_number,

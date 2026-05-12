@@ -31,15 +31,7 @@ with raw_traces as (
     ) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'mantle'
-        and is_current = true
-),
+{{ chain_assignment('mantle', 'evm') }},
 
 -- Precompute hex→number conversion for Dune's VALUE_BINARY field (uint256 wei).
 -- Snowflake's hex format string 'X...' is capped at 38 chars; strip leading zeros first.

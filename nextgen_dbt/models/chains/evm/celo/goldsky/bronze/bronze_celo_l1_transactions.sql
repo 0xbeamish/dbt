@@ -33,15 +33,7 @@ with raw_l1_transactions as (
     {% endif %}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'celo'
-        and is_current = true
-),
+{{ chain_assignment('celo', 'evm') }},
 
 converted_transactions as (
     select

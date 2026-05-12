@@ -28,15 +28,7 @@ with raw_events as (
     ) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'mantle'
-        and is_current = true
-)
+{{ chain_assignment('mantle', 'evm') }}
 
 select
     re.BLOCK_NUMBER::number(38,0) as block_number,

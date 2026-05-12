@@ -26,16 +26,7 @@ with raw_blocks as (
     -- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
 ),
 
-chain_assignment as (
-    -- Get chain metadata from dimension table (source of truth)
-    select
-        artemis_chain_id,
-        chain,
-        vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'linea'
-        and is_current = true
-),
+{{ chain_assignment('linea', 'evm') }},
 
 -- Apply hex conversions once for reuse in output columns, computed metrics, and hash
 -- Uses goldsky_hex_to_number macro for consistent hex string conversion

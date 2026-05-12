@@ -26,15 +26,7 @@ with raw_events as (
     where {{ build_date_cte_filter(date_column='datetime', lookback_days=lookback_days) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'provenance'
-        and is_current = true
-)
+{{ chain_assignment('provenance', 'cosmos') }}
 
 select
     re.block_height::number(38,0) as block_number,

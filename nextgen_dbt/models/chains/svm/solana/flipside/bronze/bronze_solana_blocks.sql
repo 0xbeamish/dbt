@@ -19,15 +19,7 @@
    LARGE incremental / XL full refresh — sized to match Chris's SVM Bronze
    floor (minimum LARGE, never SMALL) until we have measured runtimes. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'solana'
-        and is_current = true
-),
+with {{ chain_assignment('solana', 'svm') }},
 
 raw_blocks as (
     select * from {{ ref("raw_solana_blocks") }}

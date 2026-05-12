@@ -31,15 +31,7 @@ with raw_transactions as (
     ) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'zksync'
-        and is_current = true
-),
+{{ chain_assignment('zksync', 'evm') }},
 
 -- Precompute value conversion for Dune's scientific notation VALUE field.
 -- ZkSync does NOT have value_binary like Kaia. Instead, VALUE is a VARCHAR containing

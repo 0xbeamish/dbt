@@ -29,15 +29,7 @@ with raw_transactions as (
     ) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'monad'
-        and is_current = true
-),
+{{ chain_assignment('monad', 'evm') }},
 
 -- Precompute hex→number conversion for Dune's value_binary field.
 --

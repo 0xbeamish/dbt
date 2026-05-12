@@ -71,15 +71,7 @@ premint_addresses as (
       and is_current = true
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'solana'
-        and is_current = true
-),
+{{ chain_assignment('solana', 'svm') }},
 
 {# Source 1: SPL token transfers from fact_transfers (excludes native SOL).
    NOTE: fact_transfers has no `succeeded` column (verified via INFORMATION_SCHEMA).

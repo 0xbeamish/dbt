@@ -21,15 +21,7 @@
    across the chain fleet, see
    nextgen_dbt/documentation/overview/CHAIN_FACT_TABLE_DIRECTORY.md. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'solana'
-        and is_current = true
-),
+with {{ chain_assignment('solana', 'svm') }},
 
 raw_txns as (
     select * from {{ ref("raw_solana_transactions") }}

@@ -20,15 +20,7 @@ with raw_blocks as (
     where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'stable'
-        and is_current = true
-),
+{{ chain_assignment('stable', 'evm') }},
 
 converted_blocks as (
     select

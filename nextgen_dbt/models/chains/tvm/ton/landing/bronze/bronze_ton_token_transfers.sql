@@ -61,15 +61,7 @@
      This matches ton-index's native decoder — no premint address lookup
      needed (unlike SVM where mint authority is a protocol-owned account). #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'ton'
-        and is_current = true
-),
+with {{ chain_assignment('ton', 'tvm') }},
 
 jetton_contracts as (
     select

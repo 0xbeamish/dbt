@@ -27,15 +27,7 @@ with raw_transactions as (
     where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'worldchain'
-        and is_current = true
-),
+{{ chain_assignment('worldchain', 'evm') }},
 
 -- Apply conversions once for reuse in output columns, computed metrics, and hash
 -- Uses goldsky_hex_to_number macro for consistent hex/decimal string conversion

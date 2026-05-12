@@ -54,15 +54,7 @@
    bronze_solana_transactions.fee. Add a gas_fees CTE from transactions
    if gas fee rows are needed in native_transfers. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'solana'
-        and is_current = true
-),
+with {{ chain_assignment('solana', 'svm') }},
 
 native_transfers as (
     select

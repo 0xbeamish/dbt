@@ -32,15 +32,7 @@
      - source_row_hash EXCLUDES DATE_CREATED / DATE_UPDATED per
        feedback_hash_exclude_timestamps. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'ripple'
-      and is_current = true
-),
+with {{ chain_assignment('ripple', 'xrpl') }},
 
 raw_txns as (
     select *

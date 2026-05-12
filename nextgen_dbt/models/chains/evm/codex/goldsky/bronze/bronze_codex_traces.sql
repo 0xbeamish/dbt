@@ -23,16 +23,7 @@ with raw_traces as (
     where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
-chain_assignment as (
-    -- Get chain metadata from dimension table (source of truth)
-    select
-        artemis_chain_id, -- surrogate key of chain and vm_type
-        chain,
-        vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'codex'
-        and is_current = true
-),
+{{ chain_assignment('codex', 'evm') }},
 
 -- Apply hex conversions once for reuse in output columns and hash
 converted_traces as (

@@ -28,15 +28,7 @@ with raw_blocks as (
     ) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'katana'
-        and is_current = true
-)
+{{ chain_assignment('katana', 'evm') }}
 
 select
     -- Core block fields (26-column Gold schema alignment)

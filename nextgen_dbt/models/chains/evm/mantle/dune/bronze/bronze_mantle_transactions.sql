@@ -39,15 +39,7 @@ with raw_transactions as (
     ) }}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'mantle'
-        and is_current = true
-),
+{{ chain_assignment('mantle', 'evm') }},
 
 -- Precompute hex→number conversions for Dune's *_binary fields.
 -- try_to_number('0x' || hex_string, 16) DOES NOT work in Snowflake: 16 is PRECISION, not base.

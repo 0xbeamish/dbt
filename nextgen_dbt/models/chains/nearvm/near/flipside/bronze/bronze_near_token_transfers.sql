@@ -40,15 +40,7 @@
        For native NEAR rows (TRANSFER_TYPE='native'), contract_address is
        typically NULL or 'wrap.near'; decimals default to 24. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'near'
-        and is_current = true
-),
+with {{ chain_assignment('near', 'nearvm') }},
 
 ft_meta as (
     select

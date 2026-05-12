@@ -46,15 +46,7 @@
    case-for-case — xrpl is in the case-preserve set in
    bronze_protocol_contracts.sql, so do NOT lower() either side at the join. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'ripple'
-      and is_current = true
-),
+with {{ chain_assignment('ripple', 'xrpl') }},
 
 raw_transfers as (
     select *

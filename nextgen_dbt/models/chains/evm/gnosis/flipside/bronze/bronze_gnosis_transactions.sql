@@ -25,16 +25,7 @@ with raw_transactions as (
     where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
-chain_assignment as (
-    -- Get chain metadata from dimension table (source of truth)
-    select
-        artemis_chain_id,
-        chain,
-        vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'gnosis'
-        and is_current = true
-)
+{{ chain_assignment('gnosis', 'evm') }}
 
 select
     -- Core transaction fields

@@ -32,15 +32,7 @@ with raw_missing as (
     {% endif %}
 ),
 
-chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'hyperevm'
-        and is_current = true
-)
+{{ chain_assignment('hyperevm', 'evm') }}
 
 select
     re.block_number::number(38,0) as block_number,

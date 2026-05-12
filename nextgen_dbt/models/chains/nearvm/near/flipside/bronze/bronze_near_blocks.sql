@@ -21,15 +21,7 @@
    gas_price_yocto, total_supply_yocto) go into additional_chain_metadata.
    Gold layer only exposes the 13 SVM-shaped columns from gold_schema.sql. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'near'
-        and is_current = true
-),
+with {{ chain_assignment('near', 'nearvm') }},
 
 raw_blocks as (
     select * from {{ ref("raw_near_blocks") }}

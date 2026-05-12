@@ -24,16 +24,7 @@ with raw_traces as (
     -- Gets 1=1 or input date filter depending on incremental strategy and lookback_days
 ),
 
-chain_assignment as (
-    -- Get chain metadata from dimension table (source of truth)
-    select
-        artemis_chain_id, -- surrogate key of chain and vm_type
-        chain,
-        vm_type  -- Chain-defined attribute from dimension table
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'worldchain'
-        and is_current = true
-),
+{{ chain_assignment('worldchain', 'evm') }},
 
 -- Apply hex conversions once for reuse in output columns and hash
 converted_traces as (

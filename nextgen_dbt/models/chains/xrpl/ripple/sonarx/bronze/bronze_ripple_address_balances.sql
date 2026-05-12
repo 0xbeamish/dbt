@@ -39,15 +39,7 @@
    NOTE on downstream scoping: Gold is unfiltered (matches fact_xrpl schema);
    stablecoin-only aggregation happens at labeled-view / metrics layer. #}
 
-with chain_assignment as (
-    select
-        artemis_chain_id,
-        chain,
-        vm_type
-    from {{ ref("gold_chains_metadata") }}
-    where chain = 'ripple'
-      and is_current = true
-),
+with {{ chain_assignment('ripple', 'xrpl') }},
 
 source_rows as (
     select
