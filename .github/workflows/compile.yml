@@ -12,27 +12,92 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
+  detect-changes:
+    runs-on: ubuntu-22.04
+    outputs:
+      projects: ${{ steps.filter.outputs.projects }}
+      changed_projects: ${{ steps.filter.outputs.changed_projects }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          set -eo pipefail
+
+          # Decoupled-deploy policy:
+          #   - PR touches exactly one of nextgen_dbt/, bigquery_eu/, bigquery_us/,
+          #     snowflake_closed_source/  -> build only that satellite project.
+          #   - Anything else (root files, multiple satellites, empty diff, unknown
+          #     event) -> build full 5-project matrix.
+          FULL_PROJECTS='[{"project":"root","project-path":".","cache-path":"dbt"},{"project":"nextgen_dbt","project-path":"nextgen_dbt","cache-path":"nextgen_dbt"},{"project":"bigquery_eu","project-path":"bigquery_eu","cache-path":"bigquery_eu"},{"project":"bigquery_us","project-path":"bigquery_us","cache-path":"bigquery_us"},{"project":"snowflake_closed_source","project-path":"snowflake_closed_source","cache-path":"snowflake_closed_source"}]'
+          FULL_CSV='root,nextgen_dbt,bigquery_eu,bigquery_us,snowflake_closed_source'
+
+          emit_full() {
+            echo "Deploying full matrix: $1"
+            echo "projects=$FULL_PROJECTS" >> "$GITHUB_OUTPUT"
+            echo "changed_projects=$FULL_CSV" >> "$GITHUB_OUTPUT"
+          }
+
+          case "$EVENT_NAME" in
+            pull_request) BASE="$PR_BASE_SHA" ;;
+            push)         BASE="$PUSH_BEFORE_SHA" ;;
+            *)            emit_full "event=$EVENT_NAME"; exit 0 ;;
+          esac
+
+          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            emit_full "base SHA unusable: '$BASE'"
+            exit 0
+          fi
+
+          # Three-dot syntax: diff against merge-base($BASE, HEAD) instead of $BASE tip.
+          # Prevents base-branch advances from polluting the change set on PRs.
+          mapfile -t CHANGED_FILES < <(git diff --name-only "$BASE"...HEAD)
+          echo "Changed files (${#CHANGED_FILES[@]}) vs $BASE:"
+          printf '  %s\n' "${CHANGED_FILES[@]}"
+
+          SATELLITES=(nextgen_dbt bigquery_eu bigquery_us snowflake_closed_source)
+          declare -A TOUCHED
+          TOUCHED_ROOT=false
+
+          for f in "${CHANGED_FILES[@]}"; do
+            [ -z "$f" ] && continue
+            matched=false
+            for sat in "${SATELLITES[@]}"; do
+              if [[ "$f" == "$sat"/* ]]; then
+                TOUCHED[$sat]=1
+                matched=true
+                break
+              fi
+            done
+            if [ "$matched" = false ]; then
+              TOUCHED_ROOT=true
+            fi
+          done
+
+          NUM_SATS=${#TOUCHED[@]}
+
+          if [ "$TOUCHED_ROOT" = true ] || [ "$NUM_SATS" -gt 1 ] || [ "$NUM_SATS" -eq 0 ]; then
+            emit_full "root_touched=$TOUCHED_ROOT satellites=$NUM_SATS"
+            exit 0
+          fi
+
+          SAT="${!TOUCHED[*]}"
+          echo "Single satellite touched: $SAT"
+          echo "projects=[{\"project\":\"$SAT\",\"project-path\":\"$SAT\",\"cache-path\":\"$SAT\"}]" >> "$GITHUB_OUTPUT"
+          echo "changed_projects=$SAT" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: detect-changes
     runs-on: ubuntu-22.04
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - project: root
-            project-path: "."
-            cache-path: "dbt"
-          - project: nextgen_dbt
-            project-path: "nextgen_dbt"
-            cache-path: "nextgen_dbt"
-          - project: bigquery_eu
-            project-path: "bigquery_eu"
-            cache-path: "bigquery_eu"
-          - project: bigquery_us
-            project-path: "bigquery_us"
-            cache-path: "bigquery_us"
-          - project: snowflake_closed_source
-            project-path: "snowflake_closed_source"
-            cache-path: "snowflake_closed_source"
+        include: ${{ fromJSON(needs.detect-changes.outputs.projects) }}
     steps:
       - name: Check out PR
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -129,7 +194,7 @@ jobs:
 
 
   push-manifest-to-s3:
-    needs: build
+    needs: [detect-changes, build]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     steps:
@@ -145,34 +210,42 @@ jobs:
           pattern: manifest-*
           path: artifacts/
 
+      # Exact-token match: wrap CSV in commas (",root,nextgen_dbt,...,") so
+      # substrings don't false-positive. Survives future project names that
+      # share prefixes/suffixes with existing ones.
       - name: Upload root manifest to S3
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',root,')
         run: |
           aws s3 cp artifacts/manifest-root/manifest.json s3://artemis-internal/dbt-artifacts/dbt/manifest.json
           aws s3 cp artifacts/manifest-root/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/dbt/partial_parse.msgpack
 
       - name: Upload nextgen manifest to S3
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',nextgen_dbt,')
         run: |
           aws s3 cp artifacts/manifest-nextgen_dbt/manifest.json s3://artemis-internal/dbt-artifacts/nextgen_dbt/manifest.json
           aws s3 cp artifacts/manifest-nextgen_dbt/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/nextgen_dbt/partial_parse.msgpack
 
       - name: Upload bigquery_eu manifest to S3
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',bigquery_eu,')
         run: |
           aws s3 cp artifacts/manifest-bigquery_eu/manifest.json s3://artemis-internal/dbt-artifacts/bigquery_eu/manifest.json
           aws s3 cp artifacts/manifest-bigquery_eu/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/bigquery_eu/partial_parse.msgpack
 
       - name: Upload bigquery_us manifest to S3
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',bigquery_us,')
         run: |
           aws s3 cp artifacts/manifest-bigquery_us/manifest.json s3://artemis-internal/dbt-artifacts/bigquery_us/manifest.json
           aws s3 cp artifacts/manifest-bigquery_us/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/bigquery_us/partial_parse.msgpack
 
       - name: Upload snowflake_closed_source manifest to S3
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',snowflake_closed_source,')
         run: |
           aws s3 cp artifacts/manifest-snowflake_closed_source/manifest.json s3://artemis-internal/dbt-artifacts/snowflake_closed_source/manifest.json
           aws s3 cp artifacts/manifest-snowflake_closed_source/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/snowflake_closed_source/partial_parse.msgpack
 
 
   trigger-gokustats:
-    needs: [push-manifest-to-s3]
+    needs: [detect-changes, push-manifest-to-s3]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     steps:
@@ -189,15 +262,17 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.ci-bot-token.outputs.token }}
           HEAD_COMMIT_MSG: ${{ github.event.head_commit.message }}
+          DBT_PROJECTS: ${{ needs.detect-changes.outputs.changed_projects }}
         run: |
           PR_NUM=$(echo "$HEAD_COMMIT_MSG" | grep -oE '#[0-9]+' | head -1 | tr -d '#')
+          ARGS=(--repo artemis-xyz/gokustats-back-end --ref main -f "dbt_projects=$DBT_PROJECTS")
           if [ -n "$PR_NUM" ]; then
-            gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main -f dbt_pr="$PR_NUM"
-            echo "Triggered gokustats data workflow with dbt PR #$PR_NUM"
+            ARGS+=(-f "dbt_pr=$PR_NUM")
+            echo "Triggering gokustats data workflow: dbt_projects=$DBT_PROJECTS dbt_pr=$PR_NUM"
           else
-            gh workflow run data.yml --repo artemis-xyz/gokustats-back-end --ref main
-            echo "Triggered gokustats data workflow (no PR number found)"
+            echo "Triggering gokustats data workflow: dbt_projects=$DBT_PROJECTS (no PR number found)"
           fi
+          gh workflow run data.yml "${ARGS[@]}"
           sleep 5
           RUN_URL=$(gh run list --workflow=data.yml --repo artemis-xyz/gokustats-back-end --limit 1 --json url --jq '.[0].url')
           echo "Run URL: $RUN_URL"
