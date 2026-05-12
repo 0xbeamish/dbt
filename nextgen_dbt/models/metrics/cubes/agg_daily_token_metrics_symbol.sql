@@ -11,7 +11,19 @@
    dependency via the chain-aware predicate path; they don't need this hint. #}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
-{% set only_run_chains = var('only_run_chains', []) %}
+
+{# Rollout gate — default to metrics_enabled_chains(); runtime var wins.
+   Lifecycle parity with native_transfers_enabled_chains; remove macro once all chains validate.
+   Chain-presence detection (apply_metrics_chain_presence_detection) is INTENTIONALLY OMITTED
+   here — the cube target has no `chain` column (chainless by design; chain disambiguated via
+   `contract_address`), so SELECT DISTINCT chain FROM {{ this }} would parse-fail. The gate
+   alone restricts the source CTE via build_chain_in_clause on the labeled view's `chain`
+   column — sufficient to scope output to ETH at the source. #}
+{%- set only_run_chains = var('only_run_chains', []) -%}
+{%- if only_run_chains | length == 0 -%}
+    {%- set only_run_chains = metrics_enabled_chains() -%}
+{%- endif -%}
+
 {% set backfill_start_date = var('backfill_start_date', none) %}
 {% set backfill_end_date = var('backfill_end_date', none) %}
 

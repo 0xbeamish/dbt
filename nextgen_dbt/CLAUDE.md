@@ -38,14 +38,50 @@ Two levels of chain control:
 | Control | Scope | Where |
 |---------|-------|-------|
 | `evm_chains_config()` | Which chains are in unified `fact_evm_*` tables | `macros/config/evm_chains_config.sql` |
-| `token_transfers_enabled_chains()` | Which chains token_transfers processes | `macros/config/evm_chains_config.sql` |
-| `only_run_chains` var | Runtime restriction for any model | `--vars '{"only_run_chains": ["tempo"]}'` |
+| `native_transfers_enabled_chains()` | Which chains `fact_evm_native_transfers` processes by default | `macros/config/evm_chains_config.sql` |
+| `metrics_enabled_chains()` | Which chains EVM metrics-mart cubes (parity + production) process by default | `macros/config/evm_chains_config.sql` |
+| `only_run_chains` var | Runtime restriction for any model — overrides macro defaults | `--vars '{"only_run_chains": ["tempo"]}'` |
 
-**decoded_events** processes ALL chains in `fact_evm_events` by default. Use `only_run_chains` to restrict.
+**decoded_events** processes ALL chains in `fact_evm_events` by default. Use `only_run_chains` to restrict. (Historical: `token_transfers_enabled_chains()` removed PR #3517 once all 26 chains were validated. `address_balances_enabled_chains()` removed PR #3795 once all 27 chains were validated.)
 
-**token_transfers** defaults to `token_transfers_enabled_chains()`. Use `only_run_chains` to override.
+**token_transfers** processes ALL chains by default (gate removed PR #3517). Use `only_run_chains` to restrict.
 
-**Rollout order:** Enable in `evm_chains_config()` first → validate Gold models → run decoded_events (with `only_run_chains` for new chain) → validate → enable in `token_transfers_enabled_chains()`.
+**native_transfers** defaults to `native_transfers_enabled_chains()` (currently `['ethereum']`). Use `only_run_chains` to override.
+
+**Metrics-mart cubes** (`parity_*`, `agg_daily_token_*`, `agg_weekly_token_*`, `agg_monthly_token_*`) default to `metrics_enabled_chains()` (currently `['ethereum']`). Use `only_run_chains` to override. Chain-presence detection (see "Auto-backfill on chain rollout" below) kicks in automatically when a new chain joins the list.
+
+**Rollout order:** Enable in `evm_chains_config()` first → validate Gold models → run decoded_events (with `only_run_chains` for new chain) → validate token_transfers → run metrics-mart cubes with `--vars '{"only_run_chains": ["<chain>"], "fully_backfill_chains": ["<chain>"]}'` for first-time backfill (or rely on chain-presence detection if cube is already gated) → validate parity → add chain to `metrics_enabled_chains()` list.
+
+### Gate-macro lifecycle (`metrics_enabled_chains()`)
+
+Three-phase rollout discipline, identical to the precedent set by `token_transfers_enabled_chains()` and `address_balances_enabled_chains()`:
+
+- **Phase A — start restrictive:** macro returns `['ethereum']`. Cubes default to ETH-only output. Operators add chains explicitly via `--vars '{"only_run_chains": [<chain>]}'` for ad-hoc test runs.
+- **Phase B — expand per ratification:** as each additional chain ratifies its parity surface, append to the macro list. The chain-presence detection macro auto-backfills the new chain's history on the next incremental.
+- **Phase C — remove macro:** when all chains in `evm_chains_config()` are validated, **delete the `metrics_enabled_chains()` macro body**. Consumers fall back to `var('only_run_chains', [])` empty default → all-chains by default. Leave a tombstone comment in `evm_chains_config.sql` (same pattern as the two prior gates) so future readers can find the lifecycle history.
+
+The consumer pattern at the top of each gated cube:
+
+```jinja
+{%- set only_run_chains = var('only_run_chains', []) -%}
+{%- if only_run_chains | length == 0 -%}
+    {%- set only_run_chains = metrics_enabled_chains() -%}
+{%- endif -%}
+```
+
+Runtime var wins; macro default applies only when the var is empty.
+
+### Auto-backfill on chain rollout (`apply_metrics_chain_presence_detection`)
+
+Companion macro at `macros/incremental/apply_metrics_chain_presence_detection.sql`. Called immediately before each gated cube's `{{ config(...) }}` block:
+
+```jinja
+{{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
+```
+
+At parse time, queries `SELECT DISTINCT chain FROM {{ this }}`; any chain in `only_run_chains` not already in the target gets appended to `fully_backfill_chains`. The widened list reaches both the CTE filter and the `incremental_predicates` DELETE (because the mutation happens BEFORE the `config()` block locks the predicate at parse time — see `models/core/evm/CLAUDE.md` "Parse-Time vs Execute-Time"). Net effect: when `metrics_enabled_chains()` flips from `['ethereum']` to `['ethereum', 'base']`, the next incremental loads base's full history automatically — no manual `--vars '{"fully_backfill_chains": ["base"]}'` needed.
+
+Chainless target caveat: the symbol-grain cubes (`agg_daily_token_metrics_symbol`, `agg_daily_token_metrics_symbol_transfer_type`) have no `chain` column on the target table — they disambiguate via `contract_address`. The detection macro is **omitted** for these; the source-CTE-side gate restricts output adequately. Same applies to any future cube authored at a chainless grain.
 
 ## Chain-Scope Conventions (`only_run_chains` + `fully_backfill_chains`)
 

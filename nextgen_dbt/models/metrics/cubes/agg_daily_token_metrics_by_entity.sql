@@ -1,9 +1,19 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
-{% set only_run_chains = var('only_run_chains', []) %}
+
+{# Rollout gate — default to metrics_enabled_chains(); runtime var wins.
+   Lifecycle parity with native_transfers_enabled_chains; remove macro once all chains validate. #}
+{%- set only_run_chains = var('only_run_chains', []) -%}
+{%- if only_run_chains | length == 0 -%}
+    {%- set only_run_chains = metrics_enabled_chains() -%}
+{%- endif -%}
+
 {% set backfill_start_date = var('backfill_start_date', none) %}
 {% set backfill_end_date = var('backfill_end_date', none) %}
+
+{# Auto-backfill new chains added to metrics_enabled_chains() since last run. #}
+{{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
 {# --- Phase 1.10 entity-grain spatial rollup (Joanna B1 closure) ---
    Aggregates the contract-grain cube (§1.1) up to (chain, protocol-entity, transfer_type)
@@ -44,7 +54,7 @@
 
 {{ config(
     alias="daily_token_metrics_by_entity",
-    enabled=false,
+    enabled=true,
     materialized="incremental",
     unique_key="metric_hash",
     incremental_strategy="delete+insert",

@@ -75,3 +75,32 @@
    Use only_run_chains var to restrict at runtime: --vars '{"only_run_chains": ["tempo"]}'
 #}
 
+
+{# metrics_enabled_chains() — rollout gate for EVM metrics-mart cubes
+   (parity_*, agg_daily_token_*, agg_weekly_token_*, agg_monthly_token_*).
+
+   Controls which chains the cubes process by default (when `only_run_chains`
+   is not set). Starts restrictive at ['ethereum'] — the only chain where the
+   parity comparison surface is currently validated and ratified — and expands
+   as each additional chain ratifies through Phase 2/3 of the parity rollout.
+
+   Override at runtime: --vars '{"only_run_chains": ["base"]}'
+                       (runtime var wins; default applies only when var is empty).
+
+   Same lifecycle as token_transfers_enabled_chains() and
+   address_balances_enabled_chains() followed: start restrictive → expand list
+   per ratification → remove macro once all chains are validated. The consumer
+   pattern lives at the top of each gated cube:
+
+       {%- set only_run_chains = var('only_run_chains', []) -%}
+       {%- if only_run_chains | length == 0 -%}
+           {%- set only_run_chains = metrics_enabled_chains() -%}
+       {%- endif -%}
+
+   See `nextgen_dbt/CLAUDE.md` "Chain Configuration" for the consumer template
+   and `apply_metrics_chain_presence_detection()` for the companion macro that
+   auto-backfills history when a new chain joins the list. #}
+{% macro metrics_enabled_chains() %}
+  {{ return(['ethereum']) }}
+{% endmacro %}
+
