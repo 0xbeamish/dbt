@@ -7,7 +7,6 @@
         database="SILVER",
         snowflake_warehouse="EQUITIES_XL",
         schema="CAPIQ",
-        tags=["nextgen_equities"]
     )
 }}
 

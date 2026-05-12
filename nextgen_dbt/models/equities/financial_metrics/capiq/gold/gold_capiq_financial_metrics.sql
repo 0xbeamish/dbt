@@ -4,7 +4,6 @@
         database="GOLD",
         snowflake_warehouse="EQUITIES_S",
         schema="CAPIQ",
-        tags=["nextgen_equities", "ai_agent_enabled"]
     )
 }}
 

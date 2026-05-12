@@ -4,8 +4,6 @@
         database="GOLD",
         snowflake_warehouse="EQUITIES_L",
         schema="EQUITIES",
-        tags=["nextgen_equities_weekly", "ai_agent_enabled"],
-        group="nextgen_equities_weekly"
     )
 }}
 

@@ -271,19 +271,6 @@ models:
         tests:
           - not_null
 
-  - name: fact_equities_derived_metrics
-    description: >
-      Derived financial metrics including LTM rolling sums, annualized quarterly metrics,
-      YoY growth rates, and margins. Keeps only the latest quarter per ticker.
-    meta:
-      query_guidance: >
-        Pre-computed derived metrics: LTM (last 12 months) rolling sums, annualized
-        quarterly values, YoY growth rates, and margins. One row per (ticker, metric_key)
-        for the latest quarter only. Useful for screening and comps analysis where
-        pre-computed ratios save query complexity. Join to dim_equity_companies on ticker.
-    config:
-      tags: ['production', 'fundamentals']
-
   - name: fact_equities_financial_metrics_override
     description: >
       Manually curated metric overrides from the comps_metric_override seed for comps analysis.

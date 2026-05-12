@@ -1,10 +1,6 @@
 {{
     config(
-        materialized="incremental",
-        incremental_strategy="merge",
-        unique_key="unique_id",
-        merge_exclude_columns=["label"],
-        on_schema_change="append_new_columns",
+        materialized="table",
         database="GOLD",
         snowflake_warehouse="EQUITIES_S",
         schema="EQUITIES",
