@@ -84,7 +84,7 @@ dbt run --select <cube> --target prod \
 
 Cubes apply `only_run_chains` AND-wrap *outside* the date+bridge OR-group. The macros emit symmetric SQL on the predicate side via outer parens. Bridge contracts respect `only_run_chains` because the AND-wrap is the outermost filter; `fully_backfill_chains` widens *inside* that wrap, so it's already chain-restricted by the outer AND when both are set.
 
-Both vars use `LOWER(chain)` on emit (predicate + CTE) and `chain | lower` on input values (defensive against case variance in Bronze upstream and case-insensitive caller usage). 
+Both vars use `LOWER(chain)` on emit (predicate + CTE) and `chain | lower` on input values (defensive against case variance in Bronze upstream and case-insensitive caller usage).
 
 ### `chain` vs `artemis_chain_id` — filter convention
 
@@ -358,3 +358,4 @@ Snowflake external browser auth sessions can timeout during multi-hour runs. For
 | Pred filter macro | `macros/incremental/build_chain_event_date_pred_filter.sql` |
 | Recency post-hook macro | `macros/registries/update_metadata_recency.sql` |
 | Validation reports | `documentation/migration_validation_reports/` |
+
