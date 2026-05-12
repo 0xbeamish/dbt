@@ -230,12 +230,62 @@ sources:
           warn_after: {count: 36, period: hour}
           error_after: {count: 72, period: hour}
         loaded_at_field: date::timestamp
+        columns:
+          - name: date
+            data_type: date
+            description: "UTC date of the metric."
+          - name: from_address
+            data_type: varchar
+            description: "Sending address (per-address grain — combined with contract_address + date forms the natural key)."
+          - name: contract_address
+            data_type: varchar
+            description: "Stablecoin contract address."
+          - name: symbol
+            data_type: varchar
+            description: "Stablecoin symbol (denormalized for convenience)."
+          - name: stablecoin_transfer_volume
+            data_type: float
+            description: "USD transfer volume for the (address, contract, date) row across all-branch transfers."
+          - name: stablecoin_daily_txns
+            data_type: number
+            description: "Count of stablecoin transfers for the (address, contract, date) row across all-branch transfers. NOTE: this is the canonical legacy column name — NOT `transfer_count` (the PR #4447 mismatch this columns: block prevents from recurring)."
+          - name: chain
+            data_type: varchar
+            description: "Chain slug ('ethereum' for this table)."
+          - name: unique_id
+            data_type: varchar
+            description: "Row-level surrogate id used by some downstream comparisons."
       - name: fact_ethereum_stablecoin_metrics_p2p
         description: "Legacy Ethereum stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql) — Phase 1.5 comparison cube source for stablecoin_transfer_volume_p2p."
         freshness:
           warn_after: {count: 36, period: hour}
           error_after: {count: 72, period: hour}
         loaded_at_field: date::timestamp
+        columns:
+          - name: date
+            data_type: date
+            description: "UTC date of the metric."
+          - name: from_address
+            data_type: varchar
+            description: "Sending address (per-address grain)."
+          - name: contract_address
+            data_type: varchar
+            description: "Stablecoin contract address."
+          - name: symbol
+            data_type: varchar
+            description: "Stablecoin symbol (denormalized)."
+          - name: stablecoin_transfer_volume
+            data_type: float
+            description: "USD transfer volume for the (address, contract, date) row — P2P branch (post cex_filter + contract-address exclusion)."
+          - name: stablecoin_daily_txns
+            data_type: number
+            description: "Count of P2P stablecoin transfers for the row. Same canonical name as the all-branch table."
+          - name: chain
+            data_type: varchar
+            description: "Chain slug ('ethereum' for this table)."
+          - name: unique_id
+            data_type: varchar
+            description: "Row-level surrogate id."
       # HyperEVM
       - name: fact_hyperevm_token_transfers
         description: "Legacy HyperEVM token transfers table"
@@ -409,6 +459,67 @@ sources:
           warn_after: {count: 36, period: hour}
           error_after: {count: 72, period: hour}
         loaded_at_field: date::timestamp
+        columns:
+          - name: date
+            data_type: date
+            description: "UTC date of the metric."
+          - name: address
+            data_type: varchar
+            description: "Holder address."
+          - name: name
+            data_type: varchar
+            description: "Address label name (denormalized from the address-labels dim)."
+          - name: friendly_name
+            data_type: varchar
+            description: "Human-friendly display name for the labeled address."
+          - name: icon
+            data_type: varchar
+            description: "Display icon associated with the labeled address."
+          - name: artemis_application_id
+            data_type: varchar
+            description: "Application id (denormalized from the protocols dim)."
+          - name: application
+            data_type: varchar
+            description: "Application slug."
+          - name: artemis_category_id
+            data_type: varchar
+            description: "Category id."
+          - name: is_wallet
+            data_type: number
+            description: "Wallet flag (1 = wallet holder, 0 = contract holder). Used by supply / holder-count breakdowns to filter to wallet holders."
+          - name: contract_address
+            data_type: varchar
+            description: "Stablecoin contract address."
+          - name: symbol
+            data_type: varchar
+            description: "Stablecoin symbol."
+          - name: stablecoin_transfer_volume
+            data_type: float
+            description: "USD transfer volume — all-branch."
+          - name: stablecoin_daily_txns
+            data_type: number
+            description: "Daily transfer count — all-branch. Canonical legacy name."
+          - name: artemis_stablecoin_transfer_volume
+            data_type: float
+            description: "USD transfer volume — artemis-branch (curated organic-economic-activity filter)."
+          - name: artemis_stablecoin_daily_txns
+            data_type: number
+            description: "Daily transfer count — artemis-branch."
+          - name: p2p_stablecoin_transfer_volume
+            data_type: float
+            description: "USD transfer volume — P2P-branch."
+          - name: p2p_stablecoin_daily_txns
+            data_type: number
+            description: "Daily transfer count — P2P-branch."
+          - name: stablecoin_supply
+            data_type: float
+            description: "Supply held by this address at end of date (canonical legacy column — NOT `rel_diff`; the PR #4447 mismatch this columns: block prevents from recurring)."
+          - name: chain
+            data_type: varchar
+            description: "Chain slug."
+          - name: unique_id
+            data_type: varchar
+            description: "Row-level surrogate id."
 
       # DefiLlama gold tables — read by Quality Hub external_pegs module via
       # {{ source('LEGACY_PROD', '...') }}. Master plan §11 A4 (freshness block additive).
