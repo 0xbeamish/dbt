@@ -48,16 +48,15 @@
         Returns:
             (nothing — mutates fully_backfill_chains in place; logs each append)
 
-        Usage:
-            {% set only_run_chains = var('only_run_chains', []) %}
-            {%- if only_run_chains | length == 0 -%}
-                {%- set only_run_chains = metrics_enabled_chains() -%}
-            {%- endif -%}
-            {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+        Usage (see any gated cube under models/metrics/parity/ or models/metrics/cubes/
+        for the canonical placement — gate block + fully_backfill_chains var + this
+        macro call, all before the config() block; full template intentionally not
+        inlined here because nested Jinja comments confuse the parser):
 
-            {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
-
-            {{ config(...) }}   {# fully_backfill_chains now widened if new chain present #}
+            set only_run_chains via the metrics_enabled_chains gate block
+            set fully_backfill_chains via var('fully_backfill_chains', [])
+            call apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains)
+            then config(...)  -- fully_backfill_chains now widened if new chain present
 
         Cross-refs:
         - Source pattern: `models/core/evm/fact_evm_token_transfers.sql` Phase 1b
