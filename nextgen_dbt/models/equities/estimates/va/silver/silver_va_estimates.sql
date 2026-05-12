@@ -7,7 +7,8 @@
         database="SILVER",
         schema="VA",
         snowflake_warehouse="EQUITIES_XL",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities_weekly"],
+        group="nextgen_equities_weekly"
     )
 }}
 

@@ -3,7 +3,8 @@
         materialized="view",
         database="SILVER",
         schema="SEC_EDGAR",
-        tags=["nextgen_equities"],
+        tags=["nextgen_equities_weekly"],
+        group="nextgen_equities_weekly",
         snowflake_warehouse='EQUITIES_XS'
     )
 }}

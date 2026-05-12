@@ -5,7 +5,8 @@
         database="SILVER",
         snowflake_warehouse="EQUITIES_S",
         schema="NON_GAAP",
-        tags=["nextgen_equities"]
+        tags=["nextgen_equities_weekly"],
+        group="nextgen_equities_weekly"
     )
 }}
 

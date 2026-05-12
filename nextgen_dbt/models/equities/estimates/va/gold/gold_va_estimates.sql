@@ -3,7 +3,8 @@
         materialized="view",
         database="GOLD",
         schema="VA",
-        tags=["nextgen_equities"],
+        tags=["nextgen_equities_weekly"],
+        group="nextgen_equities_weekly",
         snowflake_warehouse='EQUITIES_XS'
     )
 }}
