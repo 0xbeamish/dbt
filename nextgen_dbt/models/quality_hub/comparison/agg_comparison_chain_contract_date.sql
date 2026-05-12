@@ -4,6 +4,7 @@
     unique_key=["run_date", "block_date", "chain", "contract_address", "metric"],
     incremental_strategy="delete+insert",
     on_schema_change="append_new_columns",
+    pre_hook="{% if is_incremental() %}delete from {{ this }} where run_date = current_date{% endif %}",
     database="CORE",
     schema="QUALITY_HUB",
     snowflake_warehouse="ANALYTICS_XL",
@@ -99,12 +100,14 @@ with_diffs as (
         external_value,
 
         -- Primary parity axis: legacy vs nextgen
-        abs(coalesce(nextgen_value, 0) - coalesce(legacy_value, 0))::float as abs_diff_lg_nx,
-        case
-            when legacy_value is null or nextgen_value is null then null
-            else abs(nextgen_value - legacy_value)
-                 / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
-        end::float as rel_diff_lg_nx,
+        -- NULL semantics: when either side is NULL, the arithmetic propagates
+        -- NULL through abs() / `-` (verified JY 2026-05-11 SQL NULL-propagation
+        -- trace). Status CASE below maps NULL → 'info' so downstream consumers
+        -- see missing-side rows as info, not pass.
+        abs(nextgen_value - legacy_value)::float as abs_diff_lg_nx,
+        (abs(nextgen_value - legacy_value)
+            / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+        )::float as rel_diff_lg_nx,
         case
             when legacy_value is null or nextgen_value is null then 'info'
             when abs(nextgen_value - legacy_value) < abs_floor then 'pass'
@@ -118,15 +121,10 @@ with_diffs as (
         end::varchar as status_lg_nx,
 
         -- Secondary axis: nextgen vs external (only fires when external_value populated)
-        case
-            when external_value is null or nextgen_value is null then null
-            else abs(external_value - nextgen_value)
-        end::float as abs_diff_nx_ext,
-        case
-            when external_value is null or nextgen_value is null then null
-            else abs(external_value - nextgen_value)
-                 / nullif(greatest(abs(external_value), abs(nextgen_value)), 0)
-        end::float as rel_diff_nx_ext,
+        abs(external_value - nextgen_value)::float as abs_diff_nx_ext,
+        (abs(external_value - nextgen_value)
+            / nullif(greatest(abs(external_value), abs(nextgen_value)), 0)
+        )::float as rel_diff_nx_ext,
         case
             when external_value is null or nextgen_value is null then 'info'
             when abs(external_value - nextgen_value) < abs_floor then 'pass'

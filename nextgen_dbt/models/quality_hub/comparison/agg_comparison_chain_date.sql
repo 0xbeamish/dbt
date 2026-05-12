@@ -4,6 +4,7 @@
     unique_key=["run_date", "block_date", "chain", "metric"],
     incremental_strategy="delete+insert",
     on_schema_change="append_new_columns",
+    pre_hook="{% if is_incremental() %}delete from {{ this }} where run_date = current_date{% endif %}",
     database="CORE",
     schema="QUALITY_HUB",
     snowflake_warehouse="ANALYTICS_XL",
@@ -92,12 +93,12 @@ sum_additive_resolved as (
         legacy_value,
         nextgen_value,
         external_value,
-        abs(coalesce(nextgen_value, 0) - coalesce(legacy_value, 0))::float as abs_diff_lg_nx,
-        case
-            when legacy_value is null or nextgen_value is null then null
-            else abs(nextgen_value - legacy_value)
-                 / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
-        end::float as rel_diff_lg_nx,
+        -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
+        -- Status CASE below maps NULL → 'info' so missing-side rows surface as info.
+        abs(nextgen_value - legacy_value)::float as abs_diff_lg_nx,
+        (abs(nextgen_value - legacy_value)
+            / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+        )::float as rel_diff_lg_nx,
         case
             when legacy_value is null or nextgen_value is null then 'info'
             when abs(nextgen_value - legacy_value) < abs_floor then 'pass'
@@ -109,15 +110,10 @@ sum_additive_resolved as (
                  >= warn_relative then 'warn'
             else 'pass'
         end::varchar as status_lg_nx,
-        case
-            when external_value is null or nextgen_value is null then null
-            else abs(external_value - nextgen_value)
-        end::float as abs_diff_nx_ext,
-        case
-            when external_value is null or nextgen_value is null then null
-            else abs(external_value - nextgen_value)
-                 / nullif(greatest(abs(external_value), abs(nextgen_value)), 0)
-        end::float as rel_diff_nx_ext,
+        abs(external_value - nextgen_value)::float as abs_diff_nx_ext,
+        (abs(external_value - nextgen_value)
+            / nullif(greatest(abs(external_value), abs(nextgen_value)), 0)
+        )::float as rel_diff_nx_ext,
         case
             when external_value is null or nextgen_value is null then 'info'
             when abs(external_value - nextgen_value) < abs_floor then 'pass'
@@ -209,12 +205,11 @@ dau_paired as (
         l.value                                as legacy_value,
         n.value                                as nextgen_value,
         cast(null as float)                    as external_value,
-        abs(coalesce(n.value, 0) - coalesce(l.value, 0))::float as abs_diff_lg_nx,
-        case
-            when l.value is null or n.value is null then null
-            else abs(n.value - l.value)
-                 / nullif(greatest(abs(l.value), abs(n.value)), 0)
-        end::float                             as rel_diff_lg_nx,
+        -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
+        abs(n.value - l.value)::float          as abs_diff_lg_nx,
+        (abs(n.value - l.value)
+            / nullif(greatest(abs(l.value), abs(n.value)), 0)
+        )::float                               as rel_diff_lg_nx,
         case
             when l.value is null or n.value is null then 'info'
             when abs(n.value - l.value) < {{ abs_dau }} then 'pass'
@@ -283,12 +278,11 @@ holders_paired as (
         l.value                                   as legacy_value,
         n.value                                   as nextgen_value,
         cast(null as float)                       as external_value,
-        abs(coalesce(n.value, 0) - coalesce(l.value, 0))::float as abs_diff_lg_nx,
-        case
-            when l.value is null or n.value is null then null
-            else abs(n.value - l.value)
-                 / nullif(greatest(abs(l.value), abs(n.value)), 0)
-        end::float                                as rel_diff_lg_nx,
+        -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
+        abs(n.value - l.value)::float             as abs_diff_lg_nx,
+        (abs(n.value - l.value)
+            / nullif(greatest(abs(l.value), abs(n.value)), 0)
+        )::float                                  as rel_diff_lg_nx,
         case
             when l.value is null or n.value is null then 'info'
             when abs(n.value - l.value) < {{ abs_holders }} then 'pass'

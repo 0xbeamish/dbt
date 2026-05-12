@@ -4,6 +4,7 @@
     unique_key=["run_date", "metric", "chain"],
     incremental_strategy="delete+insert",
     on_schema_change="append_new_columns",
+    pre_hook="{% if is_incremental() %}delete from {{ this }} where run_date = current_date{% endif %}",
     database="CORE",
     schema="QUALITY_HUB",
     snowflake_warehouse="ANALYTICS_XL",

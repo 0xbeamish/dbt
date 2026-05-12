@@ -106,12 +106,11 @@ select
     nextgen_value                               as value,
     {{ warn_relative }}::float                  as tolerance_relative,
     {{ absolute_floor }}::float                 as tolerance_absolute,
-    abs(coalesce(nextgen_value, 0) - coalesce(legacy_value, 0))::float as abs_diff_vs_lg,
-    case
-        when legacy_value is null or nextgen_value is null then null
-        else abs(nextgen_value - legacy_value)
-             / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
-    end::float                                  as rel_diff_vs_lg,
+    -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
+    abs(nextgen_value - legacy_value)::float    as abs_diff_vs_lg,
+    (abs(nextgen_value - legacy_value)
+        / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+    )::float                                    as rel_diff_vs_lg,
     '{{ direction }}'::varchar                  as direction,
     case
         when legacy_value is null or nextgen_value is null then 'info'
