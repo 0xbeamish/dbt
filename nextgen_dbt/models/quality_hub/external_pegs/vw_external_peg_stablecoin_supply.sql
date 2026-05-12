@@ -63,12 +63,28 @@ select
     c.source,
     c.peg_value_usd,
     h.hub_value_usd,
-    -- Do NOT coalesce hub_value_usd — let NULL propagate so rel_diff=NULL when hub is absent,
-    -- which maps to status='info' in agg_external_peg_summary (Phase 1 stub path).
-    abs(coalesce(c.peg_value_usd, 0) - h.hub_value_usd) as abs_diff,
-    abs(coalesce(c.peg_value_usd, 0) - h.hub_value_usd)
-        / nullif(greatest(abs(coalesce(c.peg_value_usd, 0)), abs(h.hub_value_usd)), 0)
-        as rel_diff
+    -- NULL-propagating arithmetic — preserves the (peg, hub) presence semantic.
+    -- If either side is NULL, abs_diff + rel_diff become NULL → status='info' in
+    -- agg_external_peg_summary. Asymmetric coalesce (PR #4447 bug shape) would
+    -- emit abs(0 - hub_value_usd) = abs(hub_value_usd) when peg is absent — false
+    -- drift. Phase 1 had hub always NULL via stub, masking the bug; Phase 2 will
+    -- populate hub_value_usd and the asymmetric form would have surfaced as
+    -- false drift on every missing-peg row.
+    abs(c.peg_value_usd - h.hub_value_usd) as abs_diff,
+    abs(c.peg_value_usd - h.hub_value_usd)
+        / nullif(greatest(abs(c.peg_value_usd), abs(h.hub_value_usd)), 0)
+        as rel_diff,
+    -- Row-presence vs value-divergence separation (mirrors sibling
+    -- `vw_migration_validation_parity_cube_diff` join_state pattern from PR #4447).
+    -- Phase 1: every row resolves to 'hub_missing' because the hub_value CTE
+    -- returns 0 rows. Phase 2: differentiation becomes meaningful when hub_value
+    -- populates from CORE.METRICS.DAILY_STABLECOIN_SUPPLY (or equivalent).
+    case
+        when c.peg_value_usd is null and h.hub_value_usd is null then 'missing_both'
+        when h.hub_value_usd is null                              then 'hub_missing'
+        when c.peg_value_usd is null                              then 'external_peg_missing'
+        else 'joint'
+    end as join_state
 from coingecko c
 left join hub_value h
     on  c.block_date = h.block_date
