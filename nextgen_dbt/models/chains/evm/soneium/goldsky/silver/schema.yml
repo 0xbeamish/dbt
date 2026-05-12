@@ -15,7 +15,7 @@ models:
     database: SILVER
     schema: SONEIUM
   tests:
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('bronze_soneium_events')
       name: silver_events_timestamp_range_matches_bronze
   - date_bounded_rowcount:

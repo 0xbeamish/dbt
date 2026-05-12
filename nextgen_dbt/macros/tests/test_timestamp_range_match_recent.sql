@@ -1,42 +1,100 @@
-{% test timestamp_range_match(model, upstream_model, timestamp_column='block_timestamp', upstream_timestamp_column=none) %}
+{% test timestamp_range_match_recent(model, upstream_model, timestamp_column='block_timestamp', upstream_timestamp_column=none, lookback_days=7) %}
 {#
-    Test that validates date boundaries are consistent between layers.
-    Ensures downstream doesn't have a narrower date range than upstream.
+    Validates that downstream date coverage is at least as wide as upstream
+    coverage within a recent window. Catches the operational case the test
+    exists for: a layer (bronze/silver/gold) missed a day that upstream has.
 
-    Comparison is at *date* granularity (timestamp_column::date), not raw timestamp.
-    This avoids a within-day race where bronze freezes its max at incremental
-    build time while upstream raw views (Flipside source) keep advancing during
-    the run. For chains whose pipeline duration straddles an upstream refresh
-    (e.g. solana, ~1-6h vs ~20-min Flipside cadence), the timestamp-precision
-    version of this test is racy by construction. Date-level comparison still
-    catches the real coverage bug — a missed day — without false positives
-    from sub-day refresh lag.
+    Bounded-scan convention
+    -----------------------
+    Both `downstream_range` and `upstream_range` CTEs filter to a trailing
+    `lookback_days` window before computing MIN/MAX/COUNT:
 
-    Parameters (passed from schema.yml):
-      - upstream_model: Required. The upstream model to compare against (use ref()).
-      - timestamp_column: Column containing timestamp in downstream model (default: 'block_timestamp').
-      - upstream_timestamp_column: Column containing timestamp in upstream model (default: same as timestamp_column).
-                                   Use this when upstream has a different column name (e.g., Dune RAW uses BLOCK_TIME).
+        WHERE timestamp_column >= dateadd(day, -lookback_days, current_date())
+          AND timestamp_column < current_date()
 
-    FAILS if:
+    Chain fact tables are billions of rows. An unbounded MIN/MAX/COUNT scan
+    on each side hammers the test warehouse for hours per run; the bounded
+    scan completes in seconds because it only touches the recent partition.
+    The bounding also gives the test predictable cost behavior — runtime is
+    a function of the window, not of cumulative history. Mirrors the sibling
+    `date_bounded_rowcount` macro (also in `macros/tests/`); both follow the
+    `lookback_days` convention shared across custom test macros in this repo.
+
+    What is preserved
+    -----------------
+    Missing-day detection within the lookback window — the case operators
+    actually care about. If bronze drops a day that raw has within the
+    window, the test fails with a clear MIN/MAX delta in the diagnostic
+    log. The expectation is that downstream layers materialize on a daily
+    cadence, so a missed day is a recent-window event almost by definition.
+
+    What is intentionally not caught here
+    -------------------------------------
+    Historical-coverage drift beyond the lookback window (a day missed
+    weeks or months ago) is out of scope. Those cases are caught by
+    silver/gold parity tests at the cube layer (e.g., the comparison-cube
+    family under `quality_hub/comparison/`), which compare aggregates over
+    longer windows but use different shape (rowcount/value parity rather
+    than range-match) and run on dedicated warehouses sized for the scan.
+
+    Date-granularity comparison (not raw timestamp)
+    -----------------------------------------------
+    `MIN(timestamp_column::date)` / `MAX(timestamp_column::date)` rather
+    than raw-timestamp comparison. Avoids a within-day race where bronze
+    freezes its max at incremental-build time while upstream raw views
+    (Flipside / Goldsky / Dune sources) keep advancing during the run. For
+    chains whose pipeline duration straddles an upstream refresh
+    (e.g. solana ~1–6h vs ~20-min Flipside cadence), raw-timestamp
+    comparison is racy by construction. Date-level still catches the real
+    coverage bug — a missed day — without false positives from sub-day
+    refresh lag. The bound is applied on the raw timestamp BEFORE the
+    `::date` cast, so the race-handling logic is unaffected.
+
+    Parameters (passed from schema.yml)
+    -----------------------------------
+      - upstream_model:             Required. The upstream model to compare
+                                    against (use ref()).
+      - timestamp_column:           Column containing timestamp in
+                                    downstream model. Default
+                                    'block_timestamp'.
+      - upstream_timestamp_column:  Column containing timestamp in upstream
+                                    model. Defaults to the same name as
+                                    `timestamp_column`. Override when
+                                    upstream uses a different column name
+                                    (e.g. Dune RAW uses BLOCK_TIME).
+      - lookback_days:              Trailing window (in days) bounding the
+                                    MIN/MAX scan on both sides. Default 7.
+                                    Override per-call when a chain needs a
+                                    longer historical comparison window.
+
+    FAILS if (within the lookback window)
+    -------------------------------------
       - Downstream min date > upstream min date (missing early data)
       - Downstream max date < upstream max date (missing recent day)
 
-    PASSES if:
-      - Downstream has same or wider date range than upstream
-      - Either table is empty (no data to compare)
+    PASSES if
+    ---------
+      - Downstream has same or wider date range than upstream within window
+      - Either side has zero rows in the window (no data to compare)
 
-    Example usage in schema.yml:
-      tests:
-        - timestamp_range_match:
-            upstream_model: ref('raw_hyperevm_transactions')
-            timestamp_column: block_timestamp
+    Examples (schema.yml)
+    ---------------------
+        tests:
+          - timestamp_range_match_recent:
+              upstream_model: ref('raw_hyperevm_transactions')
+              timestamp_column: block_timestamp
 
-      # When upstream uses different column name (e.g., Dune RAW layer):
-        - timestamp_range_match:
-            upstream_model: ref('raw_kaia_events')
-            timestamp_column: block_timestamp
-            upstream_timestamp_column: BLOCK_TIME
+          # Upstream uses a different column name (Dune RAW pattern):
+          - timestamp_range_match_recent:
+              upstream_model: ref('raw_kaia_events')
+              timestamp_column: block_timestamp
+              upstream_timestamp_column: BLOCK_TIME
+
+          # Chain wants a wider historical comparison window:
+          - timestamp_range_match_recent:
+              upstream_model: ref('raw_ethereum_blocks')
+              timestamp_column: block_timestamp
+              lookback_days: 30
 #}
 
 {# Default upstream_timestamp_column to timestamp_column if not provided #}
@@ -58,7 +116,7 @@
     {# One or both tables don't exist yet - skip gracefully #}
     {% if needs_warehouse_data() %}
         {{ log("", info=true) }}
-        {{ log("⏭️  TIMESTAMP RANGE MATCH TEST - SKIPPED (tables not yet materialized)", info=true) }}
+        {{ log("⏭️  TIMESTAMP RANGE MATCH RECENT TEST - SKIPPED (tables not yet materialized)", info=true) }}
         {{ log("   Downstream: " ~ model.identifier ~ " — " ~ ("exists" if downstream_relation else "NOT FOUND"), info=true) }}
         {{ log("   Upstream:   " ~ upstream_model.identifier ~ " — " ~ ("exists" if upstream_relation else "NOT FOUND"), info=true) }}
         {{ log("", info=true) }}
@@ -72,7 +130,7 @@
 {% if needs_warehouse_data() %}
     {{ log("", info=true) }}
     {{ log("╔════════════════════════════════════════════════════════════════════════════════╗", info=true) }}
-    {{ log("║  TIMESTAMP RANGE MATCH TEST                                                    ║", info=true) }}
+    {{ log("║  TIMESTAMP RANGE MATCH RECENT TEST                                             ║", info=true) }}
     {{ log("║  Downstream: " ~ model.identifier.ljust(60) ~ "  ║", info=true) }}
     {{ log("║  Upstream:   " ~ upstream_model.identifier.ljust(60) ~ "  ║", info=true) }}
     {{ log("╚════════════════════════════════════════════════════════════════════════════════╝", info=true) }}
@@ -88,6 +146,8 @@
                 MAX({{ timestamp_column }}::date) AS max_ts,
                 COUNT(*) AS row_count
             FROM {{ model }}
+            WHERE {{ timestamp_column }} >= dateadd(day, -{{ lookback_days | int }}, current_date())
+              AND {{ timestamp_column }} < current_date()
         ),
         upstream_range AS (
             SELECT
@@ -95,6 +155,8 @@
                 MAX({{ upstream_ts_col }}::date) AS max_ts,
                 COUNT(*) AS row_count
             FROM {{ upstream_model }}
+            WHERE {{ upstream_ts_col }} >= dateadd(day, -{{ lookback_days | int }}, current_date())
+              AND {{ upstream_ts_col }} < current_date()
         )
         SELECT
             d.min_ts AS downstream_min,
@@ -148,6 +210,8 @@ WITH downstream_range AS (
         MAX({{ timestamp_column }}::date) AS max_ts,
         COUNT(*) AS row_count
     FROM {{ model }}
+    WHERE {{ timestamp_column }} >= dateadd(day, -{{ lookback_days | int }}, current_date())
+      AND {{ timestamp_column }} < current_date()
 ),
 
 upstream_range AS (
@@ -156,6 +220,8 @@ upstream_range AS (
         MAX({{ upstream_ts_col }}::date) AS max_ts,
         COUNT(*) AS row_count
     FROM {{ upstream_model }}
+    WHERE {{ upstream_ts_col }} >= dateadd(day, -{{ lookback_days | int }}, current_date())
+      AND {{ upstream_ts_col }} < current_date()
 ),
 
 range_comparison AS (

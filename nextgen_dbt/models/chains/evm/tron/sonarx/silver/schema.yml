@@ -18,7 +18,7 @@ models:
       compare_model: ref('bronze_tron_token_transfers')
       config:
         snowflake_warehouse: NEXTGEN_TRON_XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('bronze_tron_token_transfers')
       timestamp_column: block_timestamp
   columns:

@@ -13,7 +13,7 @@ models:
       - date_bounded_rowcount:
           compare_model: ref('raw_ethereum_blocks')
           name: bronze_blocks_rowcount_matches_raw
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_ethereum_blocks')
           name: bronze_blocks_timestamp_range_matches_raw
     columns:
@@ -155,7 +155,7 @@ models:
           name: bronze_transactions_rowcount_matches_raw
           config:
             snowflake_warehouse: NEXTGEN_ETHEREUM_XL
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_ethereum_transactions')
           name: bronze_transactions_timestamp_range_matches_raw
     columns:
@@ -382,7 +382,7 @@ models:
           config:
             severity: warn
             snowflake_warehouse: NEXTGEN_ETHEREUM_SMALL
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_ethereum_events')
           name: bronze_events_timestamp_range_matches_raw
     columns:
@@ -482,7 +482,7 @@ models:
           name: bronze_traces_rowcount_matches_raw
           config:
             snowflake_warehouse: NEXTGEN_ETHEREUM_2XL
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_ethereum_traces')
           name: bronze_traces_timestamp_range_matches_raw
     columns:

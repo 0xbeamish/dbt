@@ -13,7 +13,7 @@ models:
   - date_bounded_rowcount:
       compare_model: ref('raw_polygon_blocks')
       name: bronze_blocks_rowcount_matches_raw
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_polygon_blocks')
       name: bronze_blocks_timestamp_range_matches_raw
   columns:
@@ -136,7 +136,7 @@ models:
       name: bronze_transactions_rowcount_matches_raw
       config:
         snowflake_warehouse: NEXTGEN_POLYGON_2XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_polygon_transactions')
       name: bronze_transactions_timestamp_range_matches_raw
   columns:
@@ -278,7 +278,7 @@ models:
       config:
         severity: warn
         snowflake_warehouse: NEXTGEN_POLYGON_SMALL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_polygon_events')
       name: bronze_events_timestamp_range_matches_raw
   columns:
@@ -388,7 +388,7 @@ models:
       name: bronze_traces_rowcount_matches_raw
       config:
         snowflake_warehouse: NEXTGEN_POLYGON_3XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_polygon_traces')
       name: bronze_traces_timestamp_range_matches_raw
   columns:

@@ -10,7 +10,7 @@ models:
           name: bronze_provenance_blocks_rowcount_matches_raw
           config:
             snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_provenance_blocks')
           upstream_timestamp_column: datetime
           name: bronze_provenance_blocks_timestamp_range_matches_raw
@@ -70,7 +70,7 @@ models:
           name: bronze_provenance_transactions_rowcount_matches_raw
           config:
             snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_provenance_transactions')
           upstream_timestamp_column: datetime
           name: bronze_provenance_transactions_timestamp_range_matches_raw
@@ -130,7 +130,7 @@ models:
           name: bronze_provenance_events_rowcount_matches_raw
           config:
             snowflake_warehouse: NEXTGEN_PROVENANCE_MEDIUM
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_provenance_events')
           upstream_timestamp_column: datetime
           name: bronze_provenance_events_timestamp_range_matches_raw

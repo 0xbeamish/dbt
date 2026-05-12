@@ -13,7 +13,7 @@ models:
   - date_bounded_rowcount:
       compare_model: ref('raw_avalanche_blocks')
       name: bronze_blocks_rowcount_matches_raw
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_avalanche_blocks')
       name: bronze_blocks_timestamp_range_matches_raw
   columns:
@@ -146,7 +146,7 @@ models:
       name: bronze_transactions_rowcount_matches_raw
       config:
         snowflake_warehouse: NEXTGEN_AVALANCHE_XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_avalanche_transactions')
       name: bronze_transactions_timestamp_range_matches_raw
   columns:
@@ -291,7 +291,7 @@ models:
       config:
         severity: warn
         snowflake_warehouse: NEXTGEN_AVALANCHE_SMALL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_avalanche_events')
       name: bronze_events_timestamp_range_matches_raw
   columns:
@@ -401,7 +401,7 @@ models:
       name: bronze_traces_rowcount_matches_raw
       config:
         snowflake_warehouse: NEXTGEN_AVALANCHE_2XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_avalanche_traces')
       name: bronze_traces_timestamp_range_matches_raw
   columns:

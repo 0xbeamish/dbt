@@ -15,7 +15,7 @@ models:
       date_column: block_date
       compare_date_column: DATE
       name: bronze_blocks_rowcount_matches_raw
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_kaia_blocks')
       timestamp_column: block_date
       upstream_timestamp_column: DATE
@@ -126,7 +126,7 @@ models:
       name: bronze_transactions_rowcount_matches_raw
       config:
         snowflake_warehouse: NEXTGEN_KAIA_XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_kaia_transactions')
       timestamp_column: block_date
       upstream_timestamp_column: BLOCK_DATE
@@ -271,7 +271,7 @@ models:
       config:
         severity: warn
         snowflake_warehouse: NEXTGEN_KAIA_SMALL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_kaia_events')
       timestamp_column: block_date
       upstream_timestamp_column: BLOCK_DATE
@@ -385,7 +385,7 @@ models:
       name: bronze_traces_rowcount_matches_raw
       config:
         snowflake_warehouse: NEXTGEN_KAIA_3XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_kaia_traces')
       timestamp_column: block_date
       upstream_timestamp_column: BLOCK_DATE

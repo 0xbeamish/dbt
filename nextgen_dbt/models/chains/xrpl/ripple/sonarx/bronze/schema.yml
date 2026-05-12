@@ -23,7 +23,7 @@ models:
           config:
             enabled: "{{ not var('test_mode', false) }}"
             snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_ripple_transactions')
           upstream_timestamp_column: datetime
           name: bronze_ripple_transactions_timestamp_range_matches_raw
@@ -153,7 +153,7 @@ models:
           config:
             enabled: "{{ not var('test_mode', false) }}"
             snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('raw_ripple_priced_transfers')
           upstream_timestamp_column: datetime
           name: bronze_ripple_token_transfers_timestamp_range_matches_raw

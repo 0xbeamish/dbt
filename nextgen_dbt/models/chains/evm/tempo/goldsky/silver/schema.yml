@@ -25,7 +25,7 @@ models:
     tests:
       # Silver events join to transactions and TIP-20 transfers for enrichment via LEFT JOIN
       # Rowcount should match Bronze (LEFT JOIN preserves all events)
-      - timestamp_range_match:
+      - timestamp_range_match_recent:
           upstream_model: ref('bronze_tempo_events')
           name: silver_events_timestamp_range_matches_bronze
     columns:

@@ -7,7 +7,7 @@ models:
   - date_bounded_rowcount:
       compare_model: ref('raw_tron_blocks')
       compare_date_column: datetime
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_tron_blocks')
       timestamp_column: block_timestamp
       upstream_timestamp_column: datetime
@@ -119,7 +119,7 @@ models:
       compare_date_column: datetime
       config:
         snowflake_warehouse: NEXTGEN_TRON_2XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_tron_transactions')
       timestamp_column: block_timestamp
       upstream_timestamp_column: datetime
@@ -253,7 +253,7 @@ models:
       compare_date_column: datetime
       config:
         snowflake_warehouse: NEXTGEN_TRON_XL
-  - timestamp_range_match:
+  - timestamp_range_match_recent:
       upstream_model: ref('raw_tron_token_transfers')
       timestamp_column: block_timestamp
       upstream_timestamp_column: datetime
