@@ -27,6 +27,13 @@ protocol_data AS (
     FROM {{ ref('all_asset_metrics') }} a
     WHERE a.METRIC_VALUE IS NOT NULL
       AND a.METRIC_VALUE > 0
+      -- Exclude today's partial data. DAT pipelines (build_dat_metrics)
+      -- forward-fill holdings and use intraday share/token prices, so
+      -- today's row exists for entities like mara/EQ_MARKET_CAP before
+      -- EOD UTC has locked the value. Aligns with detect_extreme.sql's
+      -- cmp_date_expr='CURRENT_DATE() - 1' — the flag is keyed on
+      -- yesterday, so the sparkline must be too.
+      AND a.DATE < CURRENT_DATE()
 ),
 
 stablecoin_data AS (
@@ -74,6 +81,9 @@ stablecoin_data AS (
     )
     WHERE METRIC_VALUE IS NOT NULL
       AND METRIC_VALUE > 0
+      -- See note in protocol_data above: stay aligned with
+      -- detect_extreme.sql's cmp_date = CURRENT_DATE() - 1.
+      AND DATE < CURRENT_DATE()
 )
 
 SELECT domain, entity_id, metric_name, DATE, METRIC_VALUE
