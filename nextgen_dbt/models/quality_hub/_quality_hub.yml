@@ -144,6 +144,10 @@ models:
                 - legacy_methodology_missing
                 - parity_methodology_missing
                 - nextgen_methodology_missing
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
 
   - name: vw_migration_validation_three_way_dau
     description: |
@@ -183,6 +187,10 @@ models:
                 - legacy_methodology_missing
                 - parity_methodology_missing
                 - nextgen_methodology_missing
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
 
   - name: vw_migration_validation_audit_findings
     description: |

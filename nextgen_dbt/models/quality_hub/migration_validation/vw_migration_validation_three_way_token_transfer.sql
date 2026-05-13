@@ -24,6 +24,10 @@
     legacy-vs-nextgen and parity-vs-nextgen are diagnostic cutover context.
 #}
 
+{%- set parity_status_all   = read_validation_threshold('comparison', 'metrics.stablecoin_transfer_volume_all', 'parity_status') %}
+{%- set parity_status_p2p   = read_validation_threshold('comparison', 'metrics.stablecoin_transfer_volume_p2p', 'parity_status') %}
+{%- set parity_status_count = read_validation_threshold('comparison', 'metrics.stablecoin_transfer_count', 'parity_status') %}
+
 with stablecoin_universe as (
     {{ get_stablecoin_contracts('ethereum') }}
 ),
@@ -274,5 +278,11 @@ select
         when legacy_value is not null and parity_value is not null and nextgen_value is null
             then 'nextgen_methodology_missing'
         else 'unknown'
-    end::varchar as join_state
+    end::varchar as join_state,
+
+    case metric
+        when 'transfer_volume_all' then '{{ parity_status_all }}'
+        when 'transfer_volume_p2p' then '{{ parity_status_p2p }}'
+        when 'transfer_count'      then '{{ parity_status_count }}'
+    end::varchar as parity_status
 from unioned

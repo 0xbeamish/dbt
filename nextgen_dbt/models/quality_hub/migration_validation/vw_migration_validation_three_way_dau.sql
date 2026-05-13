@@ -23,6 +23,8 @@
     the parity cube. See `legacy_all_filter.sql` docstring for the rationale.
 #}
 
+{%- set parity_status = read_validation_threshold('comparison', 'metrics.stablecoin_dau', 'parity_status') %}
+
 {{ legacy_all_filter(
     source_ref=ref('vw_evm_token_transfers_labeled'),
     source_alias='ttl',
@@ -150,5 +152,7 @@ select
         when legacy_value is not null and parity_value is not null and nextgen_value is null
             then 'nextgen_methodology_missing'
         else 'unknown'
-    end::varchar as join_state
+    end::varchar as join_state,
+
+    '{{ parity_status }}'::varchar as parity_status
 from joined
