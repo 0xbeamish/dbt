@@ -1292,7 +1292,7 @@ models:
         +materialized: incremental
       comparison:
         +tags: ["quality_hub", "comparison"]
-        +snowflake_warehouse: ANALYTICS_XL
+        +snowflake_warehouse: NEXTGEN_EVM_XL
         # vw_comparison_<metric>.sql files are views; agg_comparison_*.sql files set
         # materialized=incremental in their own config() blocks (delete+insert daily).
 
