@@ -92,6 +92,24 @@ modules:
         fail_relative: 0.50
         direction: nx_below_lg_only
 
+    # Actual legacy vs parity drift — dbt#4469 A-vs-B headline signal.
+    # Values inherit the nearest ratified comparison/parity bands. `warn_above`
+    # / `fail_above` are relative-diff thresholds; zero on transfer_count means
+    # exact equality passes and any non-zero relative drift fails in the rollup.
+    actual_legacy_vs_parity_drift:
+      transfer_volume_all:
+        warn_above: 0.001
+        fail_above: 0.005
+      transfer_volume_p2p:
+        warn_above: 0.001
+        fail_above: 0.005
+      transfer_count:
+        warn_above: 0
+        fail_above: 0
+      dau:
+        warn_above: 0.0001
+        fail_above: 0.0005
+
     # Audit findings count delta vs prior sweep — high-severity is page-worthy.
     audit_findings:
       high:
@@ -102,10 +120,10 @@ modules:
         fail_delta: 50
 
     # Threshold breach summary — synthetic page-level signal aggregating the
-    # other 5 migration_validation signals. Path A dbt-side emission per
+    # other 6 migration_validation signals. Path A dbt-side emission per
     # cross-fleet alignment 2026-05-08 (Erlich + Bolton): keep dbt as single
     # source of truth, hub stays a passive renderer.
-    # value = count of fail/warn rows across the 5 sibling signals on the run_date.
+    # value = count of fail/warn rows across the 6 sibling signals on the run_date.
     # status: value=0 → pass; 1<=value<warn → warn never (warn_above=1); value>=fail_above → fail.
     threshold_breach_summary:
       warn_above: 1                  # >=1 sibling signal in fail/warn → warn
@@ -146,6 +164,14 @@ modules:
         warn_relative: 0.001
         fail_relative: 0.005
         absolute_floor: 250000000         # USD
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_transfer_count:
+        # Mirror of metrics_parity_index.yml metric_name=stablecoin_daily_txns.
+        # The hub-facing metric name follows the raw cube column vocabulary.
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 1                 # discrete-count floor (transfers)
         direction: bidirectional
         parity_status: parity_warn
       stablecoin_supply:

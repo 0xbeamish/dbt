@@ -1638,6 +1638,22 @@ vars:
             warn_relative: 0.30
             fail_relative: 0.50
             direction: nx_below_lg_only
+        # dbt#4469 A-vs-B headline signal. Values inherit the nearest ratified
+        # comparison/parity bands; zero on transfer_count means exact equality
+        # passes and any non-zero relative drift fails in the rollup.
+        actual_legacy_vs_parity_drift:
+          transfer_volume_all:
+            warn_above: 0.001
+            fail_above: 0.005
+          transfer_volume_p2p:
+            warn_above: 0.001
+            fail_above: 0.005
+          transfer_count:
+            warn_above: 0
+            fail_above: 0
+          dau:
+            warn_above: 0.0001
+            fail_above: 0.0005
         audit_findings:
           high:
             warn_delta: 1
@@ -1646,7 +1662,7 @@ vars:
             warn_delta: 5
             fail_delta: 50
         # Threshold breach summary — synthetic page-level aggregation of the
-        # other 5 migration_validation signals. Path A dbt-side emission per
+        # other 6 migration_validation signals. Path A dbt-side emission per
         # cross-fleet alignment 2026-05-08 (Erlich + Bolton).
         threshold_breach_summary:
           warn_above: 1
@@ -1665,6 +1681,12 @@ vars:
             warn_relative: 0.001
             fail_relative: 0.005
             absolute_floor: 250000000
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_transfer_count:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 1
             direction: bidirectional
             parity_status: parity_warn
           stablecoin_supply:

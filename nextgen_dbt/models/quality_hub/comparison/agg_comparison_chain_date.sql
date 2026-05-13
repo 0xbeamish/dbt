@@ -16,8 +16,9 @@
     Wide-form: one row per (run_date, block_date, chain, metric).
 
     Per-metric grain dispatch (master plan §1.6 hybrid + Lens V1 §3.2):
-      - sum-additive metrics (transfer_volume_{all,p2p}, supply): roll up contract-grain
-        rows via SUM. Diffs recomputed at chain grain (NOT inherited from contract diffs).
+      - sum-additive metrics (transfer_volume_{all,p2p}, transfer_count, supply): roll up
+        contract-grain rows via SUM. Diffs recomputed at chain grain (NOT inherited from
+        contract diffs).
       - non-additive metrics (dau, tokenholder_count): COUNT(DISTINCT) at chain grain
         cannot be derived from contract-grain rows (cross-token wallet would double-count).
         Re-query each source at chain grain. Same legacy/nextgen sources as the per-metric
@@ -49,7 +50,8 @@ with stablecoin_universe as (
 ),
 
 -- ===========================================================================
--- Sum-additive arm: transfer_volume_{all,p2p} + supply via contract-cube rollup
+-- Sum-additive arm: transfer_volume_{all,p2p}, transfer_count + supply via
+-- contract-cube rollup
 -- ===========================================================================
 sum_additive as (
     select
@@ -57,6 +59,7 @@ sum_additive as (
         chain,
         metric,
         sum(legacy_value)            as legacy_value,
+        sum(parity_value)            as parity_value,
         sum(nextgen_value)           as nextgen_value,
         sum(external_value)          as external_value,
         max(parity_status)           as parity_status,
@@ -64,7 +67,12 @@ sum_additive as (
         max(tolerance_absolute)      as tolerance_absolute,
         max(direction)               as direction
     from {{ ref('agg_comparison_chain_contract_date') }}
-    where metric in ('stablecoin_transfer_volume_all', 'stablecoin_transfer_volume_p2p', 'stablecoin_supply')
+    where metric in (
+        'stablecoin_transfer_volume_all',
+        'stablecoin_transfer_volume_p2p',
+        'stablecoin_transfer_count',
+        'stablecoin_supply'
+    )
       and run_date = (select max(run_date) from {{ ref('agg_comparison_chain_contract_date') }})
       {% if is_incremental() %}
       and block_date >= dateadd('day', -7, current_date)
@@ -91,10 +99,27 @@ sum_additive_resolved as (
         tolerance_absolute,
         direction,
         legacy_value,
+        parity_value,
         nextgen_value,
         external_value,
-        -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
-        -- Status CASE below maps NULL → 'info' so missing-side rows surface as info.
+        -- Primary A↔B axis: legacy vs parity. Only transfer-side metrics emit parity.
+        abs(parity_value - legacy_value)::float as abs_diff_lg_parity,
+        (abs(parity_value - legacy_value)
+            / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+        )::float as rel_diff_lg_parity,
+        case
+            when legacy_value is null or parity_value is null then 'info'
+            when abs(parity_value - legacy_value) < abs_floor then 'pass'
+            when abs(parity_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+                 >= fail_relative then 'fail'
+            when abs(parity_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+                 >= warn_relative then 'warn'
+            else 'pass'
+        end::varchar as status_lg_parity,
+        -- Diagnostic A↔C axis: legacy vs raw nextgen. NULL semantics propagate
+        -- through abs() / `-`; status maps missing-side rows to info.
         abs(nextgen_value - legacy_value)::float as abs_diff_lg_nx,
         (abs(nextgen_value - legacy_value)
             / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
@@ -110,6 +135,22 @@ sum_additive_resolved as (
                  >= warn_relative then 'warn'
             else 'pass'
         end::varchar as status_lg_nx,
+        -- Diagnostic B↔C axis: parity vs raw nextgen.
+        abs(nextgen_value - parity_value)::float as abs_diff_parity_nx,
+        (abs(nextgen_value - parity_value)
+            / nullif(greatest(abs(parity_value), abs(nextgen_value)), 0)
+        )::float as rel_diff_parity_nx,
+        case
+            when parity_value is null or nextgen_value is null then 'info'
+            when abs(nextgen_value - parity_value) < abs_floor then 'pass'
+            when abs(nextgen_value - parity_value)
+                 / nullif(greatest(abs(parity_value), abs(nextgen_value)), 0)
+                 >= fail_relative then 'fail'
+            when abs(nextgen_value - parity_value)
+                 / nullif(greatest(abs(parity_value), abs(nextgen_value)), 0)
+                 >= warn_relative then 'warn'
+            else 'pass'
+        end::varchar as status_parity_nx,
         abs(external_value - nextgen_value)::float as abs_diff_nx_ext,
         (abs(external_value - nextgen_value)
             / nullif(greatest(abs(external_value), abs(nextgen_value)), 0)
@@ -163,7 +204,7 @@ dau_legacy as (
     group by 1, 2
 ),
 
-dau_nextgen as (
+dau_parity as (
     select
         ttl.block_date                                                          as block_date,
         ttl.chain                                                               as chain,
@@ -186,19 +227,61 @@ dau_nextgen as (
     group by 1, 2
 ),
 
+dau_nextgen as (
+    select
+        ttl.block_date                          as block_date,
+        ttl.chain                               as chain,
+        count(distinct ttl.from_address)::float as value
+    from {{ ref('vw_evm_token_transfers_labeled') }} ttl
+    inner join stablecoin_universe u
+        on lower(ttl.contract_address) = u.contract_address
+    where ttl.chain = 'ethereum'
+      and ttl.token_asset_class = 'stablecoin'
+      and ttl.block_date >= dateadd('day', -90, current_date)
+      {% if is_incremental() %}
+      and ttl.block_date >= dateadd('day', -7, current_date)
+      {% endif %}
+    group by 1, 2
+),
+
+dau_keys as (
+    select block_date, chain from dau_legacy
+    union
+    select block_date, chain from dau_parity
+    union
+    select block_date, chain from dau_nextgen
+),
+
 dau_paired as (
     select
-        coalesce(l.block_date, n.block_date) as block_date,
-        coalesce(l.chain, n.chain)            as chain,
+        k.block_date                           as block_date,
+        k.chain                                as chain,
         'stablecoin_dau'::varchar             as metric,
         '{{ parity_dau }}'::varchar           as parity_status,
         {{ warn_dau }}::float                 as tolerance_relative,
         {{ abs_dau }}::float                  as tolerance_absolute,
         'bidirectional'::varchar              as direction,
         l.value                                as legacy_value,
+        p.value                                as parity_value,
         n.value                                as nextgen_value,
         cast(null as float)                    as external_value,
-        -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
+        -- Primary A↔B axis: legacy vs parity.
+        abs(p.value - l.value)::float          as abs_diff_lg_parity,
+        (abs(p.value - l.value)
+            / nullif(greatest(abs(l.value), abs(p.value)), 0)
+        )::float                               as rel_diff_lg_parity,
+        case
+            when l.value is null or p.value is null then 'info'
+            when abs(p.value - l.value) < {{ abs_dau }} then 'pass'
+            when abs(p.value - l.value)
+                 / nullif(greatest(abs(l.value), abs(p.value)), 0)
+                 >= {{ fail_dau }} then 'fail'
+            when abs(p.value - l.value)
+                 / nullif(greatest(abs(l.value), abs(p.value)), 0)
+                 >= {{ warn_dau }} then 'warn'
+            else 'pass'
+        end::varchar                           as status_lg_parity,
+        -- Diagnostic A↔C axis: legacy vs raw nextgen.
         abs(n.value - l.value)::float          as abs_diff_lg_nx,
         (abs(n.value - l.value)
             / nullif(greatest(abs(l.value), abs(n.value)), 0)
@@ -214,12 +297,32 @@ dau_paired as (
                  >= {{ warn_dau }} then 'warn'
             else 'pass'
         end::varchar                           as status_lg_nx,
+        -- Diagnostic B↔C axis: parity vs raw nextgen.
+        abs(n.value - p.value)::float          as abs_diff_parity_nx,
+        (abs(n.value - p.value)
+            / nullif(greatest(abs(p.value), abs(n.value)), 0)
+        )::float                               as rel_diff_parity_nx,
+        case
+            when p.value is null or n.value is null then 'info'
+            when abs(n.value - p.value) < {{ abs_dau }} then 'pass'
+            when abs(n.value - p.value)
+                 / nullif(greatest(abs(p.value), abs(n.value)), 0)
+                 >= {{ fail_dau }} then 'fail'
+            when abs(n.value - p.value)
+                 / nullif(greatest(abs(p.value), abs(n.value)), 0)
+                 >= {{ warn_dau }} then 'warn'
+            else 'pass'
+        end::varchar                           as status_parity_nx,
         cast(null as float)                    as abs_diff_nx_ext,
         cast(null as float)                    as rel_diff_nx_ext,
         'info'::varchar                        as status_nx_ext
-    from dau_legacy l
-    full outer join dau_nextgen n
-        on l.block_date = n.block_date and l.chain = n.chain
+    from dau_keys k
+    left join dau_legacy l
+        on k.block_date = l.block_date and k.chain = l.chain
+    left join dau_parity p
+        on k.block_date = p.block_date and k.chain = p.chain
+    left join dau_nextgen n
+        on k.block_date = n.block_date and k.chain = n.chain
 ),
 
 -- ===========================================================================
@@ -269,8 +372,12 @@ holders_paired as (
         {{ abs_holders }}::float                 as tolerance_absolute,
         'bidirectional'::varchar                 as direction,
         l.value                                   as legacy_value,
+        cast(null as float)                       as parity_value,
         n.value                                   as nextgen_value,
         cast(null as float)                       as external_value,
+        cast(null as float)                       as abs_diff_lg_parity,
+        cast(null as float)                       as rel_diff_lg_parity,
+        'info'::varchar                           as status_lg_parity,
         -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
         abs(n.value - l.value)::float             as abs_diff_lg_nx,
         (abs(n.value - l.value)
@@ -287,6 +394,9 @@ holders_paired as (
                  >= {{ warn_holders }} then 'warn'
             else 'pass'
         end::varchar                              as status_lg_nx,
+        cast(null as float)                       as abs_diff_parity_nx,
+        cast(null as float)                       as rel_diff_parity_nx,
+        'info'::varchar                           as status_parity_nx,
         cast(null as float)                       as abs_diff_nx_ext,
         cast(null as float)                       as rel_diff_nx_ext,
         'info'::varchar                           as status_nx_ext
@@ -305,15 +415,30 @@ select
     tolerance_absolute,
     direction,
     legacy_value,
+    parity_value,
     nextgen_value,
     external_value,
+    abs_diff_lg_parity,
+    rel_diff_lg_parity,
+    status_lg_parity,
     abs_diff_lg_nx,
     rel_diff_lg_nx,
     status_lg_nx,
+    abs_diff_parity_nx,
+    rel_diff_parity_nx,
+    status_parity_nx,
     abs_diff_nx_ext,
     rel_diff_nx_ext,
     status_nx_ext,
+    -- Transfer-side metrics headline A-vs-B only. Keep this metric list in sync
+    -- with the other status_overall CASE in this file and contract-grain agg.
     case
+        when metric in (
+            'stablecoin_transfer_volume_all',
+            'stablecoin_transfer_volume_p2p',
+            'stablecoin_transfer_count',
+            'stablecoin_dau'
+        ) then status_lg_parity
         when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'
         when status_lg_nx = 'warn' or status_nx_ext = 'warn' then 'warn'
         when status_lg_nx = 'pass' or status_nx_ext = 'pass' then 'pass'
@@ -326,10 +451,20 @@ union all
 select
     current_date::date  as run_date,
     block_date, chain, metric, parity_status, tolerance_relative, tolerance_absolute,
-    direction, legacy_value, nextgen_value, external_value,
+    direction, legacy_value, parity_value, nextgen_value, external_value,
+    abs_diff_lg_parity, rel_diff_lg_parity, status_lg_parity,
     abs_diff_lg_nx, rel_diff_lg_nx, status_lg_nx,
+    abs_diff_parity_nx, rel_diff_parity_nx, status_parity_nx,
     abs_diff_nx_ext, rel_diff_nx_ext, status_nx_ext,
+    -- Transfer-side metrics headline A-vs-B only. Keep this metric list in sync
+    -- with the other status_overall CASE in this file and contract-grain agg.
     case
+        when metric in (
+            'stablecoin_transfer_volume_all',
+            'stablecoin_transfer_volume_p2p',
+            'stablecoin_transfer_count',
+            'stablecoin_dau'
+        ) then status_lg_parity
         when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'
         when status_lg_nx = 'warn' or status_nx_ext = 'warn' then 'warn'
         when status_lg_nx = 'pass' or status_nx_ext = 'pass' then 'pass'
@@ -342,8 +477,10 @@ union all
 select
     current_date::date  as run_date,
     block_date, chain, metric, parity_status, tolerance_relative, tolerance_absolute,
-    direction, legacy_value, nextgen_value, external_value,
+    direction, legacy_value, parity_value, nextgen_value, external_value,
+    abs_diff_lg_parity, rel_diff_lg_parity, status_lg_parity,
     abs_diff_lg_nx, rel_diff_lg_nx, status_lg_nx,
+    abs_diff_parity_nx, rel_diff_parity_nx, status_parity_nx,
     abs_diff_nx_ext, rel_diff_nx_ext, status_nx_ext,
     case
         when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'

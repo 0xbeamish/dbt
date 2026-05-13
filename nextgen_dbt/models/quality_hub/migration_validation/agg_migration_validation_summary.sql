@@ -21,6 +21,7 @@
       - migration_validation.null_rates
       - migration_validation.watermarks
       - migration_validation.audit_findings
+      - migration_validation.actual_legacy_vs_parity_drift
       - migration_validation.threshold_breach_summary
         (synthetic page-level aggregation; Path A dbt-side emission per cross-fleet
         alignment 2026-05-08 — keep dbt as single source of truth, hub stays a passive
@@ -36,9 +37,10 @@
     4 unwired KPI tiles dispatch 2026-05-08). audit_findings stays a 0-row stub until
     upstream PR #4088 (validate-stablecoin-contracts) lands the audit persistence target.
 
-    parity_drift is intentionally NOT emitted as a signal_key — it isn't on the hub's
-    expected list. The underlying view (vw_migration_validation_parity_cube_diff) still
-    materialises and is available for drill-down via direct query.
+    parity_drift is intentionally NOT emitted as a signal_key — the new
+    actual_legacy_vs_parity_drift signal is the A-vs-B replacement. The underlying
+    legacy parity-cube diff view still materialises and is available for drill-down
+    via direct query during the soak window.
 
     Threshold values flow through the `read_validation_threshold` /
     `build_threshold_case_expr` macros on the leaf signals; the rolled-up summary row's
@@ -165,8 +167,73 @@ audit_findings as (
     from {{ ref('vw_migration_validation_audit_findings') }}
 ),
 
+actual_legacy_vs_parity_token_transfer_rows as (
+    select
+        block_date,
+        chain,
+        metric,
+        rel_diff_lg_parity,
+        max(block_date) over (partition by chain) as max_block_date
+    from {{ ref('vw_migration_validation_three_way_token_transfer') }}
+    where chain = 'ethereum'
+),
+
+actual_legacy_vs_parity_dau_rows as (
+    select
+        block_date,
+        chain,
+        metric,
+        rel_diff_lg_parity,
+        max(block_date) over (partition by chain) as max_block_date
+    from {{ ref('vw_migration_validation_three_way_dau') }}
+    where chain = 'ethereum'
+),
+
+actual_legacy_vs_parity_drift_rows as (
+    -- Windowed latest-date filters keep each heavy three-way view to one scan.
+    select
+        block_date,
+        chain,
+        metric,
+        rel_diff_lg_parity
+    from actual_legacy_vs_parity_token_transfer_rows
+    where block_date = max_block_date
+
+    union all
+
+    select
+        block_date,
+        chain,
+        metric,
+        rel_diff_lg_parity
+    from actual_legacy_vs_parity_dau_rows
+    where block_date = max_block_date
+),
+
+actual_legacy_vs_parity_drift as (
+    -- New dbt#4469 A-vs-B headline signal. The leaf rows are four metric
+    -- subkeys; this summary emits the worst-status rollup only. A-vs-C and
+    -- B-vs-C stay diagnostic in the two three-way drilldown views.
+    select
+        current_date as run_date,
+        'migration_validation.actual_legacy_vs_parity_drift' as signal_key,
+        object_construct('universe', 'stablecoin', 'chain', chain) as grain_keys,
+        sha1(concat_ws('|', 'stablecoin', chain, 'actual_legacy_vs_parity_drift')) as grain_keys_hash,
+        max(rel_diff_lg_parity) as value,
+        cast(null as float) as threshold_warn,
+        cast(null as float) as threshold_fail,
+        max(case
+            when rel_diff_lg_parity is null then 0
+            when rel_diff_lg_parity > ({{ build_threshold_case_expr('migration_validation', 'actual_legacy_vs_parity_drift', 'fail_above', 'metric') }}) then 3
+            when rel_diff_lg_parity > ({{ build_threshold_case_expr('migration_validation', 'actual_legacy_vs_parity_drift', 'warn_above', 'metric') }}) then 2
+            else 1
+        end) as status_rank
+    from actual_legacy_vs_parity_drift_rows
+    group by chain
+),
+
 -- Synthesize the page-level threshold_breach_summary signal by counting
--- warn+fail rows across the OTHER 5 sibling signals on the run_date. Computed
+-- warn+fail rows across the OTHER 6 sibling signals on the run_date. Computed
 -- locally over the prior CTEs (no read of the downstream agg_quality_hub_summary
 -- — that would be a circular dep). Path A dbt-side emission per cross-fleet
 -- alignment 2026-05-08 (Erlich + Bolton): keep dbt as the single source of
@@ -181,6 +248,8 @@ sibling_signals as (
     select 'migration_validation.watermarks'     as signal_key, status_rank from watermarks
     union all
     select 'migration_validation.audit_findings' as signal_key, status_rank from audit_findings
+    union all
+    select 'migration_validation.actual_legacy_vs_parity_drift' as signal_key, status_rank from actual_legacy_vs_parity_drift
 ),
 
 threshold_breach_summary as (
@@ -209,6 +278,7 @@ unioned as (
     union all select * from null_rates
     union all select * from watermarks
     union all select * from audit_findings
+    union all select * from actual_legacy_vs_parity_drift
     union all select * from threshold_breach_summary
 )
 

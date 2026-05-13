@@ -14,9 +14,9 @@ models:
   - name: vw_comparison_stablecoin_transfer_volume_all
     description: |
       Stablecoin transfer volume (all branch) per (block_date, chain, contract_address).
-      Long-form: one row per source ∈ {legacy, nextgen}. Sum-additive metric — diffs
-      between sources are pricing-waterfall + intra-day-cutoff noise. parity_status:
-      parity_warn (ratified comparison band).
+      Long-form: one row per source ∈ {legacy, parity, nextgen}. Sum-additive metric.
+      legacy↔parity is the primary migration-validation signal; legacy↔nextgen and
+      parity↔nextgen are diagnostic. parity_status: parity_warn.
     columns:
       - name: block_date
         tests:
@@ -34,7 +34,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen']
+              values: ['legacy', 'parity', 'nextgen']
       - name: value
       - name: tolerance_relative
       - name: tolerance_absolute
@@ -73,7 +73,36 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen']
+              values: ['legacy', 'parity', 'nextgen']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: vw_comparison_stablecoin_transfer_count
+    description: |
+      Stablecoin transfer count (all branch) per (block_date, chain, contract_address).
+      Long-form: one row per source ∈ {legacy, parity, nextgen}. The parity-index
+      source metric is named stablecoin_daily_txns; this view emits the hub-facing
+      stablecoin_transfer_count metric name.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'parity', 'nextgen']
       - name: status
         tests:
           - accepted_values:
@@ -112,11 +141,12 @@ models:
   - name: vw_comparison_stablecoin_dau
     description: |
       Stablecoin DAU (distinct senders) per (block_date, chain, contract_address).
-      Long-form. Distinct-count metric — non-additive across labeled_transfer_type
-      rows in the parity cube; nextgen reads vw_evm_token_transfers_labeled directly
-      and consumes apply_legacy_methodology_filters macro (master plan §3 lock #3 —
-      single source of truth for the legacy methodology chain across the parity cube
-      and this view; byte-identical compiled SQL). parity_status: parity_warn.
+      Long-form three-way (legacy + parity + nextgen). Distinct-count metric —
+      non-additive across labeled_transfer_type rows in the parity cube, so the
+      parity arm reads vw_evm_token_transfers_labeled directly through the
+      legacy_all_filter macro (DAU semantically aligns to legacy _all branch per
+      #4516). nextgen arm reads vw_evm_token_transfers_labeled raw — no methodology
+      filter, intentional divergences live there. parity_status: parity_warn.
     columns:
       - name: block_date
         tests:
@@ -134,7 +164,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen']
+              values: ['legacy', 'parity', 'nextgen']
       - name: status
         tests:
           - accepted_values:
@@ -199,6 +229,7 @@ models:
               values:
                 - stablecoin_transfer_volume_all
                 - stablecoin_transfer_volume_p2p
+                - stablecoin_transfer_count
                 - stablecoin_supply
                 - stablecoin_dau
                 - stablecoin_tokenholder_count
@@ -207,11 +238,24 @@ models:
           - accepted_values:
               values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
       - name: legacy_value
+      - name: parity_value
       - name: nextgen_value
       - name: external_value
+      - name: abs_diff_lg_parity
+      - name: rel_diff_lg_parity
+      - name: status_lg_parity
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
       - name: abs_diff_lg_nx
       - name: rel_diff_lg_nx
       - name: status_lg_nx
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: abs_diff_parity_nx
+      - name: rel_diff_parity_nx
+      - name: status_parity_nx
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
@@ -229,11 +273,12 @@ models:
   - name: agg_comparison_chain_date
     description: |
       Phase 1.5 chain-grain comparison cube. Wide-form: one row per (run_date,
-      block_date, chain, metric) with legacy_value / nextgen_value / external_value
-      + paired diff/status. Sum-additive metrics (transfer_volume_{all,p2p}, supply)
-      roll up from agg_comparison_chain_contract_date via SUM. Non-additive metrics
-      (dau, tokenholder_count) re-derive at chain grain (COUNT(DISTINCT) is not closed
-      under SUM). Daily incremental. Chart-feed for the time-series overlay (Lens V1 §4.1).
+      block_date, chain, metric) with legacy_value / parity_value / nextgen_value /
+      external_value + paired diff/status. Sum-additive metrics
+      (transfer_volume_{all,p2p}, transfer_count, supply) roll up from
+      agg_comparison_chain_contract_date via SUM. Non-additive metrics (dau,
+      tokenholder_count) re-derive at chain grain (COUNT(DISTINCT) is not closed under
+      SUM). Daily incremental. Chart-feed for the time-series overlay (Lens V1 §4.1).
     columns:
       - name: run_date
         tests:
@@ -251,6 +296,7 @@ models:
               values:
                 - stablecoin_transfer_volume_all
                 - stablecoin_transfer_volume_p2p
+                - stablecoin_transfer_count
                 - stablecoin_supply
                 - stablecoin_dau
                 - stablecoin_tokenholder_count
@@ -258,7 +304,15 @@ models:
         tests:
           - accepted_values:
               values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+      - name: status_lg_parity
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
       - name: status_lg_nx
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: status_parity_nx
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
@@ -294,7 +348,7 @@ models:
         tests:
           - not_null:
               config:
-                where: "metric in ('stablecoin_transfer_volume_all', 'stablecoin_transfer_volume_p2p', 'stablecoin_supply', 'stablecoin_dau', 'stablecoin_tokenholder_count')"
+                where: "metric in ('stablecoin_transfer_volume_all', 'stablecoin_transfer_volume_p2p', 'stablecoin_transfer_count', 'stablecoin_supply', 'stablecoin_dau', 'stablecoin_tokenholder_count')"
       - name: protocol_code
         description: "Natural business key for the protocol issuer (e.g., 'circle', 'tether', 'mento'). Inherits is_current=TRUE."
       - name: protocol_name
@@ -305,9 +359,10 @@ models:
   - name: agg_comparison_homepage
     description: |
       Phase 1.5 comparison homepage feed for the TT-7 strip. One row per (run_date,
-      metric, chain) — 5 rows on ETH per snapshot. Carries latest_status,
-      latest_rel_diff_lg_nx, latest_legacy/nextgen/external_value at the most recent
-      block_date, plus days_in_breach_30d (trailing 30d count of warn/fail rows).
+      metric, chain) — 6 rows on ETH per snapshot. Carries latest_status,
+      latest_rel_diff_lg_parity / latest_rel_diff_lg_nx,
+      latest_legacy/parity/nextgen/external_value at the most recent block_date,
+      plus days_in_breach_30d (trailing 30d count of warn/fail rows).
       Reads from agg_comparison_chain_date. Daily incremental.
     columns:
       - name: run_date
@@ -320,6 +375,7 @@ models:
               values:
                 - stablecoin_transfer_volume_all
                 - stablecoin_transfer_volume_p2p
+                - stablecoin_transfer_count
                 - stablecoin_supply
                 - stablecoin_dau
                 - stablecoin_tokenholder_count

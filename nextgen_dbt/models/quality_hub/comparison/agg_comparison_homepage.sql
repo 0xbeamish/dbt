@@ -13,12 +13,13 @@
 
 {#
     Phase 1.5 comparison homepage — TT-7 strip feed. Daily incremental; one row per
-    (run_date, metric, chain) — 5 rows on ETH per snapshot.
+    (run_date, metric, chain) — 6 rows on ETH per snapshot.
 
     Columns:
       - latest_status                : status_overall at latest block_date
-      - latest_rel_diff_lg_nx        : primary-axis (legacy vs nextgen) rel diff at latest block_date
-      - days_in_breach_30d           : trailing 30d count of (status_lg_nx ∈ {warn, fail})
+      - latest_rel_diff_lg_parity    : primary A↔B rel diff at latest block_date
+      - latest_rel_diff_lg_nx        : diagnostic A↔C rel diff at latest block_date
+      - days_in_breach_30d           : trailing 30d count of primary status ∈ {warn, fail}
       - trend                        : Lens V1 §6.7 — Phase 1.5 ships the raw 30d-breach
                                         count + the concrete day count; UX composes
                                         improving/stable/degrading badges from this if
@@ -37,8 +38,12 @@ with chain_grain as (
         metric,
         parity_status,
         legacy_value,
+        parity_value,
         nextgen_value,
         external_value,
+        abs_diff_lg_parity,
+        rel_diff_lg_parity,
+        status_lg_parity,
         abs_diff_lg_nx,
         rel_diff_lg_nx,
         status_lg_nx,
@@ -53,7 +58,7 @@ with_window as (
         cg.*,
         -- Trailing 30d breach count per (metric, chain). Window covers up to 30 days
         -- of the chain-grain cube; the WHERE-filter above already bounds the source rows.
-        sum(case when status_lg_nx in ('warn', 'fail') then 1 else 0 end) over (
+        sum(case when status_overall in ('warn', 'fail') then 1 else 0 end) over (
             partition by metric, chain
         ) as days_in_breach_30d,
         row_number() over (
@@ -69,9 +74,12 @@ select
     chain,
     parity_status,
     status_overall::varchar         as latest_status,
+    rel_diff_lg_parity              as latest_rel_diff_lg_parity,
+    abs_diff_lg_parity              as latest_abs_diff_lg_parity,
     rel_diff_lg_nx                  as latest_rel_diff_lg_nx,
     abs_diff_lg_nx                  as latest_abs_diff_lg_nx,
     legacy_value                    as latest_legacy_value,
+    parity_value                    as latest_parity_value,
     nextgen_value                   as latest_nextgen_value,
     external_value                  as latest_external_value,
     block_date                      as latest_block_date,

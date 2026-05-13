@@ -4,20 +4,22 @@
 ) }}
 
 {#
-    Phase 1.5 comparison view — stablecoin transfer volume (p2p branch) per
-    (block_date, chain, contract_address). Long-form: one row per source.
+    Migration-validation comparison view — stablecoin transfer volume (p2p branch)
+    per (block_date, chain, contract_address). Long-form: one row per source.
 
-    Source dispatch (master plan §1.6 hybrid):
+    Source dispatch (dbt#4469 three-way contract):
       - legacy:  fact_ethereum_stablecoin_metrics_p2p
                  (legacy applies tx-level cex_filter + contract-address exclusion at
                   the materialized level — see legacy_sources.yml description)
-      - nextgen: parity_agg_daily_token_transfer_metrics
-                 (parity cube applies legacy `_all` methodology via `legacy_all_filter`
-                  macro at the cube layer; this view's `labeled_transfer_type='p2p'`
-                  filter naturally excludes mint/burn/cex_internal via the labeling
-                  taxonomy. ~0.05% self-transfer residual accepted per Joanna's
-                  empirical decomp; strict legacy `_p2p` semantic available via
-                  `legacy_p2p_filter` macro for future consumers).
+      - parity:  parity_agg_daily_token_transfer_metrics filtered to
+                 `labeled_transfer_type='p2p'` (parity cube applies legacy `_all`
+                 methodology via `legacy_all_filter` macro at the cube layer per
+                 #4516; the p2p label filter naturally excludes mint/burn/cex_internal
+                 via the labeling taxonomy. ~0.05% self-transfer residual accepted
+                 per Joanna's empirical decomp). Strict legacy `_p2p` semantic
+                 available via `legacy_p2p_filter` macro for future strict consumers.
+      - nextgen: agg_daily_token_transfer_metrics
+                 (raw new-flow cube; intentional methodology differences live here)
 
     Status semantics + parity_status — see vw_comparison_stablecoin_transfer_volume_all.
 
@@ -47,7 +49,7 @@ legacy as (
     group by 1, 2, 3
 ),
 
-nextgen as (
+parity as (
     select
         block_date,
         chain,
@@ -61,18 +63,49 @@ nextgen as (
     group by 1, 2, 3
 ),
 
+nextgen as (
+    select
+        block_date,
+        chain,
+        lower(contract_address)         as contract_address,
+        sum(transfer_volume_usd)::float as value
+    from {{ ref('agg_daily_token_transfer_metrics') }}
+    where chain = 'ethereum'
+      and token_asset_class = 'stablecoin'
+      and labeled_transfer_type = 'p2p'
+      and block_date >= dateadd('day', -90, current_date)
+    group by 1, 2, 3
+),
+
+keys as (
+    select block_date, chain, contract_address from legacy
+    union
+    select block_date, chain, contract_address from parity
+    union
+    select block_date, chain, contract_address from nextgen
+),
+
 paired as (
     select
-        coalesce(l.block_date, n.block_date)             as block_date,
-        coalesce(l.chain, n.chain)                       as chain,
-        coalesce(l.contract_address, n.contract_address) as contract_address,
+        k.block_date,
+        k.chain,
+        k.contract_address,
         l.value as legacy_value,
+        p.value as parity_value,
         n.value as nextgen_value
-    from legacy l
-    full outer join nextgen n
-        on  l.block_date       = n.block_date
-        and l.chain            = n.chain
-        and l.contract_address = n.contract_address
+    from keys k
+    left join legacy l
+        on  k.block_date       = l.block_date
+        and k.chain            = l.chain
+        and k.contract_address = l.contract_address
+    left join parity p
+        on  k.block_date       = p.block_date
+        and k.chain            = p.chain
+        and k.contract_address = p.contract_address
+    left join nextgen n
+        on  k.block_date       = n.block_date
+        and k.chain            = n.chain
+        and k.contract_address = n.contract_address
 )
 
 select
@@ -98,11 +131,41 @@ select
     chain,
     contract_address,
     'stablecoin_transfer_volume_p2p'::varchar  as metric,
+    'parity'::varchar                           as source,
+    parity_value                                as value,
+    {{ warn_relative }}::float                  as tolerance_relative,
+    {{ absolute_floor }}::float                 as tolerance_absolute,
+    -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
+    abs(parity_value - legacy_value)::float     as abs_diff_vs_lg,
+    (abs(parity_value - legacy_value)
+        / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+    )::float                                    as rel_diff_vs_lg,
+    '{{ direction }}'::varchar                  as direction,
+    case
+        when legacy_value is null or parity_value is null then 'info'
+        when abs(parity_value - legacy_value) < {{ absolute_floor }} then 'pass'
+        when abs(parity_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+             >= {{ fail_relative }} then 'fail'
+        when abs(parity_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+             >= {{ warn_relative }} then 'warn'
+        else 'pass'
+    end::varchar                                as status,
+    '{{ parity_status }}'::varchar              as parity_status
+from paired
+
+union all
+
+select
+    block_date,
+    chain,
+    contract_address,
+    'stablecoin_transfer_volume_p2p'::varchar  as metric,
     'nextgen'::varchar                          as source,
     nextgen_value                               as value,
     {{ warn_relative }}::float                  as tolerance_relative,
     {{ absolute_floor }}::float                 as tolerance_absolute,
-    -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
     abs(nextgen_value - legacy_value)::float    as abs_diff_vs_lg,
     (abs(nextgen_value - legacy_value)
         / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)

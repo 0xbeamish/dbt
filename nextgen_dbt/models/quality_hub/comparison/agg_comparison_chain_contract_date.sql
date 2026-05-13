@@ -14,13 +14,17 @@
 {#
     Phase 1.5 comparison cube — contract-grain. Daily incremental.
     Wide-form pivot: one row per (run_date, block_date, chain, contract_address, metric)
-    with legacy_value / nextgen_value / external_value as columns + paired diff/status.
+    with legacy_value / parity_value / nextgen_value / external_value as columns
+    + paired diff/status.
 
-    Source: UNION ALL of the 5 vw_comparison_<metric> views, then pivot by source to
+    Source: UNION ALL of the 6 vw_comparison_<metric> views, then pivot by source to
     wide form. Three diff axes:
-      - lg-vs-nx (primary parity axis): every metric
+      - lg-vs-parity (primary A↔B axis): transfer-side metrics
+      - lg-vs-nx (diagnostic A↔C axis): every metric
+      - parity-vs-nx (diagnostic B↔C axis): transfer-side metrics
       - nx-vs-ext (external sanity axis): only stablecoin_supply Phase 1.5
-      - status_overall: worst-of (lg-nx, nx-ext); 'fail' > 'warn' > 'pass' > 'info'
+      - status_overall: transfer-side uses lg-parity only; balance/external metrics
+        use worst-of (lg-nx, nx-ext); 'fail' > 'warn' > 'pass' > 'info'
 
     Master plan §1.2 cube grain lock + §F-PARITY: parity_status column propagates
     from vw_comparison_<metric> per-row → agg cube row. UX renders unratified badge
@@ -37,6 +41,8 @@ with all_sources as (
     select * from {{ ref('vw_comparison_stablecoin_transfer_volume_all') }}
     union all
     select * from {{ ref('vw_comparison_stablecoin_transfer_volume_p2p') }}
+    union all
+    select * from {{ ref('vw_comparison_stablecoin_transfer_count') }}
     union all
     select * from {{ ref('vw_comparison_stablecoin_supply') }}
     union all
@@ -68,6 +74,7 @@ pivoted as (
         max(tolerance_absolute)   as tolerance_absolute,
         max(direction)            as direction,
         max(case when source = 'legacy'   then value end) as legacy_value,
+        max(case when source = 'parity'   then value end) as parity_value,
         max(case when source = 'nextgen'  then value end) as nextgen_value,
         max(case when source = 'external' then value end) as external_value
     from latest_window
@@ -96,10 +103,28 @@ with_diffs as (
         tolerance_absolute,
         direction,
         legacy_value,
+        parity_value,
         nextgen_value,
         external_value,
 
-        -- Primary parity axis: legacy vs nextgen
+        -- Primary A↔B axis: legacy vs parity. Only transfer-side metrics emit parity.
+        abs(parity_value - legacy_value)::float as abs_diff_lg_parity,
+        (abs(parity_value - legacy_value)
+            / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+        )::float as rel_diff_lg_parity,
+        case
+            when legacy_value is null or parity_value is null then 'info'
+            when abs(parity_value - legacy_value) < abs_floor then 'pass'
+            when abs(parity_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+                 >= fail_relative then 'fail'
+            when abs(parity_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+                 >= warn_relative then 'warn'
+            else 'pass'
+        end::varchar as status_lg_parity,
+
+        -- Diagnostic A↔C axis: legacy vs raw nextgen
         -- NULL semantics: when either side is NULL, the arithmetic propagates
         -- NULL through abs() / `-` (verified JY 2026-05-11 SQL NULL-propagation
         -- trace). Status CASE below maps NULL → 'info' so downstream consumers
@@ -119,6 +144,23 @@ with_diffs as (
                  >= warn_relative then 'warn'
             else 'pass'
         end::varchar as status_lg_nx,
+
+        -- Diagnostic B↔C axis: parity vs raw nextgen
+        abs(nextgen_value - parity_value)::float as abs_diff_parity_nx,
+        (abs(nextgen_value - parity_value)
+            / nullif(greatest(abs(parity_value), abs(nextgen_value)), 0)
+        )::float as rel_diff_parity_nx,
+        case
+            when parity_value is null or nextgen_value is null then 'info'
+            when abs(nextgen_value - parity_value) < abs_floor then 'pass'
+            when abs(nextgen_value - parity_value)
+                 / nullif(greatest(abs(parity_value), abs(nextgen_value)), 0)
+                 >= fail_relative then 'fail'
+            when abs(nextgen_value - parity_value)
+                 / nullif(greatest(abs(parity_value), abs(nextgen_value)), 0)
+                 >= warn_relative then 'warn'
+            else 'pass'
+        end::varchar as status_parity_nx,
 
         -- Secondary axis: nextgen vs external (only fires when external_value populated)
         abs(external_value - nextgen_value)::float as abs_diff_nx_ext,
@@ -150,16 +192,31 @@ select
     tolerance_absolute,
     direction,
     legacy_value,
+    parity_value,
     nextgen_value,
     external_value,
+    abs_diff_lg_parity,
+    rel_diff_lg_parity,
+    status_lg_parity,
     abs_diff_lg_nx,
     rel_diff_lg_nx,
     status_lg_nx,
+    abs_diff_parity_nx,
+    rel_diff_parity_nx,
+    status_parity_nx,
     abs_diff_nx_ext,
     rel_diff_nx_ext,
     status_nx_ext,
-    -- Worst-of across axes; 'fail' > 'warn' > 'pass' > 'info'.
+    -- Transfer-side metrics headline A↔B only; A↔C and B↔C are diagnostics.
+    -- Keep this metric list in sync with agg_comparison_chain_date status_overall.
+    -- Balance/external metrics have no parity arm and keep the old worst-of axes.
     case
+        when metric in (
+            'stablecoin_transfer_volume_all',
+            'stablecoin_transfer_volume_p2p',
+            'stablecoin_transfer_count',
+            'stablecoin_dau'
+        ) then status_lg_parity
         when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'
         when status_lg_nx = 'warn' or status_nx_ext = 'warn' then 'warn'
         when status_lg_nx = 'pass' or status_nx_ext = 'pass' then 'pass'

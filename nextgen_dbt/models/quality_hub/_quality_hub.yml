@@ -105,6 +105,85 @@ models:
           intentionally emit NULL diffs so absence is not reported as a 100%
           value drift.
 
+  - name: vw_migration_validation_three_way_token_transfer
+    description: |
+      Three-way transfer-side migration-validation drilldown per
+      (block_date, chain, contract_address, metric), where metric is one of
+      transfer_volume_all, transfer_volume_p2p, transfer_count. Emits legacy,
+      parity, and nextgen values plus the three pairwise diff/direction axes.
+      The legacy-vs-parity axis is the primary dbt#4469 A-vs-B signal; the
+      other two axes are diagnostic cutover context.
+    columns:
+      - name: block_date
+      - name: chain
+      - name: contract_address
+      - name: metric
+        tests:
+          - accepted_values:
+              values: ['transfer_volume_all', 'transfer_volume_p2p', 'transfer_count']
+      - name: legacy_value
+      - name: parity_value
+      - name: nextgen_value
+      - name: abs_diff_lg_parity
+      - name: rel_diff_lg_parity
+      - name: direction_lg_parity
+      - name: abs_diff_lg_nx
+      - name: rel_diff_lg_nx
+      - name: direction_lg_nx
+      - name: abs_diff_parity_nx
+      - name: rel_diff_parity_nx
+      - name: direction_parity_nx
+      - name: join_state
+        tests:
+          - accepted_values:
+              values:
+                - all_three
+                - legacy_only
+                - parity_only
+                - nextgen_only
+                - legacy_methodology_missing
+                - parity_methodology_missing
+                - nextgen_methodology_missing
+
+  - name: vw_migration_validation_three_way_dau
+    description: |
+      Three-way stablecoin DAU migration-validation drilldown per
+      (block_date, chain, contract_address). DAU is derived directly at
+      contract-day grain because distinct sender counts are not closed under
+      downstream SUM. Emits the same value, diff, direction, and join_state
+      contract as vw_migration_validation_three_way_token_transfer.
+    columns:
+      - name: block_date
+      - name: chain
+      - name: contract_address
+      - name: metric
+        tests:
+          - accepted_values:
+              values: ['dau']
+      - name: legacy_value
+      - name: parity_value
+      - name: nextgen_value
+      - name: abs_diff_lg_parity
+      - name: rel_diff_lg_parity
+      - name: direction_lg_parity
+      - name: abs_diff_lg_nx
+      - name: rel_diff_lg_nx
+      - name: direction_lg_nx
+      - name: abs_diff_parity_nx
+      - name: rel_diff_parity_nx
+      - name: direction_parity_nx
+      - name: join_state
+        tests:
+          - accepted_values:
+              values:
+                - all_three
+                - legacy_only
+                - parity_only
+                - nextgen_only
+                - legacy_methodology_missing
+                - parity_methodology_missing
+                - nextgen_methodology_missing
+
   - name: vw_migration_validation_audit_findings
     description: |
       Audit findings counts per (run_at, audit_name, severity). Phase 1 SCAFFOLD —
@@ -119,9 +198,9 @@ models:
   - name: agg_migration_validation_summary
     description: |
       Daily roll-up of migration_validation signals — one row per signal-day-grain.
-      Status ∈ {pass, warn, fail, info}. Phase 1 surfaces null_rate, watermark,
-      and parity_drift signals. Other signals (a_c_agreement, coverage_gap b_only/c_only,
-      audit_findings) emit zero rows until upstream views populate.
+      Status ∈ {pass, warn, fail, info}. Includes the dbt#4469
+      actual_legacy_vs_parity_drift A-vs-B rollup across transfer_volume_all,
+      transfer_volume_p2p, transfer_count, and DAU.
     columns:
       - name: run_date
         tests:

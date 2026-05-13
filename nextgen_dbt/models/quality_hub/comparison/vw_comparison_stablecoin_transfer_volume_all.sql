@@ -4,22 +4,24 @@
 ) }}
 
 {#
-    Phase 1.5 comparison view — stablecoin transfer volume (all branch) per
-    (block_date, chain, contract_address). Long-form: one row per source.
+    Migration-validation comparison view — stablecoin transfer volume (all branch)
+    per (block_date, chain, contract_address). Long-form: one row per source.
 
-    Source dispatch (master plan §1.6 hybrid):
+    Source dispatch (dbt#4469 three-way contract):
       - legacy:  fact_ethereum_stablecoin_metrics_all
                  (sum stablecoin_transfer_volume across address-rows per contract-day)
-      - nextgen: parity_agg_daily_token_transfer_metrics
-                 (parity cube already applies legacy methodology via the apply_legacy_
-                  methodology_filters macro from PR #4380; sum transfer_volume_usd across
-                  labeled_transfer_type ≠ mint/burn per contract-day)
+      - parity:  parity_agg_daily_token_transfer_metrics
+                 (legacy methodology applied to the nextgen substrate)
+      - nextgen: agg_daily_token_transfer_metrics
+                 (raw new-flow cube; intentional methodology differences live here)
 
     Status semantics — warn × 5 = fail per master plan §F-RECON (Bolton reconciliation):
       - source='legacy':  rel_diff_vs_lg=0, status='pass' (canonical reference)
-      - source='nextgen': rel_diff_vs_lg = |nx-lg| / max(|lg|,|nx|)
+      - source='parity':  rel_diff_vs_lg = |parity-lg| / max(|lg|,|parity|)
                           status thresholded against warn_relative / fail_relative,
-                          with absolute_floor as the noise-floor short-circuit.
+                          with absolute_floor as the noise-floor short-circuit. This is
+                          the primary A↔B signal.
+      - source='nextgen': rel_diff_vs_lg = |nx-lg| / max(|lg|,|nx|), diagnostic only.
                           status='info' when either side null (one source missing the day).
 
     parity_status mirrors metrics_parity_index.yml — UX renders an "unratified" badge
@@ -51,7 +53,7 @@ legacy as (
     group by 1, 2, 3
 ),
 
-nextgen as (
+parity as (
     select
         block_date,
         chain,
@@ -65,18 +67,49 @@ nextgen as (
     group by 1, 2, 3
 ),
 
+nextgen as (
+    select
+        block_date,
+        chain,
+        lower(contract_address)         as contract_address,
+        sum(transfer_volume_usd)::float as value
+    from {{ ref('agg_daily_token_transfer_metrics') }}
+    where chain = 'ethereum'
+      and token_asset_class = 'stablecoin'
+      and labeled_transfer_type not in ('mint', 'burn')
+      and block_date >= dateadd('day', -90, current_date)
+    group by 1, 2, 3
+),
+
+keys as (
+    select block_date, chain, contract_address from legacy
+    union
+    select block_date, chain, contract_address from parity
+    union
+    select block_date, chain, contract_address from nextgen
+),
+
 paired as (
     select
-        coalesce(l.block_date, n.block_date)             as block_date,
-        coalesce(l.chain, n.chain)                       as chain,
-        coalesce(l.contract_address, n.contract_address) as contract_address,
+        k.block_date,
+        k.chain,
+        k.contract_address,
         l.value as legacy_value,
+        p.value as parity_value,
         n.value as nextgen_value
-    from legacy l
-    full outer join nextgen n
-        on  l.block_date       = n.block_date
-        and l.chain            = n.chain
-        and l.contract_address = n.contract_address
+    from keys k
+    left join legacy l
+        on  k.block_date       = l.block_date
+        and k.chain            = l.chain
+        and k.contract_address = l.contract_address
+    left join parity p
+        on  k.block_date       = p.block_date
+        and k.chain            = p.chain
+        and k.contract_address = p.contract_address
+    left join nextgen n
+        on  k.block_date       = n.block_date
+        and k.chain            = n.chain
+        and k.contract_address = n.contract_address
 )
 
 select
@@ -102,11 +135,41 @@ select
     chain,
     contract_address,
     'stablecoin_transfer_volume_all'::varchar  as metric,
+    'parity'::varchar                           as source,
+    parity_value                                as value,
+    {{ warn_relative }}::float                  as tolerance_relative,
+    {{ absolute_floor }}::float                 as tolerance_absolute,
+    -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
+    abs(parity_value - legacy_value)::float     as abs_diff_vs_lg,
+    (abs(parity_value - legacy_value)
+        / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+    )::float                                    as rel_diff_vs_lg,
+    '{{ direction }}'::varchar                  as direction,
+    case
+        when legacy_value is null or parity_value is null then 'info'
+        when abs(parity_value - legacy_value) < {{ absolute_floor }} then 'pass'
+        when abs(parity_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+             >= {{ fail_relative }} then 'fail'
+        when abs(parity_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+             >= {{ warn_relative }} then 'warn'
+        else 'pass'
+    end::varchar                                as status,
+    '{{ parity_status }}'::varchar              as parity_status
+from paired
+
+union all
+
+select
+    block_date,
+    chain,
+    contract_address,
+    'stablecoin_transfer_volume_all'::varchar  as metric,
     'nextgen'::varchar                          as source,
     nextgen_value                               as value,
     {{ warn_relative }}::float                  as tolerance_relative,
     {{ absolute_floor }}::float                 as tolerance_absolute,
-    -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
     abs(nextgen_value - legacy_value)::float    as abs_diff_vs_lg,
     (abs(nextgen_value - legacy_value)
         / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
