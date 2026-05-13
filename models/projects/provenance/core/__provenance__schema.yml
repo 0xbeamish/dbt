@@ -63,3 +63,23 @@ models:
       expression: date = cast(date as date)
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
+
+- name: ez_provenance_stablecoin_metrics_by_address_with_labels
+  description: |
+    Per-address-per-day stablecoin metrics for tracked Provenance markers
+    (today: YLDS) with automatic Artemis label enrichment. Mirrors the
+    Tempo/Mantle/etc. ez_<chain>_stablecoin_metrics_by_address_with_labels
+    pattern. Materializes to RESULTS.EZ_METRICS.
+  config:
+    tags: ["production", "ai_agent_enabled"]
+  columns:
+    - name: date
+      tests: [not_null]
+    - name: address
+      tests: [not_null]
+    - name: contract_address
+      tests: [not_null]
+    - name: symbol
+      tests: [not_null]
+    - name: unique_id
+      tests: [not_null]

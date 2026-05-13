@@ -1,0 +1,196 @@
+version: 2
+
+models:
+  - name: fact_provenance_stablecoin_contracts
+    description: |
+      Registry of Provenance x/marker denoms tracked by the stablecoin pipeline.
+      contract_address is the cosmos-sdk denom (e.g. uylds.fcc), not a hex address.
+      coingecko_id is null when no third-party oracle lists the marker; price
+      comes from fact_provenance_token_nav instead. escrow_address is the
+      deterministic marker module account derived from
+      bech32("pb", SHA256("marker/<denom>")[:20]) -- it's where coin sits
+      between mint and distribution / deposit and burn, and is used by the
+      stablecoin pipeline to classify marker-internal routing movements.
+    columns:
+      - name: symbol
+        tests: [not_null, unique]
+      - name: contract_address
+        tests: [not_null, unique]
+      - name: num_decimals
+        tests: [not_null]
+      - name: escrow_address
+        tests: [not_null, unique]
+
+  - name: fact_provenance_marker_supply
+    description: |
+      EventMarkerMint / EventMarkerBurn supply deltas per registered marker.
+      supply_delta_raw is positive for mints, negative for burns; cumulative
+      sum per denom gives true circulating supply (independent of transfer
+      flow).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [transaction_hash, event_index]
+    columns:
+      - name: transaction_hash
+        tests: [not_null]
+      - name: event_index
+        tests: [not_null]
+      - name: contract_address
+        tests: [not_null]
+      - name: amount_raw
+        tests: [not_null]
+      - name: supply_delta_raw
+        tests: [not_null]
+
+  - name: fact_provenance_token_nav
+    description: |
+      EventSetNetAssetValue parser for tracked markers. For yield-bearing
+      markers (e.g. YLDS) the NAV updates periodically and is the correct
+      price source rather than a flat $1 peg. nav_price_usd is non-null when
+      the quote denom is a recognized Figure USD marker (uusdc.figure.se /
+      uusdt.figure.se); otherwise the raw price components are exposed for
+      downstream interpretation.
+    columns:
+      - name: transaction_hash
+        tests: [not_null]
+      - name: event_index
+        tests: [not_null]
+      - name: contract_address
+        tests: [not_null]
+
+  - name: fact_provenance_address_credits
+    description: |
+      Credit-side flows by address. Reads cosmos `coin_received` events
+      directly from GOLD.PROVENANCE.FACT_EVENTS -- the canonical per-address
+      credit primitive that covers every coin movement (including the
+      module-to-account moves that don't emit a bank `transfer` event).
+      Scope is limited to markers registered in fact_provenance_stablecoin_contracts
+      (today: YLDS) via the EXISTS prefilter in the macro. Naming follows the
+      EVM convention so the stablecoin_balances macro finds it at the expected
+      ref path.
+    columns:
+      - name: transaction_hash
+        tests: [not_null]
+      - name: address
+        tests: [not_null]
+
+  - name: fact_provenance_address_debits
+    description: |
+      Debit-side flows by address. Reads cosmos `coin_spent` events directly
+      from GOLD.PROVENANCE.FACT_EVENTS -- the canonical per-address debit
+      primitive, covers bank `burn` destruction step too. Debits stored as
+      negative for direct cumulative-sum compatibility with evm_address_balances.
+      Scope is limited to markers registered in fact_provenance_stablecoin_contracts
+      via the EXISTS prefilter in the macro. Naming follows the EVM convention.
+    columns:
+      - name: transaction_hash
+        tests: [not_null]
+      - name: address
+        tests: [not_null]
+
+  - name: fact_provenance_address_balances
+    description: |
+      Per-address running balance, one row per credit/debit event
+      (event-precise). Scope is limited to markers in
+      fact_provenance_stablecoin_contracts via the credits/debits upstream
+      chain. Distinct from fact_provenance_stablecoin_balances which
+      forward-fills this into per-day snapshots for time-series consumers.
+      Naming follows the EVM convention; the stablecoin_balances macro
+      hardcodes this ref path.
+    columns:
+      - name: address
+        tests: [not_null]
+      - name: contract_address
+        tests: [not_null]
+      - name: balance_raw
+        tests: [not_null]
+
+  - name: fact_provenance_stablecoin_transfers
+    description: |
+      Cosmos x/marker stablecoin transfers in the legacy stablecoin-pipeline shape.
+      Sources `transfer` (bank.send), `EventMarkerMint`, and `EventMarkerBurn`
+      from GOLD.PROVENANCE.FACT_EVENTS. Mint/burn rows use the `marker_void`
+      sentinel address for from/to respectively, mirroring EVM's 0x0 convention,
+      so `is_mint = (from_address = 'marker_void')` and
+      `is_burn = (to_address = 'marker_void')`. Synthetic mint/burn rows
+      credit/debit the marker module's escrow address (deterministic from
+      denom), not the administrator -- the administrator is the authorizer,
+      not the holder.
+
+      is_marker_internal flags bank transfers where the marker escrow is on
+      either side. These are mechanical routing legs of mint distribution or
+      burn redemption, not real peer-to-peer activity. transfer_volume = 0
+      for mint, burn, and is_marker_internal rows; non-zero only for true
+      peer-to-peer transfers between non-escrow addresses.
+
+      For per-address balance tracking, use fact_provenance_address_credits/
+      debits/balances which read coin_received/coin_spent primitives directly
+      -- bank `transfer` only fires for user-initiated MsgSends and misses the
+      module-to-account moves that route through Figure's hot wallets.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [transaction_hash, event_index]
+    columns:
+      - name: transaction_hash
+        tests: [not_null]
+      - name: event_index
+        tests: [not_null]
+      - name: contract_address
+        tests: [not_null]
+      - name: symbol
+        tests: [not_null]
+      - name: from_address
+        tests: [not_null]
+      - name: to_address
+        tests: [not_null]
+      - name: amount_raw
+        tests: [not_null]
+
+  - name: fact_provenance_stablecoin_balances
+    description: |
+      Per-address per-day forward-filled balances for tracked Provenance
+      markers (today: YLDS). Built by the stablecoin_balances macro reading
+      fact_provenance_address_balances + fact_provenance_stablecoin_contracts.
+      Use this for daily-resolution time series; use
+      fact_provenance_address_balances for event-precise point-in-time lookups.
+
+  - name: fact_provenance_stablecoin_metrics_all
+    description: Aggregated stablecoin metrics for Provenance produced by the
+      stablecoin_metrics_all macro.
+
+  - name: fact_provenance_stablecoin_metrics_artemis
+    description: |
+      Artemis-curated stablecoin metrics. Filters transfers to exclude mev,
+      cex<->cex, and market_maker<->market_maker counterparty pairs per
+      dim_all_addresses_labeled_gold. Empty effect on Provenance until that
+      labels table has chain='provenance' entries; output currently mirrors
+      stablecoin_metrics_all.
+
+  - name: fact_provenance_stablecoin_metrics_p2p
+    description: |
+      Peer-to-peer stablecoin metrics. Daily aggregate of YLDS volume between
+      end-user EOAs (per dim_provenance_eoa_addresses), excluding marker-
+      module and exchange-module addresses.
+
+  - name: fact_provenance_p2p_stablecoin_transfers
+    description: |
+      Event-level p2p YLDS transfers in USD. Filters
+      fact_provenance_stablecoin_transfers to transfers where both sender
+      and recipient are in dim_provenance_eoa_addresses, then prices each
+      row via the waterfall_stablecoin_prices macro. Note YLDS today is
+      flat $1; this is the same value as transfer_volume in
+      fact_provenance_stablecoin_transfers for that subset.
+
+  - name: dim_provenance_eoa_addresses
+    description: |
+      Distinct end-user wallet addresses for tracked Provenance markers.
+      Derived from fact_provenance_address_credits + fact_provenance_address_debits,
+      filtered to short-form bech32 (length < 50) to exclude cosmos module
+      accounts (marker module escrow, exchange-module hold pools, etc.).
+      Consumed by the EOA branch of p2p_stablecoin_transfers and the
+      is_wallet flag in stablecoin_metrics_automatic_labels.
+    columns:
+      - name: address
+        tests: [not_null, unique]

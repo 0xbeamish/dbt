@@ -1,0 +1,8 @@
+sources:
+  - name: GOLD_PROVENANCE
+    schema: PROVENANCE
+    database: GOLD
+    tables:
+      - name: FACT_BLOCKS
+      - name: FACT_TRANSACTIONS
+      - name: FACT_EVENTS
