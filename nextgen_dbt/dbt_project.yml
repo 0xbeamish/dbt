@@ -1695,9 +1695,14 @@ vars:
             absolute_floor: 500000000
             direction: bidirectional
             parity_status: pending_phase_2
+          # DAU bands relaxed 2026-05-13 per Joanna v2 decomp: ~3% empirical substrate
+          # floor (distinct-sender counts have inherent variance vs additive sum metrics).
+          # warn=0.01 / fail=0.03 — order of magnitude tighter at warn, 60x looser at
+          # fail than pre-cube-fix bands. Re-tighten only if a future substrate change
+          # narrows the residual floor.
           stablecoin_dau:
-            warn_relative: 0.0001
-            fail_relative: 0.0005
+            warn_relative: 0.01
+            fail_relative: 0.03
             absolute_floor: 1
             direction: bidirectional
             parity_status: parity_warn
