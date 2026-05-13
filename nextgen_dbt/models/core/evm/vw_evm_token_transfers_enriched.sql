@@ -58,7 +58,11 @@ select
     tt.amount_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as amount_native,
     amount_native * p.price_usd as amount_usd,
     p.price_usd as price_usd,
-    p.token_symbol,
+    -- token_symbol: coingecko primary (lowercased per upstream convention), fall back to
+    -- gold_protocol_contracts when coingecko lags ingest (intra-day gap) or has no coverage
+    -- (~50 minor stablecoins). LOWER() on the fallback matches the coingecko-side case so
+    -- downstream consumers see a single lowercase symbol space.
+    coalesce(p.token_symbol, lower(pc_token.token_symbol)) as token_symbol,
     tt.source_system,
     tt.ingested_at,
     tt.source_row_hash,
