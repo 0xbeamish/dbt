@@ -267,6 +267,41 @@ models:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
 
+  - name: vw_comparison_chain_contract_date_enriched
+    description: |
+      Enrichment view over agg_comparison_chain_contract_date that resolves contract
+      addresses to canonical stablecoin metadata (token_symbol, protocol_code,
+      protocol_name, peg_currency) via LEFT JOIN to gold_protocol_contracts at query
+      time. Consumed by the artemis-quality-hub Lens UI after PR #241 removed the
+      hardcoded ETH_STABLECOIN_SYMBOLS dict on the frontend.
+
+      View materialization (not table) so a dim edit propagates on the next query
+      without a cube rebuild. Pass-through select cube.* preserves every cube column
+      identically; the four enrichment columns are appended.
+
+      Symbol-as-of-current caveat: resolves is_current=TRUE on gold_protocol_contracts,
+      so a future protocol rebrand re-attributes historical rows to the new symbol.
+      Acceptable for Phase 1.5; revisit with an as-of-block_date JOIN if rename
+      frequency increases (point-in-time variants are Phase 3 per the dim master plan).
+    columns:
+      - name: token_symbol
+        description: |
+          Canonical stablecoin symbol from gold_protocol_contracts (is_current=TRUE).
+          Load-bearing for the Lens UI — not_null enforces that every cube row resolves
+          a symbol (per Bolton's investigation: 76/76 contracts in scope resolve, zero
+          leakers). A failure surfaces dim drift loudly before the UI renders truncated
+          addresses again.
+        tests:
+          - not_null:
+              config:
+                where: "metric in ('stablecoin_transfer_volume_all', 'stablecoin_transfer_volume_p2p', 'stablecoin_supply', 'stablecoin_dau', 'stablecoin_tokenholder_count')"
+      - name: protocol_code
+        description: "Natural business key for the protocol issuer (e.g., 'circle', 'tether', 'mento'). Inherits is_current=TRUE."
+      - name: protocol_name
+        description: "Human-readable protocol name. Inherits is_current=TRUE."
+      - name: peg_currency
+        description: "Pegging currency (e.g., 'USD', 'EUR'). NULL for non-pegged tokens; expected non-null for the Phase 1.5 stablecoin scope."
+
   - name: agg_comparison_homepage
     description: |
       Phase 1.5 comparison homepage feed for the TT-7 strip. One row per (run_date,
