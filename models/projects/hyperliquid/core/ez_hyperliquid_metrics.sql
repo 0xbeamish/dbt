@@ -72,13 +72,20 @@ with perp_volume_data as (
     from {{ ref("fact_hyperliquid_spot_trading_volume") }}
 )
 , first_principles_supply_data as (
+    -- emissions_native column of this seed is empty (0 across all rows),
+    -- so gross_emissions_native is derived from uncreated_tokens below.
     select
         date,
-        emissions_native,
         premine_unlocks_native,
     from {{ref('fact_hyperliquid_daily_supply_data')}}
 )
 , hyperliquid_api_supply_data as (
+    -- gross_emissions_native = previous-day futureEmissions reserve minus
+    -- today's. The lag is on RAW uncreated_tokens (not the COALESCEd one)
+    -- so a future row where the API snapshot hasn't landed yet emits NULL
+    -- rather than a spurious ~415M HYPE delta against COALESCE(NULL, 0).
+    -- Raw API ingest began 2025-06-16 and earlier dates are backfilled to
+    -- that snapshot, so the first real decrement is on 2025-06-17.
     select
         date
         , coalesce(max_supply_native, 0) as max_supply_native
@@ -90,6 +97,10 @@ with perp_volume_data as (
         , coalesce(unvested_tokens, 0) as unvested_tokens
         , coalesce(net_supply_change_native, 0) as net_supply_change_native
         , coalesce(circulating_supply_native, 0) as circulating_supply_native
+        , case
+            when date < '2025-06-17' then null
+            else lag(uncreated_tokens) over (order by date) - uncreated_tokens
+          end as gross_emissions_native
     from {{ref('fact_hyperliquid_supply_data')}}
 )
 , tvl_data as (
@@ -242,7 +253,7 @@ select
     , daily_assistance_fund_data.daily_buybacks_native * market_metrics.price + coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) * market_metrics.price as revenue -- burns + buybacks
 
     -- Supply Data
-    , first_principles_supply_data.emissions_native as gross_emissions_native
+    , hyperliquid_api_supply_data.gross_emissions_native
     , hyperliquid_api_supply_data.max_supply_native
     , coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) as burns_native
     , hyperliquid_api_supply_data.total_supply_native
