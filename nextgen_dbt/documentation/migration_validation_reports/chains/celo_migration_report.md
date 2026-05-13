@@ -390,7 +390,7 @@ ORDER BY count DESC;
 
 ### Migration Guide
 - `nextgen_dbt/documentation/agents/GOLDSKY_CHAIN_MIGRATION_GUIDE.md` (if exists)
-- Gnosis migration as reference: `nextgen_dbt/documentation/migration_reports/gnosis_migration_report.md`
+- Gnosis migration as reference: `nextgen_dbt/documentation/migration_validation_reports/chains/gnosis_migration_report.md`
 
 ### Reference Implementation
 - Goldsky pattern: Check if other Goldsky chains exist for reference

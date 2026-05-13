@@ -17,7 +17,7 @@ Comprehensive validation of a chain's NextGen migration. Focused on the current 
 
 - **Validation log:** `nextgen_dbt/documentation/migration_validation_reports/nextgen_god_pr_validation_log.md`
 - **Domain conventions:** `nextgen_dbt/documentation/analyses/PR_3079_REVIEW_ANALYSIS.md` (Section 2)
-- **Existing reports:** See `nextgen_dbt/documentation/migration_validation_reports/` for chain-specific reports
+- **Existing chain reports:** See `nextgen_dbt/documentation/migration_validation_reports/chains/`
 - **Reference implementations:** See Step 0.3 below
 
 ---
@@ -43,7 +43,7 @@ Determine:
 ### Step 0.2: Read Existing Report (if any)
 
 ```bash
-cat nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md
+cat nextgen_dbt/documentation/migration_validation_reports/chains/<chain>_migration_report.md
 ```
 
 If a report exists, note what it flagged. Many old reports flag missing override columns — these are now resolved by the `additional_chain_metadata` pattern and should be cleared.
@@ -670,7 +670,7 @@ git status --short
 ### Step 10.2: Commit Validation Report
 
 ```bash
-git add nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md
+git add nextgen_dbt/documentation/migration_validation_reports/chains/<chain>_migration_report.md
 git commit -m "docs: add <chain> migration validation report"
 git push
 ```
@@ -682,7 +682,7 @@ git push
 PR_NUMBER=$(gh pr list --head "$CURRENT_BRANCH" --json number --jq '.[0].number')
 gh pr comment $PR_NUMBER --body "## Migration Validation: <CHAIN>
 **Status:** PASS/FAIL/NEEDS REVIEW
-Full report: nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md"
+Full report: nextgen_dbt/documentation/migration_validation_reports/chains/<chain>_migration_report.md"
 ```
 
 **If on main:** Create a new branch and PR for the validation report.
@@ -706,7 +706,9 @@ Include:
 - Row count comparison results
 - Protocol contracts validation results
 
-**Save to:** `nextgen_dbt/documentation/migration_validation_reports/<chain>_migration_validation_report.md`
+**Save chain migration reports to:** `nextgen_dbt/documentation/migration_validation_reports/chains/<chain>_migration_report.md`
+
+Do not write chain migration reports directly under `nextgen_dbt/documentation/migration_validation_reports/`; that root is reserved for shared indexes/logs and older reports that have not yet been reorganized.
 
 ---
 

@@ -89,7 +89,7 @@ LIMIT 10;
 
 **Stage 7 (Validated):** Validation report exists
 ```bash
-ls nextgen_dbt/documentation/migration_validation_reports/<chain>_* 2>/dev/null
+ls nextgen_dbt/documentation/migration_validation_reports/chains/<chain>_migration_report.md 2>/dev/null
 ```
 
 **Stage 8 (Configured for combined EVM):** `enabled_facts` is non-empty in config
