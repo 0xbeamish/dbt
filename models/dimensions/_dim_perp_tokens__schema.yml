@@ -1,0 +1,64 @@
+version: 2
+
+models:
+  - name: dim_perp_tokens
+    description: |
+      Venue-AGNOSTIC token classification. One row per canonical sym
+      (BTC, ETH, GOLD, AAPL, ...). The classification is shared across
+      venues; per-venue normalisation (BTC-USD → BTC, XYZ:AAPL → AAPL,
+      etc.) and per-venue fallback rules live in each venue's
+      `ez_<venue>_metrics_by_token_type` model.
+
+      Step 1 ships HL only. Subsequent PRs onboard other venues by
+      writing per-venue normalisation in their own ez models — this dim
+      does not change shape.
+    columns:
+      - name: symbol
+        description: Canonical sym (BTC, ETH, GOLD, AAPL, ...). Joined to per-venue ez models on the venue's normalised symbol.
+        tests:
+          - not_null
+          - unique
+      - name: token_type
+        description: Fine-grained classification (BTC, ETH, L1, DeFi, Memecoins, Equities, Commodities, ...).
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - BTC
+                - ETH
+                - SOL
+                - HYPE
+                - L1
+                - L2
+                - DeFi
+                - Memecoins
+                - AI
+                - Privacy Coin
+                - Oracle
+                - Bridge
+                - DePIN
+                - Gaming
+                - RWA
+                - Stablecoins
+                - Crypto Indices
+                - Commodities
+                - Forex
+                - Indices
+                - ETFs
+                - Thematic
+                - Pre-IPO
+                - Equities
+                - Korea Stocks
+                - China Stocks
+                - Taiwan Stocks
+                - Others
+      - name: asset_class
+        description: Coarse rollup. Used by ad-hoc SQL; not exposed via data-svc.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [Crypto, RWA-Equity, RWA-Commodity, RWA-FX, RWA-Index, Other]
+      - name: reference_asset
+        description: Optional metadata — TradFi reference asset if applicable.
+      - name: oracle_source
+        description: Optional metadata — oracle provider if known.

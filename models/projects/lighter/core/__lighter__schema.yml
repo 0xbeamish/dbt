@@ -22,6 +22,15 @@ models:
       expression: date = cast(date as date)
       description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
       severity: error
+  - dbt_utils.expression_is_true:
+      expression: |
+        (SELECT
+            coalesce(sum(case when token_type = 'Others' then perp_volume else 0 end), 0)
+            / nullif(sum(perp_volume), 0)
+         FROM {{ ref('ez_lighter_metrics_by_token_type') }}
+         WHERE date >= current_date - 7) < 0.05
+      description: "Sentinel: Others bucket should stay below 5% of 7-day total perp_volume."
+      severity: warn
 - name: ez_lighter_metrics_by_token
   description: "This table stores metrics for the LIGHTER protocol"
   columns:

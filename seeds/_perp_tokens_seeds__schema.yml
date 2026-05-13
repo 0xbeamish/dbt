@@ -1,0 +1,69 @@
+version: 2
+
+seeds:
+  - name: seed_perp_tokens
+    description: |
+      Venue-AGNOSTIC canonical-sym → token_type classification. One row per
+      asset (BTC, ETH, GOLD, AAPL, ...). Per-venue normalisation lives in
+      each venue's `ez_<venue>_metrics_by_token_type` model — this seed
+      stores only the universal asset taxonomy.
+
+      `asset_class` enumerates: 'Crypto', 'RWA-Equity', 'RWA-Commodity',
+      'RWA-FX', 'RWA-Index', 'Other'. Used by ad-hoc SQL only — the
+      data-svc surface continues to expose `dimensionType=TOKEN_TYPE`,
+      which returns the fine-grained `token_type` column.
+    config:
+      column_types:
+        symbol: VARCHAR
+        token_type: VARCHAR
+        asset_class: VARCHAR
+        reference_asset: VARCHAR
+        oracle_source: VARCHAR
+    columns:
+      - name: symbol
+        description: |
+          Canonical sym after namespace prefix stripping and U-prefix
+          removal (UBTC → BTC). Per-venue ez models normalise their raw
+          tokens to this form before joining `dim_perp_tokens`.
+        tests:
+          - not_null
+          - unique
+      - name: token_type
+        description: Fine-grained category — matches the existing token_grouped values produced by the legacy HL ez.
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - BTC
+                - ETH
+                - SOL
+                - HYPE
+                - L1
+                - L2
+                - DeFi
+                - Memecoins
+                - AI
+                - Privacy Coin
+                - Oracle
+                - Bridge
+                - DePIN
+                - Gaming
+                - RWA
+                - Stablecoins
+                - Crypto Indices
+                - Commodities
+                - Forex
+                - Indices
+                - ETFs
+                - Thematic
+                - Pre-IPO
+                - Equities
+                - Korea Stocks
+                - China Stocks
+                - Taiwan Stocks
+                - Others
+      - name: asset_class
+        tests:
+          - not_null
+          - accepted_values:
+              values: [Crypto, RWA-Equity, RWA-Commodity, RWA-FX, RWA-Index, Other]

@@ -9,195 +9,161 @@
     )
 }}
 
-with oi_data as (
-  select 
-    cast(date as date) as date,
-    upper(symbol) as symbol,
-    MAX(oi_notional_value) as oi_notional_value
-  from {{ ref('fact_lighter_oi_data') }}
-  where date >= '2025-09-08'
-  group by 1, 2
-),
-lighter_stats as (
-  select 
-    cast(date as date) as date,
-    upper(symbol) as symbol,
-    trade_count,
-    volume
-  from {{ ref('fact_lighter_daily_stats') }}
-),
-volume_data as (
-  select 
-    cast(date as date) as date,
-    upper(symbol) as symbol,
-    perp_volume as volume
-  from {{ ref('fact_lighter_volume') }}
-),
-date_spine as (
-  select date
-  from {{ ref('dim_date_spine') }}
-  where date between date '2025-01-17' and (to_date(sysdate()) - 1)
-),
-tokens as (
-  select distinct symbol from oi_data
-  union
-  select distinct symbol from lighter_stats
-  union
-  select distinct symbol from volume_data
-),
-token_date_spine as (
-  select d.date, t.symbol
-  from date_spine d
-  cross join tokens t
+/*
+  Lighter perp metrics rolled up by token_type.
+
+  Refactored 2026-05-07 — replaces the inline 200-line CASE classifier
+  with a JOIN against the venue-AGNOSTIC `dim_perp_tokens` (asset
+  taxonomy shared across all perp venues). Lighter-specific
+  normalisation (U-prefix strip) lives in the `lighter_canonical_with_sym`
+  CTE; Lighter-specific fallback rules (Forex / Stablecoins regex /
+  equity-ticker catch-all) sit immediately after the dim JOIN so seed
+  hits win first.
+
+  Behaviour change vs the previous 200-line CASE:
+    - 'Lending/Borrowing' label is replaced with 'DeFi' (the canonical
+      umbrella; UNI/CRV/SUSHI aren't lending).
+    - 'LIT' is now classified as DeFi (Lighter's protocol token), not as
+      a Major. Lighter's previous "treat own token as major" was
+      venue-bias relative to the canonical asset taxonomy.
+    - 'IMX' classifies as L2 (Immutable X is a zk-rollup), not Gaming.
+    - HL/Lighter/HIP-3 now share one classification source-of-truth.
+*/
+
+WITH oi_data AS (
+    SELECT
+        cast(date AS date) AS date
+        , upper(symbol) AS symbol
+        , MAX(oi_notional_value) AS oi_notional_value
+    FROM {{ ref('fact_lighter_oi_data') }}
+    WHERE date >= '2025-09-08'
+    GROUP BY 1, 2
 )
-, combined_data as (
-    select
-        tds.date,
-        tds.symbol as token,
-        MAX(o.oi_notional_value) * 2 as open_interest,
-        MAX(s.trade_count) as perp_txns,
-        MAX(v.volume) as perp_volume
-    from token_date_spine tds
-    left join oi_data o
-        on o.date = tds.date and o.symbol = tds.symbol
-    left join lighter_stats s
-        on s.date = tds.date and s.symbol = tds.symbol
-    left join volume_data v
-        on v.date = tds.date and v.symbol = tds.symbol
-    group by 1, 2
+
+, lighter_stats AS (
+    SELECT
+        cast(date AS date) AS date
+        , upper(symbol) AS symbol
+        , trade_count
+        , volume
+    FROM {{ ref('fact_lighter_daily_stats') }}
 )
-, token_groups as (
-    with base as (
-        select distinct token
-        from combined_data
-    )
-    , norm as (
-        select
-            token
-            , case
-                when position(':' in upper(token)) > 0 then split_part(upper(token), ':', 1)
-                else null
-            end as namespace_u
-            , case
-                when position(':' in upper(token)) > 0 then split_part(upper(token), ':', 2)
-                else upper(token)
-            end as sym_raw
-            , case
-                when position(':' in upper(token)) > 0
-                    then trim(split_part(upper(token), ':', 2))
-                else regexp_replace(upper(token), '[0-9]+$', '')
-            end as sym_no_suffix
-        from base
-    )
-    , final as (
-        select
-            token
-            , namespace_u
-            , case
-                when sym_no_suffix in (
-                    'UBTC','UETH','USOL','UAVAX','UBNB','UATOM','UDOGE','UBONK','UMON','UPUMP','UXPL','UFART','UENA'
-                )
-                    then substr(sym_no_suffix, 2)
-                else sym_no_suffix
-            end as sym
-        from norm
-    )
-    select
-        token
-        , case
-            /* ===== Majors ===== */
-            when sym in ('ETH','BTC','SOL','LIT') then sym
 
-            /* ===== Commodities ===== */
-            when (namespace_u in ('FLX','XYZ') and sym in ('GOLD','SILVER','OIL','WTI','BRENT'))
-              or sym in ('PAXG','XAUT','GOLD','SILVER')
-            then 'Commodities'
+, volume_data AS (
+    SELECT
+        cast(date AS date) AS date
+        , upper(symbol) AS symbol
+        , perp_volume AS volume
+    FROM {{ ref('fact_lighter_volume') }}
+)
 
-            /* ===== Forex ===== */
-            when sym in ('USD','EUR','JPY','GBP','AUD','CAD','CHF','CNY','HKD','SGD')
-              or regexp_like(sym, '^(USD|EUR|JPY|GBP|AUD|CAD|CHF|CNY|HKD|SGD)[A-Z]{3}$')
-            then 'Forex'
+, date_spine AS (
+    SELECT date
+    FROM {{ ref('dim_date_spine') }}
+    WHERE date BETWEEN date '2025-01-17' AND (to_date(sysdate()) - 1)
+)
 
-            /* ===== Equities ===== */
-            when namespace_u in ('XYZ','VNTL','FLX') then 'Equities'
+, tokens AS (
+    SELECT DISTINCT symbol FROM oi_data
+    UNION
+    SELECT DISTINCT symbol FROM lighter_stats
+    UNION
+    SELECT DISTINCT symbol FROM volume_data
+)
 
-            /* ===== Stablecoins ===== */
-            when sym in (
-                'USDC','USDT','DAI','TUSD','FDUSD','PYUSD','GUSD','LUSD','FRAX',
-                'USDE','USDH','USDHL','USR','USUAL','USDXL','USH'
+, token_date_spine AS (
+    SELECT d.date, t.symbol
+    FROM date_spine d
+    CROSS JOIN tokens t
+)
+
+, combined_data AS (
+    SELECT
+        tds.date
+        , tds.symbol AS token
+        , MAX(o.oi_notional_value) * 2 AS open_interest
+        , MAX(s.trade_count) AS perp_txns
+        , MAX(v.volume) AS perp_volume
+    FROM token_date_spine tds
+    LEFT JOIN oi_data o ON o.date = tds.date AND o.symbol = tds.symbol
+    LEFT JOIN lighter_stats s ON s.date = tds.date AND s.symbol = tds.symbol
+    LEFT JOIN volume_data v ON v.date = tds.date AND v.symbol = tds.symbol
+    GROUP BY 1, 2
+)
+
+/*
+  Lighter-specific canonicalisation:
+    1. U-prefix strip (UBTC → BTC, etc.)
+    2. Trailing 'USD' strip — Lighter emits quote-attached symbols like
+       HYUNDAIUSD / SAMSUNGUSD / SKHYNIXUSD / BTCUSD. Strip trailing
+       'USD' when the prefix is ≥ 4 chars so we don't break bare 'USD'
+       (Forex), 'USDC'/'USDT'/etc. (Stablecoins, end with 'C'/'T' anyway).
+       6-letter Forex pairs (EURUSD) become 3-letter base codes (EUR)
+       which still classify as Forex via the macro.
+*/
+, lighter_u_stripped AS (
+    SELECT
+        cd.*
+        , CASE
+            WHEN cd.token IN (
+                'UBTC', 'UETH', 'USOL', 'UAVAX', 'UBNB', 'UATOM',
+                'UDOGE', 'UBONK', 'UMON', 'UPUMP', 'UXPL', 'UFART', 'UENA'
             )
-              or regexp_like(sym, '^USD[A-Z0-9]{0,4}$')
-            then 'Stablecoins'
-
-            /* ===== Privacy Coins ===== */
-            when sym in ('XMR','ZEC','SCR','FIRO','ZEN','ROSE') then 'Privacy Coin'
-
-            /* ===== Oracle ===== */
-            when sym in ('LINK','PYTH','TRB','UMA') then 'Oracle'
-
-            /* ===== Bridge ===== */
-            when sym in ('STG','AXL','OMNIX','BRIDGE','WORMHOLE') then 'Bridge'
-
-            /* ===== DePIN ===== */
-            when sym in ('FIL','AR','AKT','IO','GRASS','HEMI','HNT') then 'DePIN'
-
-            /* ===== Gaming ===== */
-            when sym in ('IMX','GALA','YGG','BIGTIME','PIXEL','ILV','NFT') then 'Gaming'
-
-            /* ===== RWA ===== */
-            when sym in ('ONDO','PROVE','THBILL','PAXG','XAUT') then 'RWA'
-
-            /* ===== L1s ===== */
-            when sym in (
-                'BNB','AVAX','NEAR','SUI','SEI','APT','ATOM','DOT','TON','ADA',
-                'TRX','ICP','LTC','BCH','XLM','STX','MINA','CFX','BERA'
-            ) then 'L1'
-
-            /* ===== L2s ===== */
-            when sym in ('OP','ARB','STRK','ZK','BLAST','LINEA','BASE','MNT')
-            then 'L2'
-
-            /* ===== DeFi ===== */
-            when sym in (
-                'AAVE','UNI','COMP','MKR','CRV','SNX','PENDLE','MORPHO',
-                'LDO','RUNE','GMX','SUSHI','BAL','ENA'
-            ) then 'Lending/Borrowing'
-
-            /* ===== Memecoins ===== */
-            when sym in (
-                'DOGE','FARTCOIN','kPEPE','kSHIB','kBONK','CHILLGUY','WIF','kFLOKI','kDOGS','PURR',
-                'TRUMP','MELANIA','PENGU','GOAT','VINE','BOME','HMSTR','GRIFFAIN','ANIME',
-                'POPCAT','MEME','MEW','TURBO'
-            ) then 'Memecoins'
-
-            else 'Others'
-        end as token_grouped
-    from final
+                THEN substr(cd.token, 2)
+            ELSE cd.token
+        END AS u_stripped
+    FROM combined_data cd
 )
-, combined_data_by_token_group as (
-    select
+
+, lighter_canonical_with_sym AS (
+    SELECT
+        u.*
+        , CASE
+            WHEN length(u.u_stripped) > 3
+                AND right(u.u_stripped, 3) = 'USD'
+                THEN substr(u.u_stripped, 1, length(u.u_stripped) - 3)
+            ELSE u.u_stripped
+        END AS canonical_sym
+    FROM lighter_u_stripped u
+)
+
+, lighter_classified AS (
+    SELECT
+        cs.date
+        , cs.open_interest
+        , cs.perp_txns
+        , cs.perp_volume
+        , COALESCE(
+            dim.token_type,
+            {{ classify_perp_token_fallback('cs.canonical_sym') }}
+        ) AS token_type
+    FROM lighter_canonical_with_sym cs
+    LEFT JOIN {{ ref('dim_perp_tokens') }} dim
+        ON dim.symbol = cs.canonical_sym
+)
+
+, combined_data_by_token_group AS (
+    SELECT
         date
-        , coalesce(token_grouped, 'Others') as token_type
-        , sum(coalesce(open_interest, 0)) as open_interest
-        , sum(coalesce(perp_txns, 0)) as perp_txns
-        , sum(coalesce(perp_volume, 0)) as perp_volume
-    from combined_data
-    left join token_groups using (token)
-    where open_interest is not null 
-       or perp_txns is not null 
-       or perp_volume is not null
-    group by date, token_type
+        , token_type
+        , SUM(coalesce(open_interest, 0)) AS open_interest
+        , SUM(coalesce(perp_txns, 0)) AS perp_txns
+        , SUM(coalesce(perp_volume, 0)) AS perp_volume
+    FROM lighter_classified
+    WHERE open_interest IS NOT NULL
+       OR perp_txns IS NOT NULL
+       OR perp_volume IS NOT NULL
+    GROUP BY date, token_type
 )
 
-select
+SELECT
     date
     , token_type
     , open_interest
     , perp_txns
     , perp_volume
-from combined_data_by_token_group
-where open_interest > 0 
-   or perp_txns > 0 
-   or perp_volume > 0
-order by date, token_type
-
+FROM combined_data_by_token_group
+WHERE open_interest > 0
+   OR perp_txns > 0
+   OR perp_volume > 0
+ORDER BY date, token_type

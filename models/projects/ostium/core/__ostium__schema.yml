@@ -32,6 +32,45 @@ models:
       column_name: chain
       description: "Ensures that the chain column is not null for by_chain tables"
       severity: error
+- name: ez_ostium_metrics_by_token_type
+  description: "Ostium perp metrics rolled up by token_type, joined against the venue-agnostic dim_perp_tokens (Commodities/Indices/Equities/Forex/ETFs/etc)."
+  columns:
+  - name: date
+    description: "The date of the metric"
+  - name: token_type
+    description: "Token classification: Commodities, Indices, Equities, Forex, ETFs, BTC, ETH, etc."
+  - name: perp_volume
+    description: "Total opened-position volume on the date for this token_type"
+  - name: perp_txns
+    description: "Distinct trades (open+close collapsed via DISTINCT on (pairs_version, trade_id)) on the date for this token_type. Aligns with HL/Lighter/HIP-3 'one trade = one count' semantics."
+  - name: perp_dau
+    description: "Distinct traders on the date for this token_type"
+  - name: perp_fees
+    description: "Sum of dev/oracle/vault opening fees on the date for this token_type. Note: V2 fees stubbed NULL pending follow-up (see model TODO)."
+  tests:
+  - not_null:
+      column_name: date
+      severity: error
+  - not_null:
+      column_name: token_type
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: |
+        (SELECT
+            coalesce(sum(case when token_type = 'Others' then perp_volume else 0 end), 0)
+            / nullif(sum(perp_volume), 0)
+         FROM {{ ref('ez_ostium_metrics_by_token_type') }}
+         WHERE date >= current_date - 7) < 0.05
+      description: "Sentinel: Others bucket should stay below 5% of 7-day total perp_volume. Triggers when classify_perp_token_fallback misses a new token (seed needs updating)."
+      severity: warn
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      severity: error
 - name: ez_ostium_metrics
   description: "This table stores metrics for the OSTIUM protocol"
   config:
