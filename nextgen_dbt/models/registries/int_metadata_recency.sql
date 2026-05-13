@@ -22,6 +22,23 @@
 -- Used by compile-time detection macros to identify newly registered dimension entries
 -- that haven't been processed yet (effective_start_ts > synced_through_ts).
 --
+-- SCHEMA INVARIANT: last_synced_at IS NEVER NULL.
+--   - On model insert (this file): default = '1970-01-01'::TIMESTAMP_NTZ — the
+--     "never synced" sentinel ("epoch 0"). Pairs with the matching
+--     synced_through_ts='1970-01-01' watermark to mark the row as awaiting first
+--     per-chain rebuild.
+--   - On post-hook advance (update_metadata_recency macro): set to
+--     CURRENT_TIMESTAMP(). See macros/snowflake/hooks/update_metadata_recency.sql.
+--   - On manual reset: MUST use '1970-01-01'::TIMESTAMP_NTZ. NULL is INVALID and
+--     will trip the registry_job not_null test. The post-hook's "always advance
+--     new/epoch chains" branch keys on the epoch sentinel
+--     (update_metadata_recency.sql:104) — setting NULL on reset both violates the
+--     invariant and silently breaks new-chain detection on the next post-hook run.
+--   - Canonical reset shape: the forthcoming reset_metadata_recency macro
+--     (nextgen_dbt/macros/registries/) will be the single source of truth for any
+--     operator-driven watermark reset. Until that lands, manual UPDATEs MUST set
+--     both columns to '1970-01-01'::TIMESTAMP_NTZ together.
+--
 -- OWNERSHIP:
 --   This model only INSERTs new consumer-dimension-chain triples with epoch defaults.
 --   synced_through_ts and last_synced_at are owned by the post-hook on consuming

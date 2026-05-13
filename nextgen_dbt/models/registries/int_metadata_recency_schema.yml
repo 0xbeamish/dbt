@@ -37,6 +37,10 @@ models:
           - not_null
 
       - name: last_synced_at
-        description: "Wall clock time when the consumer last synced (post-hook ran)"
+        description: |
+          Wall-clock timestamp when the post-hook last advanced this row. Default on
+          insert: '1970-01-01'::TIMESTAMP_NTZ (the "never synced" sentinel). MUST
+          NEVER BE NULL — see int_metadata_recency.sql header for full invariant +
+          reset pattern.
         tests:
           - not_null
