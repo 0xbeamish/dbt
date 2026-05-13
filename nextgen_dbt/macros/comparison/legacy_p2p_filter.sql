@@ -1,4 +1,4 @@
-{% macro apply_legacy_methodology_filters(
+{% macro legacy_p2p_filter(
     source_ref,
     source_alias='ttl',
     lookback_days=none,
@@ -7,27 +7,52 @@
     bridge_table_name='_sc_detected_contracts'
 ) %}
     {#-
-        Emit the 3 legacy-methodology filter CTEs (Phase 1 + Phase 2a + Phase 2b) used by
-        parity cubes to mirror legacy fact_<chain>_stablecoin_metrics_<branch> calculation
-        semantics on top of the C-priced labeled view.
+        Emit the legacy `_p2p` branch filter CTE chain — Phase 1 (COALESCE-to-1
+        pricing) + Phase 2a (NULL/zero + self-transfer) + Phase 2b (intra-CEX/MM
+        exclusion). MIRRORS LEGACY VERBATIM per `dbt/macros/p2p/p2p_stablecoin_transfers.sql`:
 
-        Single source-of-truth for the legacy-methodology filter chain. Closes #4358 +
-        Lens V1 issue artemis-quality-hub#43 (Q2 verdict — drift-safe path for distinct-
-        count comparison views that need to apply the same filters as the parity cube).
+            line 18: where amount_usd > 0
+            line 111: where from_address != to_address
+            line 87-99 (cex_filter CTE) + line 115: same-app intra-CEX/MM exclusion
 
-        Caller wraps the macro output with the model's preamble + adds Phase 3 aggregate
-        + final SELECT. The macro emits, in order:
+        Naming convention: outputs a CTE chain ending with `stablecoin_transfers_clean`
+        (with trailing comma) — same contract as the deprecated
+        `apply_legacy_methodology_filters` for caller compatibility. Phase 3
+        aggregate CTE chains directly after.
 
-          - Phase 1 SQL comment header (`-- === ... -- Phase 1 ...`)
-          - `with stablecoin_transfers_priced as (...)`,
-          - blank line + Phase 2a SQL comment header
-          - `stablecoin_transfers_filtered as (...)`,
-          - blank line + Phase 2b SQL comment header
-          - `stablecoin_transfers_clean as (...)`,
-          - blank line
+        WHY THIS MACRO EXISTS:
+        the legacy `_p2p` branch reads `fact_<chain>_p2p_stablecoin_transfers`,
+        which is materialized by `p2p_stablecoin_transfers` macro applying the
+        full filter chain — self-transfer exclusion + intra-CEX/MM same-app
+        exclusion + invalid-address filter (mint/burn via zero-address exclusion)
+        + NULL/zero amount filter. Callers wanting parity vs the legacy `_p2p`
+        branch should use this macro.
 
-        Trailing `,` after `stablecoin_transfers_clean as (...)` is INCLUDED so the
-        caller can chain the next CTE (e.g. `daily_metrics`) directly without prefix.
+        NOT CALLED FROM PARITY CUBES (post-#4515):
+        the parity cubes (parity_agg_daily_token_*) materialize at
+        (chain, contract, labeled_transfer_type, date) grain — each row already
+        carries a single labeled_transfer_type. The cubes apply `legacy_all_filter`
+        (minimal) so that:
+        - `_all` view (`labeled_transfer_type NOT IN ('mint', 'burn')`) gets legacy
+          `_all` semantic correctly.
+        - `_p2p` view (`labeled_transfer_type = 'p2p'`) gets legacy `_p2p` semantic
+          to within ~0.05% (self-transfer rows labeled='p2p' aren't excluded by the
+          view; legacy strips them via line 111 filter). Acceptable per Joanna's
+          empirical decomp finding (self-transfer < 0.05% noise).
+
+        This macro is available for any future strict-`_p2p` consumer that needs
+        line-by-line legacy parity (e.g., a parity DAU-p2p view if introduced).
+        Cube authors choosing this macro accept that ALL non-p2p rows (mint, burn,
+        cex_internal) get filtered out — which is what legacy `_p2p` does.
+
+        Cross-refs:
+        - Legacy source-of-truth: `dbt/macros/p2p/p2p_stablecoin_transfers.sql`
+          (lines 18, 87-99, 111, 115)
+        - Sibling: `legacy_all_filter.sql` — minimal filter for legacy `_all` semantic.
+        - Deprecated predecessor: `apply_legacy_methodology_filters.sql` (removed this PR).
+          The bug was applying THIS macro's filter set universally to ALL parity-cube
+          rows including non-p2p ones — see #4515 + Joanna 2026-05-13 decomp.
+        - Plan doc: `~/farm-artemis-data/lumbergh/planning/2026-05-13-parity-drift-alignment-plan.md`
 
         Parameters:
             source_ref: dbt ref/source expression — typically `ref('vw_evm_token_transfers_labeled')`.
@@ -37,17 +62,6 @@
             only_run_chains: forwarded to `build_chain_in_clause` for the AND-restrict path.
             bridge_table_name: session temp table populated by run_stablecoin_detection
                 (default '_sc_detected_contracts' — matches the EVM cube family).
-
-        Cross-refs:
-        - Source-of-truth shape: `nextgen_dbt/models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`
-          pre-extraction (the inlined CTE chain that this macro replaces).
-        - Phase 1.5 distinct-count comparison views (Lens V1 PR #38 §3) read from the
-          labeled view direct; they should call this macro to get apples-to-apples
-          legacy-methodology filtering before count(distinct ...) aggregation. Drift-
-          safe vs inlining the same filter logic per-view.
-        - Compiled-SQL byte-identity gate: this macro's output must be byte-for-byte
-          identical to the pre-extraction inlined shape on `parity_agg_daily_token_transfer_metrics`
-          for the extraction PR to land. See PR-A test plan.
     -#}
 -- ===========================================================================
 -- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 for missing prices
@@ -56,11 +70,7 @@
 -- no entry. For stablecoin contracts (universe filter on token_asset_class below), this
 -- means "1 native unit = $1". We materialize amount_usd_legacy = COALESCE(amount_usd,
 -- amount_native) — when amount_usd is NULL (missing price), use amount_native (already
--- decimals-corrected at the labeled view layer). Applied universally per ratify §6.3
--- (Chris msg 1844). Note: the 22 hand-curated regional overrides (flex-usd, celo-*, etc.)
--- in the legacy waterfall are NOT replicated here — issue #4198 is the upstream nextgen
--- port. Until #4198 lands, regional stablecoins absorb residual parity drift on the 22
--- specific coingecko_ids.
+-- decimals-corrected at the labeled view layer).
 with stablecoin_transfers_priced as (
     select
         {{ source_alias }}.* exclude (amount_usd),
@@ -85,17 +95,12 @@ with stablecoin_transfers_priced as (
 ),
 
 -- ===========================================================================
--- Phase 2a — NULL/zero amount filter + self-transfer filter (universe-wide)
+-- Phase 2a — NULL/zero amount filter + self-transfer filter (p2p-only)
 -- ===========================================================================
 -- NULL/zero amount filter mirrors legacy `where amount_usd > 0` from
--- p2p_stablecoin_transfers.sql:18 + the upstream stablecoin_transfers macros. Removes
--- rows where the COALESCE-to-1 fallback produced 0 (zero-amount transfers — typically
--- approval events or test transactions).
---
+-- p2p_stablecoin_transfers.sql:18.
 -- Self-transfer filter mirrors legacy `where from_address != to_address` from
--- p2p_stablecoin_transfers.sql:111. Applied universally per ratify §6.4 (#4071 scope
--- expanded from artemis-only to all branches in the parity cube — confirmed by Chris
--- msg 1846).
+-- p2p_stablecoin_transfers.sql:111. Both are p2p-branch semantic.
 stablecoin_transfers_filtered as (
     select *
     from stablecoin_transfers_priced
@@ -107,13 +112,10 @@ stablecoin_transfers_filtered as (
 -- ===========================================================================
 -- Phase 2b — intra-CEX/intra-MM exclusion (same-app pairs only)
 -- ===========================================================================
--- Mirrors legacy's intra_cex_tx_filter semantic. Per ratify §6.2 (Chris msg 1842): mirror
--- legacy's actual filter — same-app market_maker pairs only; preserve cross-MM as
--- legitimate p2p. cex_internal label rows are a SUBSET of this filter (pre-classified
--- same-app cex pair at #4125); the explicit predicate here also catches MM same-app pairs
--- that haven't been re-labeled (Bolton #4268 cascade residual — #4125 fix didn't extend
--- to market_maker). Applied universally so the exclusion semantic is consistent across
--- all parity branches at the cube layer.
+-- Mirrors legacy's intra_cex_tx_filter semantic (p2p_stablecoin_transfers.sql:87-99 +
+-- line 115). Same-app cex/market_maker pairs only — preserves cross-MM as legitimate p2p.
+-- cex_internal label rows are typically a subset of this filter (pre-classified same-app
+-- cex pair); the explicit predicate also catches market_maker same-app pairs.
 stablecoin_transfers_clean as (
     select *
     from stablecoin_transfers_filtered

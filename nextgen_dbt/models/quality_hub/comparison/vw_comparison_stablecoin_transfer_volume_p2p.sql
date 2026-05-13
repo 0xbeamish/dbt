@@ -12,8 +12,12 @@
                  (legacy applies tx-level cex_filter + contract-address exclusion at
                   the materialized level — see legacy_sources.yml description)
       - nextgen: parity_agg_daily_token_transfer_metrics
-                 (parity cube applies legacy methodology via apply_legacy_methodology_filters
-                  macro from PR #4380; filter labeled_transfer_type='p2p')
+                 (parity cube applies legacy `_all` methodology via `legacy_all_filter`
+                  macro at the cube layer; this view's `labeled_transfer_type='p2p'`
+                  filter naturally excludes mint/burn/cex_internal via the labeling
+                  taxonomy. ~0.05% self-transfer residual accepted per Joanna's
+                  empirical decomp; strict legacy `_p2p` semantic available via
+                  `legacy_p2p_filter` macro for future consumers).
 
     Status semantics + parity_status — see vw_comparison_stablecoin_transfer_volume_all.
 

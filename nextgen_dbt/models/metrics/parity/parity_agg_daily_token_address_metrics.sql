@@ -75,63 +75,19 @@
     contract={"enforced": true}
 ) }}
 
--- ===========================================================================
--- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 for missing prices
--- ===========================================================================
--- Mirrors waterfall_stablecoin_prices.sql:39 `else 1` baseline. See
--- parity_agg_daily_token_transfer_metrics.sql Phase 1 comment for the full rationale.
-with stablecoin_transfers_priced as (
-    select
-        ttl.* exclude (amount_usd),
-        coalesce(ttl.amount_usd, ttl.amount_native) as amount_usd_legacy
-    from {{ ref("vw_evm_token_transfers_labeled") }} ttl
-    where (
-        {{ build_date_cte_filter(date_column='ttl.block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() and needs_model_build() -%}
-        {% set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
-        {% if bridge_has_rows %}
-        or ttl.contract_address in (select contract_address from _sc_detected_contracts)
-        {% endif %}
-        {%- endif %}
-        {%- if fully_backfill_chains|length > 0 %}
-        or {{ build_chain_in_clause(fully_backfill_chains, table_alias='ttl') }}
-        {%- endif %}
-    )
-      and ttl.token_asset_class = 'stablecoin'
-      {%- if only_run_chains|length > 0 %}
-      and {{ build_chain_in_clause(only_run_chains, table_alias='ttl') }}
-      {%- endif %}
-),
-
--- ===========================================================================
--- Phase 2a — NULL/zero amount filter + self-transfer filter (universe-wide)
--- ===========================================================================
--- Mirrors p2p_stablecoin_transfers.sql:18 (amount_usd > 0) + :111 (from_address !=
--- to_address). Per ratify §6.4 (Chris msg 1846): self-transfer applied to all branches.
-stablecoin_transfers_filtered as (
-    select *
-    from stablecoin_transfers_priced
-    where amount_usd_legacy is not null
-      and amount_usd_legacy > 0
-      and from_address != to_address
-),
-
--- ===========================================================================
--- Phase 2b — intra-CEX/intra-MM exclusion (same-app pairs only)
--- ===========================================================================
--- Mirrors legacy intra_cex_tx_filter; per ratify §6.2 (Chris msg 1842): same-app pairs
--- only — cross-MM preserved as legitimate p2p. Catches MM same-app pairs not yet
--- re-labeled per Bolton #4268 cascade residual.
-stablecoin_transfers_clean as (
-    select *
-    from stablecoin_transfers_filtered
-    where not (
-        coalesce(from_sub_category_id, '') in ('cex', 'market_maker')
-        and coalesce(to_sub_category_id, '') in ('cex', 'market_maker')
-        and from_application_id = to_application_id
-        and from_application_id is not null
-    )
-),
+{# Legacy `_all` filter chain — Phase 1 (priced) + Phase 2 (NULL/zero amount only).
+   Mirrors stablecoin_metrics_all.sql:16 verbatim. Replaces the previous inline 3-phase
+   chain (NULL/zero + self-transfer + intra-CEX/MM) which over-filtered vs legacy `_all`
+   semantic (Joanna 2026-05-13 decomp; #4515). The strict p2p filter chain is preserved
+   in `legacy_p2p_filter` macro for callers that need strict legacy `_p2p` semantic. #}
+{{ legacy_all_filter(
+    source_ref=ref('vw_evm_token_transfers_labeled'),
+    source_alias='ttl',
+    lookback_days=lookback_days,
+    fully_backfill_chains=fully_backfill_chains,
+    only_run_chains=only_run_chains,
+    bridge_table_name='_sc_detected_contracts'
+) }}
 
 -- ===========================================================================
 -- Phase 3 — aggregate at production address-grain (mirrors agg_daily_token_address_metrics)

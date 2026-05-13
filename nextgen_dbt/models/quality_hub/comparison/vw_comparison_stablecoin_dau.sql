@@ -13,11 +13,17 @@
                   contract-day mirrors parity_index legacy DAU query)
       - nextgen: vw_evm_token_transfers_labeled DIRECT (cube can't serve distinct
                  counts due to non-additivity of COUNT(DISTINCT) across labeled_
-                 transfer_type rows). Consumes apply_legacy_methodology_filters macro
-                 (PR #4380) for apples-to-apples legacy-methodology filtering before
-                 the COUNT(DISTINCT) aggregation. Macro extraction is constitutional
-                 (master plan §8 lock #3) — the same filter chain feeds the parity
-                 cube and this view, byte-identical compiled SQL.
+                 transfer_type rows). Consumes `legacy_all_filter` macro for
+                 apples-to-apples legacy `_all` semantic filtering before the
+                 COUNT(DISTINCT) aggregation. The same per-branch macro feeds the
+                 parity cube and this view, byte-identical compiled SQL for the
+                 Phase 1+2 filter chain.
+
+                 Pre-2026-05-13 (#4515): this view + the parity cube both consumed
+                 `apply_legacy_methodology_filters` which applied the strict p2p
+                 filter chain (self-transfer + intra-CEX/MM exclusion) universally.
+                 That dropped rows legacy `_all` keeps, producing -12.8% drift on
+                 USDC, -14% on USDT. Fix: per-branch macro family.
 
     Methodology — DAU aggregation does NOT exclude mint/burn senders here. Reason:
     legacy fact_ethereum_stablecoin_metrics_all has no labeled_transfer_type column,
@@ -38,7 +44,12 @@
 {%- set direction       = read_validation_threshold('comparison', 'metrics.stablecoin_dau', 'direction') %}
 {%- set parity_status   = read_validation_threshold('comparison', 'metrics.stablecoin_dau', 'parity_status') %}
 
-{{ apply_legacy_methodology_filters(
+{# Legacy `_all` filter chain — Phase 1 (priced) + Phase 2 (NULL/zero amount only).
+   DAU semantically aligns to legacy `_all` branch (fact_ethereum_stablecoin_metrics_all
+   has no labeled_transfer_type column; its COUNT(DISTINCT from_address) is taken across
+   all transfer rows except mint/burn). Previous call to apply_legacy_methodology_filters
+   over-filtered self-transfer + intra-CEX/MM rows that legacy DAU includes (#4515). #}
+{{ legacy_all_filter(
     source_ref=ref('vw_evm_token_transfers_labeled'),
     source_alias='ttl',
     lookback_days=90,

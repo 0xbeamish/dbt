@@ -133,16 +133,20 @@ sum_additive_resolved as (
 -- non-additive across labeled_transfer_type rows; SUM-of-per-contract-DAU would
 -- over-count cross-contract wallets at chain grain. Re-derive from the labeled
 -- view direct, mirroring vw_comparison_stablecoin_dau but with no contract GROUP
--- BY. Filters mirror apply_legacy_methodology_filters macro semantically — see
+-- BY. Filter mirrors `legacy_all_filter` macro semantically — see
 -- vw_comparison_stablecoin_dau which invokes the macro for the per-contract path.
 --
 -- Macro NOT invoked here (would require run_stablecoin_detection pre-hook to
 -- populate the bridge table; per Lens V1 §6.4 comparison cubes ride upstream
--- watermarks, no own detection). Filters inlined verbatim from the macro source
--- of truth: nextgen_dbt/macros/comparison/apply_legacy_methodology_filters.sql.
--- LOCKSTEP: any change to the macro's filter semantics MUST update this CTE
--- in the same PR — methodology drift across the chain-grain and contract-grain
--- DAU paths corrupts comparison signals.
+-- watermarks, no own detection). Filter inlined verbatim from the macro source
+-- of truth: nextgen_dbt/macros/comparison/legacy_all_filter.sql (Phase 1 priced
+-- + Phase 2 NULL/zero amount). The full strict-p2p filter chain (self-transfer
+-- + intra-CEX/MM exclusion) is NOT applied here — DAU re-derivation aligns to
+-- legacy `_all` semantic per stablecoin_metrics_all.sql:16. Strict p2p semantic
+-- is available via `legacy_p2p_filter` macro for future consumers.
+-- LOCKSTEP: any change to `legacy_all_filter`'s filter semantics MUST update this
+-- CTE in the same PR — methodology drift across the chain-grain and contract-
+-- grain DAU paths corrupts comparison signals.
 -- ===========================================================================
 
 dau_legacy as (
@@ -170,23 +174,12 @@ dau_nextgen as (
     where ttl.chain = 'ethereum'
       and ttl.token_asset_class = 'stablecoin'
       and ttl.block_date >= dateadd('day', -90, current_date)
-      -- Phase 1 (macro line 64): COALESCE-to-1 for missing prices, then NULL/zero
-      -- amount filter. Stablecoin contracts where price is missing fall back to
-      -- amount_native (waterfall_stablecoin_prices.sql:39 mirror).
+      -- Phase 1 + Phase 2 of `legacy_all_filter`: COALESCE-to-1 for missing prices,
+      -- then NULL/zero amount filter. Mirrors stablecoin_metrics_all.sql:16
+      -- (`where transfer_volume > 0`) verbatim — the ONLY filter legacy `_all`
+      -- applies at this layer.
       and coalesce(ttl.amount_usd, ttl.amount_native) is not null
       and coalesce(ttl.amount_usd, ttl.amount_native) > 0
-      -- Phase 2a (macro line 99): self-transfer filter mirrors p2p_stablecoin_
-      -- transfers.sql:111. Applied universally per ratify §6.4.
-      and ttl.from_address != ttl.to_address
-      -- Phase 2b (macro line 117): intra-CEX/intra-MM exclusion (same-app pairs
-      -- only) mirrors legacy intra_cex_tx_filter. Applied universally per
-      -- ratify §6.2 (Chris msg 1842).
-      and not (
-          coalesce(ttl.from_sub_category_id, '') in ('cex', 'market_maker')
-          and coalesce(ttl.to_sub_category_id, '') in ('cex', 'market_maker')
-          and ttl.from_application_id = ttl.to_application_id
-          and ttl.from_application_id is not null
-      )
       {% if is_incremental() %}
       and ttl.block_date >= dateadd('day', -7, current_date)
       {% endif %}

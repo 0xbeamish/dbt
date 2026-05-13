@@ -13,27 +13,35 @@
 {% set backfill_start_date = var('backfill_start_date', none) %}
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
-{# --- Parity sibling of agg_daily_token_transfer_metrics (C-priced + legacy methodology) ---
+{# --- Parity sibling of agg_daily_token_transfer_metrics (C-priced + legacy `_all` methodology) ---
    Per the redesign in ~/farm-artemis-data/peter/planning/2026-05-04-parity-cube-c-redesign.md
    (Chris ratify msgs 1840/1842/1844/1846/1848/1850/1859/1861/1863/1865/1867/1869): parity
    cubes read C (canonical pricing, same vw_evm_token_transfers_labeled as production) and
-   apply legacy CALCULATION METHODOLOGY (NULL/zero amount filter, COALESCE-to-1 for missing
-   stablecoin prices, self-transfer filter, intra-CEX/intra-MM exclusion) inline. Compared
-   in tests against legacy fact_<chain>_stablecoin_metrics_* directly. Production cubes
-   stay nextgen-correct ("raw flow" semantics; no legacy filters baked in).
+   apply legacy CALCULATION METHODOLOGY inline. Compared in tests against legacy
+   fact_<chain>_stablecoin_metrics_* directly. Production cubes stay nextgen-correct
+   ("raw flow" semantics; no legacy filters baked in).
 
-   Legacy semantic lives in the `apply_legacy_methodology_filters` macro
-   (`nextgen_dbt/macros/comparison/`) — extracted from this cube via PR #4380 so Phase 1.5
-   distinct-count comparison views can apply identical filters when reading from
-   `vw_evm_token_transfers_labeled` direct. CTE-per-filter layering (priced → filtered →
-   clean → daily_metrics) preserved for readability; the macro emits Phase 1 / 2a / 2b
-   verbatim, this cube provides Phase 3 + final select.
+   Legacy semantic application — `legacy_all_filter` (2026-05-13, #4515):
+   the cube applies `legacy_all_filter` (minimal — `amount_usd_legacy > 0` only, mirrors
+   stablecoin_metrics_all.sql:16) rather than the previous universal filter chain. This
+   keeps `_all` branch comparisons faithful to legacy `_all` semantic, which empirically
+   includes self-transfer + intra-CEX/MM rows in its SUM. The PRIOR macro
+   `apply_legacy_methodology_filters` applied the strict p2p filter chain UNIVERSALLY,
+   dropping rows that legacy `_all` keeps (Joanna 2026-05-13 decomp: USDC ~7.7% / USDT
+   ~14.0% mean drift; intra-CEX/MM was the entire driver).
+
+   Branch-specific application at consumer layer:
+   - The comparison view `vw_comparison_stablecoin_transfer_volume_all` aggregates rows
+     where `labeled_transfer_type NOT IN ('mint', 'burn')` — matches legacy `_all` universe.
+   - `vw_comparison_stablecoin_transfer_volume_p2p` aggregates `labeled_transfer_type = 'p2p'`
+     rows — naturally excludes mint/burn/cex_internal via the labeling taxonomy. Tiny
+     residual drift (~0.05% self-transfer rows labeled 'p2p') accepted per Joanna's empirical
+     decomp; legacy strict p2p semantic available via `legacy_p2p_filter` macro for future
+     consumers.
 
    Encoded legacy semantics (with source-of-truth references):
    - COALESCE-to-1 for missing stablecoin prices  (mirrors waterfall_stablecoin_prices.sql:39)
-   - NULL/zero amount_usd filter                  (mirrors p2p_stablecoin_transfers.sql:18)
-   - Self-transfer filter (all branches)          (mirrors p2p_stablecoin_transfers.sql:111)
-   - Intra-CEX/intra-MM exclusion (same-app only) (mirrors legacy intra_cex_tx_filter)
+   - NULL/zero amount_usd filter                  (mirrors stablecoin_metrics_all.sql:16)
 
    Same alias as #4249's predecessor (parity_daily_token_transfer_metrics) to preserve
    Snowflake table identity. metric_hash_version bumps to v2 because value semantics shift
@@ -93,7 +101,7 @@
     contract={"enforced": true}
 ) }}
 
-{{ apply_legacy_methodology_filters(
+{{ legacy_all_filter(
     source_ref=ref('vw_evm_token_transfers_labeled'),
     source_alias='ttl',
     lookback_days=lookback_days,
