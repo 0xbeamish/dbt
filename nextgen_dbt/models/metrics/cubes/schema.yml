@@ -3154,11 +3154,11 @@ models:
         data_type: varchar
         tests:
           - not_null
-          - relationships:
+          - dbt_utils.relationships_where:
               to: ref('gold_protocol_contracts')
               field: artemis_protocol_id
+              to_condition: "is_current = true"
               config:
-                where: "is_current = true"
                 severity: warn
       - name: protocol_code
         description: "Denormalized natural-key protocol code (e.g., 'circle', 'tether'). Display column — NOT in the metric_hash per Bolton I6 (a rebrand would otherwise duplicate rows). Mirrors the gold_protocol_contracts shape where artemis_protocol_id, protocol_code, and protocol_name coexist on every row."
