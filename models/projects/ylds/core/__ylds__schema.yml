@@ -1,0 +1,91 @@
+version: 2
+models:
+- name: ez_ylds_metrics
+  description: "This table stores metrics for the YLDS stablecoin on Provenance"
+  config:
+    tags: ["production", "ylds", "daily", "aggregate"]
+  columns:
+  - name: artemis_stablecoin_dau
+    description: "The number of daily active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: artemis_stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: artemis_stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: artemis_stablecoin_txns
+    description: "The number of transactions on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: p2p_stablecoin_dau
+    description: "The number of daily active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: p2p_stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: p2p_stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: p2p_stablecoin_txns
+    description: "The number of transactions on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_dau
+    description: "The number of daily active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_mau
+    description: "The number of monthly active users on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_total_supply
+    description: "The total supply of a stablecoin on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_transfer_volume
+    description: "The total volume of stablecoin transfers on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  - name: stablecoin_txns
+    description: "The number of transactions on a chain"
+    config:
+      tags:
+      - artemis_gaap
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
