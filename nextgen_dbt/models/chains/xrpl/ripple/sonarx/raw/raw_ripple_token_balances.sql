@@ -1,16 +1,27 @@
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
     alias="fact_token_balances",
-    materialized="view",
+    materialized="incremental",
+    unique_key="datetime::date",
+    incremental_strategy="delete+insert",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'datetime')],
+    snowflake_warehouse='NEXTGEN_RIPPLE_LARGE',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_RIPPLE_LARGE', 'NEXTGEN_RIPPLE_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="RIPPLE",
-    snowflake_warehouse='NEXTGEN_RIPPLE_LARGE',
     group="ripple"
 ) }}
 
-{# RAW layer: 1:1 view over Sonarverse XRP BALANCES share TOKEN_BALANCES with
-   type casting only. No renaming, no filtering — exact mirror of source.
+{# RAW layer: incremental table over Sonarverse XRP BALANCES share
+   TOKEN_BALANCES with type casting only. No renaming, no row-level filtering
+   beyond the incremental window — exact mirror of source.
 
    Source cardinality as of 2026-04-24: ~1.16B rows, 2013-01-03 onward.
+
+   Materialized to a table (was a view) to mirror the ethereum.flipside.raw
+   pattern — see raw_ripple_transactions.sql header for the full motivation.
 
    Grain: 1 row per trust-line balance change per ledger node. Bronze reduces
    to end-of-day snapshot via last-row-per-day window (mirrors
@@ -57,3 +68,8 @@ select
     current_timestamp::timestamp_ntz        as ingested_at,
     current_timestamp::timestamp_ntz        as updated_at
 from {{ source("SONARX_XRP_BALANCES", "TOKEN_BALANCES") }}
+where {{ build_date_cte_filter(
+    date_column='datetime',
+    lookback_days=lookback_days
+) }}
+-- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)

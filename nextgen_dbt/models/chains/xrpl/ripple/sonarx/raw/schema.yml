@@ -2,9 +2,11 @@ version: 2
 
 models:
   - name: raw_ripple_transactions
-    description: "RAW view over SONARX_XRP.XRP_SHARE.TRANSACTIONS — 1:1 mirror of source schema with type casting only. DELIVERED_AMOUNT stays VARIANT (native drops string OR IOU object). MEMOS/SIGNERS/EXTRA_TRANSACTION_FIELDS stay VARIANT."
+    description: "RAW incremental table over SONARX_XRP.XRP_SHARE.TRANSACTIONS — 1:1 mirror of source schema with type casting only. Materialized to a table (was a view) to mirror ethereum.flipside.raw; insulates bronze from share revocation and re-reading the share on every run. DELIVERED_AMOUNT stays VARIANT (native drops string OR IOU object). MEMOS/SIGNERS/EXTRA_TRANSACTION_FIELDS stay VARIANT."
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: "datetime::date"
+      incremental_strategy: delete+insert
       database: RAW
       schema: RIPPLE
     columns:
@@ -97,9 +99,11 @@ models:
         data_type: timestamp_ntz
 
   - name: raw_ripple_priced_transfers
-    description: "RAW view over SONARX_XRP.XRP_SHARE.PRICED_TRANSFERS — 1:1 mirror of source. TRANSFER_INDEX=-999 sentinel preserved as-is. SYMBOL may arrive 3-char ASCII OR 40-char uppercase hex — bronze decodes."
+    description: "RAW incremental table over SONARX_XRP.XRP_SHARE.PRICED_TRANSFERS — 1:1 mirror of source. Materialized to a table (was a view) to mirror ethereum.flipside.raw. TRANSFER_INDEX=-999 sentinel preserved as-is. SYMBOL may arrive 3-char ASCII OR 40-char uppercase hex — bronze decodes."
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: "datetime::date"
+      incremental_strategy: delete+insert
       database: RAW
       schema: RIPPLE
     columns:
@@ -162,9 +166,11 @@ models:
         data_type: timestamp_ntz
 
   - name: raw_ripple_token_balances
-    description: "RAW view over SONARX_XRP_BALANCES.XRP_SHARE_BALANCES.TOKEN_BALANCES — 1:1 mirror of source. Per-tx trust-line balance changes. Carries raw SYMBOL + ships SYMBOL_DECODED for cross-table decode-consistency."
+    description: "RAW incremental table over SONARX_XRP_BALANCES.XRP_SHARE_BALANCES.TOKEN_BALANCES — 1:1 mirror of source. Materialized to a table (was a view) to mirror ethereum.flipside.raw. Per-tx trust-line balance changes. Carries raw SYMBOL + ships SYMBOL_DECODED for cross-table decode-consistency."
     config:
-      materialized: view
+      materialized: incremental
+      unique_key: "datetime::date"
+      incremental_strategy: delete+insert
       database: RAW
       schema: RIPPLE
     columns:

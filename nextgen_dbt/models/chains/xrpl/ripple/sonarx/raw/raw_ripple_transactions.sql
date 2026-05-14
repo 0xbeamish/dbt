@@ -1,18 +1,37 @@
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
     alias="fact_transactions",
-    materialized="view",
+    materialized="incremental",
+    unique_key="datetime::date",
+    incremental_strategy="delete+insert",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'datetime')],
+    snowflake_warehouse='NEXTGEN_RIPPLE_LARGE',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_RIPPLE_LARGE', 'NEXTGEN_RIPPLE_XL')],
+    full_refresh=var("allow_full_refresh_chains", false),
     database="RAW",
     schema="RIPPLE",
-    snowflake_warehouse='NEXTGEN_RIPPLE_LARGE',
     group="ripple"
 ) }}
 
-{# RAW layer: 1:1 view over Sonarverse XRP share source with type casting only.
-   No renaming, no filtering — exact mirror of source schema. Bronze applies
-   symbol hex-ASCII decode, DELIVERED_AMOUNT typed split, and drops→XRP
-   normalization.
+{# RAW layer: incremental table over Sonarverse XRP share TRANSACTIONS with
+   type casting only. No renaming, no row-level filtering — exact mirror of
+   source schema (bounded to the incremental window). Bronze applies symbol
+   hex-ASCII decode, DELIVERED_AMOUNT typed split, and drops→XRP normalization.
 
    Source cardinality as of 2026-04-24: ~4.38B rows, 2013-01-02 onward.
+
+   Materialized to a table (was a view) to mirror the ethereum.flipside.raw
+   pattern: bronze layers and downstream cubes no longer re-query the share on
+   every run, the table survives upstream share revocation (SONARX_NOBLE
+   precedent), and Snowflake micro-partition pruning can apply at this layer.
+
+   Incremental: get_lookback_days() default = 3 days. CTE filter narrows the
+   source scan; incremental_predicates opens the target window one day wider
+   for safe delete+insert matching (see build_date_cte_filter docstring).
+   Backfill with --vars '{"lookback_days": N}'; full bootstrap with
+   --full-refresh (allow_full_refresh_chains=true), which escalates the
+   warehouse to NEXTGEN_RIPPLE_XL via dynamic_warehouse_prehook.
 
    DELIVERED_AMOUNT stays VARIANT here — it's a union of:
      - scalar drops string (native XRP payments)
@@ -56,3 +75,8 @@ select
     current_timestamp::timestamp_ntz                as ingested_at,
     current_timestamp::timestamp_ntz                as updated_at
 from {{ source("SONARX_XRP", "TRANSACTIONS") }}
+where {{ build_date_cte_filter(
+    date_column='datetime',
+    lookback_days=lookback_days
+) }}
+-- Returns date filter on incremental, 1=1 on --full-refresh (when lookback_days is none)
