@@ -312,12 +312,12 @@ models:
           - unique
           - not_null
       - name: source
-        description: Origin of the row — reported, derived_ytd, or derived_q4
+        description: Origin of the row — reported, 8k_parsed, derived_ytd, or derived_q4
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['reported', 'derived_ytd', 'derived_q4']
+                values: ['reported', '8k_parsed', 'derived_ytd', 'derived_q4']
 
   - name: silver_facts_final
     description: |

@@ -116,6 +116,7 @@ final as (
     left join labels lbl_member
         on t.accession_number = lbl_member.accession_number
         and t.member_concept = lbl_member.concept_qname
+    qualify row_number() over (partition by t.structure_id order by t.ingested_at desc) = 1
 )
 
 select * from final

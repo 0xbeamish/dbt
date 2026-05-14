@@ -71,8 +71,22 @@
     preferred_label_role
 {% endset %}
 
-select {{ cols }} from {{ ref('silver_facts_deduped') }}
-union all
-select {{ cols }} from {{ ref('silver_derived_ytd') }}
-union all
-select {{ cols }} from {{ ref('silver_derived_q4') }}
+with unioned as (
+    select {{ cols }} from {{ ref('silver_facts_deduped') }}
+    union all
+    select {{ cols }} from {{ ref('silver_derived_ytd') }}
+    union all
+    select {{ cols }} from {{ ref('silver_derived_q4') }}
+)
+
+select * from unioned
+qualify row_number() over (
+    partition by unique_id
+    order by case source
+        when 'reported'    then 0
+        when '8k_parsed'   then 1
+        when 'derived_ytd' then 2
+        when 'derived_q4'  then 3
+        else 4
+    end
+) = 1
