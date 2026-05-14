@@ -1,0 +1,87 @@
+# Metrics Validation — North Star Reference
+
+**Purpose:** the authoritative reference for the legacy → parity → nextgen-new methodology audit. Per Chris ratify tg 3496: "This document will be our north star thru next phases of seeking parity."
+
+**Designed for ongoing teammate additions, not a one-shot snapshot.** New lens findings layer in via follow-up commits to this directory. Synthesis lives in `synthesis/`; ratified decisions in `decisions_log.md` (append-only).
+
+---
+
+## Why this doc exists
+
+Phase 1 of the parity work (closed via PR #4516 + the canonical retire-flag pattern) addressed the universal-filter-chain bug in `parity_agg_daily_token_transfer_metrics`. Phase 2 (this audit, dbt #4561) addresses a deeper question: **what is "legacy methodology" actually doing, per chain, per metric?** Joanna's USDe row-level trace surfaced a structural drift driver — premint addresses — that legacy treats as mint/burn but nextgen treats as contract-mediated transfers. Four parallel lenses investigated this independently:
+
+- **Lens 1 — Legacy archaeology (Peter):** what does the legacy SQL actually do? Where are the dim tables? What's the per-chain dispatch?
+- **Lens 2 — Nextgen architecture (Bolton):** does `gold_protocol_contracts` have the fields + rows to represent the legacy semantic?
+- **Lens 3 — Cross-chain anchor case (Joanna):** does the USDe pattern generalize? Which (chain, peg) pairs need the same fix?
+- **Lens 4 — Implementation path (Samir):** what's the minimal cube-shape change to fold the legacy methodology into parity cubes?
+
+This doc captures all four lenses + their cross-fleet synthesis + the eventual decisions log.
+
+---
+
+## Navigation
+
+| Section | Purpose | Lens | Status |
+|---|---|---|---|
+| `legacy_methodology/` | What legacy does — the methodology paragraph + per-metric impact + per-chain dispatch | Lens 1 (Peter) | PLACEHOLDER |
+| `dim_tables_by_chain/` | Per-chain dim-table file references — premint + bridge addresses, file:line citations + row counts | Lens 1 + 3 (Peter + Joanna) | PLACEHOLDER (stubs for all 17 chains) |
+| `nextgen_architecture/` | What nextgen has — schema, data coverage gaps, recommended Option X fix | Lens 2 (Bolton) | **DONE** |
+| `cross_chain_anchor/` | Empirical drift correlation + USDe/crvUSD/USDT-eth findings + chain inventory | Lens 3 (Joanna) | PLACEHOLDER |
+| `implementation_path/` | Minimal parity-cube fix shape + ingestion lane + rollout sequencing | Lens 4 (Samir) | PLACEHOLDER (lens not yet landed) |
+| `synthesis/` | Cross-lens synthesis + open questions + implementation dispatch | Lumbergh + Chris | PLACEHOLDER |
+| `decisions_log.md` | Append-only log of ratified decisions | All | PLACEHOLDER |
+
+---
+
+## Status board
+
+| Lens | Source doc | Doc-fold-in status |
+|---|---|---|
+| Lens 1 (Peter) | `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-legacy-archaeology-peter.md` | PLACEHOLDER — sections stubbed per outline; Peter to transcribe + cite code refs in follow-up commit |
+| Lens 2 (Bolton) | `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-nextgen-architecture-bolton.md` | **DONE this PR** — full content + code refs at `nextgen_architecture/` |
+| Lens 3 (Joanna) | `~/farm-artemis-data/lumbergh/planning/2026-05-14-cross-chain-premint-bridge-audit-joanna.md` | PLACEHOLDER — sections stubbed per outline; Joanna to transcribe + cite code refs in follow-up commit |
+| Lens 4 (Samir) | (not yet landed) | PLACEHOLDER — sections stubbed with section headings only; Samir to fill on lens landing |
+| Synthesis | (per Lumbergh) | PLACEHOLDER — fills after all 4 lenses land |
+
+---
+
+## Authoring conventions
+
+Every file in this directory must include:
+
+1. **Title + 1-line purpose** at the top.
+2. **Source attribution** — which lens / which dispatch / which BOTREPORT this content came from.
+3. **Code refs** in the form `path/to/file.sql:LINE_START-LINE_END` — clickable in editors.
+4. **Snippets pulled directly from source SQL** (5-15 lines each, with sufficient context for the reader to understand the surrounding code).
+5. **File-of-record links** — relative paths to the dbt source files this doc references (e.g., `../../models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`).
+6. **Cross-references** to related sections (e.g., "see `legacy_methodology/asymmetries_verified.md` for verification status").
+
+When a teammate fills a `PLACEHOLDER.md` stub:
+
+- Replace the stub content; don't leave the original CTAs as comments.
+- Keep the section headings the stub provides (they define the structure across lenses).
+- Add code refs in the required format.
+- Surface any structural concerns up to Lumbergh — better to right-shape early than refactor a sprawling reference doc.
+
+---
+
+## Cross-links
+
+- Parent issue: **dbt#4561** (Phase 2 multi-lens audit)
+- Related: gokustats#5562 (`dbt_parity` double-fire), gokustats#5564 (active-window hypothesis)
+- Phase 1 close: PR #4516 (Shape 2 parity-cube fix)
+- USDe row-level trace anchor: `~/farm-artemis-data/lumbergh/planning/2026-05-13-usde-rowlevel-trace-joanna.md`
+- Quality-hub global review: `~/farm-artemis-data/lumbergh/planning/2026-05-13-quality-hub-global-review-bolton.md`
+
+---
+
+## Doc lifecycle
+
+1. **Seed PR (this PR):** structure + Bolton Lens 2 content + PLACEHOLDER stubs.
+2. **Lens 1 fold-in (next):** Peter transcribes + cites code refs into `legacy_methodology/` + per-chain dim refs in `dim_tables_by_chain/ethereum.md` + the per-chain stubs.
+3. **Lens 3 fold-in:** Joanna transcribes into `cross_chain_anchor/` + completes per-chain `dim_tables_by_chain/` stubs.
+4. **Lens 4 fold-in:** Samir transcribes into `implementation_path/` after his lens lands.
+5. **Synthesis fold-in:** Lumbergh + Chris cross-lens synthesis lands in `synthesis/`.
+6. **Decisions log:** ratified decisions append to `decisions_log.md` as Chris ratifies each.
+
+All follow-up commits to this directory go through the same dbt repo PR workflow — clean ribbon, single doc surface, append-only structure.

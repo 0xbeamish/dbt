@@ -238,6 +238,66 @@ Categorizes tokens by their economic function and purpose:
 
 ---
 
+## Treasury/Bridge/Pegkeeper Umbrella for Parity Logic
+
+This dim provides the canonical surface for legacy → parity methodology fold-in (per `nextgen_dbt/documentation/metrics_validation/`). The three `contract_type` umbrella values + their subtypes together represent the addresses whose supply is excluded from "circulating" totals and whose transfers are tagged as mint/burn for parity-volume computation.
+
+### Umbrella values (`contract_type`)
+
+Three peer first-class values for parity logic — all already in the existing `contract_type` enum at `gold/schema.yml` (see Level 1 section above):
+
+| Umbrella | Semantic | Consumer treats it as |
+|---|---|---|
+| `treasury` | Entity-controlled wallet — protocol-owned holding address | reserve-style (excluded from circulating) |
+| `bridge` | Cross-chain bridge contract | reserve-style on source chain (locked supply when bridged out) |
+| `pegkeeper` | Algorithmic supply management contract (Curve LLAMMA controllers, peg-stability modules) | reserve-style with active mint/burn behavior |
+
+For parity logic, downstream consumers treat all three uniformly (`contract_type IN ('treasury', 'bridge', 'pegkeeper', 'premint')`). The schema-level distinction is preserved for analyst-facing semantic fidelity; the consumer collapses the distinction for the parity supply / transfer exclusion.
+
+### Implementation subtypes (`contract_subtype`)
+
+`contract_subtype` captures implementation-specific information per umbrella. Existing enum values per the Level 2 section above:
+
+- **Under `treasury`:** `reserve` / `primary_reserve` / `secondary_reserve` / `minter` / `protocol_owned_liquidity`.
+- **Under `bridge`:** `canonical_bridge` / `wormhole` / `layerzero_oft` / `circle_cctp` / `stargate` / `across` / `axelar` / `hyperlane` / `chainlink_ccip`.
+- **Under `pegkeeper`:** NULL initially (umbrella-specific; sub-classification is a future schema-enum extension).
+
+When the underlying protocol is known, populate the subtype. NULL is acceptable when unknown — operators can backfill as new protocols are identified.
+
+### `premint` legacy backward-compat
+
+`premint` remains in the `contract_type` enum as a legacy backward-compat value. **Per Chris ratify tg 3556 + 3543 (the schema-near-data principle), new entries should use `'treasury'` + the appropriate `contract_subtype` rather than `'premint'`.** Specifically:
+
+- Tether-style un-released supply → `contract_type='treasury'` + `contract_subtype='reserve'`.
+- Protocol minter modules (Ethena MintingV2, USDS minter, etc.) → `contract_type='treasury'` + `contract_subtype='minter'`.
+
+The 16 existing `contract_type='premint'` rows on Solana stay as-is until the Phase 1a Solana sweep reclassifies them (per `nextgen_dbt/documentation/metrics_validation/rollout_playbook.md` §B "Canonical reclassification case"). Consumer predicates include `'premint'` in the umbrella predicate (`IN ('treasury', 'bridge', 'pegkeeper', 'premint')`) for backward-compat during the transition; once the Solana sweep completes, `'premint'` can be dropped from the predicate in a follow-up PR.
+
+### Consumer flag: `is_circulating`
+
+Downstream views (`vw_evm_token_transfers_enriched.sql` and siblings) expose a per-row flag indicating whether a row's source/destination address is part of the circulating supply universe.
+
+**Naming convention (post-Chris ratify tg 3556):** `is_circulating` — case is positive (TRUE = normal circulating supply; FALSE = excluded for parity logic). Replaces the prior `is_reserve_address` flag which used inverted case.
+
+Predicate shape:
+
+```sql
+NOT (
+    pc.contract_type IN ('treasury', 'bridge', 'pegkeeper', 'premint')
+    AND pc.contract_address = tt.contract_address  -- matched on (chain, contract_address)
+) AS is_circulating
+```
+
+Parity cube SQL filters on `is_circulating = TRUE` for supply / transfer_volume computations. Mirrors legacy's CASE-WHEN supply zeroing + transfer mint/burn tagging logic (see `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39` + `macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425` for the legacy reference; the nextgen consumer expresses the same semantic via the umbrella + `is_circulating` flag).
+
+### See also
+
+- **Per-chain rollout:** `nextgen_dbt/documentation/metrics_validation/rollout_playbook.md` — operational playbook for migrating legacy premint/bridge dim tables into nextgen seed + folding the methodology into the parity cube.
+- **Phase 2 audit docs:** `nextgen_dbt/documentation/metrics_validation/` — full multi-lens audit (Bolton Lens 2 nextgen architecture; Peter Lens 1 legacy archaeology; Joanna Lens 3 cross-chain anchor; Samir Lens 4 implementation path).
+- **Ratified decisions:** `nextgen_dbt/documentation/metrics_validation/decisions_log.md` — Fork A/B/C/D ratifications (2026-05-14).
+
+---
+
 ## Schema
 
 ### Primary Key
