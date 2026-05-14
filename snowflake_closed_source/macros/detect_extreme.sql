@@ -8,7 +8,9 @@
         group_cols:     List of columns that identify an entity+metric
         value_col:      Column containing the metric value
         date_col:       Column containing the date
-        metric_type_col: Column containing 'flow', 'snapshot', 'weekly_native', or 'monthly_native'
+        metric_type_col: Column containing aggregation semantics such as
+                         'flow', 'average', 'snapshot', 'weekly_native', or
+                         'monthly_native'
         horizons:       List of horizons to compute (e.g., ['daily', 'weekly', 'monthly', 'quarterly'])
         direction:      'high' for ATH, 'low' for ATL
         cmp_date_expr:  SQL expression for the comparison date
@@ -192,8 +194,8 @@ monthly_native_periods AS (
 {% endif %}
 
 {% if 'daily' in horizons %}
-{# ===== SNAPSHOT METRICS: daily only ===== #}
-snapshot_periods AS (
+{# ===== NON-FLOW DAILY METRICS: individual daily values ===== #}
+daily_value_periods AS (
     SELECT
         {{ group_cols_str }}, {{ metric_type_col }}, unit,
         {{ value_col }} as period_value,
@@ -204,7 +206,7 @@ snapshot_periods AS (
         {{ date_col }} as period_end,
         1 as expected_count
     FROM {{ source_cte }}
-    WHERE {{ metric_type_col }} = 'snapshot'
+    WHERE {{ metric_type_col }} NOT IN ('flow', 'weekly_native', 'monthly_native')
 ),
 
 {# ===== FLOW DAILY: individual daily values for flow metrics ===== #}
@@ -226,7 +228,7 @@ flow_daily AS (
 {# ===== COMBINE ALL PERIODS ===== #}
 all_periods AS (
     {% if 'daily' in horizons %}
-    SELECT {{ select_cols }} FROM snapshot_periods
+    SELECT {{ select_cols }} FROM daily_value_periods
     UNION ALL
     SELECT {{ select_cols }} FROM flow_daily
     {% endif %}

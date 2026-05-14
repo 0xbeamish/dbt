@@ -10,7 +10,8 @@
 {#
     Bucketed time series for ATH/ATL sparklines at non-daily horizons.
 
-    Mirrors agg_trend_period_data's aggregation logic (snapshot=AVG, flow=SUM)
+    Mirrors agg_trend_period_data's aggregation logic (snapshot=LAST,
+    average=AVG, flow=SUM)
     but emits FULL HISTORY per (domain, entity_id, metric_name, horizon) — no
     lookback. The ATH/ATL datapoint models join here for non-daily sparkline
     points; the FE caps display via MAX_NON_DAILY_BARS so wire payload size
@@ -52,10 +53,7 @@ period_data_raw AS (
             WHEN 'monthly'   THEN DATE_TRUNC('month', b.DATE)
             WHEN 'quarterly' THEN DATE_TRUNC('quarter', b.DATE)
         END AS period_start,
-        CASE
-            WHEN b.metric_type = 'snapshot' THEN AVG(b.METRIC_VALUE)
-            ELSE SUM(b.METRIC_VALUE)
-        END AS period_value
+        {{ insights_period_value('b.metric_type', 'b.METRIC_VALUE', 'b.DATE') }} AS period_value
     FROM base_data b
     CROSS JOIN (
         SELECT column1 AS horizon

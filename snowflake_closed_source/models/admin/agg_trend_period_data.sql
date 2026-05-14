@@ -54,10 +54,7 @@ period_data_raw AS (
             WHEN 'monthly'   THEN DATE_TRUNC('month', b.DATE)
             WHEN 'quarterly' THEN DATE_TRUNC('quarter', b.DATE)
         END AS period_start,
-        CASE
-            WHEN b.metric_type = 'snapshot' THEN AVG(b.METRIC_VALUE)
-            ELSE SUM(b.METRIC_VALUE)
-        END AS period_value
+        {{ insights_period_value('b.metric_type', 'b.METRIC_VALUE', 'b.DATE') }} AS period_value
     FROM base_data b
     CROSS JOIN horizons h
     WHERE b.DATE >= h.lookback

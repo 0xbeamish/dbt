@@ -57,7 +57,81 @@ models:
       - name: report_date
         description: "10-Q/10-K filing date. Nullable: ~36% of rows have NULL here because derived metrics (Q4 from silver_derived_q4, EPS from silver_derived_ratios) explicitly set report_date=NULL since there's no single filing date for a derived value."
 
-  - name: stg_trend_period_data
+  - name: stg_classified_source_data
+    description: "Shared protocol and stablecoin source view for ATH, ATL, and trend detection. Protocol rows are limited to top protocols and total-dimension catalog rows; stablecoin rows are unpivoted from EZ_STABLECOIN_METRICS."
+    columns:
+      - name: domain
+        description: "Source domain: 'protocol' or 'stablecoin_per_chain'."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["protocol", "stablecoin_per_chain"]
+      - name: entity_id
+        description: "Unique entity identifier: artemis_id for protocols, SYMBOL:CHAIN for stablecoins."
+        tests:
+          - not_null
+      - name: METRIC_NAME
+        description: "Metric identifier used by insight flag models."
+        tests:
+          - not_null
+      - name: DATE
+        description: "Daily source date."
+        tests:
+          - not_null
+      - name: METRIC_VALUE
+        description: "Positive daily source metric value."
+        tests:
+          - not_null
+      - name: metric_type
+        description: "Insight aggregation semantics derived from the exact catalog metric row: flow, average, snapshot, max, min, first, weekly_native, or monthly_native."
+        tests:
+          - not_null
+      - name: unit
+        description: "Metric display unit from the catalog for protocol rows or hardcoded stablecoin mapping."
+        tests:
+          - not_null
+      - name: source_aggregation_type
+        description: "Catalog aggregation_type that produced metric_type for protocol rows. NULL for stablecoin rows because they are sourced from EZ_STABLECOIN_METRICS rather than catalog cache."
+      - name: source_granularity
+        description: "Catalog granularity that produced metric_type for protocol rows. NULL for stablecoin rows because they are sourced from EZ_STABLECOIN_METRICS rather than catalog cache."
+      - name: source_dimension_type
+        description: "Catalog metric dimension_type for protocol rows after total-dimension filtering. NULL for stablecoin rows."
+      - name: source_cache_dimension
+        description: "Catalog cache dimension for protocol rows after empty-string dimensions are normalized to TOTAL and total-dimension filtering is applied. NULL for stablecoin rows."
+
+  - name: stg_daily_source_data
+    description: "Shared daily source view for insight datapoint models. Protocol rows are limited to total-dimension catalog cache rows so daily sparklines match entity-level flags; stablecoin rows are unpivoted from EZ_STABLECOIN_METRICS."
+    columns:
+      - name: domain
+        description: "Source domain: 'protocol' or 'stablecoin_per_chain'."
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["protocol", "stablecoin_per_chain"]
+      - name: entity_id
+        description: "Unique entity identifier: artemis_id for protocols, SYMBOL:CHAIN for stablecoins."
+        tests:
+          - not_null
+      - name: metric_name
+        description: "Metric identifier used by insight datapoint models."
+        tests:
+          - not_null
+      - name: DATE
+        description: "Daily source date. Today's partial row is excluded."
+        tests:
+          - not_null
+      - name: METRIC_VALUE
+        description: "Positive daily source metric value."
+        tests:
+          - not_null
+      - name: source_dimension_type
+        description: "Catalog metric dimension_type for protocol rows after total-dimension filtering. NULL for stablecoin rows."
+      - name: source_cache_dimension
+        description: "Catalog cache dimension for protocol rows after empty-string dimensions are normalized to TOTAL and total-dimension filtering is applied. NULL for stablecoin rows."
+
+  - name: agg_trend_period_data
     description: "Staging view that aggregates protocol and stablecoin metrics into weekly, monthly, and quarterly periods for trend detection."
     columns:
       - name: domain
@@ -74,7 +148,7 @@ models:
         tests:
           - not_null
       - name: metric_type
-        description: "Classification of the metric: 'flow', 'snapshot', 'weekly_native', or 'monthly_native'."
+        description: "Classification of the metric aggregation semantics: 'flow' sums daily values, 'average' averages daily values, 'snapshot' uses the last value in the period, 'max'/'min'/'first' use their named period aggregate, and weekly/monthly_native values are already pre-aggregated."
         tests:
           - not_null
       - name: period_start
@@ -311,7 +385,7 @@ models:
           - not_null
 
   - name: agg_extreme_period_data
-    description: "Bucketed time series for ATH/ATL sparklines at non-daily horizons (weekly/monthly/quarterly). Mirrors agg_trend_period_data's snapshot=AVG, flow=SUM aggregation but emits full history per (entity, metric, horizon) — no lookback."
+    description: "Bucketed time series for ATH/ATL sparklines at non-daily horizons (weekly/monthly/quarterly). Mirrors agg_trend_period_data's period aggregation semantics: snapshot=LAST, average=AVG, flow=SUM, plus max/min/first support. Emits full history per (entity, metric, horizon) — no lookback."
     columns:
       - name: domain
         tests:

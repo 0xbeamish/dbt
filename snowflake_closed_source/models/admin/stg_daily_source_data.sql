@@ -10,7 +10,9 @@
 {#
     Shared daily source data for datapoints models.
     Provides raw daily metric values for protocols and stablecoins.
-    No classification or exclusion filters — consumers apply their own.
+    Protocol rows are scoped to total-dimension metrics so datapoints match
+    entity-level insight flags. No metric/entity exclusion filters — consumers
+    apply their own.
 
     Grain: (domain, entity_id, metric_name, date)
 #}
@@ -23,10 +25,14 @@ protocol_data AS (
         a.ARTEMIS_ID AS entity_id,
         a.metric_name,
         a.DATE,
-        a.METRIC_VALUE
+        a.METRIC_VALUE,
+        a.dimension_type AS source_dimension_type,
+        a.cache_dimension AS source_cache_dimension
     FROM {{ ref('all_asset_metrics') }} a
     WHERE a.METRIC_VALUE IS NOT NULL
       AND a.METRIC_VALUE > 0
+      AND UPPER(a.dimension_type) = 'TOTAL'
+      AND UPPER(a.cache_dimension) = 'TOTAL'
       -- Exclude today's partial data. DAT pipelines (build_dat_metrics)
       -- forward-fill holdings and use intraday share/token prices, so
       -- today's row exists for entities like mara/EQ_MARKET_CAP before
@@ -42,7 +48,9 @@ stablecoin_data AS (
         SYMBOL || ':' || CHAIN AS entity_id,
         metric_name,
         DATE,
-        METRIC_VALUE
+        METRIC_VALUE,
+        NULL::VARCHAR AS source_dimension_type,
+        NULL::VARCHAR AS source_cache_dimension
     FROM (
         SELECT DATE, CHAIN, SYMBOL,
             STABLECOIN_DAU::FLOAT AS STABLECOIN_DAU,
@@ -86,8 +94,22 @@ stablecoin_data AS (
       AND DATE < CURRENT_DATE()
 )
 
-SELECT domain, entity_id, metric_name, DATE, METRIC_VALUE
+SELECT
+    domain,
+    entity_id,
+    metric_name,
+    DATE,
+    METRIC_VALUE,
+    source_dimension_type,
+    source_cache_dimension
 FROM protocol_data
 UNION ALL
-SELECT domain, entity_id, metric_name, DATE, METRIC_VALUE
+SELECT
+    domain,
+    entity_id,
+    metric_name,
+    DATE,
+    METRIC_VALUE,
+    source_dimension_type,
+    source_cache_dimension
 FROM stablecoin_data

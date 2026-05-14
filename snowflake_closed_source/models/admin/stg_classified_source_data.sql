@@ -9,32 +9,15 @@
 
 {#
     Shared classified source data for ATH, ATL, and trend detection models.
-    Provides daily metric values enriched with metric_type and unit from the catalog.
-    Filters to top protocols only. No excluded_metrics — consumers apply their own.
+    Provides daily metric values enriched with metric_type and unit from the
+    exact catalog metric attached to each cached row.
+    Filters protocol rows to top protocols and total-dimension metrics only.
+    No excluded_metrics — consumers apply their own.
 
     Grain: (domain, entity_id, metric_name, date)
 #}
 
 WITH
-
-metric_classifications AS (
-    SELECT
-        UPPER(name) AS metric_name,
-        CASE
-            WHEN aggregation_type = 'SUM' AND granularity = 'DAY'   THEN 'flow'
-            WHEN aggregation_type = 'SUM' AND granularity = 'WEEK'  THEN 'weekly_native'
-            WHEN aggregation_type = 'SUM' AND granularity = 'MONTH' THEN 'monthly_native'
-            ELSE 'snapshot'
-        END AS metric_type,
-        unit
-    FROM {{ source('ARTEMIS_REPLICATED', 'CORE_CATALOGMETRICS') }}
-    WHERE aggregation_type IS NOT NULL
-    QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY UPPER(name)
-        ORDER BY CASE aggregation_type WHEN 'SUM' THEN 1 WHEN 'AVERAGE' THEN 2 ELSE 3 END,
-                 CASE granularity WHEN 'DAY' THEN 1 WHEN 'WEEK' THEN 2 WHEN 'MONTH' THEN 3 ELSE 4 END
-    ) = 1
-),
 
 top_protocols AS (
     SELECT DISTINCT ARTEMIS_ID
@@ -48,13 +31,27 @@ protocol_data AS (
         a.METRIC_NAME,
         a.METRIC_VALUE,
         a.DATE,
-        COALESCE(mc.metric_type, 'snapshot') AS metric_type,
-        COALESCE(mc.unit, 'NOMINAL') AS unit
+        CASE
+            WHEN a.aggregation_type = 'SUM' AND a.granularity = 'DAY'   THEN 'flow'
+            WHEN a.aggregation_type = 'SUM' AND a.granularity = 'WEEK'  THEN 'weekly_native'
+            WHEN a.aggregation_type = 'SUM' AND a.granularity = 'MONTH' THEN 'monthly_native'
+            WHEN a.aggregation_type = 'AVERAGE' THEN 'average'
+            WHEN a.aggregation_type = 'MAX'     THEN 'max'
+            WHEN a.aggregation_type = 'MIN'     THEN 'min'
+            WHEN a.aggregation_type = 'FIRST'   THEN 'first'
+            ELSE 'snapshot'
+        END AS metric_type,
+        COALESCE(a.unit, 'NOMINAL') AS unit,
+        a.aggregation_type AS source_aggregation_type,
+        a.granularity AS source_granularity,
+        a.dimension_type AS source_dimension_type,
+        a.cache_dimension AS source_cache_dimension
     FROM {{ ref('all_asset_metrics') }} a
     INNER JOIN top_protocols t ON a.ARTEMIS_ID = t.ARTEMIS_ID
-    LEFT JOIN metric_classifications mc ON UPPER(a.METRIC_NAME) = mc.metric_name
     WHERE a.METRIC_VALUE IS NOT NULL
       AND a.METRIC_VALUE > 0
+      AND UPPER(a.dimension_type) = 'TOTAL'
+      AND UPPER(a.cache_dimension) = 'TOTAL'
       {# Excludes equities/index aggregators that are registered as
          protocol upstream but have no crypto-native metrics — they'd
          otherwise surface on the crypto Insights pages and misrepresent
@@ -71,12 +68,12 @@ stablecoin_data AS (
         METRIC_VALUE,
         DATE,
         CASE METRIC_NAME
-            WHEN 'STABLECOIN_DAU'                    THEN 'snapshot'
-            WHEN 'ARTEMIS_STABLECOIN_DAU'            THEN 'snapshot'
-            WHEN 'P2P_STABLECOIN_DAU'                THEN 'snapshot'
-            WHEN 'STABLECOIN_AVG_TXN_VALUE'          THEN 'snapshot'
-            WHEN 'ARTEMIS_STABLECOIN_AVG_TXN_VALUE'  THEN 'snapshot'
-            WHEN 'P2P_STABLECOIN_AVG_TXN_VALUE'      THEN 'snapshot'
+            WHEN 'STABLECOIN_DAU'                    THEN 'average'
+            WHEN 'ARTEMIS_STABLECOIN_DAU'            THEN 'average'
+            WHEN 'P2P_STABLECOIN_DAU'                THEN 'average'
+            WHEN 'STABLECOIN_AVG_TXN_VALUE'          THEN 'average'
+            WHEN 'ARTEMIS_STABLECOIN_AVG_TXN_VALUE'  THEN 'average'
+            WHEN 'P2P_STABLECOIN_AVG_TXN_VALUE'      THEN 'average'
             WHEN 'STABLECOIN_SUPPLY'                  THEN 'snapshot'
             WHEN 'P2P_STABLECOIN_SUPPLY'              THEN 'snapshot'
             WHEN 'STABLECOIN_TRANSFER_VOLUME'         THEN 'flow'
@@ -97,7 +94,11 @@ stablecoin_data AS (
             WHEN 'STABLECOIN_SUPPLY'                   THEN 'CURRENCY'
             WHEN 'P2P_STABLECOIN_SUPPLY'               THEN 'CURRENCY'
             ELSE 'NOMINAL'
-        END AS unit
+        END AS unit,
+        NULL::VARCHAR AS source_aggregation_type,
+        NULL::VARCHAR AS source_granularity,
+        NULL::VARCHAR AS source_dimension_type,
+        NULL::VARCHAR AS source_cache_dimension
     FROM (
         SELECT DATE, CHAIN, SYMBOL,
             STABLECOIN_DAU::FLOAT AS STABLECOIN_DAU,
@@ -138,8 +139,30 @@ stablecoin_data AS (
       AND METRIC_VALUE > 0
 )
 
-SELECT domain, entity_id, METRIC_NAME, DATE, METRIC_VALUE, metric_type, unit
+SELECT
+    domain,
+    entity_id,
+    METRIC_NAME,
+    DATE,
+    METRIC_VALUE,
+    metric_type,
+    unit,
+    source_aggregation_type,
+    source_granularity,
+    source_dimension_type,
+    source_cache_dimension
 FROM protocol_data
 UNION ALL
-SELECT domain, entity_id, METRIC_NAME, DATE, METRIC_VALUE, metric_type, unit
+SELECT
+    domain,
+    entity_id,
+    METRIC_NAME,
+    DATE,
+    METRIC_VALUE,
+    metric_type,
+    unit,
+    source_aggregation_type,
+    source_granularity,
+    source_dimension_type,
+    source_cache_dimension
 FROM stablecoin_data
