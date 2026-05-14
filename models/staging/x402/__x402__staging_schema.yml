@@ -64,6 +64,94 @@ models:
     tests:
     - not_null
 
+- name: fact_x402_ripple_txns
+  description: >
+    Per-chain x402 fact for the XRP Ledger. Sourced from
+    RAW.RIPPLE.FACT_TRANSACTIONS filtered by SourceTag = 804681468
+    (T54's xrpl-scheme x402 marker). XRP payments and IOU stablecoins
+    (RLUSD, USDC) are normalized to amount_usd via int_x402_token_prices_ripple
+    (XRP) and a $1 peg (stables). Note: per-chain fact models for the
+    other 7 chains do not currently have schema tests in this file;
+    Ripple has minimal coverage here because the hardcoded event_index=0
+    (XRPL Payment is single-event per spec) makes a uniqueness test a
+    defensive value-add. A comprehensive cross-chain test pass is
+    tracked as a separate follow-up.
+  columns:
+  - name: tx_hash
+    description: "XRPL transaction hash. Unique combined with event_index (always 0)."
+    tests:
+    - not_null
+  - name: event_index
+    description: "Always 0. XRPL Payment txns are single-event by protocol. Kept to mirror the EVM models' (tx_hash, event_index) shape for downstream uniformity."
+    tests:
+    - not_null
+  - name: date
+    tests:
+    - not_null
+  - name: chain
+    description: "Always 'ripple'."
+    tests:
+    - not_null
+    - accepted_values:
+        values: ['ripple']
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+        - tx_hash
+        - event_index
+      description: "Defensive uniqueness check — guards against future regressions if event_index ever becomes non-zero (e.g. if XRPL ever introduces multi-event Payment types)."
+
+- name: int_x402_funded_pairs_ripple
+  description: >
+    Stub returning 0 rows. Fraud detection (depth-1 / depth-2 funding
+    pair detection) on XRPL requires equivalents of EVM's
+    buyer-inflow / seller-outflow models for Payment transactions —
+    deferred as a separate effort. Tests pass on the empty result and
+    will catch regressions if the stub is ever filled in with a query
+    that breaks the documented schema.
+  columns:
+  - name: date
+    tests:
+    - not_null
+  - name: chain
+    tests:
+    - not_null
+    - accepted_values:
+        values: ['ripple']
+  - name: buyer_address
+    tests:
+    - not_null
+  - name: seller_address
+    tests:
+    - not_null
+  tests:
+  - dbt_utils.unique_combination_of_columns:
+      combination_of_columns:
+        - buyer_address
+        - seller_address
+        - chain
+        - date
+      description: "Funded pairs must be unique per (buyer, seller, chain, date) — defensive schema contract for when this stub gets implemented."
+
+- name: int_x402_token_prices_ripple
+  description: >
+    XRP daily price series sourced from CoinGecko (coingecko_id='ripple').
+    Wraps the GOLD.COINGECKO_TOKEN_PRICES.DAILY_TOKEN_PRICES_BY_ID source so
+    fact_x402_ripple_txns doesn't reach the raw source directly — same
+    pattern as int_x402_token_prices_<chain> for the other 7 chains.
+    Schema differs from those because XRP is native (no contract_address)
+    and the only IOUs in scope (RLUSD, USDC) are $1-pegged.
+  columns:
+  - name: price_date
+    description: "Date of the daily close price (UTC)."
+    tests:
+    - not_null
+    - unique
+  - name: xrp_usd
+    description: "XRP / USD daily close from CoinGecko."
+    tests:
+    - not_null
+
 - name: dim_x402_sellers
   description: >
     Resolved seller wallet → category dimension. Drop-in replacement for the

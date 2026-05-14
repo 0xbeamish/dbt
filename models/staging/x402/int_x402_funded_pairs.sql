@@ -44,3 +44,8 @@ UNION ALL
 
 SELECT buyer_address, seller_address, chain, date, funding_depth
 FROM {{ ref('int_x402_funded_pairs_sei') }}
+
+UNION ALL
+
+SELECT buyer_address, seller_address, chain, date, funding_depth
+FROM {{ ref('int_x402_funded_pairs_ripple') }}

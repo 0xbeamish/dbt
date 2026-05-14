@@ -31,3 +31,15 @@ sources:
       - name: fact_base_events
       - name: fact_base_token_transfers
 
+  - name: RAW_RIPPLE
+    schema: RIPPLE
+    database: RAW
+    tables:
+      - name: FACT_TRANSACTIONS
+
+  - name: GOLD_COINGECKO_TOKEN_PRICES
+    schema: COINGECKO_TOKEN_PRICES
+    database: GOLD
+    tables:
+      - name: DAILY_TOKEN_PRICES_BY_ID
+

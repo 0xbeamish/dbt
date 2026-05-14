@@ -35,10 +35,10 @@
     output under target/, which makes read-time debugging hostile
     (e.g. "where does polygon's fraud_flag come from").
 
-    case_sensitive=true skips LOWER() on address comparisons. Solana
-    base58 is the only chain that needs this today (Solana addresses
-    are case-sensitive). All EVM chains use case_sensitive=false (the
-    macro default).
+    case_sensitive=true skips LOWER() on address comparisons. Required
+    for chains whose address format is case-sensitive: Solana (base58)
+    and Ripple/XRPL (base58check r-addresses). All EVM chains use
+    case_sensitive=false (the macro default).
 -#}
 
 WITH categories AS (
@@ -98,6 +98,7 @@ WITH categories AS (
 {{ x402_chain_block('avalanche') }}
 {{ x402_chain_block('bsc') }}
 {{ x402_chain_block('sei') }}
+{{ x402_chain_block('ripple', case_sensitive=true) }}
 
 , all_txns AS (
     SELECT * FROM base_txns
@@ -113,6 +114,8 @@ WITH categories AS (
     SELECT * FROM bsc_txns
     UNION ALL
     SELECT * FROM sei_txns
+    UNION ALL
+    SELECT * FROM ripple_txns
 )
 
 SELECT

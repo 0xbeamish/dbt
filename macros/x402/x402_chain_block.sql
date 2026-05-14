@@ -24,9 +24,11 @@
                            `chain` column value in that model. Also used as
                            the `chain` literal in int_x402_funded_pairs and
                            dim_x402_excluded_addresses joins.
-    case_sensitive  bool   Skip LOWER() on address comparisons. Solana base58
-                           is the only chain that needs this today. Defaults
-                           to false (all EVM chains).
+    case_sensitive  bool   Skip LOWER() on address comparisons. Required
+                           for chains whose address format is case-sensitive:
+                           Solana (base58) and XRPL/Ripple (base58check
+                           r-addresses). All EVM chains use the default
+                           (false).
 
     Calling-context CTEs required
     -----------------------------
@@ -68,7 +70,7 @@
     Tracked as a separate concern from this refactor.
 -#}
 {% macro x402_chain_block(chain_name, case_sensitive=False) %}
-{#- Snowflake LOWER() wrapper — empty when chain is case-sensitive (Solana) -#}
+{#- Snowflake LOWER() wrapper — empty when chain is case-sensitive (Solana, Ripple) -#}
 {%- set lo = '' if case_sensitive else 'LOWER(' -%}
 {%- set lc = '' if case_sensitive else ')' -%}
 
@@ -168,10 +170,10 @@
         , buyer_address
         , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets
         {%- if case_sensitive %}
-        -- Case-sensitive (Solana base58) — reuse the original-case array; no LOWER variant.
-        , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets_lower
+        -- Case-sensitive chain (Solana base58 / XRPL r-address) — reuse original-case array; no LOWER variant.
+        , ARRAY_DISTINCT(ARRAY_AGG(server_wallet) WITHIN GROUP (ORDER BY server_wallet)) AS all_server_wallets_compared
         {%- else %}
-        , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_lower
+        , ARRAY_DISTINCT(ARRAY_AGG(LOWER(server_wallet)) WITHIN GROUP (ORDER BY LOWER(server_wallet))) AS all_server_wallets_compared
         {%- endif %}
         , MAX(category) AS category
         , MAX(category_source) AS category_source
@@ -197,7 +199,7 @@
         , t.amount_usd
         , t.buyer_address
         , CASE
-            WHEN ARRAY_CONTAINS({{ lo }}t.buyer_address{{ lc }}::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT({{ lo }}t.original_seller_address{{ lc }})))
+            WHEN ARRAY_CONTAINS({{ lo }}t.buyer_address{{ lc }}::VARIANT, COALESCE(t.all_server_wallets_compared, ARRAY_CONSTRUCT({{ lo }}t.original_seller_address{{ lc }})))
             THEN 1
             ELSE 0
           END AS circular_txn_flag
@@ -206,7 +208,7 @@
             ELSE 0
           END AS funded_by_seller_flag
         , CASE
-            WHEN ARRAY_CONTAINS({{ lo }}t.buyer_address{{ lc }}::VARIANT, COALESCE(t.all_server_wallets_lower, ARRAY_CONSTRUCT({{ lo }}t.original_seller_address{{ lc }})))
+            WHEN ARRAY_CONTAINS({{ lo }}t.buyer_address{{ lc }}::VARIANT, COALESCE(t.all_server_wallets_compared, ARRAY_CONSTRUCT({{ lo }}t.original_seller_address{{ lc }})))
                OR fp.buyer_address IS NOT NULL
             THEN 1
             ELSE 0
