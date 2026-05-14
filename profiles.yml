@@ -111,3 +111,53 @@ bigquery-us-dagster:
         token_uri: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['token_uri'] }}"
         auth_provider_x509_cert_url: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['auth_provider_x509_cert_url'] }}"
         client_x509_cert_url: "{{ fromjson(env_var('BIGQUERY_DEPRECATED_JSON'))['client_x509_cert_url'] }}"
+
+# Ported from gokustats-back-end (artemis_dagster/dbt_transform/.dbt/config/profiles.yml).
+# The dbt projects (bigquery_us/, bigquery_eu/) moved from gokustats to this repo, but the
+# canonical artemis-bigquery profile entries didn't come with them. The *-artemis variants
+# use BIGQUERY_ARTEMIS_JSON (non-deprecated keyfile) and target the artemis-bigquery GCP
+# project — required for first-time BigLake iceberg-table registration
+# (storage.buckets.setIamPolicy), which the deprecated SA can't perform.
+bigquery-us-dagster-artemis:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: service-account-json
+      project: artemis-bigquery
+      dataset: internal_us
+      threads: 4
+      location: US
+      keyfile_json:
+        type: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['type'] }}"
+        project_id: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['project_id'] }}"
+        private_key_id: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['private_key_id'] }}"
+        private_key: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['private_key'] }}"
+        client_email: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['client_email'] }}"
+        client_id: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['client_id'] }}"
+        auth_uri: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['auth_uri'] }}"
+        token_uri: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['token_uri'] }}"
+        auth_provider_x509_cert_url: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['auth_provider_x509_cert_url'] }}"
+        client_x509_cert_url: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['client_x509_cert_url'] }}"
+
+bigquery-eu-dagster-artemis:
+  target: prod
+  outputs:
+    prod:
+      type: bigquery
+      method: service-account-json
+      project: artemis-bigquery
+      dataset: dbt_europe_north1
+      threads: 4
+      location: europe-north1
+      keyfile_json:
+        type: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['type'] }}"
+        project_id: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['project_id'] }}"
+        private_key_id: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['private_key_id'] }}"
+        private_key: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['private_key'] }}"
+        client_email: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['client_email'] }}"
+        client_id: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['client_id'] }}"
+        auth_uri: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['auth_uri'] }}"
+        token_uri: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['token_uri'] }}"
+        auth_provider_x509_cert_url: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['auth_provider_x509_cert_url'] }}"
+        client_x509_cert_url: "{{ fromjson(env_var('BIGQUERY_ARTEMIS_JSON'))['client_x509_cert_url'] }}"
