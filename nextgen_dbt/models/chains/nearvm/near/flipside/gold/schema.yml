@@ -52,6 +52,74 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+      # compare_to_legacy vs PC_DBT_DB.PROD.FACT_NEAR_TOKEN_TRANSFERS.
+      #
+      # source_unique_id is the nextgen-side Flipside surrogate
+      # (`fact_token_transfers_id` from NEAR_FLIPSIDE.CORE.FACT_TOKEN_TRANSFERS)
+      # and IS the natural unique key (882K rows / 882K distinct on
+      # 2026-04-27, no nulls, 32-char). Legacy fact_near_token_transfers,
+      # however, is built from a DIFFERENT Flipside source
+      # (NEAR_FLIPSIDE.CORE.EZ_TOKEN_TRANSFERS, see
+      # models/staging/near/fact_near_token_transfers.sql) and synthesizes
+      # event_index via `row_number() over (partition by tx_hash order by
+      # ez_token_transfers_id)`. Legacy projects no surrogate column —
+      # neither ez_token_transfers_id nor fact_token_transfers_id is
+      # exposed. So a direct `n.source_unique_id = l.<surrogate>` join is
+      # impossible; we use the closest stable composite both sides share.
+      #
+      # JOIN KEY: (transaction_hash, contract_address, from_address,
+      # to_address, amount_native with 0.01% tolerance). All five fields
+      # are projected on both sides and are content-deterministic from
+      # the same Flipside source. Cardinality check on Apr 27:
+      #   nextgen: 881,937 distinct keys / 882,973 rows  (0.12% dups)
+      #   legacy:  953,329 distinct keys / 960,151 rows  (0.71% dups)
+      # — dup-rate well below 1% on both sides, cartesian-product risk
+      # acceptable.
+      #
+      # extra_where scopes nextgen to NEP-141-only (excluding
+      # contract_address='wrap.near', which carries the native-wrapped
+      # near_deposit/near_withdraw rows that legacy's
+      # transfer_action IN ('ft_transfer','ft_mint','ft_burn') filter
+      # excludes by design — see bronze SQL line 76-82).
+      #
+      # unique_key: source_unique_id is for display/aggregation only;
+      # join_override supplies the actual join SQL.
+      #
+      # include_columns intentionally OMITS from_address/to_address/
+      # contract_address: those four fields are all enforced by the
+      # join_override (with LOWER()/COALESCE() normalization), so an
+      # include_columns row-level recheck would only re-trip on cosmetic
+      # representation differences. Specifically: legacy materializes
+      # `lower(coalesce(from_address, 'system'))` per
+      # models/staging/near/fact_near_token_transfers.sql line 19, while
+      # nextgen leaves from_address NULL for the same Flipside source
+      # rows (near_deposit / system-origin actions). The join treats them
+      # as equal; the macro's raw column check sees NULL ≠ 'system' and
+      # would surface 1.5M+ "mismatches" that are not real divergences.
+      # The amount column carries the value-parity signal we care about.
+      # Lookback 30d / run with --vars run_legacy_comparison=true.
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_NEAR_2XL
+          legacy_table: fact_near_token_transfers
+          unique_key: source_unique_id
+          join_override: >-
+            n.transaction_hash = l.transaction_hash
+            AND n.contract_address = l.contract_address
+            AND LOWER(COALESCE(n.from_address, 'system')) = LOWER(COALESCE(l.from_address, 'system'))
+            AND LOWER(COALESCE(n.to_address, 'system')) = LOWER(COALESCE(l.to_address, 'system'))
+            AND ABS(COALESCE(n.amount, 0) - COALESCE(l.amount_native, 0))
+                  / NULLIF(GREATEST(ABS(n.amount), ABS(l.amount_native)), 0) < 0.0001
+          extra_where: "contract_address != 'wrap.near'"
+          column_mappings:
+            amount: amount_native
+          include_columns: [amount]
+          aggregate_columns: [amount]
+          numeric_columns: [amount]
+          numeric_tolerance: 0.0001
+          lookback_days: 30
 
   - name: gold_near_native_transfers
     description: |

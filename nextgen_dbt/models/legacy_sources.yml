@@ -331,6 +331,10 @@ sources:
         description: "Legacy Monad stablecoin metrics (all transfers, per address/contract/date)"
       - name: fact_monad_stablecoin_metrics_p2p
         description: "Legacy Monad stablecoin P2P metrics (per address/contract/date, applies tx-level cex_filter + contract-address exclusion per dbt/macros/p2p/p2p_stablecoin_transfers.sql)"
+      # Near (token_transfers referenced by compare_to_legacy in nearvm/near/flipside/gold/schema.yml;
+      # stablecoin_metrics_all + _p2p declared in §1.7 below)
+      - name: fact_near_token_transfers
+        description: "Legacy NEAR NEP-141 token transfers table (Flipside ez_token_transfers source, ft_transfer/ft_mint/ft_burn only; tx-grain event_index via row_number)"
       # Optimism
       - name: fact_optimism_token_transfers
         description: "Legacy Optimism token transfers table"
