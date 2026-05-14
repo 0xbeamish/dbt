@@ -31,7 +31,7 @@
 
    NO dedup, NO decimal adjust, NO filters here — all pushed to Bronze per
    approved decisions:
-     - decimal-adjust amount_raw / pow(10, decimals) using NUMBER(38,18)
+     - decimal-adjust amount_raw / pow(10, decimals) using NUMBER(38,9)
        (not ::float) at Bronze;
      - composite PK (tx_hash, tx_lt, jetton_wallet, destination) — NOT the
        legacy QUALIFY ROW_NUMBER(); multi-leg routing events are preserved.

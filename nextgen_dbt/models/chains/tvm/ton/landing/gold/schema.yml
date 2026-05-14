@@ -35,8 +35,8 @@ models:
         description: "Resolved EOA owner of the destination jetton wallet (workchain:hex-upper). NULL for burns."
         data_type: varchar
       - name: amount
-        description: "Jetton amount (decimal-adjusted, NUMBER(38,18))."
-        data_type: number(38,18)
+        description: "Jetton amount (decimal-adjusted, NUMBER(38,9))."
+        data_type: number(38,9)
       - name: contract_address
         description: "Jetton master contract (workchain:hex-upper, case-preserve)."
         data_type: varchar

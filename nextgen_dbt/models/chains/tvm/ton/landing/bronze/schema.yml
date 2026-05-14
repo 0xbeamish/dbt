@@ -104,7 +104,7 @@ models:
       stablecoin-scoped). Sources pre-decoded TEP-74 events from
       RAW_TON_JETTON_EVENTS with event_type in {'transfer','mint','burn'}
       mapping 1:1 to transfer_category. amount = amount_raw /
-      pow(10, decimals) at NUMBER(38,18) precision (NOT ::float).
+      pow(10, decimals) at NUMBER(38,9) precision (NOT ::float).
       Decimals from ton_jetton_contracts_seed, fallback to 9 (TON native
       default) with a boolean flag recorded in additional_chain_metadata.
       Composite PK (tx_hash, tx_lt, jetton_wallet, destination) — multi-leg
@@ -145,8 +145,8 @@ models:
         description: "Resolved EOA owner of the destination jetton wallet (receiver). NULL for burns."
         data_type: varchar
       - name: amount
-        description: "Token amount (decimal-adjusted): amount_raw / pow(10, decimals). NUMBER(38,18) — not float."
-        data_type: number(38,18)
+        description: "Token amount (decimal-adjusted): amount_raw / pow(10, decimals). NUMBER(38,9) via TRY_CAST — not float. Scale=9 (TON-native nano granularity) gives ~10^29 LHS headroom; previously NUMBER(38,18) overflowed on pathological raw values for low-decimals jettons. TRY_CAST returns NULL on any future >10^29 value rather than crashing the run; the not_null test surfaces such rows."
+        data_type: number(38,9)
         tests:
           - not_null
       - name: contract_address

@@ -20,10 +20,27 @@
    event_type in {'transfer','mint','burn'} mapping 1:1 to transfer_category.
 
    AMOUNT DECIMAL ADJUST (HARD RULE):
-     - amount_raw / pow(10, decimals) with NUMBER(38,18) output.
+     - amount_raw / pow(10, decimals) with NUMBER(38,9) output via TRY_CAST.
      - DO NOT ::float — legacy cast-to-float loses precision on large
        jetton amounts (>15 significant digits). See feedback loop in project
        memory + docs/superpowers/plans/2026-04-21-svm-evm-parity.md.
+     - Scale = 9 (matches TON-native nano granularity, also the decimals
+       fallback below). Previously 18; widened because amount_raw is
+       NUMBER(38,0), so for a 6-decimal jetton (USDT / XAUT0) the divided
+       value can exceed 10^20 — the (38,18) ceiling — on pathological
+       source rows (one such row caused the May-2026 ton_job crash with
+       amount = 1e+25). Scale 9 lifts the ceiling to ~10^29, well past
+       any realistic jetton flow while preserving fractional precision
+       beyond what USDT/USDe carry in practice. The raw integer is
+       preserved exactly in additional_chain_metadata.amount_raw for
+       downstream forensics.
+     - TRY_CAST (not hard ::number) wraps the cast so a future value
+       exceeding ~10^29 returns NULL instead of crashing a multi-hour
+       run. An all-time scan (776M jetton events, audited PR #4578) shows
+       the observed max at 1.329e27 — 75x+ below the NUMBER(38,9)
+       ceiling — so this is purely a defensive backstop. The existing
+       `not_null` test on `amount` will surface any NULL produced by
+       overflow, routing the anomaly to a human rather than silencing it.
      - decimals come from ton_jetton_contracts_seed (USDT / USDe / XAUT0
        today). Unknown jettons fall back to 9 (TON native default).
        When a new jetton appears in events without a seed row, the amount
@@ -90,7 +107,7 @@ decimal_adjusted as (
         e.response_destination,
         e.amount_raw,
         jc.decimals                                                       as resolved_decimals,
-        (e.amount_raw / pow(10, coalesce(jc.decimals, 9)))::number(38, 18) as amount,
+        try_cast(e.amount_raw / pow(10, coalesce(jc.decimals, 9)) as number(38, 9)) as amount,
         (jc.decimals is null)                                             as jetton_decimals_fallback_applied,
         e.forward_ton_amount_nano,
         e.comment,
