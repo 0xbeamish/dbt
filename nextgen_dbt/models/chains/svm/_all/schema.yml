@@ -19,6 +19,9 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: NEXTGEN_SOLANA_SMALL
 
   - name: fact_svm_native_transfers
     description: >
@@ -37,6 +40,9 @@ models:
             - transaction_hash
             - event_index
             - artemis_chain_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: NEXTGEN_SOLANA_SMALL
 
   - name: fact_svm_stablecoin_address_balances
     description: >
@@ -57,6 +63,9 @@ models:
             - address
             - contract_address
             - artemis_chain_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: NEXTGEN_SOLANA_SMALL
 
   - name: fact_svm_transactions
     description: >
@@ -73,6 +82,9 @@ models:
             - block_date
             - transaction_hash
             - artemis_chain_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: NEXTGEN_SOLANA_SMALL
 
   - name: fact_svm_blocks
     description: >
@@ -89,3 +101,6 @@ models:
             - block_date
             - block_number
             - artemis_chain_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: NEXTGEN_SOLANA_SMALL
