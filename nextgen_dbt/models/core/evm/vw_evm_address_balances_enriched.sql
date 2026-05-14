@@ -11,7 +11,9 @@
 --
 -- Joins fact_evm_address_balances to:
 --   1. gold_chains_metadata → enforced_token_decimals (chain-level override)
---   2. coingecko_contract_metadata → per-contract decimals
+--   2. vw_coingecko_token_contracts_canonical → per-contract decimals.
+--      Canonical (chain, contract_address)-unique surface; same cg row that pricing
+--      routes through, so balance_native and balance_usd derive from a consistent CG row.
 --   3. vw_coingecko_daily_token_observations_by_chain → price_usd, token_symbol (#4200; was daily_token_prices_by_chain pre-#4200)
 --   4. gold_protocol_contracts on contract_address → token identity (stablecoin, wrapped, etc.)
 --   5. gold_protocol_contracts on address → address dim flag (is_circulating_for_this_token)
@@ -38,7 +40,10 @@ select
     -- DECIMALS RESOLUTION: chain-enforced standard takes precedence over CoinGecko.
     -- enforced_token_decimals is non-NULL only for chains where the token standard
     -- mandates a fixed value (e.g., Tempo TIP-20 = 6). For most chains it's NULL,
-    -- falling through to per-contract decimals from CoinGecko contract metadata.
+    -- falling through to per-contract decimals from the CANONICAL CoinGecko contract
+    -- view — the same (chain, contract_address)-unique row that the pricing view
+    -- (vw_coingecko_daily_token_observations_by_chain) joins through. This ensures
+    -- balance_native uses decimals from the same cg_id as the price_usd in balance_usd.
     ab.balance_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as balance_native,
     balance_native * p.price_usd as balance_usd,
     ab.daily_credits_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_credits_native,
@@ -75,7 +80,7 @@ from {{ ref("fact_evm_address_balances") }} ab
 left join {{ ref("gold_chains_metadata") }} c
     on ab.artemis_chain_id = c.artemis_chain_id
     and c.is_current = true
-left join {{ ref("coingecko_contract_metadata") }} cm
+left join {{ ref("vw_coingecko_token_contracts_canonical") }} cm
     on ab.chain = cm.chain
     and ab.contract_address = cm.contract_address
 left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
