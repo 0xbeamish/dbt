@@ -1,6 +1,6 @@
 # Legacy ↔ NextGen Mapping (Stablecoin Metrics)
 
-**Last updated:** 2026-05-04 (engineer veracity pass — Peter)
+**Last updated:** 2026-05-14 (§10a item #8 + §12 update + §15 cross-fleet treasury/premint mapping — Samir); 2026-05-04 (engineer veracity pass — Peter)
 **Owner:** ZJ + Kaviish (validators)
 **Source of truth for parity tests:** `nextgen_dbt/macros/tests/compare_stablecoin_volume_for_branch.sql`
 
@@ -232,8 +232,9 @@ These are specific instances of "Real divergence" Chris flagged for active inves
 | 5 | **Symbol-cube unique_hash dups** — separate cube (`agg_daily_token_metrics_symbol*`) with `metric_hash` collisions on contracts whose source rows split between `token_symbol='<sym>'` and `token_symbol=NULL` for the same (date, contract, asset_class) | Out of scope for this doc — separate cube test | Tracked at issue [#4267](https://github.com/Artemis-xyz/dbt/issues/4267) (root cause + one-line `MAX(token_symbol)` fix recommendation) |
 | 6 | **Bridge coverage** — bridge transfers classified inconsistently between nextgen `bridge_transfer` and legacy bridge-volume facts | Real divergence (universe drift adjacent) | Pending bridge-architecture-fix #4188 / PR #4196 — when merged, re-baseline parity |
 | 7 | **token_symbol NULLs** — stablecoin contracts where `token_symbol` is NULL on the labeled view; affects symbol-cube grouping but not the per-contract parity test directly | Out of scope for this doc — separate symbol-cube concern | Tracked alongside item 5 |
+| 8 | **Protocol-mint contracts not zeroed in parity cube** — USDe drift +29.64% on 2026-04-30 (Joanna row-level trace) entirely from Ethena MintingV2 (`0x5d3a1Ff…ef34`). Legacy `agg_chain_stablecoin_transfers` ETH branch flags `is_mint`/`is_burn` when from/to ∈ `fact_<chain>_stablecoin_premint_addresses` and zeros their `transfer_volume`; parity cube reads `vw_evm_token_transfers_labeled` where these rows are labeled `contract_to_wallet` / `contract_to_contract` / `wallet_to_contract` and contribute positive `amount_usd` to the `_all` branch sum. Same pattern applies to USDT "Un-released Supply" (`0x5754284f…b949`) and crvUSD pegKeepers — any stablecoin whose mint flow goes through a non-`0x0` protocol contract. | Real divergence (semantic mapping gap) | **Treasury and premint are the same categorization** in nextgen — `gold_protocol_contracts.contract_type='treasury'` with `parent_contract_address` pointing to the stablecoin token already encodes the same set. `vw_evm_token_transfers_enriched` already joins to that dim and precomputes `is_from_reserve_address` / `is_to_reserve_address` flags. Fix path: modify `legacy_all_filter` Phase 1 CTE to zero `amount_usd_legacy` when `is_from/to_reserve_address` is TRUE. See §15 below for the full mapping; full Phase 2 audit context (4 ratified forks + Joanna drift correlation + Peter legacy archaeology + Bolton nextgen architecture) at [`metrics_validation/`](metrics_validation/) (PR #4571). |
 
-Items 1, 2, 4 cluster around the labeled_transfer_type accounting (§3a above). Items 3 + 6 have specific PR-gated fixes in flight. Items 5 + 7 are symbol-cube-domain and tracked separately.
+Items 1, 2, 4 cluster around the labeled_transfer_type accounting (§3a above). Items 3 + 6 have specific PR-gated fixes in flight. Items 5 + 7 are symbol-cube-domain and tracked separately. Item 8 has a clean dim-mapping fix in `legacy_all_filter` — see §15. **For the full Phase 2 audit context** (rollout playbook, treasury/bridge/pegkeeper umbrella, the 4 ratified forks, Joanna's drift correlation, Peter's legacy archaeology, Bolton's nextgen architecture), see [`metrics_validation/`](metrics_validation/) (merged via PR #4571).
 
 ## 11. Adding a new metric family
 
@@ -252,7 +253,7 @@ These metric families exist in legacy but don't have parity tests yet:
 - **Supply reconciliation** (cumulative mints − burns vs CoinGecko `circulating_supply`) — tracked at issue [#4070](https://github.com/Artemis-xyz/dbt/issues/4070)
 - **Self-transfer filtering** (artemis branch) — tracked at issue [#4071](https://github.com/Artemis-xyz/dbt/issues/4071)
 - **Address balance / supply by holder** (`fact_<chain>_stablecoin_balances`) — out of scope for v1 cutover
-- **Issuer treasury flows** (mint to treasury vs released to circulation) — needs a `is_reserve_address` join
+- **Issuer treasury flows** (mint to treasury vs released to circulation) — `is_from/to_reserve_address` precompute is already in place (`vw_evm_token_transfers_enriched` joins `gold_protocol_contracts` on `contract_type IN ('treasury', 'bridge')` with `parent_contract_address` matching the token); see §15 for the cross-fleet methodology mapping
 - **Fee revenue** (gas paid in stablecoin txns) — needs traces or `gas_used * gas_price * stablecoin_share`
 
 ## 13. Decommission checklist (plan §1.7 step 7)
@@ -419,3 +420,74 @@ When a new NextGen model needs to be checked against a legacy fact:
 - **Family D (SVM):** open. The unique-key reconciliation work hasn't been picked up; would naturally land with whoever takes the SVM stablecoin parity sweep next.
 
 This doc is the **canonical** table-level mapping. Whenever a fleet member needs to answer "what legacy fact does NextGen model X compare against, and how" — read here first; only fall through to the schema.yml grep if §14.2 is stale.
+
+---
+
+## 15. Cross-fleet methodology mapping — treasury = premint (Samir, 2026-05-14)
+
+Added 2026-05-14 per Chris ratify (tg 3509) — surfaced from the Phase 2 audit (Samir's implementation-path lens) and Joanna's USDe row-level trace. This section documents one concrete cross-fleet semantic mapping that everyone working on parity should know, with the dim columns that encode it.
+
+> **For the full Phase 2 audit reference** — including the rollout playbook, the treasury/bridge/pegkeeper umbrella semantics, the 4 ratified forks (M/F/H + PR split + bootstrap data source + terminology audit), Joanna's drift correlation across stablecoins, Peter's legacy archaeology + per-chain coverage matrix, and Bolton's nextgen architecture (Option X) — see [`metrics_validation/`](metrics_validation/) (merged via PR #4571). The mapping below is the one-page essential; `metrics_validation/` is the multi-lens long-form.
+
+### 15.1 The mapping (one line)
+
+Legacy `fact_<chain>_stablecoin_premint_addresses.premint_address` ≡ `gold_protocol_contracts` row where `contract_type='treasury'` AND `parent_contract_address` = the stablecoin contract address.
+
+### 15.2 Evidence (read-only Snowflake, 2026-05-14)
+
+Three of the legacy ETH premint entries, queried against `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS WHERE is_current = true`:
+
+| Legacy `premint_address` | NextGen `contract_type` | NextGen `contract_subtype` | NextGen `parent_contract_address` (token) | Protocol |
+|---|---|---|---|---|
+| `0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34` (Ethena MintingV2) | `treasury` | `treasury` | `0x4c9edd…68b3` (USDe) | ethena |
+| `0x5754284f345afc66a98fbb0a0afe71e0f007b949` (Tether "Un-released Supply") | `treasury` | `treasury` | `0xdAC17F…1ec7` (USDT) | tether |
+| `0x9201da0D97CaAAff53f01B2fB56767C7072dE340` (crvUSD pegKeeper) | `treasury` | `pegkeeper` | `0xf939e0a…1b4e` (crvUSD) | curve |
+
+Every sampled legacy ETH premint entry resolves to a `contract_type='treasury'` row in `gold_protocol_contracts` with the token contract as its parent. The dim already encodes the mapping; we don't need to reach into legacy staging tables to consume it.
+
+### 15.3 Already-precomputed flags on the labeled view chain
+
+`nextgen_dbt/models/core/evm/vw_evm_token_transfers_enriched.sql` joins `gold_protocol_contracts` twice (as `pc_from` on `from_address` and `pc_to` on `to_address`) and emits:
+
+```sql
+(
+    pc_from.contract_address is not null
+    and pc_from.parent_contract_address = tt.contract_address
+    and pc_from.contract_type in ('treasury', 'bridge')
+) as is_from_reserve_address,
+
+(
+    pc_to.contract_address is not null
+    and pc_to.parent_contract_address = tt.contract_address
+    and pc_to.contract_type in ('treasury', 'bridge')
+) as is_to_reserve_address,
+```
+
+These flags propagate through `tt.*` in `vw_evm_token_transfers_labeled` — they're already on every row the parity cube reads. **Zero new joins required.**
+
+### 15.4 Caveat — treasury vs bridge granularity
+
+The existing flags lump `treasury` AND `bridge` together. Legacy ETH branch only zeros `premint` (treasury equivalent); legacy ETH does NOT use bridge addresses (the `fact_ethereum_stablecoin_bridge_addresses` dim is declared as a dependency but unused in `agg_chain_stablecoin_transfers`'s ETH branch — bridge handling lives in the Tron branch only).
+
+For faithful legacy-ETH mirroring, the choices are:
+
+- **Option A (good-enough mirror):** use the existing `is_from/to_reserve_address` flag. Slightly over-corrects vs ETH legacy by also zeroing bridge rows. Stablecoin bridge transfers on ETH are typically a small share — measure post-merge.
+- **Option B (faithful mirror):** add sibling flags `is_from/to_premint_address` to `vw_evm_token_transfers_enriched` scoped to `contract_type = 'treasury'` only. Pure-additive column change.
+
+Per Phase 2 Samir BOTREPORT (`lumbergh/planning/2026-05-14-phase2-implementation-samir.md`), Option A ships first; promote to Option B if bridge over-correction proves material in production data.
+
+### 15.5 Implication — no reach into legacy staging for parity cube fixes
+
+The original parity-cube-fold-in proposal (Samir v1) suggested `ref('fact_ethereum_stablecoin_premint_addresses')` directly from `legacy_all_filter.sql`. Chris ratified (tg 3505) that direction is wrong: nextgen should consume the nextgen dim, not reach into legacy. The mapping above makes that path clean — `is_from/to_reserve_address` is the right hook, with `gold_protocol_contracts` as the source of truth.
+
+This generalizes: when a parity-drift item turns out to be a "legacy reads dim X, nextgen labeled view doesn't" gap, check `gold_protocol_contracts.contract_type` first for an equivalent nextgen categorization before introducing a new ref or a new dim.
+
+### 15.6 What this DOESN'T cover
+
+- **Bridge-specific semantics** for chains other than ETH (Tron has `is_bridge_mint` / `is_bridge_burn` in legacy; mirroring those for parity cubes is a separate question per chain).
+- **Solana / Cosmos** (different mint/burn semantics — `lower(event_type) = 'mint'` for Stellar, `from_address = 'T9y…WwWb'` for Tron's null-address convention). The treasury mapping above is EVM-only.
+- **Bolton's architecture call** on whether to fold premint signal directly into `gold_protocol_contracts` as `is_premint` + retire the per-chain `fact_<chain>_stablecoin_premint_addresses` staging tables. Phase 2 question.
+
+### 15.7 Adding to this section
+
+This is meant to be additive — when a future cross-fleet methodology insight surfaces (e.g., another legacy dim that has a clean nextgen equivalent), add a subsection here so the fleet doesn't rediscover the mapping. Cite the trace doc + the ratify message.
