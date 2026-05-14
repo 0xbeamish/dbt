@@ -81,20 +81,28 @@ select
     -- FROM ADDRESS CLASSIFICATION (protocol_contracts on from_address)
     pc_from.contract_type as from_address_type,
     pc_from.contract_subtype as from_address_subtype,
-    (
+    -- is_from_address_circulating — TRUE when from_address is NOT a reserve-style
+    -- address (treasury / bridge / pegkeeper / premint per Fork C5 umbrella). Default
+    -- TRUE for user wallets (pc_from.contract_address IS NULL → NOT FALSE → TRUE).
+    -- Parity cube filters on this to mirror legacy mint/burn zeroing per
+    -- macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425 + the
+    -- supply-zeroing path in stablecoin_metrics_automatic_labels.sql:12-39.
+    -- See nextgen_dbt/documentation/metrics_validation/rollout_playbook.md §F.
+    NOT (
         pc_from.contract_address is not null
         and pc_from.parent_contract_address = tt.contract_address
-        and pc_from.contract_type in ('treasury', 'bridge')
-    ) as is_from_reserve_address,
+        and pc_from.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
+    ) as is_from_address_circulating,
 
     -- TO ADDRESS CLASSIFICATION (protocol_contracts on to_address)
     pc_to.contract_type as to_address_type,
     pc_to.contract_subtype as to_address_subtype,
-    (
+    -- is_to_address_circulating — symmetric to is_from_address_circulating on the to_address.
+    NOT (
         pc_to.contract_address is not null
         and pc_to.parent_contract_address = tt.contract_address
-        and pc_to.contract_type in ('treasury', 'bridge')
-    ) as is_to_reserve_address,
+        and pc_to.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
+    ) as is_to_address_circulating,
 
     -- TRANSFER CLASSIFICATION (derived from protocol_contracts + transfer_category)
     case
@@ -120,13 +128,13 @@ select
     (
         pc_from.contract_address is not null
         and pc_from.parent_contract_address = tt.contract_address
-        and pc_from.contract_type in ('treasury', 'bridge')
+        and pc_from.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
     ) as is_supply_increase_release,
     tt.transfer_category = 'burn' as is_supply_decrease_burn,
     (
         pc_to.contract_address is not null
         and pc_to.parent_contract_address = tt.contract_address
-        and pc_to.contract_type in ('treasury', 'bridge')
+        and pc_to.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
     ) as is_supply_decrease_deposit
 
 from {{ ref("fact_evm_token_transfers") }} tt

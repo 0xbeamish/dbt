@@ -3290,9 +3290,9 @@ models:
       - `supply_usd` / `supply_native` — total supply across all holder addresses
         (matches legacy stablecoin_supply convention; treasury / bridge addresses
         included). Consumers needing circulating-only can filter on
-        `is_reserve_for_this_token` against vw_evm_address_balances_labeled at query
-        time, or sum supply_usd here and subtract a separately-computed reserves
-        figure.
+        `is_circulating_for_this_token = FALSE` against vw_evm_address_balances_labeled
+        at query time, or sum supply_usd here and subtract a separately-computed
+        reserves figure.
       - `p2p_supply_usd` / `p2p_supply_native` — supply held by EOAs only
         (is_wallet=TRUE). Mirrors legacy p2p_stablecoin_supply.
       - `holder_count` — distinct holder addresses with `balance_native > 0` on this
@@ -3308,11 +3308,11 @@ models:
       v1 gaps" item 2 + §"Expansion path".
 
       **Reserves vs circulating (Bolton):** the cube does NOT pre-filter on
-      `is_reserve_for_this_token`. Rationale: legacy stablecoin_supply includes
+      `is_circulating_for_this_token`. Rationale: legacy stablecoin_supply includes
       treasury / bridge addresses, and excluding them silently in a v2 cube would
       diverge from the parity baseline. Consumers wanting strictly-circulating
-      supply query the labeled view directly with the reserve filter applied; a
-      future `agg_daily_token_circulating_supply` sibling can ratify the alternate
+      supply query the labeled view directly with `is_circulating_for_this_token = TRUE`;
+      a future `agg_daily_token_circulating_supply` sibling can ratify the alternate
       semantic if demand surfaces.
 
       **Pricing-gap discipline (NULL-as-pricing-gap from PR 1.2):** `supply_usd` and
@@ -3370,8 +3370,8 @@ models:
         aggregated cube (no `address` column on the target). Thick-slice on the
         labeled view until a dedicated address-grain balance cube lands.
       - **Reserves-excluded circulating supply**: not pre-computed; consumers
-        filter `is_reserve_for_this_token` at query time on the labeled view, or
-        wait for a `_circulating_` sibling cube.
+        filter `is_circulating_for_this_token = TRUE` at query time on the labeled
+        view, or wait for a `_circulating_` sibling cube.
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §2.2 for the full spec,
       §1.4 for the detection-bridge mechanism, §Known v1 gaps for scope not
@@ -3475,7 +3475,7 @@ models:
           - accepted_values:
               values: ['stablecoin']
       - name: supply_usd
-        description: "USD-denominated total supply summed across all holder addresses for this (date, chain, contract). NULL signals an upstream pricing gap — consumers querying USD totals should explicitly handle NULL rather than coalesce to 0 (treating priced and unpriced contracts identically would silently understate global totals). Treasury / bridge addresses included; consumers excluding reserves filter on is_reserve_for_this_token at query time."
+        description: "USD-denominated total supply summed across all holder addresses for this (date, chain, contract). NULL signals an upstream pricing gap — consumers querying USD totals should explicitly handle NULL rather than coalesce to 0 (treating priced and unpriced contracts identically would silently understate global totals). Treasury / bridge addresses included; consumers excluding reserves filter on `is_circulating_for_this_token = FALSE` at query time."
         data_type: float
       - name: supply_native
         description: "Token-denominated total supply (NOT chain-native-asset-denominated). `native` refers to the token's own denomination — the USDT amount pre-USD-conversion — not the chain's native asset (ETH on Ethereum, MATIC on Polygon). A NULL value signals a missing-decimals upstream gap (a stablecoin contract present in gold_protocol_contracts but absent from coingecko_contract_metadata + chains_metadata enforced_token_decimals). Surface at warn severity rather than block — fixing the gap belongs in the dim, not the mart."

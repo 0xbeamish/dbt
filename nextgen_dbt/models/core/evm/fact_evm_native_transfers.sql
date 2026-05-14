@@ -274,7 +274,10 @@ select
     is_burn,
     native_transfer_source,
     -- Classification columns (NULL for native transfers — apply to token transfers only,
-    -- included for UNION compatibility with fact_evm_enriched_token_transfers)
+    -- included for UNION compatibility with fact_evm_enriched_token_transfers).
+    -- is_circulating semantics are computed at-join in enriched views (the codebase-wide
+    -- pattern — see vw_evm_token_transfers_enriched / vw_movevm_*_enriched / vw_svm_*_enriched
+    -- / vw_xrpl_*_enriched / vw_nearvm_*_enriched / vw_tvm_*_enriched). Not baked here.
     false as is_from_reserve_address,
     false as is_to_reserve_address,
     null::varchar as from_address_type,

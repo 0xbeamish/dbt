@@ -14,7 +14,7 @@
 --   2. coingecko_contract_metadata → per-contract decimals
 --   3. vw_coingecko_daily_token_observations_by_chain → price_usd, token_symbol (#4200; was daily_token_prices_by_chain pre-#4200)
 --   4. gold_protocol_contracts on contract_address → token identity (stablecoin, wrapped, etc.)
---   5. gold_protocol_contracts on address → address dim flags (is_reserve_for_this_token)
+--   5. gold_protocol_contracts on address → address dim flag (is_circulating_for_this_token)
 --
 -- This is an address:date:token:amount dataset with dim flags materialized on the view.
 -- The view encodes what we KNOW (this address is a reserve for this token) — consumers
@@ -58,14 +58,18 @@ select
     pc_token.contract_subtype as token_contract_subtype,
     pc_token.asset_class as token_asset_class,
 
-    -- ADDRESS DIM FLAG (is this address a reserve for this specific token?)
-    -- Materialized as a dim flag — consumers decide how to use it.
-    -- e.g., exclude from circulating supply, filter for treasury analysis
-    (
+    -- ADDRESS DIM FLAG — circulating vs reserve for this specific token.
+    -- Predicate covers the treasury / bridge / pegkeeper / premint umbrella per
+    -- Fork C5 (see metrics_validation/decisions_log.md). Parity logic filters
+    -- on is_circulating_for_this_token = TRUE to mirror legacy supply zeroing
+    -- (macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39).
+    -- Single-column flag — no from/to ambiguity at the balance grain, so the
+    -- `_address_` infix used on the token-transfer-side flags is omitted here.
+    NOT (
         pc_addr.contract_address is not null
         and pc_addr.parent_contract_address = ab.contract_address
-        and pc_addr.contract_type in ('treasury', 'bridge')
-    ) as is_reserve_for_this_token
+        and pc_addr.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
+    ) as is_circulating_for_this_token
 
 from {{ ref("fact_evm_address_balances") }} ab
 left join {{ ref("gold_chains_metadata") }} c

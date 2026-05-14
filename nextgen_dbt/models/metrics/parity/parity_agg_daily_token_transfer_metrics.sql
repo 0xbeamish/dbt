@@ -128,9 +128,17 @@ daily_metrics as (
         token_asset_class,
         labeled_transfer_type,
 
-        sum(amount_usd_legacy) as transfer_volume_usd,
-        sum(amount_native)::float as transfer_volume_native,
-        count(*) as transfer_count,
+        -- Parity supply/transfer zeroing — mirrors legacy
+        -- macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425 (mint/burn
+        -- zeroing via is_mint/is_burn) + stablecoin_metrics_automatic_labels.sql:12-39
+        -- (supply zeroing via premint/bridge address membership). Rows where either
+        -- side is a treasury/bridge/pegkeeper/premint address contribute 0 to
+        -- transfer_volume — matches legacy `transfer_volume = 0 when mint/burn`.
+        -- Per Fork C5 + Fork F (decisions_log.md 2026-05-14). See
+        -- nextgen_dbt/documentation/metrics_validation/rollout_playbook.md §F.
+        sum(case when is_from_address_circulating and is_to_address_circulating then amount_usd_legacy else 0 end) as transfer_volume_usd,
+        sum(case when is_from_address_circulating and is_to_address_circulating then amount_native else 0 end)::float as transfer_volume_native,
+        sum(case when is_from_address_circulating and is_to_address_circulating then 1 else 0 end) as transfer_count,
         count(distinct transaction_hash) as unique_transactions,
         count(distinct from_address) as unique_senders,
         count(distinct to_address) as unique_receivers,

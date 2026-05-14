@@ -102,9 +102,11 @@ daily_metrics as (
         token_symbol,
         token_asset_class,
 
-        sum(amount_usd_legacy) as transfer_volume_usd,
-        sum(amount_native)::float as transfer_volume_native,
-        count(*) as transfer_count,
+        -- Parity zeroing per legacy mint/burn + premint/bridge semantic — see
+        -- nextgen_dbt/documentation/metrics_validation/rollout_playbook.md §F.
+        sum(case when is_from_address_circulating and is_to_address_circulating then amount_usd_legacy else 0 end) as transfer_volume_usd,
+        sum(case when is_from_address_circulating and is_to_address_circulating then amount_native else 0 end)::float as transfer_volume_native,
+        sum(case when is_from_address_circulating and is_to_address_circulating then 1 else 0 end) as transfer_count,
         count(distinct transaction_hash) as unique_transactions,
         count(distinct from_address) as unique_senders,
         count(distinct to_address) as unique_receivers,

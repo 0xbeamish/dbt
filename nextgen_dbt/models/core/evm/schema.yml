@@ -631,6 +631,15 @@ models:
 
       Use for: stablecoin filtering (WHERE token_asset_class = 'stablecoin'), protocol
       metrics, supply calculations, any query needing native or USD amounts.
+
+      Circulating flags (post Fork C5 — see metrics_validation/decisions_log.md):
+        - `is_from_address_circulating` / `is_to_address_circulating` — TRUE when the
+          address is NOT a treasury / bridge / pegkeeper / premint address registered
+          against the transfer's contract in gold_protocol_contracts. User wallets
+          default TRUE. Parity logic filters on these to mirror legacy mint/burn
+          zeroing per macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425.
+          (The `_address_` infix disambiguates from token-level flags on sibling
+          views — e.g. `is_circulating_for_this_token` on vw_evm_address_balances_enriched.)
     tests:
       # Tempo: compare nextgen token transfers vs legacy (all transfer events)
       # Tempo: compare nextgen token transfers (stablecoin subset) vs legacy stablecoin transfers
@@ -1414,6 +1423,14 @@ models:
       This is an address:date:token:amount dataset. Classification of the address holder
       (reserve, wallet, protocol) is a downstream analytical concern.
       Stablecoin filter: WHERE token_asset_class = 'stablecoin'.
+
+      Circulating flag (post Fork C5 — see metrics_validation/decisions_log.md):
+        - `is_circulating_for_this_token` — TRUE when the address is NOT a treasury /
+          bridge / pegkeeper / premint address registered against this token's contract
+          in gold_protocol_contracts. Parity supply logic filters on TRUE to mirror
+          legacy supply zeroing per macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39.
+          Single-column flag — no from/to ambiguity at the balance grain, so the
+          `_address_` infix used on the token-transfer-side flags is omitted here.
 
   - name: vw_evm_address_balances_labeled
     description: |

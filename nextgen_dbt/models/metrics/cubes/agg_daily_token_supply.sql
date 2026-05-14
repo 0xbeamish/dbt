@@ -94,7 +94,7 @@
 -- (date, contract, chain). Aggregating to the (date, chain, contract, asset_class) grain
 -- via SUM gives circulating supply (treasury + bridge addresses included to match legacy
 -- stablecoin_supply convention; consumers excluding reserves filter on
--- is_reserve_for_this_token at query time).
+-- `is_circulating_for_this_token = FALSE` at query time).
 --
 -- P2P semantics: filter to is_wallet=TRUE inside the SUM CASE so a single-pass aggregate
 -- materializes both total and EOA-only supply at this grain.
