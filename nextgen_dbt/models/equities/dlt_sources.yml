@@ -16,21 +16,15 @@ sources:
     schema: metric_standardization
     tables:
       - name: metric_identities
-        meta:
-          dagster:
-            asset_key: ["equities_financial_metric_standardizer"]
       - name: FINANCIAL_METRICS_POST_STANDARDIZATION
-        meta:
-          dagster:
-            asset_key: ["equities_financial_metric_standardizer"]
       - name: UNIVERSE_EQUITY_METRICS
         meta:
           dagster:
-            asset_key: ["equities_financial_metric_standardizer"]
+            asset_key: ["equities_financial_metric_standardizer__metrics"]
       - name: UNIVERSE_EQUITY_MAPPINGS
         meta:
           dagster:
-            asset_key: ["equities_financial_metric_standardizer"]
+            asset_key: ["equities_financial_metric_standardizer__mappings"]
   - name: SILVER_SEC_EDGAR
     description: "Silver SEC EDGAR XBRL filings from Cybersyn"
     database: SILVER
@@ -87,12 +81,12 @@ sources:
       - name: EQUITIES_FINANCIAL_DATA_QA_CORRECTIONS
         meta:
           dagster:
-            asset_key: ["equities_financial_data_qa"]
+            asset_key: ["equities_financial_data_qa__corrections"]
       - name: BG_AGENT_PENDING_CORRECTIONS
         description: "Background QA agent's per-row audit log + admin-approval verdicts. Agent appends one row per (ticker, fy, fp, metric, run). Admin actions UPDATE the verdict column in place; agent_verdict is immutable."
         meta:
           dagster:
-            asset_key: ["equities_financial_data_qa"]
+            asset_key: ["equities_financial_data_qa__pending"]
   - name: DLT_TICKER_FISCAL_BOUNDS
     description: "Canonical fiscal period date boundaries per ticker"
     database: DLT_LANDING

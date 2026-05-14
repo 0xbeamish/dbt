@@ -14,6 +14,9 @@ sources:
           One row per filing. Company info from SEC EDGAR API (CIK, ticker,
           company_name, SIC, exchange, fiscal_year_end) plus filing info
           (accession_number, form_type, filing_date, report_date).
+        meta:
+          dagster:
+            asset_key: ["sec_xbrl_pipeline"]
 
       - name: raw_sec_xbrl_facts
         description: >
@@ -110,3 +113,6 @@ sources:
           One row per financial fact extracted from an 8-K exhibit.
           Facts are mapped to XBRL concepts (e.g., us-gaap:Revenues) with
           confidence scores. Only matched=True rows should be consumed.
+        meta:
+          dagster:
+            asset_key: ["sec_8k_agent"]
