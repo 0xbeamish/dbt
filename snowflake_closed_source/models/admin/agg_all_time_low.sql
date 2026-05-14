@@ -26,7 +26,55 @@ crypto_data AS (
     metric_type_col='metric_type',
     horizons=['daily', 'weekly', 'monthly', 'quarterly'],
     direction='low'
-) }}
+) }},
+
+-- Partial-day guard: precompute the prior-3-reporting-period rolling
+-- average per (entity_id, metric_name) so the final SELECT can drop
+-- daily-horizon ATL flags whose NEW_VALUE is a discontinuous low.
+-- The ROWS frame counts rows in DATE order, not calendar days — for
+-- daily-cadence metrics that's equivalent to "prior 3 days," and for
+-- sparse-reporting metrics it correctly compares against the metric's
+-- own cadence rather than against a calendar window of mostly missing
+-- rows. See: docs/superpowers/specs/2026-05-12-insights-partial-data-guard-design.md
+daily_baselines AS (
+    SELECT
+        entity_id,
+        METRIC_NAME,
+        DATE,
+        AVG(METRIC_VALUE) OVER (
+            PARTITION BY entity_id, METRIC_NAME
+            ORDER BY DATE
+            ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING
+        ) AS prior_3_avg,
+        COUNT(*) OVER (
+            PARTITION BY entity_id, METRIC_NAME
+            ORDER BY DATE
+            ROWS BETWEEN 3 PRECEDING AND 1 PRECEDING
+        ) AS prior_3_cnt
+    FROM crypto_data
+),
+
+-- Drop daily-horizon flags where NEW_VALUE is < 50% of prior 3-day avg.
+-- Non-daily horizons pass through unchanged. Flags with insufficient
+-- prior history (< 2 prior rows) also pass through — we can't judge
+-- partial-day vs real-low without a baseline.
+filtered_atl AS (
+    SELECT r.*
+    FROM atl_results r
+    LEFT JOIN daily_baselines b
+      ON  b.entity_id  = r.entity_id
+     AND  b.METRIC_NAME = r.METRIC_NAME
+     AND  b.DATE        = r.new_date
+    -- Drop only when ALL of: daily horizon AND we have a usable baseline
+    -- AND the value is below 50% of that baseline. Everything else passes.
+    WHERE NOT (
+        r.horizon = 'daily'
+        AND b.prior_3_cnt >= 2
+        AND b.prior_3_avg IS NOT NULL
+        AND b.prior_3_avg > 0
+        AND r.new_value < 0.50 * b.prior_3_avg
+    )
+)
 
 {% if var('include_equities', false) %}
 ,
@@ -62,7 +110,7 @@ SELECT
     NULL::INT     AS fiscal_year,
     NULL::VARCHAR AS fiscal_period,
     NULL::DATE    AS report_date
-FROM atl_results
+FROM filtered_atl
 
 {% if var('include_equities', false) %}
 UNION ALL
