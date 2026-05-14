@@ -7,19 +7,21 @@
     Phase 1.5 comparison view — stablecoin supply per (block_date, chain, contract_address).
     THREE-WAY: legacy + nextgen + external. Long-form: one row per source.
 
+    THIN — quality_hub principle #1 (compare-only, no re-derivation): per Chris tg 3631 audit,
+    each source CTE SELECTs from the upstream metrics-mart cube (or LEGACY_PROD / coingecko
+    source for the non-nextgen arms). No SUM/COUNT against the labeled view here. The
+    re-derivation that lived in the nextgen CTE pre-thinning has been folded into
+    `agg_daily_token_supply` (Akhil's Phase 2.2 supply cube, post-ART-7631).
+
     Source dispatch (master plan §1.6 hybrid; supply has external arm — see Lens V1 §3.3):
       - legacy:   agg_daily_stablecoin_breakdown_with_labels_silver
-                  (per-(address, contract, chain, date); sum stablecoin_supply per
-                   contract-day for chain-grain rollup at the cube layer)
-      - nextgen:  vw_evm_address_balances_labeled DIRECT
-                  (sum balance_usd per contract-day where balance_native > 0). Reads
-                  from the labeled view directly because agg_daily_token_supply (the
-                  dedicated nextgen supply cube, Phase 2.2) ships enabled=false until
-                  the prod-enable PR ratifies. Both pipelines pull from the same
-                  underlying labeled balance view per parity_index.tolerance.notes,
-                  so labeled-view-direct is functionally equivalent to the cube path.
-                  When agg_daily_token_supply enables, refactor the nextgen CTE to
-                  ref it (equivalent results, less compute on this view).
+                  (per-(address, contract, chain, date); SUMmed per contract-day at the
+                   source layer — legacy is per-address grain so this rollup is consistent
+                   with how legacy publishes "stablecoin_supply")
+      - nextgen:  agg_daily_token_supply (production cube; supply_usd column at
+                  per-(date, chain, contract, asset_class) grain)
+      - parity:   parity_agg_daily_token_supply (Peter's parallel work on the same PR
+                  branch; will land as a follow-up commit if not present at parse time)
       - external: vw_coingecko_daily_token_observations_by_chain
                   (peg value = price_usd × circulating_supply at (date, chain, contract))
 
@@ -31,7 +33,8 @@
     the unratified badge.
 
     Cross-ref: Lens V1 §3.2 + §4.3 (3-way trace), master plan §1, metrics_parity_index.yml @
-        stablecoin_supply (pending_phase_2).
+        stablecoin_supply (pending_phase_2). Chris tg 3631 audit + Lumbergh tg 3632 violation
+        triage + Chris tg 3633 ratify (audit) + tg 3635 (parallel PR).
 #}
 
 {%- set warn_relative   = read_validation_threshold('comparison', 'metrics.stablecoin_supply', 'warn_relative') %}
@@ -58,18 +61,35 @@ legacy as (
 ),
 
 nextgen as (
+    -- THIN: SELECT supply_usd from agg_daily_token_supply (Akhil's Phase 2.2 forward-fill
+    -- cube). No SUM here — the cube already aggregates to (date, chain, contract) grain.
     select
         block_date,
         chain,
-        lower(contract_address) as contract_address,
-        sum(balance_usd)::float as value
-    from {{ ref('vw_evm_address_balances_labeled') }}
+        lower(contract_address)         as contract_address,
+        supply_usd::float               as value
+    from {{ ref('agg_daily_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
-      and balance_native > 0
       and block_date >= dateadd('day', -90, current_date)
       and lower(contract_address) in (select contract_address from stablecoin_universe)
-    group by 1, 2, 3
+),
+
+parity as (
+    -- THIN: SELECT parity_supply_usd from parity_agg_daily_token_supply (Peter's Fork F
+    -- parity cube on this branch — commit ed543fd94). Mirrors the nextgen CTE shape;
+    -- column prefix `parity_*` is Peter's convention to disambiguate from the production
+    -- cube's same-grain columns.
+    select
+        block_date,
+        chain,
+        lower(contract_address)         as contract_address,
+        parity_supply_usd::float        as value
+    from {{ ref('parity_agg_daily_token_supply') }}
+    where chain = 'ethereum'
+      and token_asset_class = 'stablecoin'
+      and block_date >= dateadd('day', -90, current_date)
+      and lower(contract_address) in (select contract_address from stablecoin_universe)
 ),
 
 external_cg as (
@@ -88,21 +108,26 @@ external_cg as (
 
 paired as (
     select
-        coalesce(l.block_date, n.block_date, e.block_date)                      as block_date,
-        coalesce(l.chain, n.chain, e.chain)                                     as chain,
-        coalesce(l.contract_address, n.contract_address, e.contract_address)    as contract_address,
+        coalesce(l.block_date, n.block_date, p.block_date, e.block_date)                      as block_date,
+        coalesce(l.chain, n.chain, p.chain, e.chain)                                          as chain,
+        coalesce(l.contract_address, n.contract_address, p.contract_address, e.contract_address) as contract_address,
         l.value as legacy_value,
         n.value as nextgen_value,
+        p.value as parity_value,
         e.value as external_value
     from legacy l
     full outer join nextgen n
         on  l.block_date       = n.block_date
         and l.chain            = n.chain
         and l.contract_address = n.contract_address
+    full outer join parity p
+        on  coalesce(l.block_date, n.block_date)             = p.block_date
+        and coalesce(l.chain, n.chain)                       = p.chain
+        and coalesce(l.contract_address, n.contract_address) = p.contract_address
     full outer join external_cg e
-        on  coalesce(l.block_date, n.block_date)             = e.block_date
-        and coalesce(l.chain, n.chain)                       = e.chain
-        and coalesce(l.contract_address, n.contract_address) = e.contract_address
+        on  coalesce(l.block_date, n.block_date, p.block_date)             = e.block_date
+        and coalesce(l.chain, n.chain, p.chain)                            = e.chain
+        and coalesce(l.contract_address, n.contract_address, p.contract_address) = e.contract_address
 )
 
 select
@@ -146,6 +171,37 @@ select
              >= {{ fail_relative }} then 'fail'
         when abs(nextgen_value - legacy_value)
              / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+             >= {{ warn_relative }} then 'warn'
+        else 'pass'
+    end::varchar                    as status,
+    '{{ parity_status }}'::varchar  as parity_status
+from paired
+
+union all
+
+select
+    block_date,
+    chain,
+    contract_address,
+    'stablecoin_supply'::varchar    as metric,
+    'parity'::varchar               as source,
+    parity_value                    as value,
+    {{ warn_relative }}::float      as tolerance_relative,
+    {{ absolute_floor }}::float     as tolerance_absolute,
+    -- A↔B axis: parity vs legacy (the primary parity comparison).
+    abs(parity_value - legacy_value)::float as abs_diff_vs_lg,
+    (abs(parity_value - legacy_value)
+        / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+    )::float                         as rel_diff_vs_lg,
+    '{{ direction }}'::varchar      as direction,
+    case
+        when legacy_value is null or parity_value is null then 'info'
+        when abs(parity_value - legacy_value) < {{ absolute_floor }} then 'pass'
+        when abs(parity_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
+             >= {{ fail_relative }} then 'fail'
+        when abs(parity_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(parity_value)), 0)
              >= {{ warn_relative }} then 'warn'
         else 'pass'
     end::varchar                    as status,

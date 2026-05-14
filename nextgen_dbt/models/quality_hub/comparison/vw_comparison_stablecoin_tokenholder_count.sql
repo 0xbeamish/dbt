@@ -8,29 +8,25 @@
     with non-zero balance) per (block_date, chain, contract_address). Long-form:
     one row per source.
 
+    THIN — quality_hub principle #1 (compare-only, no re-derivation): per Chris tg 3631
+    audit. The nextgen CTE pulls `holder_count` from `agg_daily_token_supply`, which
+    already does the per-contract-per-day COUNT DISTINCT against the forward-filled
+    snapshot (Akhil ART-7631). No re-derivation here.
+
     Source dispatch (master plan §1.6 hybrid):
       - legacy:  agg_daily_stablecoin_breakdown_with_labels_silver
                  (per-(address, contract, chain, date) breakdown; COUNT(DISTINCT address)
-                  WHERE stablecoin_supply > 0 mirrors parity_index legacy query)
-      - nextgen: vw_evm_address_balances_labeled DIRECT (BALANCE-side, NOT transfer-side)
-
-    BALANCE-SIDE FILTER NOTE — apply_legacy_methodology_filters macro DOES NOT apply here.
-    The macro consolidates 4 transfer-only semantic filters (COALESCE-to-1 pricing, NULL/
-    zero amount, self-transfer, intra-CEX/MM exclusion) — none have balance-side analogues
-    on a balance snapshot. Inline the 3-predicate balance filter (`chain`, `token_asset_class`,
-    `balance_native > 0`) per parity_index legacy query verbatim.
-    Decision rationale: master plan §3 lock targets transfer-methodology drift surface;
-    balance-side has no methodology stack to drift. Wrapping 3 trivial predicates in a
-    sibling macro adds indirection without reducing drift risk. Documented per
-    /weigh-development-paths review (PR-B authoring).
-    Flip condition: if Phase 2 introduces non-trivial balance-side semantics (dust-threshold
-    reconciliation, label exclusion), extract the macro and refactor consumers in one PR.
+                  WHERE stablecoin_supply > 0 mirrors parity_index legacy query — kept
+                  inline because legacy source IS per-address grain, the COUNT is the
+                  rollup, not a re-computation)
+      - nextgen: agg_daily_token_supply.holder_count (production supply cube)
 
     Status semantics + parity_status — see vw_comparison_stablecoin_transfer_volume_all.
     parity_status is pending_phase_2 (UX renders unratified badge).
 
     Cross-ref: Lens V1 §3.2, master plan §1 + §3 + §8 lock #3, metrics_parity_index.yml @
-        stablecoin_tokenholder_count (pending_phase_2).
+        stablecoin_tokenholder_count (pending_phase_2). Chris tg 3631 audit + Lumbergh
+        tg 3632 violation triage + Chris tg 3633 ratify (audit) + tg 3635 (parallel PR).
 #}
 
 {%- set warn_relative   = read_validation_threshold('comparison', 'metrics.stablecoin_tokenholder_count', 'warn_relative') %}
@@ -57,18 +53,18 @@ legacy as (
 ),
 
 nextgen as (
+    -- THIN: SELECT holder_count from agg_daily_token_supply (cube already does the
+    -- per-contract-per-day COUNT DISTINCT against the forward-filled snapshot).
     select
         block_date,
         chain,
-        lower(contract_address)                 as contract_address,
-        count(distinct address)::float          as value
-    from {{ ref('vw_evm_address_balances_labeled') }}
+        lower(contract_address)         as contract_address,
+        holder_count::float             as value
+    from {{ ref('agg_daily_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
-      and balance_native > 0
       and block_date >= dateadd('day', -90, current_date)
       and lower(contract_address) in (select contract_address from stablecoin_universe)
-    group by 1, 2, 3
 ),
 
 paired as (

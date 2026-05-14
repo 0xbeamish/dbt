@@ -1,5 +1,7 @@
 -- metric_hash_version: v1
 -- depends_on: {{ ref('gold_protocol_contracts') }}
+-- depends_on: {{ ref('vw_evm_address_balances_enriched') }}
+-- depends_on: {{ ref('eoa_addresses') }}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 
@@ -14,28 +16,12 @@
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
 {# --- Phase 1.4 detection bridge: asset_class reclassification (supply cube) ---
-   Inherits the bridge pattern from agg_daily_token_transfer_metrics (§1.4 / PR #3942).
-   When gold_protocol_contracts classifies a contract as stablecoin after the last successful
-   run (SCD2 effective_start_ts > synced_through_ts), the v1 cheat filter picks it up via the
-   labeled view join, but the DELETE predicate on metric_hash can only reach rows inside the
-   lookback window. The bridge temp table extends BOTH the CTE filter (widens staging) and
-   the DELETE predicate (widens replacement scope) so historical dates for newly-in-scope
-   contracts get surgically rewritten instead of duplicated.
+   Unchanged from the prior shape. When gold_protocol_contracts classifies a contract as
+   stablecoin after the last successful run, the bridge widens both the snapshot-join
+   filter (this cube's source CTE OR-group) and the DELETE predicate so historical dates
+   for newly-in-scope contracts get surgically rewritten instead of duplicated.
 
-   Macro selection per PR 1.3 lesson — supply cube grain includes contract_address, so
-   build_stablecoin_contract_date_pred_filter applies cleanly: the bridge OR clause references
-   dbt_internal_dest.contract_address. The grain-gap chain-only sibling (no contract column on
-   target) drops bridge plumbing per §1.3; this cube keeps it because contract_address is a
-   target column.
-
-   consumer_model='token_supply' is a sibling watermark to 'token_transfer_metrics' /
-   'token_address_metrics' / 'token_metrics_*' in CORE.REGISTRY.metadata_recency — each mart
-   advances its own watermark on successful runs, so enabling detection for one doesn't force
-   the others' backfill.
-
-   Gated by enable_stablecoin_detection (default true as of #4195 — flipped after the
-   #4196 bridge fix landed and Step 5 ETH operational reset rebuilt this cube; the
-   token_supply consumer row is present in metadata_recency). #}
+   See `nextgen_dbt/models/core/evm/CLAUDE.md` "Detection Bridge Pattern" for invariants. #}
 {% if is_incremental() and needs_model_build() %}
   {{ run_stablecoin_detection(
       consumer_model='token_supply',
@@ -84,62 +70,146 @@
     contract={"enforced": true}
 ) }}
 
--- Phase 2.2 of metrics-mart v1 per documentation/plans/2026-04-22-metrics-mart-v1.md §2.2.
--- Agnostic-family supply cube with v1 cheat filter scoping to stablecoins. Reads
--- vw_evm_address_balances_labeled directly (one row per (date, chain, contract, address)).
--- Phase 1.4 detection bridge layered on above — retroactively backfills contracts
--- newly-classified as stablecoin since the last successful run.
+-- Phase 2.2 of metrics-mart v1 — circulating supply via FORWARD-FILLED address balances.
+--
+-- v2 architecture per Chris ratify tg 3645+3647: forward-fill happens at CALCULATION TIME
+-- inside this cube, NOT as a separate view layer. Mirrors Peter's parity sibling
+-- parity_agg_daily_token_supply (commit 60f5d30e7). The retired snapshot view
+-- (vw_evm_address_balances_snapshot) was a saved-SQL stage with no materialization
+-- benefit — the same LEAD-over-enriched compute happens inline here.
 --
 -- Source semantics: every balance row covers a single holder address on a single
 -- (date, contract, chain). Aggregating to the (date, chain, contract, asset_class) grain
--- via SUM gives circulating supply (treasury + bridge addresses included to match legacy
+-- via SUM gives total supply (treasury + bridge addresses included to match legacy
 -- stablecoin_supply convention; consumers excluding reserves filter on
--- `is_circulating_for_this_token = FALSE` at query time).
+-- `is_circulating_for_this_token = TRUE` at query time on the labeled view).
 --
--- P2P semantics: filter to is_wallet=TRUE inside the SUM CASE so a single-pass aggregate
--- materializes both total and EOA-only supply at this grain.
+-- Prior bug (pre-ART-7631): the cube SUMmed vw_evm_address_balances_labeled directly,
+-- but the event-driven base emits one row per (address, contract) only on dates with
+-- transfer activity. Dormant holders were invisible on dormant days, causing daily
+-- supply to oscillate wildly (USDT showed -$82B on 2026-05-08 vs legacy's stable ~$84B).
 --
--- token_symbol tie-break (claude[bot] correctness item #1, ratified pre-merge per
--- Chris's principle "enabled=false is not a license to defer correctness"):
--- token_symbol is EXCLUDED from the GROUP BY and resolved via MAX(token_symbol) tie-break.
--- Rationale: vw_evm_address_balances_labeled inherits token_symbol from
--- vw_coingecko_daily_token_observations_by_chain, where the same (date, chain, contract) can carry multiple
--- symbol values across SCD2 churn (CoinGecko symbol rename, late-arriving update). Including
--- token_symbol in the GROUP BY would produce two rows with identical metric_hash values
--- (the hash excludes token_symbol per Bolton I6 — display-only column) — duplicate keys on
--- delete+insert, unique-test failure on every churning incremental, downstream block.
--- Using MAX as the tie-break is deterministic and matches the §1.x convention of treating
--- token_symbol as a display column resolved from "the latest dim row at build time."
--- Closes Bolton's #4013 scoping for the supply cube — the warn-tracked drift is now safe
--- against duplicate-row collisions even when it surfaces.
+-- The cube-internal pattern: read vw_evm_address_balances_enriched (canonical event-
+-- driven view), build [valid_from, valid_to_exclusive) intervals inline via LEAD, then
+-- INNER JOIN against build_supply_date_spine for point-in-time snapshots over dormant
+-- holders. For each snapshot_date, every address whose interval covers that date
+-- contributes its balance to the supply SUM.
+--
+-- is_wallet (for p2p_supply computation) is sourced via LEFT JOIN to eoa_addresses
+-- inside the enriched_intervals CTE — same shape as vw_evm_address_balances_labeled.
+-- The parity sibling does NOT need is_wallet (no p2p_* metrics), so it skips the EOA
+-- join; this production cube exposes p2p_* + total variants, so the EOA join is required.
+--
+-- balance_native > 0 filter at the join level drops:
+--   - Sub-dollar float-precision noise (~25 tokens — float cumulative sums in
+--     fact_evm_address_balances lose precision in the low bits; per-token total negative
+--     leak is well below $0.01 but spread across 100s-1000s of addresses).
+--   - Historical bad-data zombies (e.g., TUSD 2019 proxy migration artifacts; see
+--     Artemis-xyz/dbt#4550). These are real on-chain discrepancies that the legacy
+--     pipeline's positive-only convention already silently elides.
+--   - Mint-extraction misattributions where synthesized rows credit the wrong addresses
+--     (see Artemis-xyz/dbt#4548, #4549). The negative residuals don't drag totals here.
+--
+-- Detection bridge + chain-scope plumbing (only_run_chains, fully_backfill_chains,
+-- backfill_start/end_date, _sc_detected_contracts bridge) is unchanged.
+--
+-- token_symbol tie-break — preserved. The enriched view inherits token_symbol from
+-- vw_coingecko_daily_token_observations_by_chain, where SCD2 churn can produce multiple
+-- symbol values for the same (date, chain, contract). Excluding token_symbol from the
+-- GROUP BY and resolving via MAX(token_symbol) keeps metric_hash deterministic across
+-- churn. (See Bolton I6 / claude[bot] correctness item #1.)
 
-with stablecoin_balances as (
-    select *
-    from {{ ref("vw_evm_address_balances_labeled") }}
-    where (
-        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() and needs_model_build() -%}
-        -- Bridge OR clause: pulls historical rows for contracts newly classified as stablecoin
-        -- since last run. Guarded by is_incremental() and needs_model_build() so the bridge
-        -- temp table is only referenced when the execute block above has created it. Bronze
-        -- guarantees lowercase addresses on the labeled view.
-        -- is_bridge_populated() gates emission for partition pruning (PR #4308 / #4370):
-        -- empty-bridge runs (~99% of days) drop the OR-clause so Snowflake prunes by date.
-        {% set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
-        {% if bridge_has_rows %}
-        or contract_address in (select contract_address from _sc_detected_contracts)
-        {% endif %}
-        {%- endif %}
-        {%- if fully_backfill_chains|length > 0 %}
-        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
-        or {{ build_chain_in_clause(fully_backfill_chains) }}
-        {%- endif %}
-    )
-      and token_asset_class = 'stablecoin'  -- v1 cheat filter; Phase 3+ expansion drops this via §1.4 detection bridge + §Expansion path
+with enriched_intervals as (
+    -- Inline forward-fill interval construction (replaces the retired
+    -- vw_evm_address_balances_snapshot view per Chris tg 3645+3647). Each row in the
+    -- event-driven enriched view becomes a half-open interval starting at its activity
+    -- date and ending at the next activity date for the same (chain, address, contract).
+    -- The last interval extends to '9999-12-31' so the latest balance is forward-filled
+    -- through the current snapshot window.
+    --
+    -- LEFT JOIN to eoa_addresses adds is_wallet — needed downstream for p2p_supply and
+    -- p2p_holder_count. Mirrors the EOA join in vw_evm_address_balances_labeled.
+    --
+    -- Pre-filter `token_asset_class = 'stablecoin'` matches the cube's cheat filter
+    -- (Phase 2.2 v1 scope) and reduces the LEAD partition surface.
+    select
+        ab.artemis_chain_id,
+        ab.chain,
+        ab.address,
+        ab.contract_address,
+        ab.token_symbol,
+        ab.token_asset_class,
+        ab.balance_native,
+        ab.balance_usd,
+        eoa.address is not null                                as is_wallet,
+        ab.block_date                                          as valid_from,
+        coalesce(
+            lead(ab.block_date) over (
+                partition by ab.artemis_chain_id, ab.address, ab.contract_address
+                order by ab.block_date
+            ),
+            date '9999-12-31'
+        )                                                      as valid_to_exclusive
+    from {{ ref('vw_evm_address_balances_enriched') }} ab
+    left join {{ ref('eoa_addresses') }} eoa
+        on ab.address = eoa.address
+        and ab.chain = eoa.chain
+    where ab.token_asset_class = 'stablecoin'
+),
+
+date_spine as (
+    {{ build_supply_date_spine(
+        lookback_days,
+        fully_backfill_chains=fully_backfill_chains,
+        backfill_start_date=backfill_start_date,
+        backfill_end_date=backfill_end_date
+    ) }}
+),
+
+stablecoin_balances as (
+    -- Forward-filled per-address balance at each block_date in scope.
+    --
+    -- Filter ordering mirrors the prior cube's CTE shape (only_run_chains AND-wrap outside
+    -- the OR-group; lookback / bridge / fully_backfill / explicit-window inside):
+    select
+        ds.snapshot_date                            as block_date,
+        ei.artemis_chain_id,
+        ei.chain,
+        ei.contract_address,
+        ei.address,
+        ei.is_wallet,
+        ei.token_symbol,
+        ei.token_asset_class,
+        ei.balance_native,
+        ei.balance_usd
+    from date_spine ds
+    inner join enriched_intervals ei
+        on  ds.snapshot_date >= ei.valid_from
+        and ds.snapshot_date <  ei.valid_to_exclusive
+    where ei.balance_native > 0
       {%- if only_run_chains|length > 0 %}
-      -- Path A: only_run_chains AND-wrap outside the bridge OR-group.
-      and {{ build_chain_in_clause(only_run_chains) }}
+      and {{ build_chain_in_clause(only_run_chains, table_alias='ei') }}
       {%- endif %}
+      -- Date-scope OR-group mirrors the prior CTE shape. The macro can emit a wider
+      -- date_spine (all-time when fully_backfill_chains is set), so the per-row gate
+      -- below restricts to the right surface — lookback by default, widened for
+      -- bridge contracts / fully-backfill chains / explicit-window backfills.
+      and (
+          ds.snapshot_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
+          {%- if is_incremental() and needs_model_build() %}
+          {%- set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
+          {%- if bridge_has_rows %}
+          or ei.contract_address in (select contract_address from _sc_detected_contracts)
+          {%- endif %}
+          {%- endif %}
+          {%- if fully_backfill_chains|length > 0 %}
+          or {{ build_chain_in_clause(fully_backfill_chains, table_alias='ei') }}
+          {%- endif %}
+          {%- if backfill_start_date is not none and backfill_end_date is not none %}
+          or (ds.snapshot_date >= date '{{ backfill_start_date }}'
+              and ds.snapshot_date <= date '{{ backfill_end_date }}')
+          {%- endif %}
+      )
 ),
 
 daily_supply as (
@@ -151,7 +221,7 @@ daily_supply as (
         token_asset_class,
         max(token_symbol) as token_symbol,  -- tie-break across SCD2 token_symbol churn (see header)
 
-        -- balance_native is FLOAT on the labeled view (raw / 10^decimals); cast SUM to FLOAT
+        -- balance_native is FLOAT on the enriched view (raw / 10^decimals); cast SUM to FLOAT
         -- to match schema.yml data_type=float contract (FIXED vs REAL otherwise mismatches).
         sum(balance_usd) as supply_usd,
         sum(balance_native)::float as supply_native,
@@ -159,13 +229,10 @@ daily_supply as (
         sum(case when is_wallet then balance_native else 0 end)::float as p2p_supply_native,
 
         -- Distinct-count discipline: holder counts are recomputed fresh at this grain
-        -- against the per-address balance source — never SUM-from-aggregate (the §A5 trap
-        -- from PR 1.10). At a single grain row, the labeled view contributes one row per
-        -- holder address, so count(distinct address) is the natural definition.
-        -- Filter `balance_native > 0` matches legacy `stablecoin_supply > 0` convention from
-        -- macros/stablecoins/stablecoin_breakdown.sql (excludes zero-balance dust rows).
-        count(distinct case when balance_native > 0 then address end) as holder_count,
-        count(distinct case when is_wallet and balance_native > 0 then address end) as p2p_holder_count
+        -- against the per-address forward-filled source. balance_native > 0 is already
+        -- filtered above, so `count(distinct address)` suffices.
+        count(distinct address) as holder_count,
+        count(distinct case when is_wallet then address end) as p2p_holder_count
     from stablecoin_balances
     group by 1, 2, 3, 4, 5
 )

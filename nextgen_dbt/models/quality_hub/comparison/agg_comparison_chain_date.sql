@@ -15,15 +15,32 @@
     Phase 1.5 comparison cube — chain-grain rollup. Daily incremental.
     Wide-form: one row per (run_date, block_date, chain, metric).
 
+    THIN — quality_hub principle #1 (compare-only, no re-derivation): per Chris tg 3631
+    audit + Lumbergh tg 3632 violation triage. The non-additive arms (DAU, holder_count)
+    previously re-derived against `vw_evm_token_transfers_labeled` and
+    `vw_evm_address_balances_labeled` directly — that re-derivation has been moved to
+    the metrics layer:
+      - dau_nextgen → SELECT unique_senders FROM agg_daily_token_metrics_chain (existing
+        chain-grain transfer cube; unique_senders is COUNT(DISTINCT from_address) at
+        chain grain, deduplicated across contracts)
+      - holders_nextgen → SELECT holder_count FROM agg_daily_token_supply_chain (new
+        chain-grain supply+holder cube created in this PR; holder_count is
+        COUNT(DISTINCT address) WHERE balance_native > 0 deduplicated across contracts)
+      - dau_parity → SELECT unique_senders FROM parity_agg_daily_token_metrics_chain
+        (chain-grain parity DAU cube; sibling of agg_daily_token_metrics_chain — applies
+        legacy `_all` filter chain inside the cube via the legacy_all_filter macro).
+      - holders_legacy / dau_legacy → still source legacy facts (LEGACY_PROD) since
+        legacy has no chain-grain pre-aggregated table; the COUNT here IS the rollup
+        from per-address legacy grain, not a re-computation. Acceptable per quality_hub
+        principle (legacy is an external source, not a metric we control).
+
     Per-metric grain dispatch (master plan §1.6 hybrid + Lens V1 §3.2):
       - sum-additive metrics (transfer_volume_{all,p2p}, transfer_count, supply): roll up
         contract-grain rows via SUM. Diffs recomputed at chain grain (NOT inherited from
         contract diffs).
       - non-additive metrics (dau, tokenholder_count): COUNT(DISTINCT) at chain grain
         cannot be derived from contract-grain rows (cross-token wallet would double-count).
-        Re-query each source at chain grain. Same legacy/nextgen sources as the per-metric
-        contract-grain views, just GROUP BY (block_date, chain) instead of (block_date,
-        chain, contract_address).
+        Now sourced from chain-grain cubes per the thinning above.
 
     Why agg_comparison_chain_contract_date can't roll this up directly: SUM(contract_value)
     is correct for sum-additive metrics; COUNT(DISTINCT) is not closed under SUM. The chain-
@@ -34,6 +51,7 @@
     appends today's row per the daily Dagster schedule.
 
     Cross-ref: Lens V1 §3.2 + §4.1 (chart-feed query pattern), master plan §1, §6.
+    Chris tg 3631-3635 (audit + parallel-PR ratify).
 #}
 
 {%- set warn_dau          = read_validation_threshold('comparison', 'metrics.stablecoin_dau', 'warn_relative') %}
@@ -170,24 +188,23 @@ sum_additive_resolved as (
 ),
 
 -- ===========================================================================
--- Non-additive arm: DAU at chain grain. unique_senders in the parity cube is
--- non-additive across labeled_transfer_type rows; SUM-of-per-contract-DAU would
--- over-count cross-contract wallets at chain grain. Re-derive from the labeled
--- view direct, mirroring vw_comparison_stablecoin_dau but with no contract GROUP
--- BY. Filter mirrors `legacy_all_filter` macro semantically — see
--- vw_comparison_stablecoin_dau which invokes the macro for the per-contract path.
+-- Non-additive arm: DAU at chain grain.
 --
--- Macro NOT invoked here (would require run_stablecoin_detection pre-hook to
--- populate the bridge table; per Lens V1 §6.4 comparison cubes ride upstream
--- watermarks, no own detection). Filter inlined verbatim from the macro source
--- of truth: nextgen_dbt/macros/comparison/legacy_all_filter.sql (Phase 1 priced
--- + Phase 2 NULL/zero amount). The full strict-p2p filter chain (self-transfer
--- + intra-CEX/MM exclusion) is NOT applied here — DAU re-derivation aligns to
--- legacy `_all` semantic per stablecoin_metrics_all.sql:16. Strict p2p semantic
--- is available via `legacy_p2p_filter` macro for future consumers.
--- LOCKSTEP: any change to `legacy_all_filter`'s filter semantics MUST update this
--- CTE in the same PR — methodology drift across the chain-grain and contract-
--- grain DAU paths corrupts comparison signals.
+-- All three arms now SOURCED FROM CUBES / pre-aggregated tables (post-thinning
+-- per Chris tg 3631 audit + 3668 dau_parity flip-completion ratify):
+--   - dau_nextgen → agg_daily_token_metrics_chain (existing production cube)
+--   - dau_parity → parity_agg_daily_token_metrics_chain (chain-grain parity
+--     cube; legacy `_all` filter chain applied INSIDE the cube via the
+--     legacy_all_filter macro — strict p2p semantic via legacy_p2p_filter
+--     macro is the symmetric sibling for `_p2p` consumers)
+--   - dau_legacy → LEGACY_PROD facts (no chain-grain pre-aggregated source
+--     exists, so the COUNT here IS the rollup from per-address legacy grain,
+--     not a re-computation under quality_hub control — acceptable)
+--
+-- Methodology drift on the parity arm is now contained inside the cube — any
+-- change to `legacy_all_filter` semantics propagates through the cube to both
+-- the contract-grain (parity_agg_daily_token_transfer_metrics) and chain-grain
+-- (parity_agg_daily_token_metrics_chain) DAU paths uniformly.
 -- ===========================================================================
 
 dau_legacy as (
@@ -204,44 +221,69 @@ dau_legacy as (
     group by 1, 2
 ),
 
+{# ===========================================================================
+   Scope note for the cube-sourced non-additive arms below (dau_parity,
+   dau_nextgen, holders_nextgen) — Porter Round 2 S3:
+
+   The pre-thinning CTEs joined `stablecoin_universe` (from get_stablecoin_contracts)
+   to restrict to the comparison universe's per-contract scope. The cube-sourced
+   CTEs do NOT re-apply that filter — the upstream chain-grain cubes
+   (agg_daily_token_metrics_chain, parity_agg_daily_token_metrics_chain,
+   agg_daily_token_supply_chain) all carry the v1 cheat filter
+   `WHERE token_asset_class = 'stablecoin'` at build time, and the comparison
+   universe is exactly the set of stablecoin contracts. On v1 scope the two
+   filters are identical; SELECTing `token_asset_class = 'stablecoin'` from the
+   cube and filtering on stablecoin_universe produce identical chain-grain
+   COUNT(DISTINCT) cardinalities.
+
+   DIVERGENCE RISK (v2+, surfaced as a follow-up):
+   If the comparison universe is ever scoped narrower than the cube's
+   asset_class cheat filter (e.g. universe excludes a new stablecoin contract
+   that the cube already includes), the chain-grain comparison will silently
+   widen relative to the contract-grain comparison views. Mitigation: when
+   either side narrows scope, audit this file's chain-grain CTEs and add an
+   explicit universe-bound filter if needed. Tracked in the dim catalog
+   reconciliation playbook (post-v1 scope expansion checklist).
+
+   Sum-additive arm (transfer_volume / transfer_count / supply) above is NOT
+   affected — it rolls up from agg_comparison_chain_contract_date which retains
+   the per-contract universe scope at the contract-grain layer.
+   =========================================================================== #}
 dau_parity as (
+    -- THIN: SELECT unique_senders from parity_agg_daily_token_metrics_chain (chain-
+    -- grain parity DAU cube; legacy `_all` filter chain applied inside the cube via
+    -- the legacy_all_filter macro). Same shape as dau_nextgen — the parity cube is
+    -- the legacy-methodology sibling of agg_daily_token_metrics_chain.
+    -- See scope note above for the stablecoin_universe drop rationale.
     select
-        ttl.block_date                                                          as block_date,
-        ttl.chain                                                               as chain,
-        count(distinct ttl.from_address)::float                                 as value
-    from {{ ref('vw_evm_token_transfers_labeled') }} ttl
-    inner join stablecoin_universe u
-        on lower(ttl.contract_address) = u.contract_address
-    where ttl.chain = 'ethereum'
-      and ttl.token_asset_class = 'stablecoin'
-      and ttl.block_date >= dateadd('day', -90, current_date)
-      -- Phase 1 + Phase 2 of `legacy_all_filter`: COALESCE-to-1 for missing prices,
-      -- then NULL/zero amount filter. Mirrors stablecoin_metrics_all.sql:16
-      -- (`where transfer_volume > 0`) verbatim — the ONLY filter legacy `_all`
-      -- applies at this layer.
-      and coalesce(ttl.amount_usd, ttl.amount_native) is not null
-      and coalesce(ttl.amount_usd, ttl.amount_native) > 0
+        block_date,
+        chain,
+        unique_senders::float as value
+    from {{ ref('parity_agg_daily_token_metrics_chain') }}
+    where chain = 'ethereum'
+      and token_asset_class = 'stablecoin'
+      and block_date >= dateadd('day', -90, current_date)
       {% if is_incremental() %}
-      and ttl.block_date >= dateadd('day', -7, current_date)
+      and block_date >= dateadd('day', -7, current_date)
       {% endif %}
-    group by 1, 2
 ),
 
 dau_nextgen as (
+    -- THIN: SELECT unique_senders from agg_daily_token_metrics_chain (existing
+    -- chain-grain transfer cube does the COUNT(DISTINCT from_address) at chain
+    -- grain).
+    -- See scope note above for the stablecoin_universe drop rationale.
     select
-        ttl.block_date                          as block_date,
-        ttl.chain                               as chain,
-        count(distinct ttl.from_address)::float as value
-    from {{ ref('vw_evm_token_transfers_labeled') }} ttl
-    inner join stablecoin_universe u
-        on lower(ttl.contract_address) = u.contract_address
-    where ttl.chain = 'ethereum'
-      and ttl.token_asset_class = 'stablecoin'
-      and ttl.block_date >= dateadd('day', -90, current_date)
+        block_date,
+        chain,
+        unique_senders::float as value
+    from {{ ref('agg_daily_token_metrics_chain') }}
+    where chain = 'ethereum'
+      and token_asset_class = 'stablecoin'
+      and block_date >= dateadd('day', -90, current_date)
       {% if is_incremental() %}
-      and ttl.block_date >= dateadd('day', -7, current_date)
+      and block_date >= dateadd('day', -7, current_date)
       {% endif %}
-    group by 1, 2
 ),
 
 dau_keys as (
@@ -346,20 +388,23 @@ holders_legacy as (
 ),
 
 holders_nextgen as (
+    -- THIN: SELECT holder_count from agg_daily_token_supply_chain (new chain-grain
+    -- supply+holder cube created in this PR; holder_count is COUNT(DISTINCT address)
+    -- WHERE balance_native > 0 deduplicated across all stablecoin contracts at chain
+    -- grain — the load-bearing semantic the prior in-view re-derivation provided).
+    -- See scope note above the dau_parity / dau_nextgen CTEs for the
+    -- stablecoin_universe drop rationale (same divergence-risk applies here).
     select
-        block_date                              as block_date,
-        chain                                   as chain,
-        count(distinct address)::float          as value
-    from {{ ref('vw_evm_address_balances_labeled') }}
+        block_date,
+        chain,
+        holder_count::float as value
+    from {{ ref('agg_daily_token_supply_chain') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
-      and balance_native > 0
       and block_date >= dateadd('day', -90, current_date)
-      and lower(contract_address) in (select contract_address from stablecoin_universe)
       {% if is_incremental() %}
       and block_date >= dateadd('day', -7, current_date)
       {% endif %}
-    group by 1, 2
 ),
 
 holders_paired as (
