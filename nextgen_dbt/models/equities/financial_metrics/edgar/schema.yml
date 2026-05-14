@@ -350,12 +350,12 @@ models:
           For derived facts: computed from display_value math on component periods.
           For artemis calculations: equals numeric_value (synthetic metrics, never negated).
       - name: source
-        description: Origin of the row — reported, derived_ytd, derived_q4, derived_eps, or derived_calc
+        description: Origin of the row — reported, 8k_parsed, derived_ytd, derived_q4, derived_eps, derived_calc, or manual_s1
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['reported', 'derived_ytd', 'derived_q4', 'derived_eps', 'derived_calc']
+                values: ['reported', '8k_parsed', 'derived_ytd', 'derived_q4', 'derived_eps', 'derived_calc', 'manual_s1']
 
   - name: silver_presentation_tree
     description: |
