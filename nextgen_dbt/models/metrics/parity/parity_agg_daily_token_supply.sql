@@ -33,6 +33,11 @@
 {# Auto-backfill new chains added to metrics_enabled_chains() since last run. #}
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
+{# Supply chain ranges bridge — see agg_daily_token_supply for context. #}
+{% if needs_model_build() %}
+  {{ create_supply_chain_ranges_bridge('_supply_chain_ranges') }}
+{% endif %}
+
 {{ config(
     alias="parity_daily_token_supply",
     materialized="incremental",
@@ -181,14 +186,18 @@ stablecoin_balances as (
         ei.balance_usd
     from date_spine ds
     inner join enriched_intervals ei
-        on  ds.snapshot_date >= ei.valid_from
+        on  ds.chain         = ei.chain
+        and ds.snapshot_date >= ei.valid_from
         and ds.snapshot_date <  ei.valid_to_exclusive
     where ei.balance_native > 0
       {%- if only_run_chains|length > 0 %}
       and {{ build_chain_in_clause(only_run_chains, table_alias='ei') }}
       {%- endif %}
+      {%- if not flags.FULL_REFRESH %}
+      -- In full-refresh, macro Mode 4 emits the full per-chain spine; OR-group skipped.
+      -- `or 7` Jinja-guard on lookback_days is defensive vs None-leak (Phase 1 root cause).
       and (
-          ds.snapshot_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
+          ds.snapshot_date >= dateadd(day, -{{ lookback_days or 7 }}, sysdate()::date)
           {%- if is_incremental() and needs_model_build() %}
           {%- set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
           {%- if bridge_has_rows %}
@@ -203,6 +212,7 @@ stablecoin_balances as (
               and ds.snapshot_date <= date '{{ backfill_end_date }}')
           {%- endif %}
       )
+      {%- endif %}
 ),
 
 daily_supply as (

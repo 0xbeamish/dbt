@@ -33,6 +33,14 @@
 {# Auto-backfill new chains added to metrics_enabled_chains() since last run. #}
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
+{# Supply chain ranges bridge — materializes per-chain (min_dt, max_dt) for
+   `build_supply_date_spine` to CROSS JOIN against (Chris D2 lock tg 3805+3806).
+   Phase-1b parse-time invocation via run_query — pre-hook ref() resolution is broken
+   for this case (resolves to the calling model). #}
+{% if needs_model_build() %}
+  {{ create_supply_chain_ranges_bridge('_supply_chain_ranges') }}
+{% endif %}
+
 {{ config(
     alias="daily_token_supply",
     enabled=true,
@@ -184,18 +192,24 @@ stablecoin_balances as (
         ei.balance_usd
     from date_spine ds
     inner join enriched_intervals ei
-        on  ds.snapshot_date >= ei.valid_from
+        on  ds.chain         = ei.chain
+        and ds.snapshot_date >= ei.valid_from
         and ds.snapshot_date <  ei.valid_to_exclusive
     where ei.balance_native > 0
       {%- if only_run_chains|length > 0 %}
       and {{ build_chain_in_clause(only_run_chains, table_alias='ei') }}
       {%- endif %}
+      {%- if not flags.FULL_REFRESH %}
       -- Date-scope OR-group mirrors the prior CTE shape. The macro can emit a wider
       -- date_spine (all-time when fully_backfill_chains is set), so the per-row gate
       -- below restricts to the right surface — lookback by default, widened for
       -- bridge contracts / fully-backfill chains / explicit-window backfills.
+      -- In full-refresh, the macro's Mode 4 (per-chain min_dt → max_dt anchor) already
+      -- emits the full per-chain spine; this OR-group is redundant and is skipped.
+      -- The `or 7` Jinja-guard on lookback_days is defensive against None-leak (Phase 1
+      -- ops failure 2026-05-14 root cause; see PR body).
       and (
-          ds.snapshot_date >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
+          ds.snapshot_date >= dateadd(day, -{{ lookback_days or 7 }}, sysdate()::date)
           {%- if is_incremental() and needs_model_build() %}
           {%- set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
           {%- if bridge_has_rows %}
@@ -210,6 +224,7 @@ stablecoin_balances as (
               and ds.snapshot_date <= date '{{ backfill_end_date }}')
           {%- endif %}
       )
+      {%- endif %}
 ),
 
 daily_supply as (
