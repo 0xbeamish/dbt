@@ -1771,6 +1771,7 @@ seeds:
 
     # Protocol dimensions seeds
     protocols_seed:
+      +group: protocols
       +database: RAW
       +schema: PROTOCOLS_METADATA
       +column_types:
@@ -1780,6 +1781,7 @@ seeds:
         is_active: boolean
         deprecated_date: date
     protocol_contracts_seed:
+      +group: protocol_contracts
       +database: RAW
       +schema: PROTOCOLS_METADATA
 
@@ -1790,11 +1792,13 @@ seeds:
 
     # Address labels seed
     address_labels_seed:
+      +group: address_labels
       +database: RAW
       +schema: ADDRESS_LABELS
 
     # Chain metadata
     chains_seed:
+      +group: chains_metadata
       +database: RAW
       +schema: CHAINS_METADATA
       +column_types:
@@ -1806,17 +1810,20 @@ seeds:
     # coingecko_price_overrides_seed) so all three land under their domain schemas
     # rather than the parent default RAW.SEEDS.
     dim_chain_contract_addresses_seed:
+      +group: coingecko_token_contracts
       +database: RAW
       +schema: COINGECKO_TOKEN_CONTRACTS
 
     # TVM/TON jetton contracts — stablecoin + commodity jettons (decimals lookup for Bronze).
     # Replaces legacy fact_ton_stablecoin_contracts. Extensible via future rows.
     ton_jetton_contracts_seed:
+      +group: ton
       +database: RAW
       +schema: TON
 
     # Pricing overrides (pre-CoinGecko-feed dates, e.g., Ethereum genesis 2015-07-29)
     coingecko_price_overrides_seed:
+      +group: coingecko_token_prices
       +database: RAW
       +schema: COINGECKO_TOKEN_PRICES
       +column_types:
@@ -1828,11 +1835,13 @@ seeds:
     # NULL `canonical_coingecko_token_id` means EXPLICIT EXCLUSION (Tempo pathUSD).
     # See `models/dimensions/coingecko/token_contracts/seeds/CLAUDE.md`.
     coingecko_canonical_overrides_seed:
+      +group: coingecko_token_contracts
       +database: RAW
       +schema: COINGECKO_TOKEN_CONTRACTS
 
     # Metric catalog seed — Phase 1.5 analyst-facing discoverability catalog
     metric_catalog_seed:
+      +group: metrics
       +database: RAW
       +schema: METRICS
       +column_types:
@@ -1850,6 +1859,7 @@ seeds:
 
     # Other seeds
     ethereum_builder_tags:
+      +group: ethereum
       +database: RAW
       +schema: SEEDS
 
