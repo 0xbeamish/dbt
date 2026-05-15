@@ -20,7 +20,8 @@
    event_type in {'transfer','mint','burn'} mapping 1:1 to transfer_category.
 
    AMOUNT DECIMAL ADJUST (HARD RULE):
-     - amount_raw / pow(10, decimals) with NUMBER(38,9) output via TRY_CAST.
+     - amount_raw / pow(10, decimals) with NUMBER(38,9) output via
+       TRY_TO_DECIMAL on the varchar serialization.
      - DO NOT ::float — legacy cast-to-float loses precision on large
        jetton amounts (>15 significant digits). See feedback loop in project
        memory + docs/superpowers/plans/2026-04-21-svm-evm-parity.md.
@@ -34,13 +35,20 @@
        beyond what USDT/USDe carry in practice. The raw integer is
        preserved exactly in additional_chain_metadata.amount_raw for
        downstream forensics.
-     - TRY_CAST (not hard ::number) wraps the cast so a future value
-       exceeding ~10^29 returns NULL instead of crashing a multi-hour
-       run. An all-time scan (776M jetton events, audited PR #4578) shows
-       the observed max at 1.329e27 — 75x+ below the NUMBER(38,9)
-       ceiling — so this is purely a defensive backstop. The existing
-       `not_null` test on `amount` will surface any NULL produced by
-       overflow, routing the anomaly to a human rather than silencing it.
+     - TRY_TO_DECIMAL on the varchar serialization (NOT hard ::number,
+       NOT TRY_CAST) wraps the cast so a future value exceeding ~10^29
+       returns NULL instead of crashing a multi-hour run. Snowflake's
+       TRY_CAST only accepts VARCHAR→NUMBER signatures — TRY_CAST(FLOAT
+       AS NUMBER(p,s)) fails SQL compilation, surfaced by the 2026-05-14
+       --full-refresh attempt. Routing through VARCHAR via
+       TRY_TO_DECIMAL((... / pow(10, ...))::varchar, 38, 9) preserves
+       the defensive NULL-on-overflow semantic while using a signature
+       Snowflake actually supports. An all-time scan (776M jetton events,
+       audited PR #4578) shows the observed max at 1.329e27 — 75x+ below
+       the NUMBER(38,9) ceiling — so this is purely a defensive backstop.
+       The existing `not_null` test on `amount` will surface any NULL
+       produced by overflow, routing the anomaly to a human rather than
+       silencing it.
      - decimals come from ton_jetton_contracts_seed (USDT / USDe / XAUT0
        today). Unknown jettons fall back to 9 (TON native default).
        When a new jetton appears in events without a seed row, the amount
@@ -107,7 +115,7 @@ decimal_adjusted as (
         e.response_destination,
         e.amount_raw,
         jc.decimals                                                       as resolved_decimals,
-        try_cast(e.amount_raw / pow(10, coalesce(jc.decimals, 9)) as number(38, 9)) as amount,
+        try_to_decimal((e.amount_raw / pow(10, coalesce(jc.decimals, 9)))::varchar, 38, 9) as amount,
         (jc.decimals is null)                                             as jetton_decimals_fallback_applied,
         e.forward_ton_amount_nano,
         e.comment,
