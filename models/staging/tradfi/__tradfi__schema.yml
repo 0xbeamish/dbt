@@ -72,7 +72,7 @@ seeds:
   # volume on Christmas / New Year would be mis-bucketed. This test fails
   # the build when the seed needs new rows, BEFORE the data goes stale.
   - dbt_utils.expression_is_true:
-      expression: "(SELECT MAX(date) FROM {{ this }}) >= DATEADD('day', 365, CURRENT_DATE)"
+      expression: "(SELECT MAX(date) FROM {{ ref('dim_us_market_holidays_seed') }}) >= DATEADD('day', 365, CURRENT_DATE)"
       severity: warn
 
 models:
