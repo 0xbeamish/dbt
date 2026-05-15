@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key=["market", "timestamp", "mapped_instrument"], snowflake_warehouse='MEDIUM') }}
+{{ config(materialized="incremental", unique_key=["market", "timestamp", "mapped_instrument"], snowflake_warehouse='MEDIUM', tags=["ai_agent_enabled"]) }}
 
 
 select
