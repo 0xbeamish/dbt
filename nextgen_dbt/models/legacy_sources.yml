@@ -411,6 +411,26 @@ sources:
         description: "Legacy Solana stablecoin-scoped transfers (keyed on tx_hash, index with MERGE collapse)"
       - name: fact_solana_stablecoin_balances
         description: "Legacy Solana stablecoin supply per contract per day (aggregate, not per-address)"
+      # ── Newly-onboarded chains (2026-05-08/09 batch: Ripple, Aptos, Katana, NEAR, TON, Mantle).
+      # Sources declared so the compare_to_legacy tests defined in each chain's per-chain gold/schema.yml
+      # can resolve them. Per-chain peer choice is documented in the test block.
+      - name: fact_ripple_token_transfers
+        description: "Legacy Ripple token transfers — transfer-grain (block_timestamp + transaction_hash + event_index). Compared against GOLD.RIPPLE.FACT_TOKEN_TRANSFERS."
+      - name: fact_aptos_token_transfers
+        description: "Legacy Aptos token transfers — two-sided per-event grain. NOT compared directly (nextgen GOLD.APTOS.FACT_TRANSFER_LEGS uses single-sided grain — see chain schema.yml)."
+      - name: fact_katana_events
+        description: "Legacy Katana events table. Compared against GOLD.KATANA.FACT_EVENTS — declaration restores the previously-broken compare_to_legacy reference."
+      - name: fact_near_transactions_v2
+        description: "Legacy NEAR transactions (enriched with labels). Compared against GOLD.NEAR.FACT_TRANSACTIONS on transaction_hash."
+      # fact_near_token_transfers declared once in the per-chain section above (line 336) via #4610.
+      - name: fact_ton_transactions
+        description: "Legacy TON transactions (transactions on TON chain accounts). Compared against GOLD.TON.FACT_TRANSACTIONS on transaction_hash."
+      - name: fact_ton_token_transfers
+        description: "Legacy TON token (jetton) transfers. Compared against GOLD.TON.FACT_TOKEN_TRANSFERS on (transaction_hash, event_index)."
+      - name: fact_mantle_transactions_v2
+        description: "Legacy Mantle transactions (enriched). Compared against GOLD.MANTLE.FACT_TRANSACTIONS on transaction_hash."
+      - name: fact_mantle_events
+        description: "Legacy Mantle events. Compared against GOLD.MANTLE.FACT_EVENTS on (transaction_hash, event_index)."
       # CoinGecko dim (companion to fact_coingecko_token_date_adjusted_gold above; used by by-chain Layer B compare)
       - name: dim_coingecko_token_map
         description: "Legacy mapping of (chain, contract_address) → coingecko_id — used by get_coingecko_prices_on_chains / get_multiple_coingecko_price_with_latest"

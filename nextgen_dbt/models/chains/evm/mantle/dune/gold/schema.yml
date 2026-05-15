@@ -61,6 +61,38 @@ models:
       materialized: view
       database: GOLD
       schema: MANTLE
+    tests:
+      # Row-level + aggregate compare vs legacy PC_DBT_DB.PROD.FACT_MANTLE_TRANSACTIONS_V2.
+      # Legacy `_v2` is enriched (label fields populated) but transaction_hash/from_address/
+      # tx_fee shape matches nextgen — mirrors the established pattern from
+      # gold_optimism_transactions vs fact_optimism_transactions_v2.
+      #
+      # tx_fee numeric_tolerance raised 0.001 → 0.005 to absorb Dune FLOAT drift
+      # at the extreme tail. 30-day distribution across 1.09M joined rows:
+      #   p99   ≤ 0.034%
+      #   p99.9 ≤ 0.050%
+      #   p99.99 ≤ 0.144%
+      #   max    = 0.723% (6 rows of 1.09M, ≈0.0005%)
+      # Distribution is unimodal — no scaling/cast bug, just FLOAT8 precision
+      # vs legacy's 12-digit. Tolerance 0.005 absorbs ≥99.999% of rows; the
+      # 6 outliers at 0.5–0.72% are typically tx_type=126 system deposits
+      # where l1_fee precision diverges most. If a systematic cast bug
+      # appears, the histogram would go bimodal (a hump at 1e-3× or 1×).
+      # Lookback 30d / run with --vars run_legacy_comparison=true.
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_MANTLE_XL
+          legacy_table: fact_mantle_transactions_v2
+          unique_key: transaction_hash
+          column_mappings:
+            transaction_hash: tx_hash
+          include_columns: [from_address, tx_fee]
+          aggregate_columns: [tx_fee]
+          numeric_columns: [tx_fee]
+          numeric_tolerance: 0.005
+          lookback_days: 30
     columns:
       - name: block_number
         data_type: number(38,0)
@@ -116,6 +148,23 @@ models:
       materialized: view
       database: GOLD
       schema: MANTLE
+    tests:
+      # Row-level compare vs legacy PC_DBT_DB.PROD.FACT_MANTLE_EVENTS.
+      # Joined on (transaction_hash, event_index). Topics is ARRAY in legacy /
+      # VARIANT in nextgen — variant_columns triggers HASH() compare. Lookback 30d /
+      # run with --vars run_legacy_comparison=true.
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_MANTLE_XL
+          legacy_table: fact_mantle_events
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topic_0, topics, data]
+          column_mappings:
+            topic_0: topic_zero
+          variant_columns: [topics]
+          lookback_days: 30
     columns:
       - name: block_number
         data_type: number(38,0)

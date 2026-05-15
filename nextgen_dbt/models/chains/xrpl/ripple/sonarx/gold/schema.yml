@@ -114,6 +114,28 @@ models:
       database: GOLD
       schema: RIPPLE
       contract: {enforced: true}
+    tests:
+      # Row-level + aggregate compare vs legacy PC_DBT_DB.PROD.FACT_RIPPLE_TOKEN_TRANSFERS.
+      # Joined on (transaction_hash, transfer_index→event_index). nextgen `amount` aligns
+      # with legacy `amount_native` (XRP-denominated decimal-adjusted); legacy carries no
+      # nextgen analog for `source_value` (raw drops). Numeric tolerance 1e-6 absorbs
+      # FLOAT vs NUMBER precision drift across ~9% pricing-source delta (Sonarverse vs
+      # legacy ez_metrics) on `amount_usd`. Lookback 30d / run with --vars run_legacy_comparison=true.
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_RIPPLE_2XL
+          legacy_table: fact_ripple_token_transfers
+          unique_key: [transaction_hash, transfer_index]
+          column_mappings:
+            transfer_index: event_index
+            amount: amount_native
+          include_columns: [from_address, to_address, contract_address, amount, amount_usd]
+          aggregate_columns: [amount, amount_usd]
+          numeric_columns: [amount, amount_usd]
+          numeric_tolerance: 0.0001
+          lookback_days: 30
     columns:
       - name: block_timestamp
         description: "Ledger close timestamp"

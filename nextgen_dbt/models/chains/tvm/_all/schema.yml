@@ -1,5 +1,17 @@
 version: 2
 
+# Recency + parity trio added 2026-05-14 (PR fix/new-chain-remediation-batch)
+# after the 6-chain validation sweep found TON token_transfers went 18 days
+# stale undetected (other TON facts 5 days). Mirrors the bronze-level pattern
+# from xrpl/ripple/sonarx/bronze/schema.yml, applied here at the unified-VM
+# consumer surface so the alarm fires at the layer downstream actually reads.
+# Three checks per model:
+#   - timestamp_range_match_recent vs bronze (catches missing-day drift)
+#   - date_bounded_rowcount vs bronze (catches row-count drift)
+#   - dbt_utils.recency (catches absolute staleness; 1h warn, 2h error to
+#     match ton-index's typical 30-60min cadence)
+# All tests pinned to NEXTGEN_TON_LARGE; bounded scan (30-day window).
+
 models:
   - name: fact_tvm_token_transfers
     description: >
@@ -21,6 +33,34 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+      - timestamp_range_match_recent:
+          upstream_model: ref('bronze_ton_token_transfers')
+          name: fact_tvm_token_transfers_timestamp_range_matches_bronze
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - date_bounded_rowcount:
+          compare_model: ref('bronze_ton_token_transfers')
+          name: fact_tvm_token_transfers_rowcount_matches_bronze
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 1
+          config:
+            severity: warn
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 2
+          config:
+            severity: error
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: fact_tvm_native_transfers
     description: >
@@ -40,6 +80,34 @@ models:
             - transaction_hash
             - event_index
             - artemis_chain_id
+      - timestamp_range_match_recent:
+          upstream_model: ref('bronze_ton_native_transfers')
+          name: fact_tvm_native_transfers_timestamp_range_matches_bronze
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - date_bounded_rowcount:
+          compare_model: ref('bronze_ton_native_transfers')
+          name: fact_tvm_native_transfers_rowcount_matches_bronze
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 1
+          config:
+            severity: warn
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 2
+          config:
+            severity: error
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: fact_tvm_transactions
     description: >
@@ -60,6 +128,34 @@ models:
             - block_date
             - transaction_hash
             - artemis_chain_id
+      - timestamp_range_match_recent:
+          upstream_model: ref('bronze_ton_transactions')
+          name: fact_tvm_transactions_timestamp_range_matches_bronze
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - date_bounded_rowcount:
+          compare_model: ref('bronze_ton_transactions')
+          name: fact_tvm_transactions_rowcount_matches_bronze
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 1
+          config:
+            severity: warn
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 2
+          config:
+            severity: error
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: fact_tvm_blocks
     description: >
@@ -81,3 +177,31 @@ models:
             - workchain
             - shard
             - artemis_chain_id
+      - timestamp_range_match_recent:
+          upstream_model: ref('bronze_ton_blocks')
+          name: fact_tvm_blocks_timestamp_range_matches_bronze
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - date_bounded_rowcount:
+          compare_model: ref('bronze_ton_blocks')
+          name: fact_tvm_blocks_rowcount_matches_bronze
+          config:
+            enabled: "{{ not var('test_mode', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 1
+          config:
+            severity: warn
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - dbt_utils.recency:
+          datepart: hour
+          field: block_timestamp
+          interval: 2
+          config:
+            severity: error
+            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
+            snowflake_warehouse: NEXTGEN_TON_LARGE

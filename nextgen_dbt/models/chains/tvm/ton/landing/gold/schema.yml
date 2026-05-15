@@ -12,6 +12,27 @@ models:
       database: GOLD
       schema: TON
       contract: {enforced: true}
+    tests:
+      # Row-level compare vs legacy PC_DBT_DB.PROD.FACT_TON_TOKEN_TRANSFERS.
+      # Joined on (transaction_hash, event_index) — legacy uses tx_hash (mapped).
+      # AMOUNT IS UNIT-MISMATCHED: nextgen `amount` is NUMBER(38,9) decimal-
+      # adjusted (TON-denominated); legacy `amount` is raw FLOAT in jetton micro-
+      # units (~1e6× nextgen). Cannot compare directly via numeric_tolerance —
+      # the macro has no in-column-mapping SQL expression. Only address fields
+      # compared here; raw-amount parity belongs in a custom singular test that
+      # divides legacy.amount by pow(10, decimals). Lookback 30d / run with
+      # --vars run_legacy_comparison=true.
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_2XL
+          legacy_table: fact_ton_token_transfers
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            transaction_hash: tx_hash
+          include_columns: [contract_address, from_address, to_address]
+          lookback_days: 30
     columns:
       - name: block_timestamp
         description: "Timestamp of the jetton event."
@@ -145,6 +166,26 @@ models:
       database: GOLD
       schema: TON
       contract: {enforced: true}
+    tests:
+      # Row-level compare vs legacy PC_DBT_DB.PROD.FACT_TON_TRANSACTIONS.
+      # Joined on transaction_hash (mapped to legacy tx_hash). FEE IS UNIT-
+      # MISMATCHED: nextgen `fee` is NUMBER(38,18) TON-denominated; legacy
+      # `total_fees` is raw FLOAT nanoTON (~1e9× nextgen). The macro has no
+      # in-column-mapping SQL expression to divide one side, so fee is excluded
+      # from compare here. transaction_account + succeeded shape-compared.
+      # Lookback 30d / run with --vars run_legacy_comparison=true.
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_TON_2XL
+          legacy_table: fact_ton_transactions
+          unique_key: transaction_hash
+          column_mappings:
+            transaction_hash: tx_hash
+            succeeded: success
+          include_columns: [transaction_account, succeeded]
+          lookback_days: 30
     columns:
       - name: block_timestamp
         description: "Transaction timestamp (AVRO `now`)."

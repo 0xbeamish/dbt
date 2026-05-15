@@ -94,17 +94,23 @@ models:
       database: GOLD
       schema: KATANA
     tests:
+      # Row-level compare vs legacy PC_DBT_DB.PROD.FACT_KATANA_EVENTS. Original
+      # unique_key was block_date which produced a meaningless Cartesian-product
+      # overlap_count; tightened to (transaction_hash, event_index). Topics is
+      # ARRAY in legacy / VARIANT in nextgen, so it goes through HASH() compare
+      # via variant_columns. Lookback 30d / run with --vars run_legacy_comparison=true.
       - compare_to_legacy:
           tags: ['legacy_comparison']
           config:
             enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_KATANA_XL
           legacy_table: fact_katana_events
-          unique_key: block_date
-          include_columns: [topic_0, topics, data, contract_address, block_timestamp]
+          unique_key: [transaction_hash, event_index]
+          include_columns: [contract_address, topic_0, topics, data]
           column_mappings:
             topic_0: topic_zero
-          aggregate_columns: []
-          timestamp_columns: [block_timestamp]
+          variant_columns: [topics]
+          lookback_days: 30
     columns:
       - name: block_number
         description: "Sequential counter representing the position of a block in the blockchain since genesis (block 0)"

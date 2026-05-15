@@ -15,6 +15,47 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [artemis_chain_id, transaction_hash, event_index]
+      # Row-level + aggregate compare for the aptos slice against legacy
+      # PC_DBT_DB.PROD.FACT_APTOS_TOKEN_TRANSFERS (two-sided, transfer-grain).
+      # `chain_filter: aptos` keeps the test narrow even when movevm onboards
+      # Sui later — legacy peer would change. Joined on (transaction_hash,
+      # event_index). nextgen `amount` matches legacy `amount_native` (decimals-
+      # adjusted).
+      #
+      # SCOPED TO transfer_category='transfer' (paired legs only). The
+      # leg-pair macro pairs Withdraw + Deposit by EXACT amount_raw equality.
+      # When Aptos FA emits a transfer with a fee deduction (e.g. Withdraw=12520
+      # + Deposit=12518), the legs cannot pair and the macro emits them as
+      # lone `mint`/`burn` rows with from_address/to_address=NULL. Legacy
+      # FACT_APTOS_TOKEN_TRANSFERS resolves these via FA owner-of-store at the
+      # event layer and treats them as transfers. On 2026-05-08 of 626K nextgen
+      # rows: 261K mint (from=NULL), 105K burn (to=NULL), 259K paired. Paired-
+      # only join on May 7+8 → from_address 100% match, contract 100%, amount
+      # 100%, SUM(amount) bit-exact. The convention difference is confined to
+      # unpaired legs; this scope filter compares the apples-to-apples subset.
+      #
+      # KNOWN FOLLOW-UP: a singular SQL test should compare TOTAL daily
+      # SUM(amount) (paired + lone) against legacy's single-grain SUM. Not
+      # wired here because the macro's `extra_where` filters both the row-level
+      # AND the aggregate compare — there is no flag to scope row-level only.
+      # See playbooks/aptos-leg-pair-fee-deducted-mint (forthcoming).
+      # Lookback 30d / run with --vars run_legacy_comparison=true.
+      - compare_to_legacy:
+          tags: ['legacy_comparison']
+          config:
+            enabled: "{{ var('run_legacy_comparison', false) }}"
+            snowflake_warehouse: NEXTGEN_APTOS_2XL
+          legacy_table: fact_aptos_token_transfers
+          chain_filter: aptos
+          extra_where: "transfer_category = 'transfer'"
+          unique_key: [transaction_hash, event_index]
+          column_mappings:
+            amount: amount_native
+          include_columns: [from_address, to_address, contract_address, amount]
+          aggregate_columns: [amount]
+          numeric_columns: [amount]
+          numeric_tolerance: 0.0001
+          lookback_days: 30
     columns:
       - name: artemis_chain_id
         data_type: varchar

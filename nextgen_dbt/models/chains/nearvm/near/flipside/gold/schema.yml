@@ -36,6 +36,23 @@ models:
             - block_date
             - transaction_hash
             - artemis_chain_id
+      # NO compare_to_legacy TEST — GRAIN INCOMPATIBLE.
+      # gold_near_transactions is at TRANSACTION grain (one row per tx_hash).
+      # Legacy PC_DBT_DB.PROD.FACT_NEAR_TRANSACTIONS_V2 is at RECEIPT grain
+      # (one row per receipt; tx_fee replicated across all receipts for a tx).
+      # On 2026-04-27: nextgen 293K rows = 293K distinct tx; legacy 2.33M rows =
+      # 713K distinct tx (1.62M duplicate-key rows). A naive INNER JOIN on
+      # tx_hash inflates legacy's fee SUM by ~3-8× (-89.96% delta on Apr 27).
+      # Also, legacy.from_address is the receipt RECEIVER (e.g. learn.sweat,
+      # spin.sweat), not the tx signer — so the tx_signer→from_address mapping
+      # is incorrect.
+      #
+      # FUTURE WORK: a singular SQL test that first DEDUPLICATES legacy to
+      # one row per tx_hash (e.g. SELECT DISTINCT tx_hash, tx_fee FROM ...
+      # or GROUP BY tx_hash with FIRST_VALUE(tx_fee)), then compares to
+      # gold_near_transactions. The macro's `unique_key` join doesn't support
+      # such pre-aggregation, so this lives outside compare_to_legacy.
+      # See playbooks/near-tx-receipt-grain-mismatch (forthcoming).
 
   - name: gold_near_token_transfers
     description: |
