@@ -65,6 +65,10 @@ with parsed_json as (
 )
 
 -- Legacy: fact_coingecko_token.sql market_caps CTE (lines 59-68) - lateral flatten of data:market_caps
+-- Dedup by (coingecko_id, timestamp_ms, extraction_date): CoinGecko's market_chart API
+-- occasionally returns duplicate timestamps in the market_caps array (e.g., fungi 2026-05-13),
+-- which violates the declared unique_key and trips Snowflake MERGE 42P18. Keep the last
+-- entry by array index — represents CoinGecko's most-recent value for the timestamp.
 select
     coingecko_id,
     value[0]::number as timestamp_ms,
@@ -72,4 +76,8 @@ select
     extraction_date
 from parsed_json,
     lateral flatten(input => json:market_caps) f
+qualify row_number() over (
+    partition by coingecko_id, value[0]::number, extraction_date
+    order by f.index desc
+) = 1
 
