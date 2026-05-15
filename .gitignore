@@ -231,3 +231,4 @@ dbt_scripts/grant_permissions.sql
 
 .vscode
 .claude/settings.local.json
+.claude/logs/

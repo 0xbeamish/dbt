@@ -19,7 +19,8 @@ When an engineer replies with feedback on your fix, use `/user-feedback fix-data
 If PR creation fails during Phase 4:
 
 - **Push rejected** (e.g., branch already exists): try a different branch name with a numeric suffix (`-2`, `-3`). If still failing, leave changes committed locally and report the branch name in the summary so an engineer can push manually.
-- **GitHub API error** (e.g., token expired, rate limit): the changes are already pushed to the branch. Report the branch name in the summary — the engineer can create the PR manually via `gh pr create`.
-- **No $GITHUB_TOKEN**: changes are committed locally but cannot be pushed. Report this clearly in the summary.
+- **`gh` CLI unavailable or unauthenticated**: fall back to `$GITHUB_TOKEN` + `curl`. If neither path works, push the branch (if possible) and report the branch name in the summary — the engineer can run `gh pr create` themselves.
+- **GitHub API error after push succeeded** (e.g., token expired, rate limit): the branch is already pushed. Report the branch name in the summary so the engineer can open the PR manually.
+- **No auth at all and `git push` fails**: changes are committed locally but cannot be pushed. Report this clearly in the summary.
 
 In all failure cases, **still write the fix_summary.md** with all diagnostic info. The investigation and fix are not wasted — only the PR automation failed.

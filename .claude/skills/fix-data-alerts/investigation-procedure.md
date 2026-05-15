@@ -4,11 +4,11 @@ Referenced by both `fix-data-alerts` and `investigate-alert` skills. Read on dem
 
 ## Step 0: Channel Context (before investigating)
 
-Before starting the investigation, read the surrounding `#data-alerts` channel to avoid duplicate work:
+If the caller provides surrounding `#data-alerts` channel context (or any other prior-investigation context), read it before starting to avoid duplicate work:
 
 1. **Check for repeated failures** — if the same job has failed multiple times recently (same job name in other threads), this is likely the same root cause. Reference the earlier investigation thread instead of re-investigating from scratch.
 2. **Check for human comments** — if someone in the channel or thread has said they're already working on a fix ("will push a PR", "looking into this"), note it in the summary and reduce investigation scope accordingly.
-3. **Check for Milo's own prior investigations** — if Milo already posted a root cause analysis for the same job in a recent thread, reference that analysis. Don't produce a duplicate write-up.
+3. **Check for prior automated investigations** — if a prior root cause analysis exists for the same job in a recent thread, reference that analysis. Don't produce a duplicate write-up.
 
 If a prior investigation covers this alert, write a short summary referencing the original thread and **stop**:
 > "Same root cause as [earlier thread]. See investigation there. No new analysis needed."
@@ -31,9 +31,9 @@ These run at the start. If any fail, **stop immediately** and write the output s
 ### 1. Run logs are required
 
 Check in this order:
-1. **Huntress** — if a run ID is in the prompt: `mcp__huntress__get_run_details(run_id="...")`
-2. **Local file** — `ls /tmp/user_images/*.txt 2>/dev/null`
-3. **Inline text** — check prompt for `[Attached file: ...]` blocks
+1. **Huntress** (if available) — if a run ID is in the prompt: `mcp__huntress__get_run_details(run_id="...")`
+2. **Inline text in the prompt** — check for the run's stdout pasted directly, or `[Attached file: ...]` blocks
+3. **Local log file** — any path the caller provided, or look in the skill's log directory (`<dbt-repo>/.claude/logs/fix-data-alerts/`) for a previously-dropped log
 
 If none available, **stop**: "Cannot Investigate — no run logs. Provide the run ID or attach the stdout .txt file."
 
@@ -76,9 +76,9 @@ Extract: job name, error type, failed model(s), error message.
 
 **Preferred:** `mcp__huntress__get_run_details(run_id="<run_id>")` — returns job name, status, failed steps, error messages, and filtered stdout error lines.
 
-**Fallback:** Read from `/tmp/user_images/*.txt` — but **never read the entire file**. Grep first:
+**Fallback:** Read the local log file (caller-supplied path, or the most recent file under `<dbt-repo>/.claude/logs/fix-data-alerts/`) — but **never read the entire file**. Grep first:
 ```bash
-grep -n 'ERROR\|FAIL\|Traceback' /tmp/user_images/*.txt
+grep -n 'ERROR\|FAIL\|Traceback' <log-file-path>
 ```
 Then read only the relevant lines with offset/limit.
 
@@ -109,39 +109,49 @@ Read `solution-principles.md` for known fix patterns matching this error type an
 
 ## Step 6: Check for Existing PRs
 
-**Token note:** This step requires `$GITHUB_TOKEN` for the GitHub API. If `$GITHUB_TOKEN` is not set in the environment, skip the PR check and note "Duplicate PR check skipped — no GitHub token available" in the output. Do not fail the investigation over this.
+**Auth note:** Prefer the `gh` CLI (`gh auth status` to verify the caller is logged in). Fall back to `$GITHUB_TOKEN` + `curl` if `gh` is unavailable. If neither path works, skip this step and note "Duplicate PR check skipped — no GitHub auth available" in the output. Do not fail the investigation over this.
 
-Search open PRs for the affected model/job name (title-only search — the GitHub API
-requires per-PR calls for file lists which is too expensive at 100 PRs):
+Search open PRs for the affected model/job name (title-only search — fetching per-PR file lists is too expensive at 100 PRs):
 
 ```bash
 # Check dbt repo
+gh pr list --repo Artemis-xyz/dbt --state open --limit 100 \
+  --json title,url --jq '.[] | select(.title | test("<model_name>"; "i")) | "\(.title) — \(.url)"'
+
+# Check gokustats repo
+gh pr list --repo Artemis-xyz/gokustats-back-end --state open --limit 100 \
+  --json title,url --jq '.[] | select(.title | test("<job_name>"; "i")) | "\(.title) — \(.url)"'
+```
+
+`curl` fallback (when `gh` is unavailable):
+
+```bash
 curl -s -H "Authorization: token $GITHUB_TOKEN" \
   "https://api.github.com/repos/Artemis-xyz/dbt/pulls?state=open&per_page=100" | \
   jq -r '.[] | select(.title | test("<model_name>"; "i")) | "\(.title) — \(.html_url)"'
-
-# Check gokustats repo
-curl -s -H "Authorization: token $GITHUB_TOKEN" \
-  "https://api.github.com/repos/Artemis-xyz/gokustats-back-end/pulls?state=open&per_page=100" | \
-  jq -r '.[] | select(.title | test("<job_name>"; "i")) | "\(.title) — \(.html_url)"'
 ```
 
 If a PR exists, note: "An open PR already addresses this: \<title\> (\<url\>)".
 
 Also check recently merged PRs:
+
 ```bash
-curl -s -H "Authorization: token $GITHUB_TOKEN" \
-  "https://api.github.com/repos/Artemis-xyz/dbt/pulls?state=closed&per_page=10&sort=updated&direction=desc" | \
-  jq -r '.[] | select(.merged_at != null) | select(.title | test("<model_name>"; "i")) | "\(.title) — \(.html_url)"'
+gh pr list --repo Artemis-xyz/dbt --state merged --limit 10 \
+  --json title,url,mergedAt --jq '.[] | select(.title | test("<model_name>"; "i")) | "\(.title) — \(.url)"'
 ```
 
 If a fix was merged but the alert recurred: "Previous fix didn't hold: \<PR url\>".
 
 ## Step 7: Git History
 
+Run from inside each repo's working tree. Only check the repos relevant to the failure.
+
 ```bash
-cd /repos/dbt && git log --oneline --since="3 days ago" -- models/**/<model>*.sql macros/**/*.sql
-cd /repos/gokustats-back-end && git log --oneline --since="3 days ago" -- artemis_dagster/jobs/ artemis_dagster/sensors/
+# In the dbt repo (cd into it first):
+git log --oneline --since="3 days ago" -- models/**/<model>*.sql macros/**/*.sql
+
+# In the gokustats-back-end repo (cd into it first):
+git log --oneline --since="3 days ago" -- artemis_dagster/jobs/ artemis_dagster/sensors/
 ```
 
 ## Step 8: Root Cause Investigation
