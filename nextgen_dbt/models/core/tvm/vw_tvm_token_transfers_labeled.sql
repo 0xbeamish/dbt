@@ -3,6 +3,7 @@
     materialized="view",
     database="GOLD",
     schema="TVM",
+    snowflake_warehouse='NEXTGEN_TON_LARGE',
     group="tvm_core"
 ) }}
 
