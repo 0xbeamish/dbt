@@ -390,7 +390,7 @@ models:
       tg 3645+3647: forward-fill is a calculation-time concern, not a view-layer concern.
 
       Applies LEGACY SUPPLY METHODOLOGY inline per Fork F (per
-      `nextgen_dbt/documentation/metrics_validation/decisions_log.md` 2026-05-14
+      `nextgen_dbt/documentation/metrics/decisions_log.md` 2026-05-14
       entry + `rollout_playbook.md` §F).
 
       The Fork F filter mirrors legacy `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39`:

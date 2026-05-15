@@ -65,7 +65,7 @@ select
 
     -- ADDRESS DIM FLAG — circulating vs reserve for this specific token.
     -- Predicate covers the treasury / bridge / pegkeeper / premint umbrella per
-    -- Fork C5 (see metrics_validation/decisions_log.md). Parity logic filters
+    -- Fork C5 (see metrics/decisions_log.md). Parity logic filters
     -- on is_circulating_for_this_token = TRUE to mirror legacy supply zeroing
     -- (macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39).
     -- Single-column flag — no from/to ambiguity at the balance grain, so the

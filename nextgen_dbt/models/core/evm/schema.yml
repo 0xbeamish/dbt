@@ -632,7 +632,7 @@ models:
       Use for: stablecoin filtering (WHERE token_asset_class = 'stablecoin'), protocol
       metrics, supply calculations, any query needing native or USD amounts.
 
-      Circulating flags (post Fork C5 — see metrics_validation/decisions_log.md):
+      Circulating flags (post Fork C5 — see metrics/decisions_log.md):
         - `is_from_address_circulating` / `is_to_address_circulating` — TRUE when the
           address is NOT a treasury / bridge / pegkeeper / premint address registered
           against the transfer's contract in gold_protocol_contracts. User wallets
@@ -1424,7 +1424,7 @@ models:
       (reserve, wallet, protocol) is a downstream analytical concern.
       Stablecoin filter: WHERE token_asset_class = 'stablecoin'.
 
-      Circulating flag (post Fork C5 — see metrics_validation/decisions_log.md):
+      Circulating flag (post Fork C5 — see metrics/decisions_log.md):
         - `is_circulating_for_this_token` — TRUE when the address is NOT a treasury /
           bridge / pegkeeper / premint address registered against this token's contract
           in gold_protocol_contracts. Parity supply logic filters on TRUE to mirror

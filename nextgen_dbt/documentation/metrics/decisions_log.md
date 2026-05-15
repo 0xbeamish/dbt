@@ -1,6 +1,6 @@
 # Decisions log (append-only)
 
-**Purpose:** ratified decisions from the metrics_validation audit. Append-only — each entry represents a Chris-ratified decision with cross-fleet impact.
+**Purpose:** ratified decisions from the metrics audit. Append-only — each entry represents a Chris-ratified decision with cross-fleet impact.
 
 **Status:** SEED. Append entries as Chris ratifies.
 
@@ -42,12 +42,12 @@ Each entry:
 **Ratified by:** Chris (tg msg 3496 + 3500)
 **Lens(es):** Synthesis intent (pre-lenses)
 **Impact:** establishes the doc structure + Lens 2 content + PLACEHOLDER stubs for the other lenses.
-**Reference docs:** this directory (`nextgen_dbt/documentation/metrics_validation/`)
+**Reference docs:** this directory (`nextgen_dbt/documentation/metrics/`)
 **Implementation status:** PR open (Bolton)
 
 #### Decision
 
-Create `nextgen_dbt/documentation/metrics_validation/` as the authoritative reference for the legacy → parity → nextgen-new methodology audit. Structure as 6 subdirectories (one per lens) + synthesis + decisions log. Designed for ongoing teammate additions, not a one-shot snapshot.
+Create `nextgen_dbt/documentation/metrics/` as the authoritative reference for the legacy → parity → nextgen-new methodology audit. Structure as 6 subdirectories (one per lens) + synthesis + decisions log. Designed for ongoing teammate additions, not a one-shot snapshot.
 
 #### Rationale
 

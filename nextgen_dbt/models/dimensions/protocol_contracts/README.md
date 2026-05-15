@@ -240,7 +240,7 @@ Categorizes tokens by their economic function and purpose:
 
 ## Treasury/Bridge/Pegkeeper Umbrella for Parity Logic
 
-This dim provides the canonical surface for legacy → parity methodology fold-in (per `nextgen_dbt/documentation/metrics_validation/`). The three `contract_type` umbrella values + their subtypes together represent the addresses whose supply is excluded from "circulating" totals and whose transfers are tagged as mint/burn for parity-volume computation.
+This dim provides the canonical surface for legacy → parity methodology fold-in (per `nextgen_dbt/documentation/metrics/`). The three `contract_type` umbrella values + their subtypes together represent the addresses whose supply is excluded from "circulating" totals and whose transfers are tagged as mint/burn for parity-volume computation.
 
 ### Umbrella values (`contract_type`)
 
@@ -271,7 +271,7 @@ When the underlying protocol is known, populate the subtype. NULL is acceptable 
 - Tether-style un-released supply → `contract_type='treasury'` + `contract_subtype='reserve'`.
 - Protocol minter modules (Ethena MintingV2, USDS minter, etc.) → `contract_type='treasury'` + `contract_subtype='minter'`.
 
-The 16 existing `contract_type='premint'` rows on Solana stay as-is until the Phase 1a Solana sweep reclassifies them (per `nextgen_dbt/documentation/metrics_validation/rollout_playbook.md` §B "Canonical reclassification case"). Consumer predicates include `'premint'` in the umbrella predicate (`IN ('treasury', 'bridge', 'pegkeeper', 'premint')`) for backward-compat during the transition; once the Solana sweep completes, `'premint'` can be dropped from the predicate in a follow-up PR.
+The 16 existing `contract_type='premint'` rows on Solana stay as-is until the Phase 1a Solana sweep reclassifies them (per `nextgen_dbt/documentation/metrics/rollout_playbook.md` §B "Canonical reclassification case"). Consumer predicates include `'premint'` in the umbrella predicate (`IN ('treasury', 'bridge', 'pegkeeper', 'premint')`) for backward-compat during the transition; once the Solana sweep completes, `'premint'` can be dropped from the predicate in a follow-up PR.
 
 ### Consumer flag: `is_circulating`
 
@@ -292,9 +292,9 @@ Parity cube SQL filters on `is_circulating = TRUE` for supply / transfer_volume 
 
 ### See also
 
-- **Per-chain rollout:** `nextgen_dbt/documentation/metrics_validation/rollout_playbook.md` — operational playbook for migrating legacy premint/bridge dim tables into nextgen seed + folding the methodology into the parity cube.
-- **Phase 2 audit docs:** `nextgen_dbt/documentation/metrics_validation/` — full multi-lens audit (Bolton Lens 2 nextgen architecture; Peter Lens 1 legacy archaeology; Joanna Lens 3 cross-chain anchor; Samir Lens 4 implementation path).
-- **Ratified decisions:** `nextgen_dbt/documentation/metrics_validation/decisions_log.md` — Fork A/B/C/D ratifications (2026-05-14).
+- **Per-chain rollout:** `nextgen_dbt/documentation/metrics/rollout_playbook.md` — operational playbook for migrating legacy premint/bridge dim tables into nextgen seed + folding the methodology into the parity cube.
+- **Phase 2 audit docs:** `nextgen_dbt/documentation/metrics/` — full multi-lens audit (Bolton Lens 2 nextgen architecture; Peter Lens 1 legacy archaeology; Joanna Lens 3 cross-chain anchor; Samir Lens 4 implementation path).
+- **Ratified decisions:** `nextgen_dbt/documentation/metrics/decisions_log.md` — Fork A/B/C/D ratifications (2026-05-14).
 
 ---
 

@@ -1,0 +1,46 @@
+# Definitions Index
+
+This subtree documents each stablecoin metric we surface end-to-end — what it means, how legacy computes it, how nextgen computes it, and whether the two agree under current methodology.
+
+Each page is a single metric. Pages are short, code-anchored, and stable across reorganizations (consume them by name, not by path).
+
+## Convention
+
+Every metric page follows the same shape:
+
+1. **Title + 1-line definition** — what the metric means semantically.
+2. **Legacy** — macro/model path, line range, and a verbatim 5–10 LOC snippet of the load-bearing predicate. Sourced from the live macro on `main` at the time of writing.
+3. **Nextgen** — cube/view path, line range, and how it computes the equivalent metric. Where applicable, also lists the parity sibling (the cube that applies legacy methodology over the nextgen substrate for cent-perfect comparison).
+4. **Drift expectation** — what gap (if any) we expect between legacy and nextgen under the current methodology. Cites empirical numbers where they exist (Joanna decomp, Lens 1 asymmetries verified).
+5. **Status** — one of:
+   - `Phase 1 covered` — cent-perfect parity or within ratified band. Methodology converged.
+   - `Phase 2 covered` — Fork F applied; legacy methodology mirrored on nextgen substrate via parity cube. Comparison signal active.
+   - `TBD — gap` — no nextgen production cube yet; pointer to the entry in `../gaps/`.
+6. **Cross-refs** — relevant cubes, macros, comparison views, and the section of `../rollout_playbook.md` that governs the metric's rollout sequencing.
+
+## Pages
+
+| Metric | File |
+|---|---|
+| `stablecoin_transfer_volume_all` | [transfer_volume_all.md](transfer_volume_all.md) |
+| `stablecoin_transfer_volume_p2p` | [transfer_volume_p2p.md](transfer_volume_p2p.md) |
+| `stablecoin_transfer_volume_artemis` | [transfer_volume_artemis.md](transfer_volume_artemis.md) |
+| `stablecoin_supply` | [supply.md](supply.md) |
+| `stablecoin_tokenholder_count` | [tokenholder_count.md](tokenholder_count.md) |
+| `stablecoin_dau` | [dau.md](dau.md) |
+| `stablecoin_daily_txns` | [daily_txns.md](daily_txns.md) |
+
+## How to add a new metric definition
+
+1. Identify the legacy source-of-truth — the macro or model that defines the metric for the legacy pipeline. For stablecoin metrics, that's typically one of `macros/stablecoins/stablecoin_metrics_*.sql`. Pin the exact path + line range; copy the load-bearing predicate as a verbatim snippet (no paraphrasing).
+2. Identify the nextgen cube that surfaces the same column. If one doesn't exist yet, the page is a pointer to `../gaps/` rather than a parity statement.
+3. Walk the parity arm. For a Phase 2-covered metric, there's a `parity_*` sibling cube applying legacy methodology over the nextgen substrate. Cite the predicate it adds (e.g., Fork F CASE-WHEN on `is_circulating_for_this_token`).
+4. State the drift expectation in numerics where possible. "Within parity band" is fine if ratified; "gap unknown" is fine for TBD. Hand-wavy "should be close" is not.
+5. Cross-ref the `rollout_playbook.md` section that governs the metric's sequencing — `§F` (Fork F), `§A` (seed reclassification), etc.
+
+## See also
+
+- [../rollout_playbook.md](../rollout_playbook.md) — playbook for ETH-first rollout sequencing.
+- [../legacy_methodology/](../legacy_methodology/) — per-chain legacy methodology reference (Lens 1 archaeology).
+- [../gaps/](../gaps/) — architectural gaps documented separately.
+- [../decisions_log.md](../decisions_log.md) — Fork A/B/C/D/F decisions log.

@@ -92,7 +92,7 @@ select
     -- Parity cube filters on this to mirror legacy mint/burn zeroing per
     -- macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425 + the
     -- supply-zeroing path in stablecoin_metrics_automatic_labels.sql:12-39.
-    -- See nextgen_dbt/documentation/metrics_validation/rollout_playbook.md §F.
+    -- See nextgen_dbt/documentation/metrics/rollout_playbook.md §F.
     NOT (
         pc_from.contract_address is not null
         and pc_from.parent_contract_address = tt.contract_address

@@ -4,7 +4,7 @@
 **Owner:** Chris Rogers
 **Purpose:** Evaluate the NextGen DBT system's stated design intent against its actual implementation, and serve as the triage entry point for issues that span layers.
 
-This doc is the **system-level synthesis** that connects the architecture-spec docs in this folder (`ARCHITECTURE.md`, `OVERVIEW.md`, `DESIGN_DECISIONS.md`, etc.), the legacy↔nextgen contract in `../legacy_nextgen_mapping.md`, the Phase 2 methodology audit in `../metrics_validation/`, and the day-to-day operations runbooks in `../runbooks/` + `../operations/`. Read this first if you are new to the system; come back to it when you need to decide *which* deep-dive doc to open.
+This doc is the **system-level synthesis** that connects the architecture-spec docs in this folder (`ARCHITECTURE.md`, `OVERVIEW.md`, `DESIGN_DECISIONS.md`, etc.), the legacy↔nextgen contract in `../legacy_nextgen_mapping.md`, the Phase 2 methodology audit in `../metrics/`, and the day-to-day operations runbooks in `../runbooks/` + `../operations/`. Read this first if you are new to the system; come back to it when you need to decide *which* deep-dive doc to open.
 
 **Path convention.** Path references below are written relative to `nextgen_dbt/documentation/` (the parent of this folder), matching the convention used throughout the doc suite. So `overview/X.md` points to a sibling of this doc; a bare filename like `legacy_nextgen_mapping.md` points to the documentation root.
 
@@ -528,11 +528,11 @@ Expected steady state: small symmetric differences (dim leads legacy by ~1 week 
 
 See `legacy_nextgen_mapping.md` §6 for the full triage of universe drift findings.
 
-### 6.5 Phase 2: legacy methodology audit (`metrics_validation/`)
+### 6.5 Phase 2: legacy methodology audit (`metrics/`)
 
-The `documentation/metrics_validation/` directory is a separate, **Phase 2 multi-lens audit** of legacy methodology (post-PR #4516). It addresses a deeper question than the universe drift: *what does legacy methodology actually do, per chain, per metric?* — investigated through four parallel lenses (legacy archaeology, nextgen architecture, cross-chain anchor, implementation path).
+The `documentation/metrics/` directory is a separate, **Phase 2 multi-lens audit** of legacy methodology (post-PR #4516). It addresses a deeper question than the universe drift: *what does legacy methodology actually do, per chain, per metric?* — investigated through four parallel lenses (legacy archaeology, nextgen architecture, cross-chain anchor, implementation path).
 
-Read `metrics_validation/README.md` for the audit's structure. Findings from that audit may add new filters or new bridge entries to the parity cube methodology macros over time. This is the active work currently driving improvements to the `legacy_*_filter` macros.
+Read `metrics/README.md` for the audit's structure. Findings from that audit may add new filters or new bridge entries to the parity cube methodology macros over time. This is the active work currently driving improvements to the `legacy_*_filter` macros.
 
 ---
 
@@ -687,7 +687,7 @@ When something goes wrong, start here. Each row points to the deep-dive doc.
 
 | Symptom | Likely cause | First-pass diagnostic | Doc to read |
 |---|---|---|---|
-| Parity test FAIL on a stablecoin metric | Universe drift OR methodology drift OR data drift | Run `stablecoin_universe_drift` test for the chain; if drift, fix `gold_protocol_contracts` | `legacy_nextgen_mapping.md` §6 + `metrics_validation/` |
+| Parity test FAIL on a stablecoin metric | Universe drift OR methodology drift OR data drift | Run `stablecoin_universe_drift` test for the chain; if drift, fix `gold_protocol_contracts` | `legacy_nextgen_mapping.md` §6 + `metrics/` |
 | `dbt_parity` Slack alert | See above + see whether it's `_all` or `_p2p` | Check `agg_comparison_homepage.days_in_breach_30d` for the metric × chain | `operations/parity_failures_slack_triage.md` |
 | New chain not showing up in `fact_evm_events` | Missing from `evm_chains_config()` or `enabled_facts` doesn't include the fact type | `grep -n <chain> macros/config/evm_chains_config.sql` | `overview/CROSS_CHAIN_UNIFIED_ARCHITECTURE.md` |
 | New chain not showing up in metric cubes | Missing from `metrics_enabled_chains()` (Phase B not yet expanded) | `grep -n <chain> macros/config/evm_chains_config.sql` near line 103 | `nextgen_dbt/CLAUDE.md` "Gate-macro lifecycle" |
@@ -725,11 +725,11 @@ Stablecoin metric value differs between legacy and nextgen
 │
 ├─ Is A-vs-B large but B-vs-C small?
 │  → Methodology drift. Audit the legacy_*_filter macros.
-│  See: macros/comparison/legacy_all_filter.sql + legacy_p2p_filter.sql + metrics_validation/
+│  See: macros/comparison/legacy_all_filter.sql + legacy_p2p_filter.sql + metrics/
 │
 ├─ Is A-vs-B small but B-vs-C large?
 │  → Data drift. Internal classification has changed.
-│  See: vw_migration_validation_parity_cube_diff + metrics_validation/nextgen_architecture/
+│  See: vw_migration_validation_parity_cube_diff + metrics/nextgen_architecture/
 │
 └─ Both A-vs-B and B-vs-C large?
    → Both methodology and data. Triage methodology first (it's deterministic),
@@ -841,7 +841,7 @@ See `nextgen_dbt/CLAUDE.md` "Long-Running Prod Runs".
 | **Universe drift** | A stablecoin contract present in legacy `_all` fact but not in `gold_protocol_contracts` (or vice versa). Surfaced by `stablecoin_universe_drift.sql` test. |
 | **Family A / B / C / D** | Migration binding families in `legacy_nextgen_mapping.md` §14.2: A = core EVM, B = per-chain Gold, C = dimensions, D = core SVM (unwired). |
 | **Phase 1 / 2** (quality hub) | Phase 1 = ETH-only stablecoin metrics; Phase 2 = multi-chain widening. |
-| **Phase 1 / 2** (parity rollout) | Phase 1 = PR #4516 split fix; Phase 2 = `metrics_validation/` multi-lens legacy-methodology audit. |
+| **Phase 1 / 2** (parity rollout) | Phase 1 = PR #4516 split fix; Phase 2 = `metrics/` multi-lens legacy-methodology audit. |
 | **`artemis_chain_id`** | Deterministic hash of `(chain, vm_type)` from `silver_chains_metadata.sql`. Surrogate FK; **do not filter by string literal** — use the readable `chain` column. |
 | **EZ metric** | `ez_<name>_metrics` model — aggregated metrics. **Critical:** chains and apps use different tags (`chain_ez_metrics` vs `ez_metrics`) for Dagster ordering. |
 
@@ -869,7 +869,7 @@ See `nextgen_dbt/CLAUDE.md` "Long-Running Prod Runs".
 | `overview/CROSS_CHAIN_UNIFIED_ARCHITECTURE.md` | UNION ALL + `evm_chains_config` deep dive | Understanding how new chains land in unified facts |
 | `overview/CHAIN_FACT_TABLE_DIRECTORY.md` | Inventory of every per-chain Gold fact table | Quick lookup |
 | `overview/TESTING_COMMANDS.md` | Test invocation reference | Running tests locally |
-| `metrics_validation/README.md` + subdirs | Phase 2 multi-lens audit of legacy methodology | When investigating a methodology drift specifically |
+| `metrics/README.md` + subdirs | Phase 2 multi-lens audit of legacy methodology | When investigating a methodology drift specifically |
 | `operations/parity_failures_slack_triage.md` | What to do when `#data-alerts` fires for stablecoin parity | On-call runbook for parity failures |
 | `runbooks/stablecoin-coverage-gaps.md` | Known coverage gaps in stablecoin pricing | Triaging a "missing days" symptom |
 | `decisions/` | Append-only architectural decision log | Confirming whether a question has been decided |
@@ -926,11 +926,11 @@ Parity cube applies `legacy_all_filter` at the cube layer. Branch-specific filte
 ### A.6 What the system could improve
 
 - The previous `apply_legacy_methodology_filters` macro pre-dated the empirical decomposition of legacy `_all` vs `_p2p` semantics. The legacy methodology was *assumed* to be strict universally — turned out to be branch-specific.
-- A doc like `metrics_validation/legacy_methodology/` (now exists post-this-bug) would have caught the assumption earlier.
+- A doc like `metrics/legacy_methodology/` (now exists post-this-bug) would have caught the assumption earlier.
 
 ### A.7 Cross-link
 
 - PR: #4516
 - In-code rationale: `models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql:30-58`
-- Phase 2 audit folder: `metrics_validation/`
+- Phase 2 audit folder: `metrics/`
 - Joanna's row-level trace: `~/farm-artemis-data/lumbergh/planning/2026-05-13-usde-rowlevel-trace-joanna.md` (and the cross-fleet equivalent for USDC/USDT)

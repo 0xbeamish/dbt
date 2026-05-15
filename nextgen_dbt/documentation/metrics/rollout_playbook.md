@@ -219,7 +219,7 @@ Small PR adding rows to `protocol_contracts_seed.csv`. One PR per chain.
 ```markdown
 ## Summary
 
-Phase <1 or 1a> — adds <N> rows to `protocol_contracts_seed.csv` for `<chain>`. Bootstrap from legacy `fact_<chain>_stablecoin_<premint|bridge>_addresses` per Fork F (per `metrics_validation/decisions_log.md` 2026-05-14 entry).
+Phase <1 or 1a> — adds <N> rows to `protocol_contracts_seed.csv` for `<chain>`. Bootstrap from legacy `fact_<chain>_stablecoin_<premint|bridge>_addresses` per Fork F (per `metrics/decisions_log.md` 2026-05-14 entry).
 
 ## Row breakdown
 
@@ -230,7 +230,7 @@ Phase <1 or 1a> — adds <N> rows to `protocol_contracts_seed.csv` for `<chain>`
 
 ## Validation
 
-`metrics_validation/rollout_playbook.md` §C validation queries:
+`metrics/rollout_playbook.md` §C validation queries:
 - legacy premint count: N
 - nextgen treasury+pegkeeper count post-merge: N (expected match)
 - legacy bridge count: M
@@ -238,7 +238,7 @@ Phase <1 or 1a> — adds <N> rows to `protocol_contracts_seed.csv` for `<chain>`
 
 ## Known asymmetries handled (Fork F fix-on-fold-in)
 
-(per `metrics_validation/legacy_methodology/asymmetries_verified.md` if applicable to this chain)
+(per `metrics/legacy_methodology/asymmetries_verified.md` if applicable to this chain)
 
 ## Reviewer routing
 
