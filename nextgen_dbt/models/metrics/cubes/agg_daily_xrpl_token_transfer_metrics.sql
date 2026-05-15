@@ -76,7 +76,7 @@
     on_schema_change="append_new_columns",
     database="CORE",
     schema="METRICS",
-    group="metrics",
+    group="metrics_xrpl",
     tags=["metrics", "stablecoin", "phase1", "xrpl", "protect_from_full_refresh"],
     contract={"enforced": true}
 ) }}

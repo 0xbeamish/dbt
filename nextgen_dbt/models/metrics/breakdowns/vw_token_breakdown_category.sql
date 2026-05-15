@@ -3,7 +3,7 @@
     materialized="view",
     database="CORE",
     schema="METRICS",
-    group="metrics",
+    group="metrics_evm",
     snowflake_warehouse='NEXTGEN_EVM_XS'
 ) }}
 

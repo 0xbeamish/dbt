@@ -4,7 +4,7 @@
     snowflake_warehouse="NEXTGEN_EVM_XS",
     database="CORE",
     schema="METRICS",
-    group="metrics",
+    group="metrics_shared",
     tags=["metrics", "catalog", "analyst_entry_point", "phase1"],
     contract={"enforced": true}
 ) }}

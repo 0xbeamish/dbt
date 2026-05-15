@@ -86,7 +86,48 @@ groups:
   # =========================================================================
   # METRICS
   # =========================================================================
+  # Phase 2 restructure: per-VM segmentation for Dagster job split. The bare
+  # `metrics` group is retained as a project-level safety fallback (any file
+  # that hasn't set its own group lands here); per-cube config() blocks
+  # override to the appropriate per-VM group. See
+  # ~/farm-artemis-data/lumbergh/planning/2026-05-14-metrics-restructure-scope-bolton.md
+  # (Chris ratify tg 3779 + 3783).
   - name: metrics
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
+  - name: metrics_evm
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
+  - name: metrics_svm
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  - name: metrics_movevm
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  - name: metrics_nearvm
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  - name: metrics_tvm
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  - name: metrics_xrpl
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  - name: metrics_shared
     owner:
       name: Chris
       email: chris@artemisanalytics.xyz

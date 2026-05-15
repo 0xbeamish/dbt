@@ -1243,10 +1243,30 @@ models:
     # =============================================================================
     # METRICS - Aggregated metric tables
     # =============================================================================
+    # Group scheme (P1 of metrics restructure — Chris ratify tg 3779 + 3783):
+    #   `metrics`         — project-level safety fallback (any model missing an
+    #                       explicit per-VM `group=` falls back here)
+    #   `metrics_evm`     — EVM-anchored cubes + 5 parity siblings + breakdowns +
+    #                       p2p view (anything sourced from vw_evm_*_labeled)
+    #   `metrics_svm`     — Solana cubes
+    #   `metrics_movevm`  — Aptos / Sui cubes
+    #   `metrics_nearvm`  — NEAR cubes
+    #   `metrics_tvm`     — TON cubes
+    #   `metrics_xrpl`    — Ripple cubes
+    #   `metrics_shared`  — cross-VM (currently: dim_metric_catalog)
+    #
+    # The explicit per-cube `group=` in each config() block is the source of truth.
+    # Sub-directory dbt_project.yml grouping doesn't work here (per-VM cubes share
+    # the `cubes/` directory in P1; P2 splits into per-VM subdirs and the
+    # dbt_project.yml block can switch to dir-based +group: keys).
+    #
+    # Each group maps to a Dagster job (daily_nextgen_<group>_job) per the
+    # 2026-04-20 dim-folder split precedent. Cross-fleet wiring tracked separately
+    # (see PR body for the gokustats-back-end ASK).
     metrics:
       +group: metrics
       +tags: ["production", "metrics"]
-      # Per Chris 2026-04-23 end-state structure:
+      # Per Chris 2026-04-23 end-state structure (P1 layout — P2 splits per-VM):
       # cubes/ — agnostic token_* cubes (incremental materialization)
       # breakdowns/ — consumer-facing slice views (view materialization)
       # <asset_class>/ — asset-class-specific semantic docs (stablecoin/, future governance/, rwa/)

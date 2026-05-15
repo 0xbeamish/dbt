@@ -65,7 +65,7 @@
     on_schema_change="append_new_columns",
     database="CORE",
     schema="METRICS",
-    group="metrics",
+    group="metrics_evm",
     tags=["metrics", "stablecoin", "supply", "phase2", "protect_from_full_refresh"],
     contract={"enforced": true}
 ) }}
