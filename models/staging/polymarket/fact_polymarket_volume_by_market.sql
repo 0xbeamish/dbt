@@ -22,7 +22,15 @@ per_order AS (
         side,
         token_id,
         maker_amount_filled,
-        taker_amount_filled
+        taker_amount_filled,
+        -- Denormalized metadata baked into fact_polymarket_order_filled via market_metadata.
+        -- Used as a fallback when fact_polymarket_gamma_token_lookup is stale or missing the
+        -- token (e.g. v2 markets created after the Gamma scraper last refreshed).
+        -- We pre-extract tags[0] as a scalar so the (date, token_id) aggregation below can
+        -- use MIN() — deterministic — rather than ANY_VALUE() — non-deterministic.
+        condition_id AS order_condition_id,
+        question AS order_question,
+        tags[0]::VARCHAR AS order_first_tag
     FROM {{ ref("fact_polymarket_order_filled") }}
     WHERE taker_address IN (
         '0x4bfb41d5b3570defd03c39a9a4d8de6bd8b8982e',
@@ -42,15 +50,27 @@ per_order AS (
 ),
 
 order_fills AS (
+    -- Aggregate to one row per (date, token_id). MIN() collapses the denormalized
+    -- fallback metadata deterministically so re-runs are stable and the downstream
+    -- GROUP BY can't explode unmatched-in-gamma tokens into multiple rows per
+    -- condition_id if upstream ever mutates tags/question mid-day. Empirically all
+    -- three columns are constant per (date, token_id) today (zero violations across
+    -- 124k token-days), so MIN() picks the only value present in practice.
     SELECT
         date,
-        -- notional volume = number of outcome tokens (shares) traded, in 1e6 units
-        CASE
-            WHEN side = 'BUY' THEN taker_amount_filled / 1e6
-            ELSE maker_amount_filled / 1e6
-        END AS notional_volume,
-        token_id
+        token_id,
+        SUM(
+            CASE
+                WHEN side = 'BUY' THEN taker_amount_filled / 1e6
+                ELSE maker_amount_filled / 1e6
+            END
+        ) AS notional_volume,
+        COUNT(*) AS num_trades,
+        MIN(order_condition_id) AS order_condition_id,
+        MIN(order_question) AS order_question,
+        MIN(order_first_tag) AS order_first_tag
     FROM per_order
+    GROUP BY 1, 2
 ),
 
 gamma_token_lookup AS (
@@ -71,8 +91,10 @@ gamma_token_lookup AS (
 aggregated AS (
     SELECT
         o.date,
-        l.condition_id,
-        CASE LOWER(l.category)
+        -- Fall back to order_filled's denormalized condition_id, then token_id, so
+        -- unmatched-in-gamma trades don't collide on a single NULL row per date.
+        COALESCE(l.condition_id, o.order_condition_id, o.token_id) AS condition_id,
+        CASE LOWER(COALESCE(l.category, o.order_first_tag, 'other'))
             WHEN 'weather' THEN 'Climate and weather'
             WHEN 'climate' THEN 'Climate and weather'
             WHEN 'climate and weather' THEN 'Climate and weather'
@@ -152,15 +174,15 @@ aggregated AS (
             WHEN 'transportation' THEN 'Other'
             WHEN 'autonomous vehicles' THEN 'Other'
             WHEN '-' THEN 'Other'
-            ELSE COALESCE(l.category, 'Other')
+            ELSE COALESCE(l.category, o.order_first_tag, 'Other')
         END AS category,
         l.event_id,
         l.event_title,
-        l.question,
+        COALESCE(l.question, o.order_question) AS question,
         SUM(o.notional_volume) AS spot_volume,
-        COUNT(*) AS num_trades
+        SUM(o.num_trades) AS num_trades
     FROM order_fills o
-    INNER JOIN gamma_token_lookup l
+    LEFT JOIN gamma_token_lookup l
         ON o.token_id = l.token_id_lossy
     GROUP BY 1, 2, 3, 4, 5, 6
 )
