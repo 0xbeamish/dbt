@@ -29,6 +29,8 @@
 with raw_transfers as (
     select * from {{ ref("raw_aptos_transfers") }}
     where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
+      and account_address is not null
+      and token_address is not null
 ),
 
 dim_tokens as (
