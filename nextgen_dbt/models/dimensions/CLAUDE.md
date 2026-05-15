@@ -145,6 +145,79 @@ Heavy path is appropriate when the retire is a real operational event the dim's 
 
 ---
 
+## Surrogate-key derivation hazard for in-place FK fixes
+
+Class of trap: when a dim's surrogate key embeds a derived FK from another dim, an in-place `UPDATE` that fixes the FK column without recomputing the surrogate column leaves the row stranded. The next time the materialization re-derives the surrogate from the (now-canonical) FK, the rebuild produces a new-prefix row that doesn't match the stranded one — and `MERGE` `INSERT`s alongside instead of overwriting. Result: silent duplication per natural key, surfacing only when downstream uniqueness asserts catch it.
+
+### The shape
+
+The trap lives wherever a dim's surrogate key follows the pattern `concat(derived_fk, ':', nk)` (or any composition that mixes a re-derived FK with a stable NK). The FK is re-derived at materialization time from a join to its parent dim's current state; the surrogate column drifts whenever the parent dim's FK value changes for the same NK.
+
+The lone known case in the fleet is `protocol_contracts`, whose bronze derives:
+
+```sql
+concat(
+    cl.artemis_chain_id,
+    ':',
+    lower(pc.contract_address)
+) as artemis_protocol_contract_id,
+```
+
+where `cl.artemis_chain_id` comes from `inner join gold_chains_metadata where is_current = true`. The chain hash is the moving part; the contract address is stable. An operator UPDATE that fixes `chain` + `vm_type` + `artemis_chain_id` for an orphan row but does *not* recompute `artemis_protocol_contract_id` leaves the surrogate using the deprecated chain hash. The next bronze rebuild produces canonical-prefix rows alongside; silver picks them up above its watermark; gold MERGEs on the silver-derived `change_id` and INSERTs alongside the operator-touched row.
+
+### Every materialized layer is at risk
+
+The trap propagates: bronze re-derives, silver passes through but inherits, gold MERGEs on a key derived from the silver surrogate. Operator-touched UPDATE values survive at each layer until *that* layer's MERGE finds a conflicting key — at which point both rows coexist.
+
+- **Bronze** — active trap site. The join to the parent dim recomputes the surrogate prefix every run.
+- **Silver** — propagates the trap. Passes the surrogate through from `existing_rows` (`{{ this }}`) or `new_rows_with_hash` (bronze); operator UPDATEs survive but get joined by new-prefix rows on the next watermark advance.
+- **Gold** — latent poison. A prior partial UPDATE that fixed the FK column without recomputing the surrogate creates rows that look fine *today* (single `is_current = TRUE` per NK; silver+bronze had matching stale-surrogate rows propagating through) but activate the moment the upstream layers rebuild from canonical state. The gold MERGE on `change_id` finds no match for the new-prefix row → INSERTs alongside → uniqueness asserts fire.
+
+### Operational rule
+
+**When fixing FK orphans in any layer that materializes the embedded surrogate, prefer `DELETE` over `UPDATE`-in-place. If `DELETE` is too invasive for some reason, `UPDATE` is only safe if you *also* recompute every surrogate column that embeds the FK.**
+
+The clean shape is the chains-Layer-1 pattern (and the protocol_contracts repeat from the 2026-05-15 incident):
+
+1. Identify the affected NKs.
+2. DELETE the orphan rows from **every** layer that materializes the embedded surrogate — including gold. Don't leave gold rows behind on the assumption "gold MERGE will overwrite them" — it won't, because the surrogate-derived MERGE key drifts.
+3. Let the next pipeline run repopulate canonical-surrogate rows from the canonical seed via canonical parent-dim state.
+
+Defensive WHEREs on each DELETE: use the deprecated NK columns (e.g., `where chain = 'near' and vm_type = 'near'`) so the scope is auditable per chain. Per-chain row counts let you verify the DELETE landed exactly what you expected before committing.
+
+### Empirical evidence — 2026-05-15 incident
+
+PR #4634 had earlier UPDATEd 7 gold `protocol_contracts` rows to set canonical `artemis_chain_id` for the NEAR + TON NKs after the chains_metadata stale-seed incident. It left `vm_type` + `artemis_protocol_contract_id` stale. The rows looked clean at the time (silver+bronze had matching stale-surrogate rows propagating through; no test fired). The poison was latent.
+
+The trap activated during cleanup of #4645 (Joanna's audit of 35 silver+bronze orphan FK rows). The dispatched UPDATE-in-place plan was caught at the Step 1 SCD2 mechanism check; pivoted to DELETE → rebuild for silver+bronze (28 + 7 rows). Chris (tg 4023) then surfaced the gold concern; the diagnostic confirmed all 7 gold rows had stale `artemis_protocol_contract_id` AND stale `vm_type` despite canonical `artemis_chain_id`. DELETEd 7 gold rows. Layer-complete cleanup: 42 rows total (28 + 7 + 7). See #4652 for the full incident write-up.
+
+### Auditing other dims
+
+Diagnostic query shape for any candidate dim:
+
+```sql
+select count(*),
+       sum(case
+           when artemis_<dim>_id = concat(<derived_fk>, ':', lower(<natural_key>))
+           then 0 else 1
+       end) as n_mismatch
+from gold.<schema>.<dim>
+where is_current = true;
+```
+
+`n_mismatch > 0` means at least one row has latent poison from a prior partial UPDATE.
+
+The 2026-05-15 audit run (under #4652) found `protocol_contracts` is the only dim across the audited surface that embeds a derived FK in its surrogate. Every other audited dim — `coingecko_token_contracts`, `coingecko_token_prices`, `events_metadata`, `protocols`, `chains` — uses NK-anchored content-hash surrogates or has no FK to embed. `address_labels` is deferred until it's re-enabled. The trap is **structurally contained** to the one outlier; the rest of the fleet already follows the safe pattern.
+
+### Discipline going forward
+
+- **New dim authors:** prefer `dbt_utils.generate_surrogate_key([nk_col_1, nk_col_2, …])` over `concat(derived_fk, ':', nk)`. The content-hash form is invariant under FK migrations on parent dims.
+- **New dim authors:** gold layer as a view eliminates the latent-poison vector entirely. Use a view unless there's a clear performance reason to materialize.
+- **Operators fixing FK orphans:** default to DELETE → rebuild; only UPDATE-in-place if all embedded-surrogate columns are recomputed atomically.
+- **Reviewers:** when a dim PR introduces a new surrogate key that concatenates a derived FK, push back and require either the content-hash alternative or a written justification that names the trap and explains how it's mitigated.
+
+---
+
 ## Adoption status across existing dims
 
 The retire-flag pattern is in mid-adoption across the fleet:
@@ -247,3 +320,4 @@ The `protocol_contracts` case (PR #4421) was a leading exception — the DDL was
 - `bolton_scd2_seed_audit.md` — the 4-fix framing (Fix A/B/C/D) this convention codifies.
 - `bolton_silver_first_principles_audit.md` — the silver-layer rationale for why `silver_coingecko_token_contracts`'s multi-cg-id preservation is intentional, vs `silver_chain_contract_addresses_map`'s accumulation bug.
 - Per-dim `CLAUDE.md` files under each dim directory — operational guidance for the specific dim (full-refresh protection, warehouse choices, dim-specific quirks).
+- #4652 — the surrogate-key-derivation-hazard incident write-up + full audit run (2026-05-15). Source for the "Surrogate-key derivation hazard for in-place FK fixes" section above.
