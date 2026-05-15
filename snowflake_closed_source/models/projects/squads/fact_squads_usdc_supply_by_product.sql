@@ -73,13 +73,33 @@ corporate_treasury as (
     from {{source("PROD", "fact_kamino_usdc_main_pool_loans_deposits")}}
     where date < to_date(sysdate())
     union all
+    {#
+        Drift protocol-wide USDC lending pulled from on-chain DepositRecord events instead of
+        the retired metrics.drift.trade Grafana scrape (fact_drift_usdc_deposit_borrow, frozen
+        2026-04-01 due to Grafana anon-auth removal). USDC = spot market_index 0; balances are
+        stored as shares so convert via Drift's spot formula:
+          token_amount = market_*_balance / SPOT_BALANCE_PRECISION(1e9)
+                       * cumulative_*_interest / SPOT_CUMULATIVE_INTEREST_PRECISION(1e10)
+        Reconciled vs Grafana on 2026-03-15 within 1.5% (Grafana publishes a daily Prometheus
+        avg, this is a last-event-of-day snapshot).
+    #}
     select
-        date
+        date(block_timestamp) as date
         , 'drift' as product
-        , borrows as lending_loans
-        , deposits as lending_deposits
-    from {{source("PROD", "fact_drift_usdc_deposit_borrow")}}
-    where date < to_date(sysdate())
+        , (try_cast(decoded_data:market_withdraw_balance::string as number) / 1e9)
+            * (try_cast(decoded_data:market_cumulative_borrow_interest::string as number) / 1e10) as lending_loans
+        , (try_cast(decoded_data:market_deposit_balance::string as number) / 1e9)
+            * (try_cast(decoded_data:market_cumulative_deposit_interest::string as number) / 1e10) as lending_deposits
+    from {{source("PROD", "fact_drift_deposit_records_decoded")}}
+    where try_cast(decoded_data:market_index::string as number) = 0
+      and date(block_timestamp) < to_date(sysdate())
+      -- skip events with no recorded balance state (Drift IDL emits 'none')
+      and try_cast(decoded_data:market_deposit_balance::string as number) is not null
+      and try_cast(decoded_data:market_withdraw_balance::string as number) is not null
+    qualify row_number() over (
+        partition by date(block_timestamp)
+        order by block_timestamp desc
+    ) = 1
 )
 
 select
