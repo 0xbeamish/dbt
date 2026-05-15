@@ -139,7 +139,9 @@ stablecoin_transactions as (
         and t.artemis_chain_id = st.artemis_chain_id
         and t.block_date = st.block_date
     where (
-        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {# Qualify with `t.` — both joined sources expose block_date, so an unaliased
+           reference here is ambiguous in Snowflake. #}
+        {{ build_date_cte_filter(date_column='t.block_date', lookback_days=lookback_days) }}
         {%- if fully_backfill_chains|length > 0 %}
         -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
         or {{ build_chain_in_clause(fully_backfill_chains, table_alias='t') }}
