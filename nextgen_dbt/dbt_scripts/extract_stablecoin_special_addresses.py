@@ -85,14 +85,14 @@ def get_vm_type(chain: str) -> str:
         "sui": "movevm",
         "aptos": "movevm",
         "ton": "ton",
-        "near": "near",
+        "near": "nearvm",
     }
     return vm_mapping.get(chain, "evm")  # Default to EVM
 
 
 def normalize_address(address: str, vm_type: str) -> str:
     """Normalize address to lowercase (except for Tron/Near which are case-sensitive)."""
-    if vm_type in ["tvm", "near"]:
+    if vm_type in ["tvm", "nearvm"]:
         return address.lower()  # Tron/Near addresses have specific casing rules
     return address.lower()
 

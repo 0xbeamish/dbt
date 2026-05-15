@@ -30,7 +30,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['evm', 'cosmos', 'utxo', 'substrate', 'svm', 'movevm', 'xrpl', 'stellar', 'cardano', 'cryptonote', 'tezos', 'algorand', 'hedera', 'filecoin', 'near', 'ton', 'icp', 'tvm']
+              values: ['evm', 'cosmos', 'utxo', 'substrate', 'svm', 'movevm', 'xrpl', 'stellar', 'cardano', 'cryptonote', 'tezos', 'algorand', 'hedera', 'filecoin', 'near', 'nearvm', 'ton', 'icp', 'tvm']
 
       - name: chain_id_number
         description: "CAIP-2 reference portion of the chain identifier. For EVM chains: numeric string (e.g., '1', '8453'). For Cosmos chains: string ID (e.g., 'pio-mainnet-1'). Empty for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP). Column name is a misnomer tracked in #3751."
