@@ -1,4 +1,4 @@
-{# Scoping: tags mirror agg_daily_token_transfer_metrics so the metrics-mart job
+{# Scoping: tags mirror agg_daily_evm_token_transfer_metrics so the metrics-mart job
    selects this test via tag:metrics. Severity stays warn while the cube + orphan
    cleanup post-hook are co-evolving — same posture as the additive sibling
    test_asset_class_reclassification_bridge_coverage.
@@ -12,7 +12,7 @@
 -- §1.4 orphan cleanup coverage (subtractive sibling)
 --
 -- Asserts that every contract that ACTUALLY TRANSITIONED out of asset_class='stablecoin'
--- in the prior 30 days has zero rows in agg_daily_token_transfer_metrics — the orphan
+-- in the prior 30 days has zero rows in agg_daily_evm_token_transfer_metrics — the orphan
 -- cleanup post-hook should have deleted any historical cube rows for those contracts.
 --
 -- A "subtractive transition" here is the SCD2 boundary where asset_class crosses from
@@ -37,7 +37,7 @@
 
 with cube_window as (
     select min(block_date) as earliest_cube_date
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
 ),
 
 recently_orphaned as (
@@ -69,7 +69,7 @@ select
     c.artemis_chain_id,
     c.contract_address,
     c.block_date
-from {{ ref('agg_daily_token_transfer_metrics') }} c
+from {{ ref('agg_daily_evm_token_transfer_metrics') }} c
 inner join recently_orphaned ro
     on c.artemis_chain_id = ro.artemis_chain_id
     and c.contract_address = ro.contract_address

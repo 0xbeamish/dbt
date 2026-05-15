@@ -4,7 +4,7 @@
 
         WHAT
         ====
-        Compares the chain-grain nextgen cube (`agg_daily_token_metrics_chain`, Phase 1.3 sibling)
+        Compares the chain-grain nextgen cube (`agg_daily_evm_token_metrics_chain`, Phase 1.3 sibling)
         against the legacy aggregate `PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_chain` — the
         table production consumers actually read:
           - Akhil's catalog adapter at gokustats-back-end/artemis/catalog/adapters/total.py:138
@@ -103,7 +103,7 @@
     {%- set dau_abs_floor = 1000 -%}
 
     with nextgen_chain_cube as (
-        -- Source: parity_agg_daily_token_transfer_metrics (C-priced + legacy methodology
+        -- Source: parity_agg_daily_evm_token_transfer_metrics (C-priced + legacy methodology
         -- baked in: COALESCE-to-1, NULL/zero filter, self-transfer filter, intra-CEX/intra-MM
         -- exclusion). Aggregated to chain grain at query time. Per the parity-cube C-redesign
         -- (Chris ratify msgs 1840-1869): post-#4236 the production cube reads C, so a
@@ -120,7 +120,7 @@
             chain,
             sum(transfer_volume_usd) as transfer_volume_usd,
             sum(transfer_count) as transfer_count
-        from {{ ref('parity_agg_daily_token_transfer_metrics') }}
+        from {{ ref('parity_agg_daily_evm_token_transfer_metrics') }}
         where chain = '{{ chain }}'
           and token_asset_class = 'stablecoin'
           and labeled_transfer_type not in ('mint', 'burn')

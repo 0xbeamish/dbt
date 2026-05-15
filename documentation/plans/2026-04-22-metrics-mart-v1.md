@@ -4,6 +4,21 @@ Status: Ratified by Chris 2026-04-22 + A1–A3 ratified 2026-04-23 + A4 revised 
 Authors: Lumbergh (synthesis + plan), Peter (dbt), Bolton (semantics), Slydell (cost), Joanna (consumer)
 Target repo: Artemis-xyz/dbt → `documentation/plans/2026-04-22-metrics-mart-v1.md`
 
+## §UPDATE — Metrics restructure rename (2026-05-15)
+
+This plan is **frozen historical** — names referenced below predate the P2 metrics restructure. Per Chris OQa+OQg ratify (tg 4098, "Send it all please"), 28 metrics models were renamed/moved:
+
+- **EVM cubes**: `agg_<period>_token_*` → `agg_<period>_evm_token_*`; moved from `models/metrics/cubes/` → `models/metrics/evm/cubes/`
+- **Parity siblings**: `parity_agg_daily_token_*` → `parity_agg_daily_evm_token_*`; moved from `models/metrics/parity/` → `models/metrics/evm/parity/`
+- **P2P view**: `vw_p2p_transfer_metrics` → `vw_evm_p2p_transfer_metrics`; moved from `models/metrics/p2p/` → `models/metrics/evm/`
+- **`dim_metric_catalog`** unchanged (per OQf); moved from `models/metrics/` → `models/metrics/shared/`
+- **Per-VM cubes** (svm/movevm/nearvm/tvm/xrpl) moved from `models/metrics/cubes/` → `models/metrics/<vm>/cubes/` — **no rename** (already conformant)
+- **Breakdowns** kept short names; only EVM cube and parity families got the `_evm_` infix
+
+Snowflake table names (cube `alias=`) followed the same transform: `DAILY_TOKEN_SUPPLY` → `DAILY_EVM_TOKEN_SUPPLY`, etc. P1 ratified the per-VM Dagster group keys (PR #4620 + #4643); P2 — this rename — landed in `bolton/metrics-restructure-p2-moves-renames` and closes the restructure.
+
+When reading the rest of this plan, mentally substitute the new names. The architectural decisions (DIRECT-EVERYWHERE, thin-mart-on-fat-views, one cube family + semantic layer, A1–A5 ratifications, parity sibling pattern) remain authoritative — only the names changed.
+
 ## TL;DR
 
 Build the nextgen metrics mart as a **thin mart on fat views** with a **DIRECT-EVERYWHERE** read path (every cube that needs dim-labeled transfer data reads `vw_evm_token_transfers_labeled` directly — single-hop mental model + single-hop detection). A derivation-optimization lane is deferred to a follow-up issue ([#3916](https://github.com/Artemis-xyz/dbt/issues/3916)) so Phase 1 can ship with the cleanest possible architecture + we optimize empirically from observed cost.

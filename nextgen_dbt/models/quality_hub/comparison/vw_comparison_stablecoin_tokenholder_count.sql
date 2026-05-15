@@ -9,7 +9,7 @@
     one row per source.
 
     THIN — quality_hub principle #1 (compare-only, no re-derivation): per Chris tg 3631
-    audit. The nextgen CTE pulls `holder_count` from `agg_daily_token_supply`, which
+    audit. The nextgen CTE pulls `holder_count` from `agg_daily_evm_token_supply`, which
     already does the per-contract-per-day COUNT DISTINCT against the forward-filled
     snapshot (Akhil ART-7631). No re-derivation here.
 
@@ -19,7 +19,7 @@
                   WHERE stablecoin_supply > 0 mirrors parity_index legacy query — kept
                   inline because legacy source IS per-address grain, the COUNT is the
                   rollup, not a re-computation)
-      - nextgen: agg_daily_token_supply.holder_count (production supply cube)
+      - nextgen: agg_daily_evm_token_supply.holder_count (production supply cube)
 
     Status semantics + parity_status — see vw_comparison_stablecoin_transfer_volume_all.
     parity_status is pending_phase_2 (UX renders unratified badge).
@@ -53,14 +53,14 @@ legacy as (
 ),
 
 nextgen as (
-    -- THIN: SELECT holder_count from agg_daily_token_supply (cube already does the
+    -- THIN: SELECT holder_count from agg_daily_evm_token_supply (cube already does the
     -- per-contract-per-day COUNT DISTINCT against the forward-filled snapshot).
     select
         block_date,
         chain,
         lower(contract_address)         as contract_address,
         holder_count::float             as value
-    from {{ ref('agg_daily_token_supply') }}
+    from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)

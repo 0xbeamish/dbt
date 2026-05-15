@@ -13,7 +13,7 @@
     Phase 0 #3 (synthesis §C4 / Joanna validation §C7) — consumer-aggregate parity test.
 
     DISABLED FOR NON-EVM CHAINS (Bolton I2 / Joanna I2): the macro
-    `compare_consumer_aggregate` reads `agg_daily_token_transfer_metrics` and
+    `compare_consumer_aggregate` reads `agg_daily_evm_token_transfer_metrics` and
     `vw_evm_token_transfers_labeled`, both EVM-only sources. For tron (non-EVM) the
     queries would either return zero rows (silent pass — looks like parity but no actual
     comparison happening) or fire systematic warns against EVM-shaped data this chain

@@ -436,7 +436,7 @@ sources:
         description: "Legacy mapping of (chain, contract_address) → coingecko_id — used by get_coingecko_prices_on_chains / get_multiple_coingecko_price_with_latest"
       # Consumer-aggregate parity target (Phase 0 #3 / synthesis §C4 / Joanna §C7) — chain-grain
       # rollup that production consumers read (Akhil catalog adapter total.py:138, Stablecoin
-      # Breakdown view utils.py:32). Compared against agg_daily_token_metrics_chain by
+      # Breakdown view utils.py:32). Compared against agg_daily_evm_token_metrics_chain by
       # nextgen_dbt/macros/tests/compare_consumer_aggregate.sql.
       - name: agg_daily_stablecoin_breakdown_chain
         description: "Legacy consumer-facing chain-grain stablecoin aggregate (date_granularity, chain). Source for the Stablecoin Breakdown view + catalog total adapter."

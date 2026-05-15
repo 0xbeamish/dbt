@@ -10,7 +10,7 @@
 {#
     Per plan §1.7 step 1: aptos is a chain in the legacy stablecoin universe but does NOT
     have a nextgen mart target yet (chain is not in evm_chains_config / not in
-    agg_daily_token_transfer_metrics or vw_evm_token_transfers_labeled). Test scaffolded with
+    agg_daily_evm_token_transfer_metrics or vw_evm_token_transfers_labeled). Test scaffolded with
     enabled=false; flip to var-gated when the nextgen sibling cube ships.
 
     Tracking issue: §1.7 acceptance criterion ("at least 10 of the 16 newly-added chains" —

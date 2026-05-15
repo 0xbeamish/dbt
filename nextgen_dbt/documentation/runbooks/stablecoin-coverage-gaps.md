@@ -6,7 +6,7 @@
 
 ## Outcome (lead with this)
 
-For 8 specific stablecoin tokens, `gold_coingecko_daily_token_observations` (the NEW gold C path) emits **no row** on certain dates. Consumer cubes — `agg_daily_token_transfer_metrics` and its grain-projection family — therefore exclude transfers on those dates from `SUM(amount_usd)`. Charts will show no data point; rolling totals will skip the day; downstream metrics (`stablecoin_transfer_volume`, `stablecoin_supply`-derived metrics, etc.) will report a gap rather than a value.
+For 8 specific stablecoin tokens, `gold_coingecko_daily_token_observations` (the NEW gold C path) emits **no row** on certain dates. Consumer cubes — `agg_daily_evm_token_transfer_metrics` and its grain-projection family — therefore exclude transfers on those dates from `SUM(amount_usd)`. Charts will show no data point; rolling totals will skip the day; downstream metrics (`stablecoin_transfer_volume`, `stablecoin_supply`-derived metrics, etc.) will report a gap rather than a value.
 
 **This is by design, not a pipeline bug.** CoinGecko did not quote a price on those dates, and per the seed contract ratified in #4227 ("seed only fills gaps where we know the price"), the oracle layer does not interpolate, forward-fill, or substitute. Smoothing belongs at the consumer.
 
@@ -92,7 +92,7 @@ with token_window as (
         coingecko_token_id,
         min(price_date) as first_observed,
         max(price_date) as last_observed
-    from GOLD.COINGECKO_TOKEN_PRICES.DAILY_TOKEN_OBSERVATIONS
+    from GOLD.COINGECKO_TOKEN_PRICES.DAILY_EVM_TOKEN_OBSERVATIONS
     where coingecko_token_id in (
         'anchored-coins-eur', 'celo-nigerian-naira', 'celo-british-pound',
         'idrx', 'celo-kenyan-shilling', 'cchf', 'celo-canadian-dollar',
@@ -109,7 +109,7 @@ calendar as (
 ),
 observed as (
     select coingecko_token_id, price_date as observed_date
-    from GOLD.COINGECKO_TOKEN_PRICES.DAILY_TOKEN_OBSERVATIONS
+    from GOLD.COINGECKO_TOKEN_PRICES.DAILY_EVM_TOKEN_OBSERVATIONS
     where coingecko_token_id in (
         'anchored-coins-eur', 'celo-nigerian-naira', 'celo-british-pound',
         'idrx', 'celo-kenyan-shilling', 'cchf', 'celo-canadian-dollar',
@@ -145,4 +145,4 @@ If the counts shift materially from the table above (new gaps surfaced, old gaps
 - **Joanna's override curation:** `~/farm-artemis-data/joanna/planning/2026-05-01-stablecoin-override-curation.md`
 - **Coingecko domain CLAUDE.md** "Shape b — gap-day handling": `nextgen_dbt/models/dimensions/coingecko/token_prices/CLAUDE.md` — the design rationale for NULL-passthrough vs `else 1`.
 - **Bolton's pricing semantic eval:** `~/farm-artemis-data/bolton/planning/2026-05-01-coingecko-pricing-semantic-eval.md` — broader context on legacy vs nextgen pricing semantic divergence (the 22 missing legacy stablecoin overrides; the `else 1` removal).
-- **Cube descriptions** that surface this runbook: `agg_daily_token_transfer_metrics` and the daily-cube grain-projection family in `nextgen_dbt/models/metrics/cubes/schema.yml`.
+- **Cube descriptions** that surface this runbook: `agg_daily_evm_token_transfer_metrics` and the daily-cube grain-projection family in `nextgen_dbt/models/metrics/cubes/schema.yml`.

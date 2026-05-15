@@ -18,12 +18,12 @@ Pricing is applied downstream via the `waterfall_stablecoin_prices` macro at lin
 
 ## Nextgen
 
-Production cube: [`nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql:103-167`](../../models/metrics/cubes/agg_daily_token_transfer_metrics.sql).
+Production cube: [`nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql:103-167`](../../models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql).
 
 Reads `vw_evm_token_transfers_labeled` (the labeled view that carries dim enrichment + EOA labels). Per-(date, chain, contract, token_symbol, asset_class, labeled_transfer_type) grain:
 
 ```sql
--- nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql:150-152
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql:150-152
 sum(amount_usd) as transfer_volume_usd,
 sum(amount_native)::float as transfer_volume_native,
 count(*) as transfer_count,
@@ -31,7 +31,7 @@ count(*) as transfer_count,
 
 Production cube does **not** apply the legacy `waterfall` fallback — rows with `amount_usd IS NULL` (no price feed) drop their USD contribution. This is the intentional methodology delta vs legacy.
 
-Parity sibling: [`nextgen_dbt/models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`](../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql). Applies `legacy_all_filter` macro (Phase 1 priced + Phase 2 NULL/zero amount) + Fork F CASE-WHEN zeroing on `is_from_address_circulating AND is_to_address_circulating`. Output column `transfer_volume_usd` is the cent-perfect mirror of legacy.
+Parity sibling: [`nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql). Applies `legacy_all_filter` macro (Phase 1 priced + Phase 2 NULL/zero amount) + Fork F CASE-WHEN zeroing on `is_from_address_circulating AND is_to_address_circulating`. Output column `transfer_volume_usd` is the cent-perfect mirror of legacy.
 
 ## Drift expectation
 
@@ -44,9 +44,9 @@ Parity sibling: [`nextgen_dbt/models/metrics/parity/parity_agg_daily_token_trans
 
 ## Cross-refs
 
-- Parity cube: `nextgen_dbt/models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`
+- Parity cube: `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`
 - Filter macro: `nextgen_dbt/macros/comparison/legacy_all_filter.sql`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_all.sql`
-- Chain-grain rollup: `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain.sql` (`transfer_volume_usd` column)
+- Chain-grain rollup: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql` (`transfer_volume_usd` column)
 - Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F (Fork F).
 - Decisions: [`../decisions_log.md`](../decisions_log.md) Fork A=F (fix-on-fold-in).

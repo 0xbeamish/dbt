@@ -1243,50 +1243,57 @@ models:
     # =============================================================================
     # METRICS - Aggregated metric tables
     # =============================================================================
-    # Group scheme (P1 of metrics restructure — Chris ratify tg 3779 + 3783 +
-    # OQe ratify tg 3991 for the metrics_evm_parity split):
-    #   `metrics`             — project-level safety fallback (any model missing
-    #                           an explicit per-VM `group=` falls back here)
-    #   `metrics_evm`         — EVM-anchored production cubes + breakdowns +
-    #                           p2p view (anything sourced from vw_evm_*_labeled)
-    #   `metrics_evm_parity`  — 5 parity sibling cubes (legacy-comparison surface
-    #                           reading the OLD gold path). Separate group so
-    #                           Dagster runs them as their own job — parity is
-    #                           a comparison/test surface, not production.
-    #   `metrics_svm`         — Solana cubes
-    #   `metrics_movevm`      — Aptos / Sui cubes
-    #   `metrics_nearvm`      — NEAR cubes
-    #   `metrics_tvm`         — TON cubes
-    #   `metrics_xrpl`        — Ripple cubes
-    #   `metrics_shared`      — cross-VM (currently: dim_metric_catalog)
+    # P2 layout (Chris ratify tg 3987 + 4014 + 4015 + 4087 + 4098 — all 7 OQs):
+    # Per-VM subdirs under metrics/. EVM cubes/parity/breakdowns/p2p-view nest
+    # under metrics/evm/; per-VM cubes (svm/movevm/nearvm/tvm/xrpl) live under
+    # their own VM root; dim_metric_catalog lives under metrics/shared/.
     #
-    # The explicit per-cube `group=` in each config() block is the source of truth.
-    # Sub-directory dbt_project.yml grouping doesn't work here (per-VM cubes share
-    # the `cubes/` directory in P1; P2 splits into per-VM subdirs and the
-    # dbt_project.yml block can switch to dir-based +group: keys).
+    # Group scheme (P1 ratify tg 3779 + 3783 + OQe ratify tg 3991):
+    #   `metrics`             — project-level safety fallback (every metrics
+    #                           model declares its per-VM group; this should
+    #                           never own actual models in steady state)
+    #   `metrics_evm`         — EVM cubes (23) + breakdowns (5) + p2p view (1)
+    #   `metrics_evm_parity`  — 5 parity sibling cubes (own Dagster job)
+    #   `metrics_svm`         — Solana cubes (1)
+    #   `metrics_movevm`      — Aptos / Sui cubes (1)
+    #   `metrics_nearvm`      — NEAR cubes (1)
+    #   `metrics_tvm`         — TON cubes (1)
+    #   `metrics_xrpl`        — Ripple cubes (1)
+    #   `metrics_shared`      — cross-VM (dim_metric_catalog)
     #
-    # Each group maps to a Dagster job (daily_nextgen_<group>_job) per the
-    # 2026-04-20 dim-folder split precedent. Cross-fleet wiring tracked separately
-    # (see PR body for the gokustats-back-end ASK).
+    # The explicit per-cube `group=` in each config() block remains the source
+    # of truth; dbt_project.yml sub-dir blocks below are materialization defaults
+    # only. Each group maps to a Dagster job (daily_nextgen_<group>_job) per the
+    # 2026-04-20 dim-folder split precedent.
     metrics:
       +group: metrics
       +tags: ["production", "metrics"]
-      # Per Chris 2026-04-23 end-state structure (P1 layout — P2 splits per-VM):
-      # cubes/ — agnostic token_* cubes (incremental materialization)
-      # breakdowns/ — consumer-facing slice views (view materialization)
-      # <asset_class>/ — asset-class-specific semantic docs (stablecoin/, future governance/, rwa/)
-      cubes:
-        +database: CORE
-        +schema: METRICS
-        +materialized: incremental
-      breakdowns:
-        +database: CORE
-        +schema: METRICS
-        +materialized: view
-      p2p:
-        +database: CORE
-        +schema: METRICS
-        +materialized: view
+      +database: CORE
+      +schema: METRICS
+      evm:
+        cubes:
+          +materialized: incremental
+        parity:
+          +materialized: incremental
+        breakdowns:
+          +materialized: view
+      svm:
+        cubes:
+          +materialized: incremental
+      movevm:
+        cubes:
+          +materialized: incremental
+      nearvm:
+        cubes:
+          +materialized: incremental
+      tvm:
+        cubes:
+          +materialized: incremental
+      xrpl:
+        cubes:
+          +materialized: incremental
+      shared:
+        +materialized: table
 
     # =============================================================================
     # REGISTRY - Lightweight lookup tables for incremental logic
@@ -1496,11 +1503,11 @@ vars:
   allow_full_refresh_ripple_transactions: false
   allow_full_refresh_ripple_token_transfers: false
   allow_full_refresh_ripple_address_balances: false
-  # Metrics-mart Phase 1.1: full-refresh gate for agg_daily_token_transfer_metrics.
+  # Metrics-mart Phase 1.1: full-refresh gate for agg_daily_evm_token_transfer_metrics.
   # Pair with --full-refresh to actually drop+rebuild; otherwise the protect_from_full_refresh
   # tag + this var together fall back to a normal incremental even when --full-refresh is passed.
   allow_full_refresh_token_transfer_metrics: false
-  # Metrics-mart Phase 1.2: full-refresh gate for agg_daily_token_address_metrics.
+  # Metrics-mart Phase 1.2: full-refresh gate for agg_daily_evm_token_address_metrics.
   # Largest Phase 1 cube by row count (10–30B rows / 2–6 TB over 5 years on stablecoin subset);
   # full-refresh estimated ~15–25 credits on 2XL. Flag Slydell for empirical validation before
   # the first FR run.
@@ -1533,14 +1540,14 @@ vars:
   # Companion var wired in gokustats-back-end NextgenDbtConfig + vars_dict per /add-nextgen-variable.
   allow_full_refresh_token_metrics_by_entity: false
   # Metrics-mart Phase 2.2: full-refresh gate for the contract-grain supply cube
-  # (agg_daily_token_supply). Same protect_from_full_refresh tag pattern. Cube ships
+  # (agg_daily_evm_token_supply). Same protect_from_full_refresh tag pattern. Cube ships
   # enabled=false initially; the matching var lives here so production operators can
   # flip without unlocking the whole family once the enable-PR ratifies it for prod
   # scheduling. Companion var wired in gokustats-back-end NextgenDbtConfig + vars_dict
   # per /add-nextgen-variable.
   allow_full_refresh_token_supply: false
   # Metrics-mart Phase 2.3: full-refresh gate for the chain-grain fees cube
-  # (agg_daily_token_fees). Same protect_from_full_refresh tag pattern. Cube ships
+  # (agg_daily_evm_token_fees). Same protect_from_full_refresh tag pattern. Cube ships
   # enabled=false initially; the matching var lives here so production operators can
   # flip without unlocking the whole family once the enable-PR ratifies it for prod
   # scheduling. Companion var wired in gokustats-back-end NextgenDbtConfig + vars_dict

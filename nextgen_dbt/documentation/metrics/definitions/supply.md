@@ -39,12 +39,12 @@ The chain-asymmetric umbrella here is the core Lens 1 archaeology finding — se
 
 ## Nextgen
 
-Production cube: [`nextgen_dbt/models/metrics/cubes/agg_daily_token_supply.sql`](../../models/metrics/cubes/agg_daily_token_supply.sql).
+Production cube: [`nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql).
 
 Post-PR #4559 (ART-7631), the cube reads `vw_evm_address_balances_enriched` directly (not the labeled view) and constructs forward-filled snapshots inline via LEAD over `(artemis_chain_id, address, contract_address)`:
 
 ```sql
--- nextgen_dbt/models/metrics/cubes/agg_daily_token_supply.sql:226-235
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql:226-235
 sum(balance_usd) as supply_usd,
 sum(balance_native)::float as supply_native,
 sum(case when is_wallet then balance_usd else 0 end) as p2p_supply_usd,
@@ -57,10 +57,10 @@ The forward-fill addresses the pre-ART-7631 bug where the event-driven enriched 
 
 Production does **not** apply Fork F zeroing — treasury/bridge/pegkeeper/premint addresses contribute to `supply_usd` because legacy `stablecoin_supply` *includes* them (the zeroing only applies to specific premint dim members, not the entire umbrella). The intentional production divergence is documented in the cube docstring.
 
-Parity sibling: [`nextgen_dbt/models/metrics/parity/parity_agg_daily_token_supply.sql`](../../models/metrics/parity/parity_agg_daily_token_supply.sql). Applies Fork F CASE-WHEN zeroing on `is_circulating_for_this_token`:
+Parity sibling: [`nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_supply.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_supply.sql). Applies Fork F CASE-WHEN zeroing on `is_circulating_for_this_token`:
 
 ```sql
--- nextgen_dbt/models/metrics/parity/parity_agg_daily_token_supply.sql (post Round 1.5)
+-- nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_supply.sql (post Round 1.5)
 sum(case when is_circulating_for_this_token then balance_usd else 0 end)     as parity_supply_usd,
 sum(case when is_circulating_for_this_token then balance_native else 0 end)::float as parity_supply_native,
 count(distinct case when is_circulating_for_this_token then address end)     as parity_holder_count
@@ -76,14 +76,14 @@ The umbrella `('treasury', 'bridge', 'pegkeeper', 'premint')` per Fork C5 captur
 
 ## Status
 
-**Phase 1 covered** (parity cube cent-perfect on ETH post-Phase-2 + Phase 1 ops sequence). **Phase 2 covered** for the comparison signal — `parity_agg_daily_token_supply` ships via PR #4559.
+**Phase 1 covered** (parity cube cent-perfect on ETH post-Phase-2 + Phase 1 ops sequence). **Phase 2 covered** for the comparison signal — `parity_agg_daily_evm_token_supply` ships via PR #4559.
 
 ## Cross-refs
 
-- Parity cube: `nextgen_dbt/models/metrics/parity/parity_agg_daily_token_supply.sql`
+- Parity cube: `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_supply.sql`
 - Date-spine macro: `nextgen_dbt/macros/incremental/build_supply_date_spine.sql`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_supply.sql`
-- Chain-grain cube: `nextgen_dbt/models/metrics/cubes/agg_daily_token_supply_chain.sql`
+- Chain-grain cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply_chain.sql`
 - Lens 1 archaeology: [`../legacy_methodology/supply_zeroing.md`](../legacy_methodology/supply_zeroing.md), [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md)
 - Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F (Fork F) + §A (ETH seed reclassification per PR #4581).
 - Decisions: [`../decisions_log.md`](../decisions_log.md) Fork C=C5 (4-arm umbrella), Fork F (fix-on-fold-in).

@@ -121,7 +121,7 @@ After the extension, the cube + the enriched views treat `('treasury', 'bridge',
 
 ### Part 4 — Mirror legacy's supply-zeroing + transfer-tagging logic inside the parity cube
 
-For the parity cube ([`../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`](../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql) and siblings), add a CASE-WHEN supply-zeroing layer + transfer mint/burn tagging that JOINs to `gold_protocol_contracts` and treats `contract_type IN ('treasury', 'bridge', 'premint')` as the predicate. The join site is already wired upstream via `vw_evm_token_transfers_labeled` — the parity cube's existing `legacy_all_filter` macro plumbs through there. The new logic adds:
+For the parity cube ([`../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) and siblings), add a CASE-WHEN supply-zeroing layer + transfer mint/burn tagging that JOINs to `gold_protocol_contracts` and treats `contract_type IN ('treasury', 'bridge', 'premint')` as the predicate. The join site is already wired upstream via `vw_evm_token_transfers_labeled` — the parity cube's existing `legacy_all_filter` macro plumbs through there. The new logic adds:
 
 1. Zero `transfer_volume_usd` rows where FROM is a treasury/bridge/premint address (mirrors `agg_chain_stablecoin_transfers.sql:379-425` ETH-branch mint logic — see [`../legacy_methodology/transfer_tagging.md`](../legacy_methodology/transfer_tagging.md), PLACEHOLDER).
 2. Zero rows where TO is a treasury/bridge/premint address (mirrors burn logic).

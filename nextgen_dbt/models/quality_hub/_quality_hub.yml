@@ -36,7 +36,7 @@ models:
     description: |
       Row-presence drift per (date, universe, chain) between the legacy A path
       (`fact_<chain>_stablecoin_metrics_all`) and the nextgen C path
-      (`agg_daily_token_transfer_metrics`) over the trailing 30 days. One row per
+      (`agg_daily_evm_token_transfer_metrics`) over the trailing 30 days. One row per
       (block_date, universe, chain) with breakdown counts as columns. b_only_count
       = legacy-only (A-only) contracts; c_only_count = nextgen-only contracts;
       both_count = present on both sides. b/c key naming follows the threshold YAML

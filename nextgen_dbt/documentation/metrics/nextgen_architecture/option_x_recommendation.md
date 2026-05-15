@@ -91,8 +91,8 @@ Estimated LOC if pursued: ~5 LOC at the comparison view.
 | `vw_svm_*` enriched | `('treasury', 'premint')` already | No change (consistent) |
 | `vw_evm_address_balances_enriched` | `('treasury', 'bridge')` today | Predicate extension recommended for consistency |
 | `vw_comparison_*` (quality_hub) | filter on `labeled_transfer_type` (not `contract_type` directly) | Downstream effect via labeled_transfer_type cascade |
-| `agg_daily_token_transfer_metrics` (production cube) | reads labeled view | Downstream effect — premint rows newly get `reserve_release`/`reserve_deposit` labeling; cube preserves `labeled_transfer_type` in grain |
-| `parity_agg_daily_token_transfer_metrics` (parity cube) | reads labeled view + applies `legacy_all_filter` macro | Same effect — preserves labeled_transfer_type in grain |
+| `agg_daily_evm_token_transfer_metrics` (production cube) | reads labeled view | Downstream effect — premint rows newly get `reserve_release`/`reserve_deposit` labeling; cube preserves `labeled_transfer_type` in grain |
+| `parity_agg_daily_evm_token_transfer_metrics` (parity cube) | reads labeled view + applies `legacy_all_filter` macro | Same effect — preserves labeled_transfer_type in grain |
 | External consumers (gokustats backend, Lens UI) | unknown — operator-side query | Need cross-fleet sync if any external SQL filters on `contract_type` |
 
 **No contract violation.** `gold_protocol_contracts` is contract-enforced; adding rows doesn't change schema. Extending an enum is additive (existing values still accepted). No contract-strict consumer break.

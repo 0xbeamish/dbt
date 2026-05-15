@@ -1,4 +1,4 @@
-# `agg_daily_token_supply` forward-fill validation report
+# `agg_daily_evm_token_supply` forward-fill validation report
 
 **Ticket:** [ART-7631](https://linear.app/artemisxyz/issue/ART-7631/nextgen-stablecoin-supply-forward-fill-snapshot-view-cube-refactor)
 **Date:** 2026-05-13
@@ -7,7 +7,7 @@
 
 ## Architectural change
 
-Before (sparse-address bug): `agg_daily_token_supply` SUMmed `vw_evm_address_balances_labeled` directly, but the labeled view emits one row per `(address, contract)` only on transfer-activity days. Dormant holders were invisible on dormant days, causing daily supply to oscillate wildly (USDT showed **−$82 B on 2026-05-08** vs legacy's stable **~$84 B**).
+Before (sparse-address bug): `agg_daily_evm_token_supply` SUMmed `vw_evm_address_balances_labeled` directly, but the labeled view emits one row per `(address, contract)` only on transfer-activity days. Dormant holders were invisible on dormant days, causing daily supply to oscillate wildly (USDT showed **−$82 B on 2026-05-08** vs legacy's stable **~$84 B**).
 
 After (cube-internal LEAD forward-fill): the cube reads `vw_evm_address_balances_enriched` directly and builds `[valid_from, valid_to_exclusive)` intervals inline via `LEAD(block_date) OVER (PARTITION BY artemis_chain_id, address, contract_address ORDER BY block_date)` in an `enriched_intervals` CTE, then INNER JOINs against `build_supply_date_spine` to materialize point-in-time snapshots over dormant holders. `WHERE balance_native > 0` at the JOIN drops float-precision noise and bad-data zombies. (An earlier iteration of this work materialized the forward-fill as `vw_evm_address_balances_snapshot`; per Chris ratify tg 3645+3647 the view was retired in favor of the cube-internal pattern — Snowflake views are saved SQL, so the inlined LEAD compute is equivalent at the optimizer level and removes a layer of indirection. See commits `60f5d30e7` / `d6e922973` / `eaaeed387`.)
 

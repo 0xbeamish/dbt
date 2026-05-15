@@ -112,7 +112,7 @@ models:
     description: |
       Stablecoin supply per (block_date, chain, contract_address). THREE-WAY long-form:
       legacy + nextgen + external (CoinGecko). Nextgen reads from
-      vw_evm_address_balances_labeled directly (agg_daily_token_supply ships
+      vw_evm_address_balances_labeled directly (agg_daily_evm_token_supply ships
       enabled=false until Phase 2.2 prod-enable PR ratifies). parity_status:
       pending_phase_2 — UX renders an unratified badge.
     columns:

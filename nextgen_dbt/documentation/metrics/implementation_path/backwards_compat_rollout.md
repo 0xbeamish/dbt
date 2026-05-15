@@ -17,7 +17,7 @@ ETH-only scope is enforced by the existing rollout gate from PR #4503:
 {% endmacro %}
 ```
 
-Consumer pattern at the top of each parity + production cube (e.g., [`../../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`](../../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql) lines 8-11):
+Consumer pattern at the top of each parity + production cube (e.g., [`../../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) lines 8-11):
 
 ```jinja
 {%- set only_run_chains = var('only_run_chains', []) -%}

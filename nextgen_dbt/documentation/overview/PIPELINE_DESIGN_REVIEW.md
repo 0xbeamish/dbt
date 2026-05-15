@@ -106,8 +106,8 @@ The remainder of this doc walks each property with implementation evidence, then
                                                              ▼
                                   ┌──────────────────────────────────────────────────────────┐
                                   │  Metric cubes (two families)                             │
-                                  │  agg_daily_token_transfer_metrics    (production, raw)   │
-                                  │  parity_agg_daily_token_transfer_metrics (legacy method) │
+                                  │  agg_daily_evm_token_transfer_metrics    (production, raw)   │
+                                  │  parity_agg_daily_evm_token_transfer_metrics (legacy method) │
                                   │  + symbol/chain/address/per-VM siblings                  │
                                   │  + weekly/monthly rollups                                │
                                   │  - models/metrics/cubes/ + models/metrics/parity/        │
@@ -336,9 +336,9 @@ LIMIT 200;
 
 **Problem.** A token's `asset_class` is updated to `'stablecoin'` long after it started trading. The metric cubes need to backfill that token's historical rows.
 
-**Solution.** A second bridge table at the metrics layer, mirroring the decoded_events / token_transfers pattern but at the contract grain. `_sc_detected_contracts` is materialized in Phase 1b of `agg_daily_token_transfer_metrics` and consumed by both the CTE filter and the DELETE predicate. Independent watermark `token_transfer_metrics` in `metadata_recency`.
+**Solution.** A second bridge table at the metrics layer, mirroring the decoded_events / token_transfers pattern but at the contract grain. `_sc_detected_contracts` is materialized in Phase 1b of `agg_daily_evm_token_transfer_metrics` and consumed by both the CTE filter and the DELETE predicate. Independent watermark `token_transfer_metrics` in `metadata_recency`.
 
-**Where:** `models/metrics/cubes/agg_daily_token_transfer_metrics.sql` (search for `_sc_detected_contracts`). Gated by `enable_stablecoin_detection` (default **true** as of PR #4195).
+**Where:** `models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql` (search for `_sc_detected_contracts`). Gated by `enable_stablecoin_detection` (default **true** as of PR #4195).
 
 ### 4.8 Auto-backfill on chain rollout (`apply_metrics_chain_presence_detection`)
 
@@ -352,7 +352,7 @@ Per-cube invocation:
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 ```
 
-**Caveat: chainless cubes.** `agg_daily_token_metrics_symbol` and `agg_daily_token_metrics_symbol_transfer_type` have **no `chain` column** on the target — they disambiguate via `contract_address`. The detection macro is **omitted** for these; the source-CTE-side gate (`build_chain_in_clause` on `vw_evm_token_transfers_labeled.chain`) restricts output adequately. See `models/metrics/cubes/__per_vm_cubes_design.md` for the convention.
+**Caveat: chainless cubes.** `agg_daily_evm_token_metrics_symbol` and `agg_daily_evm_token_metrics_symbol_transfer_type` have **no `chain` column** on the target — they disambiguate via `contract_address`. The detection macro is **omitted** for these; the source-CTE-side gate (`build_chain_in_clause` on `vw_evm_token_transfers_labeled.chain`) restricts output adequately. See `models/metrics/cubes/__per_vm_cubes_design.md` for the convention.
 
 ### 4.9 What's not self-healing (gaps)
 
@@ -397,7 +397,7 @@ The legacy methodology is encoded as two per-branch macros (the split was the bu
 
 The parity cube applies `legacy_all_filter` at the cube layer. Branch-specific filters (e.g., `labeled_transfer_type = 'p2p'`) are applied at the **consumer view layer** (`vw_comparison_stablecoin_transfer_volume_p2p`) — not at the cube. This means the cube preserves the full row population for both branches, and the view's filter selects.
 
-See the in-code comments at `models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql:30-58` for the full rationale.
+See the in-code comments at `models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql:30-58` for the full rationale.
 
 ### 5.2 Cube grain and the 14-value `labeled_transfer_type` enum
 
@@ -467,7 +467,7 @@ Consumers must verify exclusivity for their chain + transfer context before summ
 
 ### 5.7 Symbol-grain cubes (chainless caveat)
 
-`agg_daily_token_metrics_symbol` and `agg_daily_token_metrics_symbol_transfer_type` have **no `chain` column** in the grain. They disambiguate via `contract_address` (each chain's stablecoin deployment is at a distinct address). The chain-presence detection macro is **omitted** because `SELECT DISTINCT chain FROM {{ this }}` would parse-fail on a chainless target — the source-CTE-side gate restricts output adequately.
+`agg_daily_evm_token_metrics_symbol` and `agg_daily_evm_token_metrics_symbol_transfer_type` have **no `chain` column** in the grain. They disambiguate via `contract_address` (each chain's stablecoin deployment is at a distinct address). The chain-presence detection macro is **omitted** because `SELECT DISTINCT chain FROM {{ this }}` would parse-fail on a chainless target — the source-CTE-side gate restricts output adequately.
 
 **Known caveat (#4267):** Multi-distinct `token_symbol` rows on the same `(date, contract, asset_class)` are latent at expanded cross-chain scope. Defensively patched via `MAX(token_symbol)` in SELECT and exclusion from `metric_hash`. Currently 0 dups in production; monitored.
 
@@ -477,7 +477,7 @@ The metric cubes are replicated per-VM where the per-VM facts are available:
 
 | VM | Daily cube |
 |---|---|
-| EVM | `agg_daily_token_transfer_metrics` |
+| EVM | `agg_daily_evm_token_transfer_metrics` |
 | SVM | `agg_daily_svm_token_transfer_metrics` |
 | MoveVM | `agg_daily_movevm_token_transfer_metrics` |
 | NEARVM | `agg_daily_nearvm_token_transfer_metrics` |
@@ -627,7 +627,7 @@ Every dbt var that controls behavior, with default and effect. Pass via `--vars 
 |---|---|---|---|
 | `enable_chain_detection` | `true` | Auto-detects new chains in source and appends to `fully_backfill_chains` | `fact_evm_decoded_events`, `fact_evm_token_transfers` |
 | `enable_event_detection` | `false` | Watermark-based dim-change detection + orphan cleanup + watermark advancement | `fact_evm_decoded_events`, `fact_evm_token_transfers` |
-| `enable_stablecoin_detection` | `true` | Asset-class reclassification detection at metrics layer (`_sc_detected_contracts` bridge) | `agg_daily_token_transfer_metrics`, `parity_agg_daily_token_transfer_metrics` |
+| `enable_stablecoin_detection` | `true` | Asset-class reclassification detection at metrics layer (`_sc_detected_contracts` bridge) | `agg_daily_evm_token_transfer_metrics`, `parity_agg_daily_evm_token_transfer_metrics` |
 
 ### 8.2 Chain scope
 
@@ -756,7 +756,7 @@ This is the **active risk register**. Update when items resolve or new ones emer
 | 8 | Bridge architecture fix (#4188) pending | **Low** | bridge classification logic | Tracked in `legacy_nextgen_mapping.md` §10a item 6 |
 | 9 | USD vs FX-pegged stablecoins not bifurcated in dedicated metrics | **Low** | metric cubes | Consumer-applied filter works; dedicated `usd_stablecoin_*` metrics not yet shipped |
 | 10 | Production-vs-parity cube semantic gap can confuse direct cube consumers | **Low** | cube schema.yml docs | Could add explicit `meta` block marking each cube as "raw flow" vs "legacy methodology" |
-| 11 | Symbol-cube multi-distinct `token_symbol` (latent at cross-chain scope) | **Low** | `agg_daily_token_metrics_symbol*` | Defensively patched via MAX + exclusion from hash; monitored |
+| 11 | Symbol-cube multi-distinct `token_symbol` (latent at cross-chain scope) | **Low** | `agg_daily_evm_token_metrics_symbol*` | Defensively patched via MAX + exclusion from hash; monitored |
 | 12 | dim-rebuild events not surfaced in quality hub | **Low** | `models/quality_hub/migration_validation/` | Ratio detection works silently; no alert if it triggers |
 
 ### 10.2 Recently resolved
@@ -931,6 +931,6 @@ Parity cube applies `legacy_all_filter` at the cube layer. Branch-specific filte
 ### A.7 Cross-link
 
 - PR: #4516
-- In-code rationale: `models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql:30-58`
+- In-code rationale: `models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql:30-58`
 - Phase 2 audit folder: `metrics/`
 - Joanna's row-level trace: `~/farm-artemis-data/lumbergh/planning/2026-05-13-usde-rowlevel-trace-joanna.md` (and the cross-fleet equivalent for USDC/USDT)

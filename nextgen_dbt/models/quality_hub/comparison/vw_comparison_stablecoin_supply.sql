@@ -11,16 +11,16 @@
     each source CTE SELECTs from the upstream metrics-mart cube (or LEGACY_PROD / coingecko
     source for the non-nextgen arms). No SUM/COUNT against the labeled view here. The
     re-derivation that lived in the nextgen CTE pre-thinning has been folded into
-    `agg_daily_token_supply` (Akhil's Phase 2.2 supply cube, post-ART-7631).
+    `agg_daily_evm_token_supply` (Akhil's Phase 2.2 supply cube, post-ART-7631).
 
     Source dispatch (master plan §1.6 hybrid; supply has external arm — see Lens V1 §3.3):
       - legacy:   agg_daily_stablecoin_breakdown_with_labels_silver
                   (per-(address, contract, chain, date); SUMmed per contract-day at the
                    source layer — legacy is per-address grain so this rollup is consistent
                    with how legacy publishes "stablecoin_supply")
-      - nextgen:  agg_daily_token_supply (production cube; supply_usd column at
+      - nextgen:  agg_daily_evm_token_supply (production cube; supply_usd column at
                   per-(date, chain, contract, asset_class) grain)
-      - parity:   parity_agg_daily_token_supply (Peter's parallel work on the same PR
+      - parity:   parity_agg_daily_evm_token_supply (Peter's parallel work on the same PR
                   branch; will land as a follow-up commit if not present at parse time)
       - external: vw_coingecko_daily_token_observations_by_chain
                   (peg value = price_usd × circulating_supply at (date, chain, contract))
@@ -61,14 +61,14 @@ legacy as (
 ),
 
 nextgen as (
-    -- THIN: SELECT supply_usd from agg_daily_token_supply (Akhil's Phase 2.2 forward-fill
+    -- THIN: SELECT supply_usd from agg_daily_evm_token_supply (Akhil's Phase 2.2 forward-fill
     -- cube). No SUM here — the cube already aggregates to (date, chain, contract) grain.
     select
         block_date,
         chain,
         lower(contract_address)         as contract_address,
         supply_usd::float               as value
-    from {{ ref('agg_daily_token_supply') }}
+    from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)
@@ -76,7 +76,7 @@ nextgen as (
 ),
 
 parity as (
-    -- THIN: SELECT parity_supply_usd from parity_agg_daily_token_supply (Peter's Fork F
+    -- THIN: SELECT parity_supply_usd from parity_agg_daily_evm_token_supply (Peter's Fork F
     -- parity cube on this branch — commit ed543fd94). Mirrors the nextgen CTE shape;
     -- column prefix `parity_*` is Peter's convention to disambiguate from the production
     -- cube's same-grain columns.
@@ -85,7 +85,7 @@ parity as (
         chain,
         lower(contract_address)         as contract_address,
         parity_supply_usd::float        as value
-    from {{ ref('parity_agg_daily_token_supply') }}
+    from {{ ref('parity_agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)

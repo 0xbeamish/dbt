@@ -1,0 +1,685 @@
+version: 2
+
+models:
+  - name: parity_agg_daily_evm_token_transfer_metrics
+    description: |
+      CORE.METRICS.PARITY_DAILY_EVM_TOKEN_TRANSFER_METRICS — parity sibling of
+      agg_daily_evm_token_transfer_metrics (Phase 1.1 production cube).
+
+      Per the parity-cube C-redesign 2026-05-04 (Chris ratify msgs 1840-1869): parity cubes
+      read C (canonical pricing — same vw_evm_token_transfers_labeled as production, post-#4236
+      cube-view swap to NEW gold) and apply legacy CALCULATION METHODOLOGY (NULL/zero filter,
+      COALESCE-to-1 for missing stablecoin prices, self-transfer filter, intra-CEX/intra-MM
+      exclusion same-app pairs only) inline at the cube layer. Compared in tests against
+      legacy fact_<chain>_stablecoin_metrics_* directly. Production cubes stay nextgen-correct
+      ("raw flow" semantics; no legacy filters baked in) and are NOT the source for parity tests.
+
+      **Grain + column shape**: identical to the production sibling
+      (agg_daily_evm_token_transfer_metrics). See `nextgen_dbt/models/metrics/cubes/schema.yml` for
+      column-level descriptions. Sole semantic difference is that USD measures are computed
+      from `coalesce(amount_usd, amount_native)` post-legacy-filters (NULL/zero, self-transfer,
+      intra-CEX/intra-MM same-app), mirroring legacy waterfall_stablecoin_prices.sql:39 `else 1`
+      baseline + p2p_stablecoin_transfers.sql:18,111 + legacy intra_cex_tx_filter.
+
+      **metric_hash_version: v2** — bumped from v1 because value semantics shifted (B-priced ⇒
+      C-priced + legacy filters) when the redesign landed. Same hash structure as production
+      sibling — sibling cubes' metric_hash values match for the same grain row.
+
+      **Watermark**: own row in CORE.REGISTRY.metadata_recency under
+      `consumer_model='token_transfer_metrics_parity'`. Independent of the production cube's
+      watermark. Detection bridge `_sc_detected_contracts` is shared with the production family
+      via the canonical run_stablecoin_detection macro.
+
+      **Warehouse**: NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on --full-refresh (gated by
+      allow_full_refresh_token_transfer_metrics_parity).
+
+      Consumed by `compare_<chain>_stablecoin_volume.sql` (all/p2p branches) and
+      `compare_<chain>_consumer_aggregate.sql` parity tests. The artemis branch in those tests
+      stays on the labeled view directly so the MEV-exclusion + rank-1-collapse semantic delta
+      is preserved per plan §A1.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - contract_address
+            - token_symbol
+            - labeled_transfer_type
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: warn
+    columns:
+      - name: block_date
+        description: "Block date (UTC-normalized). See production sibling for full semantics."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Readable chain name."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Lowercased token contract address."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol from labeled view (lowercased). Display-only — NOT in metric_hash. Nullable for contracts without symbol metadata in gold_protocol_contracts."
+        data_type: varchar
+      - name: token_asset_class
+        description: "Pinned to 'stablecoin' via cube cheat filter."
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: labeled_transfer_type
+        description: "Transfer classification from vw_evm_token_transfers_labeled."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd
+        description: "USD-denominated sum (C-priced via vw_evm_token_transfers_labeled.amount_usd; falls back to amount_native when price NULL per legacy `else 1` baseline). Post-filter (NULL/zero, self-transfer, intra-CEX/intra-MM same-app excluded). Compare to legacy fact_<chain>_stablecoin_metrics_*.stablecoin_transfer_volume."
+        data_type: float
+      - name: transfer_volume_native
+        description: "Token-denominated sum (post legacy filters)."
+        data_type: float
+      - name: transfer_count
+        description: "Count of transfers at this grain (post legacy filters)."
+        data_type: number(38,0)
+      - name: unique_transactions
+        description: "Distinct transaction_hash count (post legacy filters)."
+        data_type: number(38,0)
+      - name: unique_senders
+        description: "Distinct from_address count (post legacy filters)."
+        data_type: number(38,0)
+      - name: unique_receivers
+        description: "Distinct to_address count (post legacy filters)."
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        description: "USD-denominated mint volume (C-priced + COALESCE; post legacy filters)."
+        data_type: float
+      - name: mint_volume_native
+        description: "Native-denominated mint volume."
+        data_type: float
+      - name: burn_volume_usd
+        description: "USD-denominated burn volume (C-priced + COALESCE; post legacy filters)."
+        data_type: float
+      - name: burn_volume_native
+        description: "Native-denominated burn volume."
+        data_type: float
+      - name: release_volume_usd
+        description: "USD-denominated release volume (C-priced + COALESCE; post legacy filters)."
+        data_type: float
+      - name: release_volume_native
+        description: "Native-denominated release volume."
+        data_type: float
+      - name: deposit_volume_usd
+        description: "USD-denominated deposit volume (C-priced + COALESCE; post legacy filters)."
+        data_type: float
+      - name: deposit_volume_native
+        description: "Native-denominated deposit volume."
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class, labeled_transfer_type). Same hash structure as production sibling — sibling cubes' metric_hash values match for the same grain row. metric_hash_version v2."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of metric columns. Differs from production sibling's value_hash for grain rows where legacy methodology filters change the aggregated values (NULL/zero/self/intra-CEX/MM rows present in production but excluded here)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: parity_agg_daily_evm_token_address_metrics
+    description: |
+      CORE.METRICS.PARITY_DAILY_EVM_TOKEN_ADDRESS_METRICS — parity sibling of
+      agg_daily_evm_token_address_metrics (Phase 1.2 production cube). C-priced + legacy methodology;
+      see parity_agg_daily_evm_token_transfer_metrics for the full redesign rationale. Same shape
+      applied at the address grain (adds from_address to the production grain).
+
+      **metric_hash_version: v2** — bumped from v1 due to legacy methodology port.
+      **Watermark**: `consumer_model='token_address_metrics_parity'`.
+      **Warehouse**: NEXTGEN_EVM_LARGE / NEXTGEN_EVM_4XL gate var
+      `allow_full_refresh_token_address_metrics_parity`.
+
+      No parity test consumes the address-grain cube today; landed as part of the parity-cube
+      family for future test consumers (per ratify §6.7 — keep all 3 parity cubes).
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - from_address
+            - contract_address
+            - token_symbol
+            - labeled_transfer_type
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+    columns:
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        data_type: varchar
+        tests:
+          - not_null
+      - name: from_address
+        description: "Sender address (lowercased)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol from labeled view (lowercased). Display-only. Nullable."
+        data_type: varchar
+      - name: token_asset_class
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: labeled_transfer_type
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd
+        description: "USD-denominated sum at sender grain (C-priced + COALESCE; post legacy filters)."
+        data_type: float
+      - name: transfer_volume_native
+        data_type: float
+      - name: transfer_count
+        data_type: number(38,0)
+      - name: unique_recipients
+        description: "Distinct to_address count at sender grain (post legacy filters)."
+        data_type: number(38,0)
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, lower(from_address), lower(contract_address), token_asset_class, labeled_transfer_type). metric_hash_version v2."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: parity_agg_daily_evm_token_metrics_chain_token
+    description: |
+      CORE.METRICS.PARITY_DAILY_EVM_TOKEN_METRICS_CHAIN_TOKEN — parity sibling of
+      agg_daily_evm_token_metrics_chain_token (Phase 1.3 production cube). C-priced + legacy
+      methodology; see parity_agg_daily_evm_token_transfer_metrics for the full redesign rationale.
+      Same shape applied at the chain+token grain (collapses labeled_transfer_type out of grain).
+
+      **metric_hash_version: v2** — bumped from v1 due to legacy methodology port.
+      **Watermark**: `consumer_model='token_metrics_chain_token_parity'`.
+      **Warehouse**: NEXTGEN_EVM_LARGE / NEXTGEN_EVM_4XL gate var
+      `allow_full_refresh_token_metrics_chain_token_parity`.
+
+      No parity test consumes this grain today; landed as part of the parity-cube family for
+      future test consumers (per ratify §6.7 — keep all 3 parity cubes).
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - contract_address
+            - token_symbol
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+    columns:
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol from labeled view (lowercased). Display-only. Nullable."
+        data_type: varchar
+      - name: token_asset_class
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: transfer_volume_usd
+        description: "USD-denominated sum at chain+token grain (C-priced + COALESCE; post legacy filters)."
+        data_type: float
+      - name: transfer_volume_native
+        data_type: float
+      - name: transfer_count
+        data_type: number(38,0)
+      - name: unique_transactions
+        data_type: number(38,0)
+      - name: unique_senders
+        data_type: number(38,0)
+      - name: unique_receivers
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        data_type: float
+      - name: mint_volume_native
+        data_type: float
+      - name: burn_volume_usd
+        data_type: float
+      - name: burn_volume_native
+        data_type: float
+      - name: release_volume_usd
+        data_type: float
+      - name: release_volume_native
+        data_type: float
+      - name: deposit_volume_usd
+        data_type: float
+      - name: deposit_volume_native
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class). metric_hash_version v2."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: parity_agg_daily_evm_token_supply
+    description: |
+      CORE.METRICS.PARITY_DAILY_EVM_TOKEN_SUPPLY — parity sibling of agg_daily_evm_token_supply
+      (Phase 2.2 production supply cube). CUBE-INTERNAL forward-fill (no snapshot view
+      dependency) — reads the canonical event-driven `vw_evm_address_balances_enriched`
+      directly, computes [valid_from, valid_to_exclusive) intervals inline via LEAD,
+      and joins against a date_spine (via the shared `build_supply_date_spine` macro)
+      for point-in-time snapshots over dormant holders. Architecture per Chris ratify
+      tg 3645+3647: forward-fill is a calculation-time concern, not a view-layer concern.
+
+      Applies LEGACY SUPPLY METHODOLOGY inline per Fork F (per
+      `nextgen_dbt/documentation/metrics/decisions_log.md` 2026-05-14
+      entry + `rollout_playbook.md` §F).
+
+      The Fork F filter mirrors legacy `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39`:
+      addresses registered in `gold_protocol_contracts` with
+      `contract_type IN ('treasury', 'bridge', 'pegkeeper', 'premint')` for this token
+      contribute 0 to parity supply metrics (CASE-WHEN zeroing inside the SUM/COUNT).
+      The umbrella predicate is sourced from
+      `vw_evm_address_balances_enriched.is_circulating_for_this_token`, which carries
+      the full Fork C5 umbrella post #4580 (positive-case flag; TRUE for non-reserve
+      addresses). Restores the legacy "exclude reserve-style addresses from
+      circulating supply" semantic that the production cube intentionally does NOT
+      apply.
+
+      Compared in tests against legacy
+      `agg_daily_stablecoin_breakdown_with_labels_silver` directly (the legacy
+      comparison-view source per Peter Lens 1 §4 per-metric impact map). Production
+      cube stays nextgen-correct (no Fork F filter); this cube applies legacy
+      methodology for parity comparison.
+
+      **Grain + hash shape**: identical to the production sibling
+      (`agg_daily_evm_token_supply`). Hash-key tuple:
+      (block_date, artemis_chain_id, contract_address, token_asset_class). Sibling
+      cubes' metric_hash values match for the same grain row.
+
+      **metric_hash_version: v1** — new cube; production sibling is also v1 post the
+      forward-fill refactor (ART-7631).
+
+      **Column naming**: parity-prefixed measure columns (`parity_supply_usd`,
+      `parity_supply_native`, `parity_holder_count`) to signal Fork F-corrected
+      semantics distinct from the production sibling's same-named columns. Parity
+      tests reference the parity-prefixed columns explicitly. Per v2 dispatch
+      (Chris tg 3647) — leaner output shape than the production sibling; p2p variants
+      omitted (production sibling owns p2p_supply / p2p_holder_count; parity surface
+      mirrors legacy `agg_daily_stablecoin_breakdown_with_labels_silver` which has the
+      single `stablecoin_supply` measure).
+
+      **Watermark**: own row in CORE.REGISTRY.metadata_recency under
+      `consumer_model='token_supply_parity'`. Independent of the production cube's
+      `token_supply` watermark. Detection bridge `_sc_detected_contracts` is shared
+      with the production family via the canonical `run_stablecoin_detection` macro.
+
+      **Warehouse**: NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on `--full-refresh`
+      (gated by `allow_full_refresh_token_supply_parity`).
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - contract_address
+            - token_asset_class
+      - dbt_utils.expression_is_true:
+          expression: "parity_supply_usd is null or parity_supply_usd >= 0"
+          config:
+            severity: warn
+      - dbt_utils.expression_is_true:
+          expression: "parity_supply_native is null or parity_supply_native >= 0"
+          config:
+            severity: warn
+      - dbt_utils.expression_is_true:
+          expression: "parity_holder_count >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: warn
+    columns:
+      - name: block_date
+        description: "Block date (UTC-normalized). See production sibling for full semantics."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Readable chain name."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Lowercased token contract address."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        description: "Token symbol from the price feed (display-only, NOT in metric_hash). MAX tie-break across SCD2 churn. NULL permitted at warn severity for contracts without coingecko symbol coverage."
+        data_type: varchar
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: token_asset_class
+        description: "Pinned to 'stablecoin' via cube cheat filter (Phase 2.2)."
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: parity_supply_usd
+        description: "USD-denominated supply with Fork F legacy methodology applied — addresses with `is_circulating_for_this_token = FALSE` contribute 0 (matches legacy `stablecoin_supply = 0` for premint/bridge dim members at `stablecoin_metrics_automatic_labels.sql:12-39`). Compare to legacy `agg_daily_stablecoin_breakdown_with_labels_silver.stablecoin_supply` SUM."
+        data_type: float
+      - name: parity_supply_native
+        description: "Token-denominated supply with Fork F filter applied. Same legacy mirror as parity_supply_usd."
+        data_type: float
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: parity_holder_count
+        description: "Count of distinct holder addresses with `balance_native > 0` AND `is_circulating_for_this_token = TRUE` for this (date, chain, contract). Matches legacy `stablecoin_tokenholder_count` semantic (reserve-style addresses excluded from holder count)."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, lower(contract_address), token_asset_class) — matches production sibling hash for grain-row alignment. metric_hash_version v1."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of all measure columns — change-detection hash for downstream consumers."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        description: "Timestamp the cube row was materialized (sysdate at build time). Per plan §1.6."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        description: "Equals block_date — preserved as a separate column for plan §1.6 freshness contract."
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        description: "Parse-time Jinja-resolved flag — TRUE for every row written during a --full-refresh run; FALSE otherwise. Per plan §1.6."
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: parity_agg_daily_evm_token_metrics_chain
+    description: |
+      CORE.METRICS.PARITY_DAILY_EVM_TOKEN_METRICS_CHAIN — parity sibling of
+      agg_daily_evm_token_metrics_chain (Phase 1.3 chain-grain production cube). Reads
+      `vw_evm_token_transfers_labeled` (C-priced) and applies legacy `_all`
+      calculation methodology inline via the `legacy_all_filter` macro — same
+      pattern as the contract-grain parity siblings
+      (`parity_agg_daily_evm_token_transfer_metrics`,
+      `parity_agg_daily_evm_token_metrics_chain_token`).
+
+      Created per Bolton's quality_hub thinning of `agg_comparison_chain_date.sql`
+      (Chris tg 3631 audit + Lumbergh tg 3632 violation triage). The `dau_parity`
+      arm in the chain-date comparison cube was flagged as a quality_hub principle
+      violation (re-derivation of legacy filters at the comparison layer). This
+      cube moves the re-derivation to the metrics layer; the comparison view's
+      `dau_parity` CTE flips from inline filter chain to thin SELECT
+      `FROM parity_agg_daily_evm_token_metrics_chain` in a follow-up commit after
+      this cube lands.
+
+      **Grain + hash shape**: identical to the production sibling
+      (`agg_daily_evm_token_metrics_chain`). Hash-key tuple:
+      (block_date, artemis_chain_id, token_asset_class). No contract_address column
+      (chain-grain aggregates across all stablecoin contracts on the chain).
+      Sibling cubes' metric_hash values match for the same grain row.
+
+      **Watermark**: own row in CORE.REGISTRY.metadata_recency under
+      `consumer_model='token_metrics_chain_parity'`. Independent of the production
+      cube's `token_metrics_chain` watermark. **No bridge plumbing** at chain
+      grain — chain-grain target has no `contract_address` column for a
+      contract-keyed DELETE predicate. Reclassification semantics handled via 7-day
+      lookback + full-refresh fallback (mirrors production cube design).
+
+      **Warehouse**: NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on `--full-refresh`
+      (gated by `allow_full_refresh_token_metrics_chain_parity`).
+
+      **Native-denominated metrics OMITTED** — at chain-only grain the SUM aggregates
+      across multiple tokens (USDT + USDC + DAI + …) and a single "native" value would
+      mix denominations. Consumers needing native totals should query the chain+token-
+      grain parity cube (`parity_agg_daily_evm_token_metrics_chain_token`).
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - token_asset_class
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: warn
+    columns:
+      - name: block_date
+        description: "Block date (UTC-normalized). See production sibling for full semantics."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Readable chain name."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_asset_class
+        description: "Pinned to 'stablecoin' via cube cheat filter (Phase 1.3)."
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: transfer_volume_usd
+        description: "USD-denominated sum (C-priced via vw_evm_token_transfers_labeled.amount_usd; falls back to amount_native when price NULL per legacy `else 1` baseline). Post-filter (NULL/zero only — legacy `_all` semantic verbatim)."
+        data_type: float
+      - name: transfer_count
+        description: "Count of transfers at this grain (post legacy filters)."
+        data_type: number(38,0)
+      - name: unique_transactions
+        description: "Distinct transaction_hash count (post legacy filters)."
+        data_type: number(38,0)
+      - name: unique_senders
+        description: "Distinct from_address count at chain grain across all stablecoin contracts (post legacy filters). Matches legacy `fact_<chain>_stablecoin_metrics_all` chain-grain DAU semantic."
+        data_type: number(38,0)
+      - name: unique_receivers
+        description: "Distinct to_address count at chain grain (post legacy filters)."
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        description: "USD-denominated mint volume (C-priced + COALESCE; post legacy filters)."
+        data_type: float
+      - name: burn_volume_usd
+        description: "USD-denominated burn volume."
+        data_type: float
+      - name: release_volume_usd
+        description: "USD-denominated release volume (from treasury / bridge / pegkeeper / premint per Fork C5 umbrella)."
+        data_type: float
+      - name: deposit_volume_usd
+        description: "USD-denominated deposit volume (to treasury / bridge / pegkeeper / premint)."
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, token_asset_class) — matches production sibling hash for grain-row alignment."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of all measure columns — change-detection hash for downstream consumers."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        description: "Timestamp the cube row was materialized (sysdate at build time). Per plan §1.6."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        description: "Equals block_date — preserved as a separate column for plan §1.6 freshness contract."
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        description: "Parse-time Jinja-resolved flag — TRUE for every row written during a --full-refresh run; FALSE otherwise. Per plan §1.6."
+        data_type: boolean
+        tests:
+          - not_null

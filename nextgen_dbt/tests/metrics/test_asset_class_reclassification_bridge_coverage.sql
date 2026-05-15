@@ -1,6 +1,6 @@
-{# Scoping: tags mirror agg_daily_token_transfer_metrics so the metrics-mart job
+{# Scoping: tags mirror agg_daily_evm_token_transfer_metrics so the metrics-mart job
    selects this test via tag:metrics. The test refs vw_evm_token_transfers_labeled
-   (rebuilt every core/evm run) AND agg_daily_token_transfer_metrics (only rebuilt
+   (rebuilt every core/evm run) AND agg_daily_evm_token_transfer_metrics (only rebuilt
    by the metrics-mart job), so by default eager indirect-selection pulls it into
    core/evm runs against a stale cube — currently the test fires as a warn there
    pending a Dagster selector change to exclude tag:metrics from the core/evm dbt
@@ -16,7 +16,7 @@
 -- §1.4 detection bridge coverage
 --
 -- Asserts that every contract that ACTUALLY TRANSITIONED to asset_class='stablecoin'
--- in the prior 30 days has agg_daily_token_transfer_metrics coverage at every
+-- in the prior 30 days has agg_daily_evm_token_transfer_metrics coverage at every
 -- (block_date, artemis_chain_id, contract_address) where vw_evm_token_transfers_labeled
 -- shows stablecoin transfers since the transition — scoped to dates the cube is
 -- expected to cover.
@@ -45,7 +45,7 @@
 
 with cube_window as (
     select min(block_date) as earliest_cube_date
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
 ),
 
 recently_classified as (
@@ -92,7 +92,7 @@ cube_coverage as (
         artemis_chain_id,
         contract_address,
         block_date
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where block_date > dateadd(day, -31, current_date)
 )
 

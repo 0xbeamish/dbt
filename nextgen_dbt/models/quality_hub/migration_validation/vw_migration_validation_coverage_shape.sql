@@ -10,7 +10,7 @@
 {#
     Coverage shape — row-presence drift between the legacy A path
     (`fact_<chain>_stablecoin_metrics_all`) and the nextgen C path
-    (`agg_daily_token_transfer_metrics`) per (block_date, universe, chain) over
+    (`agg_daily_evm_token_transfer_metrics`) per (block_date, universe, chain) over
     the trailing 30 days.
 
     Surfaces b_only / c_only counts during cube swap windows. Names follow the
@@ -60,7 +60,7 @@ c_path as (
         chain,
         contract_address,
         sum(transfer_count)     as row_count
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and token_asset_class = 'stablecoin'
       and labeled_transfer_type not in ('mint', 'burn')

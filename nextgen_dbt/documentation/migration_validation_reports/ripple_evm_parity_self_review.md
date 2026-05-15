@@ -18,7 +18,7 @@
 | GOLD (chain) | `chains/evm/{chain}/{source}/gold/`              | `chains/xrpl/ripple/sonarx/gold/`                    | yes      |
 | `_all` cross-chain facts | `chains/evm/_all/fact_evm_*`             | `chains/xrpl/_all/fact_xrpl_*`                       | yes      |
 | Per-VM core | `core/evm/`                                      | `core/xrpl/`                                         | yes      |
-| Per-VM cube | `metrics/cubes/agg_daily_token_transfer_metrics` | `metrics/cubes/agg_daily_xrpl_token_transfer_metrics` | yes      |
+| Per-VM cube | `metrics/evm/cubes/agg_daily_evm_token_transfer_metrics` | `metrics/xrpl/cubes/agg_daily_xrpl_token_transfer_metrics` | yes      |
 
 ## Naming + materialization parity
 

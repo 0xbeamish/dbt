@@ -17,8 +17,8 @@
          from vw_evm_address_balances_enriched via LEAD() in a CTE, then INNER
          JOIN this date_spine on (chain = chain) + (snapshot_date covers interval).
 
-    Used by: agg_daily_token_supply, agg_daily_token_supply_chain,
-    parity_agg_daily_token_supply (all 3 cubes mirror the same source-CTE shape).
+    Used by: agg_daily_evm_token_supply, agg_daily_evm_token_supply_chain,
+    parity_agg_daily_evm_token_supply (all 3 cubes mirror the same source-CTE shape).
 
     The window of dates emitted is determined by (in priority order):
 

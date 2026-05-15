@@ -22,7 +22,7 @@ Aggregation pattern is otherwise identical to `_all` — `SUM(transfer_volume)` 
 
 ## Nextgen
 
-**No production p2p cube exists today.** The `vw_evm_token_transfers_labeled` view carries a `labeled_transfer_type` column derived from `is_from_address_circulating` + `is_to_address_circulating` + EOA labels, so a downstream cube *could* surface a p2p-filtered slice — but no production cube does so currently. The transfer-side cubes (`agg_daily_token_transfer_metrics`, `agg_daily_token_metrics_chain`) carry the gross "all" totals plus mint/burn/release/deposit slices, not a p2p slice.
+**No production p2p cube exists today.** The `vw_evm_token_transfers_labeled` view carries a `labeled_transfer_type` column derived from `is_from_address_circulating` + `is_to_address_circulating` + EOA labels, so a downstream cube *could* surface a p2p-filtered slice — but no production cube does so currently. The transfer-side cubes (`agg_daily_evm_token_transfer_metrics`, `agg_daily_evm_token_metrics_chain`) carry the gross "all" totals plus mint/burn/release/deposit slices, not a p2p slice.
 
 The comparison view `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_p2p.sql` exists for the legacy↔nextgen comparison signal, but its parity arm computes the p2p semantic *inline* (via the `legacy_p2p_filter` macro) rather than reading from a parity cube.
 
@@ -35,7 +35,7 @@ The comparison view `nextgen_dbt/models/quality_hub/comparison/vw_comparison_sta
 
 **TBD — gap.** See [`../gaps/nextgen_p2p_cube.md`](../gaps/nextgen_p2p_cube.md).
 
-A production `agg_daily_token_transfer_metrics_p2p` cube + parity sibling `parity_agg_daily_token_transfer_metrics_p2p` would close the loop. Phase 3 candidate per Chris tg 3740 gap-list.
+A production `agg_daily_evm_token_transfer_metrics_p2p` cube + parity sibling `parity_agg_daily_evm_token_transfer_metrics_p2p` would close the loop. Phase 3 candidate per Chris tg 3740 gap-list.
 
 ## Cross-refs
 

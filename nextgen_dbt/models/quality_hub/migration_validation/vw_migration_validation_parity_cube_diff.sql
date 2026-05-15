@@ -29,7 +29,7 @@ with parity as (
         contract_address,
         sum(case when labeled_transfer_type not in ('mint', 'burn') then transfer_volume_usd end) as parity_volume_usd,
         sum(case when labeled_transfer_type not in ('mint', 'burn') then transfer_count       end) as parity_transfer_count
-    from {{ ref('parity_agg_daily_token_transfer_metrics') }}
+    from {{ ref('parity_agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and token_asset_class = 'stablecoin'
     group by 1, 2, 3
@@ -42,7 +42,7 @@ production as (
         contract_address,
         sum(case when labeled_transfer_type not in ('mint', 'burn') then transfer_volume_usd end) as prod_volume_usd,
         sum(case when labeled_transfer_type not in ('mint', 'burn') then transfer_count       end) as prod_transfer_count
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and token_asset_class = 'stablecoin'
     group by 1, 2, 3

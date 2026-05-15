@@ -29,7 +29,7 @@ Without these ratifies, the PR shape risks re-roll. Surface to Lumbergh + Chris.
                           │
         ┌─────────────────┼─────────────────┐
         ▼                                     ▼
-parity_agg_daily_token_transfer_metrics    agg_daily_token_transfer_metrics
+parity_agg_daily_evm_token_transfer_metrics    agg_daily_evm_token_transfer_metrics
         ◀── Option X Part 2 (vw_evm_token_transfers_enriched predicate)        (production cube; unchanged)
         ◀── Lens 4 add-on (legacy_all_filter case expression)
         │
@@ -63,7 +63,7 @@ Peter's metrics-mart operational reset Step 5 ([`~/farm-artemis-data/peter/plann
    Phase 2 PRs merge → image rebuild
                 ↓
    Peter triggers Step 5 ETH parity-cube rebuild
-   (dbt run --select parity_agg_daily_token_transfer_metrics --target prod
+   (dbt run --select parity_agg_daily_evm_token_transfer_metrics --target prod
         --vars '{"only_run_chains": ["ethereum"], "fully_backfill_chains": ["ethereum"],
                  "allow_full_refresh_token_transfer_metrics_parity": true}')
                 ↓

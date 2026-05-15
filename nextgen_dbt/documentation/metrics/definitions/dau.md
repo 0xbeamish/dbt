@@ -18,10 +18,10 @@ Aligned to the `_all` branch (not `_p2p` or `_artemis`) — the per-chain `_all`
 
 ## Nextgen
 
-Production chain-grain DAU: column [`unique_senders` on `agg_daily_token_metrics_chain.sql:122`](../../models/metrics/cubes/agg_daily_token_metrics_chain.sql) — `COUNT(DISTINCT from_address)` at chain×date grain over the labeled view filtered to `token_asset_class = 'stablecoin'`:
+Production chain-grain DAU: column [`unique_senders` on `agg_daily_evm_token_metrics_chain.sql:122`](../../models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql) — `COUNT(DISTINCT from_address)` at chain×date grain over the labeled view filtered to `token_asset_class = 'stablecoin'`:
 
 ```sql
--- nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain.sql:119-123
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql:119-123
 sum(amount_usd) as transfer_volume_usd,
 count(*) as transfer_count,
 count(distinct transaction_hash) as unique_transactions,
@@ -31,12 +31,12 @@ count(distinct to_address) as unique_receivers,
 
 Production does **not** apply the legacy `_all` filter chain (Phase 1 priced + Phase 2 NULL/zero amount filter); it counts every transfer row including price-gap-NULL contributions.
 
-Parity sibling: [`parity_agg_daily_token_metrics_chain.unique_senders`](../../models/metrics/parity/parity_agg_daily_token_metrics_chain.sql) — chain-grain parity DAU cube I created in commit `d787b0714` on PR #4559. Applies `legacy_all_filter` macro inside the cube so methodology drift is contained at the cube layer.
+Parity sibling: [`parity_agg_daily_evm_token_metrics_chain.unique_senders`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain.sql) — chain-grain parity DAU cube I created in commit `d787b0714` on PR #4559. Applies `legacy_all_filter` macro inside the cube so methodology drift is contained at the cube layer.
 
 The quality_hub comparison view `agg_comparison_chain_date` had three DAU arms post-thinning:
 - `dau_legacy` — reads `fact_ethereum_stablecoin_metrics_all` (per-address legacy grain rolled up).
-- `dau_nextgen` — SELECT `unique_senders` from `agg_daily_token_metrics_chain`.
-- `dau_parity` — SELECT `unique_senders` from `parity_agg_daily_token_metrics_chain` (the chain-grain parity cube). Flipped from inline `legacy_all_filter` to cube SELECT in commit `18e1c50d9` (PR #4559 Round 1).
+- `dau_nextgen` — SELECT `unique_senders` from `agg_daily_evm_token_metrics_chain`.
+- `dau_parity` — SELECT `unique_senders` from `parity_agg_daily_evm_token_metrics_chain` (the chain-grain parity cube). Flipped from inline `legacy_all_filter` to cube SELECT in commit `18e1c50d9` (PR #4559 Round 1).
 
 The contract-grain DAU view (`vw_comparison_stablecoin_dau.sql`) retains an inline `legacy_all_filter` parity arm because `COUNT(DISTINCT from_address)` at contract-grain is non-additive across `labeled_transfer_type` rows — no cube can serve. Intentionally documented at the view's header.
 
@@ -51,8 +51,8 @@ The contract-grain DAU view (`vw_comparison_stablecoin_dau.sql`) retains an inli
 
 ## Cross-refs
 
-- Production cube: `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain.sql`
-- Parity cube (chain-grain): `nextgen_dbt/models/metrics/parity/parity_agg_daily_token_metrics_chain.sql`
+- Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`
+- Parity cube (chain-grain): `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain.sql`
 - Filter macro: `nextgen_dbt/macros/comparison/legacy_all_filter.sql`
 - Chain-grain comparison: `nextgen_dbt/models/quality_hub/comparison/agg_comparison_chain_date.sql` (dau_legacy + dau_parity + dau_nextgen arms)
 - Contract-grain comparison (intentional inline): `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_dau.sql`

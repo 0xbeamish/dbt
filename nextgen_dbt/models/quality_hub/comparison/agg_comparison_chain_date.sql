@@ -20,14 +20,14 @@
     previously re-derived against `vw_evm_token_transfers_labeled` and
     `vw_evm_address_balances_labeled` directly — that re-derivation has been moved to
     the metrics layer:
-      - dau_nextgen → SELECT unique_senders FROM agg_daily_token_metrics_chain (existing
+      - dau_nextgen → SELECT unique_senders FROM agg_daily_evm_token_metrics_chain (existing
         chain-grain transfer cube; unique_senders is COUNT(DISTINCT from_address) at
         chain grain, deduplicated across contracts)
-      - holders_nextgen → SELECT holder_count FROM agg_daily_token_supply_chain (new
+      - holders_nextgen → SELECT holder_count FROM agg_daily_evm_token_supply_chain (new
         chain-grain supply+holder cube created in this PR; holder_count is
         COUNT(DISTINCT address) WHERE balance_native > 0 deduplicated across contracts)
-      - dau_parity → SELECT unique_senders FROM parity_agg_daily_token_metrics_chain
-        (chain-grain parity DAU cube; sibling of agg_daily_token_metrics_chain — applies
+      - dau_parity → SELECT unique_senders FROM parity_agg_daily_evm_token_metrics_chain
+        (chain-grain parity DAU cube; sibling of agg_daily_evm_token_metrics_chain — applies
         legacy `_all` filter chain inside the cube via the legacy_all_filter macro).
       - holders_legacy / dau_legacy → still source legacy facts (LEGACY_PROD) since
         legacy has no chain-grain pre-aggregated table; the COUNT here IS the rollup
@@ -192,8 +192,8 @@ sum_additive_resolved as (
 --
 -- All three arms now SOURCED FROM CUBES / pre-aggregated tables (post-thinning
 -- per Chris tg 3631 audit + 3668 dau_parity flip-completion ratify):
---   - dau_nextgen → agg_daily_token_metrics_chain (existing production cube)
---   - dau_parity → parity_agg_daily_token_metrics_chain (chain-grain parity
+--   - dau_nextgen → agg_daily_evm_token_metrics_chain (existing production cube)
+--   - dau_parity → parity_agg_daily_evm_token_metrics_chain (chain-grain parity
 --     cube; legacy `_all` filter chain applied INSIDE the cube via the
 --     legacy_all_filter macro — strict p2p semantic via legacy_p2p_filter
 --     macro is the symmetric sibling for `_p2p` consumers)
@@ -203,8 +203,8 @@ sum_additive_resolved as (
 --
 -- Methodology drift on the parity arm is now contained inside the cube — any
 -- change to `legacy_all_filter` semantics propagates through the cube to both
--- the contract-grain (parity_agg_daily_token_transfer_metrics) and chain-grain
--- (parity_agg_daily_token_metrics_chain) DAU paths uniformly.
+-- the contract-grain (parity_agg_daily_evm_token_transfer_metrics) and chain-grain
+-- (parity_agg_daily_evm_token_metrics_chain) DAU paths uniformly.
 -- ===========================================================================
 
 dau_legacy as (
@@ -228,8 +228,8 @@ dau_legacy as (
    The pre-thinning CTEs joined `stablecoin_universe` (from get_stablecoin_contracts)
    to restrict to the comparison universe's per-contract scope. The cube-sourced
    CTEs do NOT re-apply that filter — the upstream chain-grain cubes
-   (agg_daily_token_metrics_chain, parity_agg_daily_token_metrics_chain,
-   agg_daily_token_supply_chain) all carry the v1 cheat filter
+   (agg_daily_evm_token_metrics_chain, parity_agg_daily_evm_token_metrics_chain,
+   agg_daily_evm_token_supply_chain) all carry the v1 cheat filter
    `WHERE token_asset_class = 'stablecoin'` at build time, and the comparison
    universe is exactly the set of stablecoin contracts. On v1 scope the two
    filters are identical; SELECTing `token_asset_class = 'stablecoin'` from the
@@ -250,16 +250,16 @@ dau_legacy as (
    the per-contract universe scope at the contract-grain layer.
    =========================================================================== #}
 dau_parity as (
-    -- THIN: SELECT unique_senders from parity_agg_daily_token_metrics_chain (chain-
+    -- THIN: SELECT unique_senders from parity_agg_daily_evm_token_metrics_chain (chain-
     -- grain parity DAU cube; legacy `_all` filter chain applied inside the cube via
     -- the legacy_all_filter macro). Same shape as dau_nextgen — the parity cube is
-    -- the legacy-methodology sibling of agg_daily_token_metrics_chain.
+    -- the legacy-methodology sibling of agg_daily_evm_token_metrics_chain.
     -- See scope note above for the stablecoin_universe drop rationale.
     select
         block_date,
         chain,
         unique_senders::float as value
-    from {{ ref('parity_agg_daily_token_metrics_chain') }}
+    from {{ ref('parity_agg_daily_evm_token_metrics_chain') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)
@@ -269,7 +269,7 @@ dau_parity as (
 ),
 
 dau_nextgen as (
-    -- THIN: SELECT unique_senders from agg_daily_token_metrics_chain (existing
+    -- THIN: SELECT unique_senders from agg_daily_evm_token_metrics_chain (existing
     -- chain-grain transfer cube does the COUNT(DISTINCT from_address) at chain
     -- grain).
     -- See scope note above for the stablecoin_universe drop rationale.
@@ -277,7 +277,7 @@ dau_nextgen as (
         block_date,
         chain,
         unique_senders::float as value
-    from {{ ref('agg_daily_token_metrics_chain') }}
+    from {{ ref('agg_daily_evm_token_metrics_chain') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)
@@ -388,7 +388,7 @@ holders_legacy as (
 ),
 
 holders_nextgen as (
-    -- THIN: SELECT holder_count from agg_daily_token_supply_chain (new chain-grain
+    -- THIN: SELECT holder_count from agg_daily_evm_token_supply_chain (new chain-grain
     -- supply+holder cube created in this PR; holder_count is COUNT(DISTINCT address)
     -- WHERE balance_native > 0 deduplicated across all stablecoin contracts at chain
     -- grain — the load-bearing semantic the prior in-view re-derivation provided).
@@ -398,7 +398,7 @@ holders_nextgen as (
         block_date,
         chain,
         holder_count::float as value
-    from {{ ref('agg_daily_token_supply_chain') }}
+    from {{ ref('agg_daily_evm_token_supply_chain') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)

@@ -8,7 +8,7 @@
 
 ## Why this doc exists
 
-Phase 1 of the parity work (closed via PR #4516 + the canonical retire-flag pattern) addressed the universal-filter-chain bug in `parity_agg_daily_token_transfer_metrics`. Phase 2 (this audit, dbt #4561) addresses a deeper question: **what is "legacy methodology" actually doing, per chain, per metric?** Joanna's USDe row-level trace surfaced a structural drift driver — premint addresses — that legacy treats as mint/burn but nextgen treats as contract-mediated transfers. Four parallel lenses investigated this independently:
+Phase 1 of the parity work (closed via PR #4516 + the canonical retire-flag pattern) addressed the universal-filter-chain bug in `parity_agg_daily_evm_token_transfer_metrics`. Phase 2 (this audit, dbt #4561) addresses a deeper question: **what is "legacy methodology" actually doing, per chain, per metric?** Joanna's USDe row-level trace surfaced a structural drift driver — premint addresses — that legacy treats as mint/burn but nextgen treats as contract-mediated transfers. Four parallel lenses investigated this independently:
 
 - **Lens 1 — Legacy archaeology (Peter):** what does the legacy SQL actually do? Where are the dim tables? What's the per-chain dispatch?
 - **Lens 2 — Nextgen architecture (Bolton):** does `gold_protocol_contracts` have the fields + rows to represent the legacy semantic?

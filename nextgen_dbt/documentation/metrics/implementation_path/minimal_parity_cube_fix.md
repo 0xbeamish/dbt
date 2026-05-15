@@ -17,7 +17,7 @@ That's the schema architecture. **My implementation-path lens lands on the same 
 
 ### Why the parity cube needs nothing if Part 2 lands
 
-The parity cube ([`../../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`](../../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql)) reads from `vw_evm_token_transfers_labeled`, which passes through `tt.*` from `vw_evm_token_transfers_enriched`. The enriched view computes:
+The parity cube ([`../../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql)) reads from `vw_evm_token_transfers_labeled`, which passes through `tt.*` from `vw_evm_token_transfers_enriched`. The enriched view computes:
 
 ```sql
 -- nextgen_dbt/models/core/evm/vw_evm_token_transfers_enriched.sql:87-96 (current state)

@@ -65,7 +65,7 @@ PR #5563 (Samir, 2026-05-13) wired `daily_nextgen_quality_hub_job` + sensor. **I
 
 `daily_nextgen_metrics_job_after_daily_nextgen_evm_core_job` sensor is STOPPED (verified live 2026-05-13). Until R5 clears, the parity cube doesn't refresh daily — Phase 2 code lands but Snowflake state stays at pre-fix values.
 
-**Workaround:** manual `dbt run --select parity_agg_daily_token_transfer_metrics --target prod` post-merge. Per Chris's recent pattern, this is the operational path while R5 is held.
+**Workaround:** manual `dbt run --select parity_agg_daily_evm_token_transfer_metrics --target prod` post-merge. Per Chris's recent pattern, this is the operational path while R5 is held.
 
 R5 blocker chain (Slydell-a Path A + Path B/C2) is documented in `~/farm-artemis-data/samir/planning/2026-05-12-metrics-sensor-rearm-blocked.md`. Resolution is its own multi-PR sequence — out of scope for this Phase 2 fold-in.
 

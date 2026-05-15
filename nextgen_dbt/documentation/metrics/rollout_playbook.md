@@ -265,9 +265,9 @@ Implementation pattern per Bolton Option X Part 2 + Samir Lens 4.
 
 - [`../../models/core/evm/vw_evm_token_transfers_enriched.sql`](../../models/core/evm/vw_evm_token_transfers_enriched.sql) — extend predicate.
 - [`../../models/core/evm/vw_evm_address_balances_enriched.sql`](../../models/core/evm/vw_evm_address_balances_enriched.sql) — extend predicate.
-- [`../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`](../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql) — filter on `is_circulating`.
-- [`../../models/metrics/parity/parity_agg_daily_token_address_metrics.sql`](../../models/metrics/parity/parity_agg_daily_token_address_metrics.sql) — same.
-- [`../../models/metrics/parity/parity_agg_daily_token_metrics_chain_token.sql`](../../models/metrics/parity/parity_agg_daily_token_metrics_chain_token.sql) — same.
+- [`../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) — filter on `is_circulating`.
+- [`../../models/metrics/evm/parity/parity_agg_daily_evm_token_address_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_address_metrics.sql) — same.
+- [`../../models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain_token.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain_token.sql) — same.
 
 ### Implementation steps
 

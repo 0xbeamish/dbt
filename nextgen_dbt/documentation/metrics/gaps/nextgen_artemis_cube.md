@@ -21,12 +21,12 @@ Per Chris tg 3740 the gap is explicitly named on the Phase 3 candidate list. The
 - The deliverable is a nextgen-side view (e.g., `vw_evm_address_labels_artemis_taxonomy`) that exposes `(address, chain, artemis_application_id, artemis_category_id, artemis_sub_category_id)` matching legacy semantics.
 
 **Step 2 — cube + parity sibling**:
-- New cube: `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics_artemis.sql`
+- New cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics_artemis.sql`
   - Joins the new labels-taxonomy view.
   - Applies the three CTE filters (MEV exclusion, intra-CEX/MM exclusion, max-transfer-per-tx).
   - Columns: `transfer_volume_usd_artemis`, `transfer_count_artemis`.
 
-- New parity sibling: `parity_agg_daily_token_transfer_metrics_artemis.sql` — mirrors legacy methodology over nextgen substrate (or equivalently: applies the same three CTE filters with the cent-perfect predicate set).
+- New parity sibling: `parity_agg_daily_evm_token_transfer_metrics_artemis.sql` — mirrors legacy methodology over nextgen substrate (or equivalently: applies the same three CTE filters with the cent-perfect predicate set).
 
 **Step 3 — comparison view + chain-grain rollups** (analogous to the all/supply rollout).
 

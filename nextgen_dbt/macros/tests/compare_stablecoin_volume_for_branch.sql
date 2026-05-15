@@ -15,14 +15,14 @@
         read C (canonical pricing — same vw_evm_token_transfers_labeled as production)
         and apply legacy CALCULATION METHODOLOGY (NULL/zero filter, COALESCE-to-1,
         self-transfer filter, intra-CEX/intra-MM exclusion) inline at the cube layer.
-        This macro reads `parity_agg_daily_token_transfer_metrics` for all/p2p branches
+        This macro reads `parity_agg_daily_evm_token_transfer_metrics` for all/p2p branches
         — the cube is the apples-to-apples nextgen counterpart of the legacy fact for
         the legacy methodology. Production cubes stay nextgen-correct ("raw flow") and
         are NOT the source for parity tests.
 
         Branches:
           - 'all'     — labeled_transfer_type NOT IN ('mint','burn'), reads
-                        parity_agg_daily_token_transfer_metrics for sum-additive metrics +
+                        parity_agg_daily_evm_token_transfer_metrics for sum-additive metrics +
                         vw_evm_token_transfers_labeled for unique_senders (cube grain
                         splits by transfer_type so distinct counts are not fresh at the
                         legacy chain+contract+date grain — see plan §1.3 motivation).
@@ -114,7 +114,7 @@
             sum(case when {{ transfer_type_filter }} then transfer_count else 0 end) as transfer_count,
             sum(mint_volume_usd) as mint_volume_usd,
             sum(burn_volume_usd) as burn_volume_usd
-        from {{ ref('parity_agg_daily_token_transfer_metrics') }}
+        from {{ ref('parity_agg_daily_evm_token_transfer_metrics') }}
         where chain = '{{ chain }}'
           and lower(contract_address) in (select contract_address from stablecoin_universe)
           and {{ lookback_filter }}

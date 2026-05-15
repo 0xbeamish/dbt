@@ -50,7 +50,7 @@ parity_all as (
         chain,
         lower(contract_address)         as contract_address,
         sum(transfer_volume_usd)::float as value
-    from {{ ref('parity_agg_daily_token_transfer_metrics') }}
+    from {{ ref('parity_agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -64,7 +64,7 @@ nextgen_all as (
         chain,
         lower(contract_address)         as contract_address,
         sum(transfer_volume_usd)::float as value
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -110,7 +110,7 @@ parity_p2p as (
         chain,
         lower(contract_address)         as contract_address,
         sum(transfer_volume_usd)::float as value
-    from {{ ref('parity_agg_daily_token_transfer_metrics') }}
+    from {{ ref('parity_agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -124,7 +124,7 @@ nextgen_p2p as (
         chain,
         lower(contract_address)         as contract_address,
         sum(transfer_volume_usd)::float as value
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -170,7 +170,7 @@ parity_count as (
         chain,
         lower(contract_address)    as contract_address,
         sum(transfer_count)::float as value
-    from {{ ref('parity_agg_daily_token_transfer_metrics') }}
+    from {{ ref('parity_agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -184,7 +184,7 @@ nextgen_count as (
         chain,
         lower(contract_address)    as contract_address,
         sum(transfer_count)::float as value
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and chain = 'ethereum'
       and token_asset_class = 'stablecoin'

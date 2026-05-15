@@ -22,10 +22,10 @@ The defensive `from_address IS NOT NULL` check is a no-op in practice (mint even
 
 ## Nextgen
 
-Production: column [`transfer_count` on `agg_daily_token_transfer_metrics.sql:152`](../../models/metrics/cubes/agg_daily_token_transfer_metrics.sql):
+Production: column [`transfer_count` on `agg_daily_evm_token_transfer_metrics.sql:152`](../../models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql):
 
 ```sql
--- nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql:150-155
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql:150-155
 sum(amount_usd) as transfer_volume_usd,
 sum(amount_native)::float as transfer_volume_native,
 count(*) as transfer_count,
@@ -34,9 +34,9 @@ count(distinct from_address) as unique_senders,
 count(distinct to_address) as unique_receivers,
 ```
 
-Chain-grain `transfer_count`: column on `agg_daily_token_metrics_chain.sql:120`.
+Chain-grain `transfer_count`: column on `agg_daily_evm_token_metrics_chain.sql:120`.
 
-Parity sibling: `transfer_count` column on [`parity_agg_daily_token_transfer_metrics`](../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql) — applies Fork F CASE-WHEN to zero rows where either side is a reserve address (`is_from_address_circulating AND is_to_address_circulating`).
+Parity sibling: `transfer_count` column on [`parity_agg_daily_evm_token_transfer_metrics`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) — applies Fork F CASE-WHEN to zero rows where either side is a reserve address (`is_from_address_circulating AND is_to_address_circulating`).
 
 ## Drift expectation
 
@@ -49,9 +49,9 @@ Parity sibling: `transfer_count` column on [`parity_agg_daily_token_transfer_met
 
 ## Cross-refs
 
-- Production cube: `nextgen_dbt/models/metrics/cubes/agg_daily_token_transfer_metrics.sql`
-- Chain-grain: `nextgen_dbt/models/metrics/cubes/agg_daily_token_metrics_chain.sql`
-- Parity cube: `nextgen_dbt/models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`
+- Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql`
+- Chain-grain: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`
+- Parity cube: `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count.sql`
 - Related: [transfer_volume_all.md](transfer_volume_all.md) (shares the same filter universe).
 - Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F.

@@ -29,7 +29,7 @@
         branch should use this macro.
 
         NOT CALLED FROM PARITY CUBES (post-#4515):
-        the parity cubes (parity_agg_daily_token_*) materialize at
+        the parity cubes (parity_agg_daily_evm_token_*) materialize at
         (chain, contract, labeled_transfer_type, date) grain — each row already
         carries a single labeled_transfer_type. The cubes apply `legacy_all_filter`
         (minimal) so that:

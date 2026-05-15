@@ -11,14 +11,14 @@
       - legacy:  fact_ethereum_stablecoin_metrics_p2p
                  (legacy applies tx-level cex_filter + contract-address exclusion at
                   the materialized level — see legacy_sources.yml description)
-      - parity:  parity_agg_daily_token_transfer_metrics filtered to
+      - parity:  parity_agg_daily_evm_token_transfer_metrics filtered to
                  `labeled_transfer_type='p2p'` (parity cube applies legacy `_all`
                  methodology via `legacy_all_filter` macro at the cube layer per
                  #4516; the p2p label filter naturally excludes mint/burn/cex_internal
                  via the labeling taxonomy. ~0.05% self-transfer residual accepted
                  per Joanna's empirical decomp). Strict legacy `_p2p` semantic
                  available via `legacy_p2p_filter` macro for future strict consumers.
-      - nextgen: agg_daily_token_transfer_metrics
+      - nextgen: agg_daily_evm_token_transfer_metrics
                  (raw new-flow cube; intentional methodology differences live here)
 
     Status semantics + parity_status — see vw_comparison_stablecoin_transfer_volume_all.
@@ -55,7 +55,7 @@ parity as (
         chain,
         lower(contract_address)         as contract_address,
         sum(transfer_volume_usd)::float as value
-    from {{ ref('parity_agg_daily_token_transfer_metrics') }}
+    from {{ ref('parity_agg_daily_evm_token_transfer_metrics') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and labeled_transfer_type = 'p2p'
@@ -69,7 +69,7 @@ nextgen as (
         chain,
         lower(contract_address)         as contract_address,
         sum(transfer_volume_usd)::float as value
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and labeled_transfer_type = 'p2p'

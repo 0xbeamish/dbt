@@ -77,7 +77,7 @@
 
 
 {# metrics_enabled_chains() — rollout gate for EVM metrics-mart cubes
-   (parity_*, agg_daily_token_*, agg_weekly_token_*, agg_monthly_token_*).
+   (parity_*, agg_daily_evm_token_*, agg_weekly_evm_token_*, agg_monthly_evm_token_*).
 
    Controls which chains the cubes process by default (when `only_run_chains`
    is not set). Starts restrictive at ['ethereum'] — the only chain where the

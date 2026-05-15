@@ -105,7 +105,7 @@ Joanna's curation classified 14 of the 23 overrides as dead code in current prod
 
 **At the dim layer:** `gold_coingecko_daily_token_observations` (NEW path) and `daily_token_prices_by_chain` (OLD path) both emit no row for the 335 gap dates spanning the 8 substitution tokens. The cube's `LEFT JOIN` to the price feed returns NULL `price_usd`, which propagates through `amount_native * p.price` to NULL `amount_usd`.
 
-**At the cube SUM layer:** SQL `SUM` skips NULLs silently. So `agg_daily_token_transfer_metrics.transfer_volume_usd` for the affected tokens omits the gap-day transfers from its totals. The cube's row count and unique-sender counts still include those transfers (transfer_count, unique_senders are unaffected) — only USD volume is reduced.
+**At the cube SUM layer:** SQL `SUM` skips NULLs silently. So `agg_daily_evm_token_transfer_metrics.transfer_volume_usd` for the affected tokens omits the gap-day transfers from its totals. The cube's row count and unique-sender counts still include those transfers (transfer_count, unique_senders are unaffected) — only USD volume is reduced.
 
 **At the consumer layer:** Andrew's bi-weekly + customer dashboards filtering to the stablecoin universe may show "missing days" for these tokens. The semantic is unambiguous (no price → no USD volume that day), but analysts unfamiliar with the architecture may interpret missing days as a pipeline failure. A coverage-and-interpretability runbook is tracked at **#4223**.
 

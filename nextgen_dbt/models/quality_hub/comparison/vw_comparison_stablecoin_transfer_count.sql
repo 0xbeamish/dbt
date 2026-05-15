@@ -14,9 +14,9 @@
     Source dispatch (dbt#4469 three-way contract):
       - legacy:  fact_ethereum_stablecoin_metrics_all
                  (sum stablecoin_daily_txns across address-rows per contract-day)
-      - parity:  parity_agg_daily_token_transfer_metrics
+      - parity:  parity_agg_daily_evm_token_transfer_metrics
                  (legacy methodology applied to the nextgen substrate)
-      - nextgen: agg_daily_token_transfer_metrics
+      - nextgen: agg_daily_evm_token_transfer_metrics
                  (raw new-flow cube; intentional methodology differences live here)
 
     The parity-index metric is named stablecoin_daily_txns; the hub-facing metric
@@ -55,7 +55,7 @@ parity as (
         chain,
         lower(contract_address)     as contract_address,
         sum(transfer_count)::float  as value
-    from {{ ref('parity_agg_daily_token_transfer_metrics') }}
+    from {{ ref('parity_agg_daily_evm_token_transfer_metrics') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and labeled_transfer_type not in ('mint', 'burn')
@@ -69,7 +69,7 @@ nextgen as (
         chain,
         lower(contract_address)     as contract_address,
         sum(transfer_count)::float  as value
-    from {{ ref('agg_daily_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and labeled_transfer_type not in ('mint', 'burn')

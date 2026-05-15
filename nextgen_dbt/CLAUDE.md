@@ -48,7 +48,7 @@ Two levels of chain control:
 
 **native_transfers** defaults to `native_transfers_enabled_chains()` (currently `['ethereum']`). Use `only_run_chains` to override.
 
-**Metrics-mart cubes** (`parity_*`, `agg_daily_token_*`, `agg_weekly_token_*`, `agg_monthly_token_*`) default to `metrics_enabled_chains()` (currently `['ethereum']`). Use `only_run_chains` to override. Chain-presence detection (see "Auto-backfill on chain rollout" below) kicks in automatically when a new chain joins the list.
+**Metrics-mart cubes** (`parity_*`, `agg_daily_evm_token_*`, `agg_weekly_evm_token_*`, `agg_monthly_evm_token_*`) default to `metrics_enabled_chains()` (currently `['ethereum']`). Use `only_run_chains` to override. Chain-presence detection (see "Auto-backfill on chain rollout" below) kicks in automatically when a new chain joins the list.
 
 **Rollout order:** Enable in `evm_chains_config()` first → validate Gold models → run decoded_events (with `only_run_chains` for new chain) → validate token_transfers → run metrics-mart cubes with `--vars '{"only_run_chains": ["<chain>"], "fully_backfill_chains": ["<chain>"]}'` for first-time backfill (or rely on chain-presence detection if cube is already gated) → validate parity → add chain to `metrics_enabled_chains()` list.
 
@@ -81,7 +81,7 @@ Companion macro at `macros/incremental/apply_metrics_chain_presence_detection.sq
 
 At parse time, queries `SELECT DISTINCT chain FROM {{ this }}`; any chain in `only_run_chains` not already in the target gets appended to `fully_backfill_chains`. The widened list reaches both the CTE filter and the `incremental_predicates` DELETE (because the mutation happens BEFORE the `config()` block locks the predicate at parse time — see `models/core/evm/CLAUDE.md` "Parse-Time vs Execute-Time"). Net effect: when `metrics_enabled_chains()` flips from `['ethereum']` to `['ethereum', 'base']`, the next incremental loads base's full history automatically — no manual `--vars '{"fully_backfill_chains": ["base"]}'` needed.
 
-Chainless target caveat: the symbol-grain cubes (`agg_daily_token_metrics_symbol`, `agg_daily_token_metrics_symbol_transfer_type`) have no `chain` column on the target table — they disambiguate via `contract_address`. The detection macro is **omitted** for these; the source-CTE-side gate restricts output adequately. Same applies to any future cube authored at a chainless grain.
+Chainless target caveat: the symbol-grain cubes (`agg_daily_evm_token_metrics_symbol`, `agg_daily_evm_token_metrics_symbol_transfer_type`) have no `chain` column on the target table — they disambiguate via `contract_address`. The detection macro is **omitted** for these; the source-CTE-side gate restricts output adequately. Same applies to any future cube authored at a chainless grain.
 
 ## Chain-Scope Conventions (`only_run_chains` + `fully_backfill_chains`)
 

@@ -1,0 +1,144 @@
+version: 2
+
+models:
+  - name: agg_daily_movevm_token_transfer_metrics
+    description: |
+      CORE.METRICS.DAILY_MOVEVM_TOKEN_TRANSFER_METRICS — MoveVM-family per-VM cube.
+
+      Mirrors agg_daily_evm_token_transfer_metrics column shape and aggregation semantics for
+      MoveVM (Aptos today; Sui will join the family via movevm_chains_config()). Reads
+      vw_movevm_stablecoin_token_transfers_labeled directly.
+
+      Schema parity with EVM cube: all column names + types match. Value differences are
+      VM-property:
+        - release_volume_usd / release_volume_native = 0 (MoveVM lacks treasury contract_type rows in protocol_contracts)
+        - deposit_volume_usd / deposit_volume_native = 0 (same)
+      Wire to actual is_supply_increase_release / is_supply_decrease_deposit flags once
+      MoveVM protocol_contracts gains treasury/bridge classifications.
+
+      **Address case:** MoveVM addresses are 0x-prefixed 64-hex (case-preserving).
+      metric_hash drops the lower() applied in the EVM cube — source casing is preserved
+      to avoid assuming canonical normalization across upstream variants.
+
+      **Warehouse:** NEXTGEN_MOVEVM_LARGE incremental; NEXTGEN_MOVEVM_2XL on --full-refresh.
+      Matches the SVM cube tier (LARGE/2XL) — provisioned in this PR's W2 commit.
+
+      See per_vm_cubes_design doc for the full per-VM template + per-VM diffs catalog.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - contract_address
+            - token_symbol
+            - labeled_transfer_type
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 2
+          config:
+            severity: warn
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: error
+    columns:
+      - name: block_date
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        data_type: varchar
+        tests:
+          - not_null
+      - name: contract_address
+        description: "MoveVM contract address (0x-prefixed 64-hex, case-preserving — NOT lowercased in metric_hash)."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_symbol
+        data_type: varchar
+        tests:
+          - not_null
+      - name: token_asset_class
+        data_type: varchar
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: labeled_transfer_type
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd
+        data_type: float
+      - name: transfer_volume_native
+        data_type: float
+      - name: transfer_count
+        data_type: number(38,0)
+      - name: unique_transactions
+        data_type: number(38,0)
+      - name: unique_senders
+        data_type: number(38,0)
+      - name: unique_receivers
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        data_type: float
+      - name: mint_volume_native
+        data_type: float
+      - name: burn_volume_usd
+        data_type: float
+      - name: burn_volume_native
+        data_type: float
+      - name: release_volume_usd
+        description: "Wired to is_supply_increase_release / is_supply_decrease_deposit flags from the enriched view. Emits 0 today because MoveVM has no treasury/bridge contract_type rows in gold_protocol_contracts; auto-flips to non-zero when the dim is seeded. Schema parity with EVM cube."
+        data_type: float
+      - name: release_volume_native
+        data_type: float
+      - name: deposit_volume_usd
+        description: "Wired to is_supply_increase_release / is_supply_decrease_deposit flags from the enriched view. Emits 0 today because MoveVM has no treasury/bridge contract_type rows in gold_protocol_contracts; auto-flips to non-zero when the dim is seeded. Schema parity with EVM cube."
+        data_type: float
+      - name: deposit_volume_native
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, contract_address, token_asset_class, labeled_transfer_type). NOT lower()-ed because MoveVM 0x-prefixed 64-hex source casing is preserved (avoids assuming canonical normalization). metric_hash_version=v1."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        data_type: boolean
+        tests:
+          - not_null
+
+

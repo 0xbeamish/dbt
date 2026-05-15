@@ -96,9 +96,9 @@ Given Fork A=F (locked), the implementation work decomposes into 3 PRs per chain
 ### PR 3 — Parity cube fold-in (Fork F core)
 
 - **Files:**
-  - [`../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql`](../../models/metrics/parity/parity_agg_daily_token_transfer_metrics.sql)
-  - [`../../models/metrics/parity/parity_agg_daily_token_address_metrics.sql`](../../models/metrics/parity/parity_agg_daily_token_address_metrics.sql)
-  - [`../../models/metrics/parity/parity_agg_daily_token_metrics_chain_token.sql`](../../models/metrics/parity/parity_agg_daily_token_metrics_chain_token.sql)
+  - [`../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql)
+  - [`../../models/metrics/evm/parity/parity_agg_daily_evm_token_address_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_address_metrics.sql)
+  - [`../../models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain_token.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain_token.sql)
 - **Scope:** add a CASE-WHEN supply-zeroing layer + transfer mint/burn tagging that JOINs to `gold_protocol_contracts` and treats `contract_type IN ('treasury', 'bridge', 'premint')` as the predicate. Mirrors legacy `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39` (supply path) + `macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425` (transfer path). Apply the BSC-USD1 hardcoded exemption (per Peter §2 Consumer A).
 - **Estimated LOC:** ~60-100 across 3 cubes (case-when + dim JOIN + exemption + per-branch dispatch).
 - **Reviewer routing:** Porter (dbt logic — parity-cube semantic correctness); Peter (legacy-archaeology sanity); Bolton (semantic-layer review on the JOIN predicate consistency).

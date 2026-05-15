@@ -82,10 +82,10 @@ Affected entries (as of 2026-04-29):
 
 | Entry | Source cube | Status |
 |---|---|---|
-| `stablecoin_dau` | `agg_daily_token_metrics_chain` (Phase 1.3) | Wave 1 enabled (#4100); populated on next prod run |
-| `stablecoin_unique_receivers` | `agg_daily_token_metrics_chain` (Phase 1.3) | same |
-| `tether_eth_transfer_volume_all` | `agg_daily_token_metrics_by_entity` (Phase 1.10) | not yet in any wave |
-| `circle_eth_transfer_volume_all` | `agg_daily_token_metrics_by_entity` (Phase 1.10) | not yet in any wave |
+| `stablecoin_dau` | `agg_daily_evm_token_metrics_chain` (Phase 1.3) | Wave 1 enabled (#4100); populated on next prod run |
+| `stablecoin_unique_receivers` | `agg_daily_evm_token_metrics_chain` (Phase 1.3) | same |
+| `tether_eth_transfer_volume_all` | `agg_daily_evm_token_metrics_by_entity` (Phase 1.10) | not yet in any wave |
+| `circle_eth_transfer_volume_all` | `agg_daily_evm_token_metrics_by_entity` (Phase 1.10) | not yet in any wave |
 
 `stablecoin_unique_active_addresses` reads the labeled view directly (`vw_evm_token_transfers_labeled`, always available), so it is not subject to this consideration even though listed in #4097.
 
