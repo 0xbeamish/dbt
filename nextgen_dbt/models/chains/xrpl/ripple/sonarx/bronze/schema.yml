@@ -30,23 +30,30 @@ models:
           config:
             enabled: "{{ not var('test_mode', false) }}"
             snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
-      # XRPL ledgers close every 3-5s. The cube-level 2-day recency is too loose
-      # to catch SONARX_XRP share staleness in time. This sub-hour bronze
-      # recency catches ingestion lag / share revocation early. The 60-minute
-      # error pairs with the gokustats freshness sensor on SONARX_XRP.XRP_SHARE
-      # (gokustats #5465).
+      # Sonarverse SONARX_XRP share refreshes on a daily cadence (verified
+      # 2026-05-15: MAX(DATETIME) lagged real-time UTC by ~2h after the
+      # most recent push; previous-day pushes typically arrive 18-24h after
+      # the ledger close). XRPL ledgers themselves close every 3-5s, but
+      # the share's batch ingest is the binding constraint. Earlier
+      # thresholds (30-min warn / 60-min error) were calibrated against
+      # the false assumption of streaming-cadence ingest, which produced
+      # daily false-positive failures and blocked the Dagster Ripple
+      # sensor bootstrap on 2026-05-15. Aligned to 24h warn / 48h error
+      # to match the observed batch cadence with a safety margin —
+      # operators still get a within-1-day signal if Sonarverse misses a
+      # daily push, without flapping on normal lag.
       - dbt_utils.recency:
-          datepart: minute
+          datepart: hour
           field: block_timestamp
-          interval: 30
+          interval: 24
           config:
             severity: warn
             where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
             snowflake_warehouse: NEXTGEN_RIPPLE_LARGE
       - dbt_utils.recency:
-          datepart: minute
+          datepart: hour
           field: block_timestamp
-          interval: 60
+          interval: 48
           config:
             severity: error
             where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
@@ -259,12 +266,14 @@ models:
       # SONARX_XRP_BALANCES is a separate share from SONARX_XRP (transactions)
       # with independent revocation risk. Recency-test parity with
       # bronze_ripple_transactions catches share staleness early. Daily grain —
-      # 30h warn / 60h error matches the SONARX_XRP_BALANCES daily refresh
-      # cadence (gokustats #5465 freshness sensor).
+      # 24h warn / 48h error matches the daily refresh cadence and aligns
+      # with the new SONARX_XRP transactions thresholds (see the recency
+      # block at the top of this file). Previous 30h/60h tolerated an extra
+      # half-day; tightening to 24/48 matches actual observed cadence.
       - dbt_utils.recency:
           datepart: hour
           field: block_date
-          interval: 30
+          interval: 24
           config:
             severity: warn
             where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
@@ -272,7 +281,7 @@ models:
       - dbt_utils.recency:
           datepart: hour
           field: block_date
-          interval: 60
+          interval: 48
           config:
             severity: error
             where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
