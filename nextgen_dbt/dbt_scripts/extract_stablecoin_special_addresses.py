@@ -84,7 +84,7 @@ def get_vm_type(chain: str) -> str:
         "solana": "svm",
         "sui": "movevm",
         "aptos": "movevm",
-        "ton": "ton",
+        "ton": "tvm",
         "near": "nearvm",
     }
     return vm_mapping.get(chain, "evm")  # Default to EVM

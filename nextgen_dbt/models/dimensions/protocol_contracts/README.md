@@ -324,7 +324,7 @@ artemis_protocol_contract_id VARCHAR,  -- abc123:0xcontract
 -- ============================================================================
 artemis_chain_id VARCHAR,              -- FK to chains
 chain VARCHAR,                         -- 'ethereum', 'polygon'
-vm_type VARCHAR,                       -- 'evm', 'svm', 'move'
+vm_type VARCHAR,                       -- 'evm', 'svm', 'movevm', 'tvm', 'cosmos', 'nearvm', 'xrpl', 'stellar', etc. (see chains/gold/tests.yml accepted_values)
 
 -- ============================================================================
 -- CONTRACT NATURAL KEY

@@ -36,14 +36,14 @@ CHAIN_VM_TYPES = {
     'sonic': 'evm',
     'monad': 'evm',
     'sei': 'evm',
-    'aptos': 'move',
-    'sui': 'move',
+    'aptos': 'movevm',
+    'sui': 'movevm',
     'solana': 'svm',
     'ton': 'tvm',
     'tron': 'tvm',
     'stellar': 'stellar',
-    'ripple': 'ripple',
-    'near': 'near',
+    'ripple': 'xrpl',
+    'near': 'nearvm',
 }
 
 # Symbol to protocol mapping (natural key slugs)

@@ -44,7 +44,7 @@ Classification-relevant columns:
 | `protocol_code` | varchar | natural key for protocol issuer (e.g., `'circle'`, `'tether'`, `'ethena'`) |
 | `protocol_name` | varchar | display name |
 | `chain` | varchar | chain slug |
-| `vm_type` | varchar | `'evm'` / `'svm'` / `'move'` |
+| `vm_type` | varchar | `'evm'` / `'svm'` / `'movevm'` |
 | `contract_address` | varchar | lowercased on-chain address |
 | **`contract_type`** | varchar | **Level 1 classification — accepted_values: `['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'pegkeeper', 'premint', 'infrastructure', 'other']`** |
 | **`contract_subtype`** | varchar | Level 2 implementation detail. For tokens: erc20/erc721/erc1155/spl_token. For bridges: wormhole/layerzero_oft/circle_cctp/stargate/axelar. For treasuries: reserve/primary_reserve/minter/protocol_owned_liquidity. |

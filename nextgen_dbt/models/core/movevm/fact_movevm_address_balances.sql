@@ -193,12 +193,14 @@ daily_flows as (
 -- the lookback window. Backfill targets excluded (recompute from genesis).
 --
 -- vm_type='movevm' filter: defensive scoping. Today {{ this }} (GOLD.MOVEVM.ADDRESS_BALANCES)
--- only ever holds movevm rows, but artemis_chain_id is shared across (chain, vm_type) tuples
--- in chains_seed (e.g., aptos has both vm_type='movevm' and vm_type='move' rows). If this
--- model is ever consolidated into a multi-VM target or run alongside other VMs through a
--- shared selection, the filter prevents accidental cross-VM matches in the prior-balance
--- carry-forward. Same defense applied via only_run_chains in the framework's chain-level
--- selection.
+-- only ever holds movevm rows. Post-#4596 + Phase B sanitization (2026-05-15), aptos +
+-- sui both carry a single canonical chains_seed row with vm_type='movevm' — no legacy
+-- 'move' variant remaining. The filter is retained as defense-in-depth: if this model
+-- is ever consolidated into a multi-VM target, or run alongside other VMs through a
+-- shared selection (e.g., a chain that legitimately runs movevm + cosmos, mirroring
+-- sei evm + cosmos), the filter prevents accidental cross-VM matches in the prior-
+-- balance carry-forward. Same defense applied via only_run_chains in the framework's
+-- chain-level selection.
 prior_balances as (
     select
         this.artemis_chain_id, this.address, this.contract_address,

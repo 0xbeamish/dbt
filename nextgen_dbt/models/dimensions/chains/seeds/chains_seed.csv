@@ -53,7 +53,6 @@ ton,tvm,,,,TON,9,layer-1,smart-contracts,the-open-network,,TON,9,the-open-networ
 internet-computer,icp,,,,ICP,8,layer-1,smart-contracts,internet-computer,,ICP,8,internet-computer,,,,Internet Computer,https://dashboard.internetcomputer.org,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 katana,evm,eip155,747474,eip155:747474,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Katana,https://katanascan.com,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 blast,evm,eip155,81457,eip155:81457,ETH,18,layer-2,smart-contracts,blast,36,ETH,18,ethereum,1,op-stack,ethereum,Blast,https://blastscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,
-ton,ton,,,,TON,9,layer-1,smart-contracts,the-open-network,,TON,9,the-open-network,,,,TON,https://tonviewer.com,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 near,nearvm,near,mainnet,near:mainnet,NEAR,24,layer-1,smart-contracts,near,15,NEAR,24,near,,,,NEAR,https://nearblocks.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 sei,cosmos,cosmos,pacific-1,cosmos:pacific-1,SEI,6,layer-1,smart-contracts,sei-network,32,SEI,6,sei-network,,cosmos-sdk,,Sei,https://www.seiscan.app,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,
 tron,tvm,eip155,728126428,eip155:728126428,TRX,6,layer-1,smart-contracts,tron,,TRX,6,tron,,,,Tron,https://tronscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,
