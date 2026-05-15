@@ -1243,17 +1243,22 @@ models:
     # =============================================================================
     # METRICS - Aggregated metric tables
     # =============================================================================
-    # Group scheme (P1 of metrics restructure — Chris ratify tg 3779 + 3783):
-    #   `metrics`         — project-level safety fallback (any model missing an
-    #                       explicit per-VM `group=` falls back here)
-    #   `metrics_evm`     — EVM-anchored cubes + 5 parity siblings + breakdowns +
-    #                       p2p view (anything sourced from vw_evm_*_labeled)
-    #   `metrics_svm`     — Solana cubes
-    #   `metrics_movevm`  — Aptos / Sui cubes
-    #   `metrics_nearvm`  — NEAR cubes
-    #   `metrics_tvm`     — TON cubes
-    #   `metrics_xrpl`    — Ripple cubes
-    #   `metrics_shared`  — cross-VM (currently: dim_metric_catalog)
+    # Group scheme (P1 of metrics restructure — Chris ratify tg 3779 + 3783 +
+    # OQe ratify tg 3991 for the metrics_evm_parity split):
+    #   `metrics`             — project-level safety fallback (any model missing
+    #                           an explicit per-VM `group=` falls back here)
+    #   `metrics_evm`         — EVM-anchored production cubes + breakdowns +
+    #                           p2p view (anything sourced from vw_evm_*_labeled)
+    #   `metrics_evm_parity`  — 5 parity sibling cubes (legacy-comparison surface
+    #                           reading the OLD gold path). Separate group so
+    #                           Dagster runs them as their own job — parity is
+    #                           a comparison/test surface, not production.
+    #   `metrics_svm`         — Solana cubes
+    #   `metrics_movevm`      — Aptos / Sui cubes
+    #   `metrics_nearvm`      — NEAR cubes
+    #   `metrics_tvm`         — TON cubes
+    #   `metrics_xrpl`        — Ripple cubes
+    #   `metrics_shared`      — cross-VM (currently: dim_metric_catalog)
     #
     # The explicit per-cube `group=` in each config() block is the source of truth.
     # Sub-directory dbt_project.yml grouping doesn't work here (per-VM cubes share

@@ -102,6 +102,14 @@ groups:
       name: Chris
       email: chris@artemisanalytics.xyz
 
+  # Parity siblings live in their own group so Dagster can run the
+  # comparison surface as a separate `daily_nextgen_metrics_evm_parity_job`
+  # (OQe ratify, Chris tg 3991). Production EVM cubes stay in metrics_evm.
+  - name: metrics_evm_parity
+    owner:
+      name: Chris
+      email: chris@artemisanalytics.xyz
+
   - name: metrics_svm
     owner:
       name: Akhil

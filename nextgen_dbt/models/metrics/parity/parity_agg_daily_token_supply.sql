@@ -74,7 +74,7 @@
     on_schema_change="append_new_columns",
     database="CORE",
     schema="METRICS",
-    group="metrics_evm",
+    group="metrics_evm_parity",
     tags=["metrics", "stablecoin", "supply", "phase2", "parity", "protect_from_full_refresh"],
     contract={"enforced": true}
 ) }}
