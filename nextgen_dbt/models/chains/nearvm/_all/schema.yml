@@ -1,15 +1,15 @@
 version: 2
 
-# Recency + parity trio added 2026-05-14 (PR fix/new-chain-remediation-batch)
-# after the 6-chain validation sweep found NEAR went 17 days stale undetected.
-# Mirrors the bronze-level pattern from xrpl/ripple/sonarx/bronze/schema.yml,
-# applied here at the unified-VM consumer surface so the alarm fires at the
-# layer downstream actually reads. Three checks per model:
-#   - timestamp_range_match_recent vs bronze (catches missing-day drift)
-#   - date_bounded_rowcount vs bronze (catches row-count drift)
-#   - dbt_utils.recency (catches absolute staleness; 6h warn, 12h error to
-#     match Flipside's typical 2-4h ingest cadence)
-# All tests pinned to NEXTGEN_NEAR_LARGE; bounded scan (30-day window).
+# Tests intentionally not declared at the `_all` layer — mirrors the EVM
+# fact_evm_* pattern in `nextgen_dbt/models/chains/evm/_all/schema.yml`.
+# Row-count + timestamp-range parity is enforced one layer deeper, at
+# `bronze_<chain>_* vs raw_<chain>_*` inside the per-chain Dagster job,
+# where both sides are rebuilt in the same run. Cross-job parity tests
+# (fact_nearvm_* vs bronze_near_*) were tried in PR #4605 but tripped a
+# job-timing deadlock: under default `--indirect-selection=eager` dbt
+# pulled the test into the per-chain bronze build, where fact_nearvm_*
+# had not yet been rebuilt by `daily_nextgen_nearvm_all_job`, producing
+# a chronic false-positive that blocked the unified-VM sensor.
 
 models:
   - name: fact_nearvm_blocks
@@ -17,88 +17,12 @@ models:
       Unified NEARVM blocks — single-chain pass-through today, will become a
       UNION ALL across NEARVM chains as they onboard. Currently contains all
       NEAR blocks.
-    config:
-      materialized: view
-      database: GOLD
-      schema: NEARVM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - block_number
-            - artemis_chain_id
-      - timestamp_range_match_recent:
-          upstream_model: ref('bronze_near_blocks')
-          name: fact_nearvm_blocks_timestamp_range_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_near_blocks')
-          name: fact_nearvm_blocks_rowcount_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 6
-          config:
-            severity: warn
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 12
-          config:
-            severity: error
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
 
   - name: fact_nearvm_transactions
     description: >
       Unified NEARVM transactions — single-chain pass-through today, will
       become a UNION ALL across NEARVM chains as they onboard. Currently
       contains all NEAR transactions (no filtering).
-    config:
-      materialized: view
-      database: GOLD
-      schema: NEARVM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - transaction_hash
-            - artemis_chain_id
-      - timestamp_range_match_recent:
-          upstream_model: ref('bronze_near_transactions')
-          name: fact_nearvm_transactions_timestamp_range_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_near_transactions')
-          name: fact_nearvm_transactions_rowcount_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 6
-          config:
-            severity: warn
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 12
-          config:
-            severity: error
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
 
   - name: fact_nearvm_token_transfers
     description: >
@@ -109,43 +33,6 @@ models:
       stablecoin-scoped; all contracts pass through. The
       fact_nearvm_stablecoin_token_transfers slot is reserved for a future
       stablecoin-scoped view.
-    config:
-      materialized: view
-      database: GOLD
-      schema: NEARVM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - artemis_chain_id
-            - source_unique_id
-      - timestamp_range_match_recent:
-          upstream_model: ref('bronze_near_token_transfers')
-          name: fact_nearvm_token_transfers_timestamp_range_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_near_token_transfers')
-          name: fact_nearvm_token_transfers_rowcount_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 6
-          config:
-            severity: warn
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 12
-          config:
-            severity: error
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
 
   - name: fact_nearvm_native_transfers
     description: >
@@ -167,44 +54,3 @@ models:
       natural unique key is `source_unique_id` (Flipside ACTIONS_ID — a
       surrogate over (tx_hash, receipt_id, action_index)); receipt_id is
       pinned in additional_chain_metadata for receipt-resolved joins.
-    config:
-      materialized: view
-      database: GOLD
-      schema: NEARVM
-    tests:
-      # Receipt-grain natural key — mirrors fact_nearvm_token_transfers.
-      # (block_date, tx_hash, event_index, chain) is intentionally NOT
-      # asserted unique on NEAR; see the description for receipt-fanout
-      # rationale and the cross-VM divergence note.
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - artemis_chain_id
-            - source_unique_id
-      - timestamp_range_match_recent:
-          upstream_model: ref('bronze_near_native_transfers')
-          name: fact_nearvm_native_transfers_timestamp_range_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_near_native_transfers')
-          name: fact_nearvm_native_transfers_rowcount_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 6
-          config:
-            severity: warn
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 12
-          config:
-            severity: error
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE

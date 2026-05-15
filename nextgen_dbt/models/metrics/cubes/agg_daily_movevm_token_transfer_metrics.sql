@@ -14,7 +14,7 @@
    protocol_contracts classification yet). The release/deposit volume columns
    are emitted as 0 to preserve schema parity with the EVM cube.
 
-   MACRO REUSE: run_svm_stablecoin_detection is VM-agnostic by design — the
+   MACRO REUSE: run_stablecoin_detection is VM-agnostic by design — the
    stablecoin filter (asset_class='stablecoin' AND is_current=true) on
    gold_protocol_contracts is identical across VMs. Reusing here to avoid
    duplication; matches the EVM cube's reuse precedent.
@@ -31,7 +31,7 @@
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='movevm_token_transfer_metrics',
       bridge_table_name='_sc_movevm_detected_contracts',
       log_header='MOVEVM TOKEN TRANSFER METRICS'

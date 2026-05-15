@@ -125,7 +125,7 @@ models:
         description: "Data provider — 'sonarx'"
         data_type: varchar
       - name: source_unique_id
-        description: "Transaction hash (unique per chain)"
+        description: "Transaction hash. NOT unique on XRPL — validator pseudo-transactions (SetFee, EnableAmendment, UNLModify, all from account `rrrrrrrrrrrrrrrrrrrrrhoLvTp`) can collide across ledgers because hashes are content-based. The XRPL natural primary key is (block_number, transaction_index) — surfaced as such on fact_xrpl_transactions."
         data_type: varchar
       - name: additional_chain_metadata
         description: "VARIANT — packs ledger_hash, timestamp_unix, last_ledger_sequence, memos, signers, delivered_amount, extra_transaction_fields, ticket_sequence, txn_signature, signing_pub_key, source_tag, account_transaction_id"

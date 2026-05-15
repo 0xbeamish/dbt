@@ -77,3 +77,10 @@ select
     current_timestamp::timestamp_ntz                                 as updated_at
 from raw_txns r
 cross join chain_assignment c
+-- Defensive dedup: NEAR_FLIPSIDE.CORE.FACT_TRANSACTIONS has 12 byte-identical
+-- duplicate rows across historical partitions (2020-11 through 2022-01) — same
+-- tx_hash repeated with all columns matching including fact_transactions_id.
+-- Source-side data quality issue (Flipside double-publish); mirrors the EVM
+-- pattern from PR #3824 + Celo PR #3240 + TON PR #4636. tx_hash on NEAR is
+-- Base58 — case-preserve.
+qualify row_number() over (partition by r.tx_hash order by r.block_timestamp desc) = 1

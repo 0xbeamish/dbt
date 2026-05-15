@@ -13,7 +13,7 @@
    protocol_contracts classifications yet). The release/deposit volume columns
    are emitted as 0 to preserve schema parity with the EVM cube.
 
-   Detection macro `run_svm_stablecoin_detection` is VM-agnostic per the EVM cube's
+   Detection macro `run_stablecoin_detection` is VM-agnostic per the EVM cube's
    comment block — same canonical gold_protocol_contracts dim spans all VMs. We
    reuse it here with NEARVM-scoped consumer_model and bridge_table_name.
 
@@ -27,7 +27,7 @@
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='nearvm_token_transfer_metrics',
       bridge_table_name='_sc_nearvm_detected_contracts',
       log_header='NEARVM TOKEN TRANSFER METRICS'

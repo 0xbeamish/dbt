@@ -18,7 +18,7 @@
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='svm_token_transfer_metrics',
       bridge_table_name='_sc_svm_detected_contracts',
       log_header='SVM TOKEN TRANSFER METRICS'

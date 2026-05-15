@@ -41,6 +41,17 @@ models:
               config:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_NEAR_LARGE
+    tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_near_blocks')
+          name: bronze_near_blocks_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - timestamp_range_match_recent:
+          upstream_model: ref('raw_near_blocks')
+          name: bronze_near_blocks_timestamp_range_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_NEAR_LARGE
 
   - name: bronze_near_transactions
     description: >
@@ -88,6 +99,17 @@ models:
               config:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_NEAR_LARGE
+    tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_near_transactions')
+          name: bronze_near_transactions_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - timestamp_range_match_recent:
+          upstream_model: ref('raw_near_transactions')
+          name: bronze_near_transactions_timestamp_range_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_NEAR_LARGE
 
   - name: bronze_near_token_transfers
     description: >
@@ -153,6 +175,17 @@ models:
               config:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_NEAR_LARGE
+    tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_near_ft_transfers')
+          name: bronze_near_token_transfers_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - timestamp_range_match_recent:
+          upstream_model: ref('raw_near_ft_transfers')
+          name: bronze_near_token_transfers_timestamp_range_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_NEAR_LARGE
 
   - name: bronze_near_native_transfers
     description: >
@@ -217,3 +250,14 @@ models:
               config:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_NEAR_LARGE
+    tests:
+      - date_bounded_rowcount:
+          compare_model: ref('raw_near_native_transfers')
+          name: bronze_near_native_transfers_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      - timestamp_range_match_recent:
+          upstream_model: ref('raw_near_native_transfers')
+          name: bronze_near_native_transfers_timestamp_range_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_NEAR_LARGE

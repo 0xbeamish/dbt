@@ -8,6 +8,13 @@ models:
       Ripple (XRP Ledger) transactions across every TRANSACTION_TYPE
       (Payment, OfferCreate, TrustSet, AMMDeposit, NFTokenMint, etc.). No
       filtering applied; stablecoin scoping lives downstream.
+
+      NATURAL KEY: (block_number, transaction_index) — i.e. (ledger_index,
+      position-within-ledger). XRPL transaction_hash is content-based, and
+      validator pseudo-transactions (SetFee, EnableAmendment, UNLModify —
+      all issued from account `rrrrrrrrrrrrrrrrrrrrrhoLvTp`) can have
+      identical bodies in different ledgers, producing identical hashes.
+      Treat transaction_hash as a non-unique attribute on XRPL, unlike EVM.
     config:
       materialized: view
       database: GOLD
@@ -16,7 +23,8 @@ models:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - block_date
-            - transaction_hash
+            - block_number
+            - transaction_index
             - artemis_chain_id
 
   - name: fact_xrpl_token_transfers

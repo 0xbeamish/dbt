@@ -38,7 +38,7 @@
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
 {% if is_incremental() and needs_model_build() %}
-  {{ run_svm_stablecoin_detection(
+  {{ run_stablecoin_detection(
       consumer_model='xrpl_token_transfer_metrics',
       bridge_table_name='_sc_xrpl_detected_contracts',
       log_header='XRPL TOKEN TRANSFER METRICS'

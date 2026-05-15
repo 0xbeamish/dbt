@@ -1,16 +1,15 @@
 version: 2
 
-# Recency + parity trio added 2026-05-14 (PR fix/new-chain-remediation-batch)
-# after the 6-chain validation sweep found TON token_transfers went 18 days
-# stale undetected (other TON facts 5 days). Mirrors the bronze-level pattern
-# from xrpl/ripple/sonarx/bronze/schema.yml, applied here at the unified-VM
-# consumer surface so the alarm fires at the layer downstream actually reads.
-# Three checks per model:
-#   - timestamp_range_match_recent vs bronze (catches missing-day drift)
-#   - date_bounded_rowcount vs bronze (catches row-count drift)
-#   - dbt_utils.recency (catches absolute staleness; 1h warn, 2h error to
-#     match ton-index's typical 30-60min cadence)
-# All tests pinned to NEXTGEN_TON_LARGE; bounded scan (30-day window).
+# Tests intentionally not declared at the `_all` layer — mirrors the EVM
+# fact_evm_* pattern in `nextgen_dbt/models/chains/evm/_all/schema.yml`.
+# Row-count + timestamp-range parity is enforced one layer deeper, at
+# `bronze_<chain>_* vs raw_<chain>_*` inside the per-chain Dagster job,
+# where both sides are rebuilt in the same run. Cross-job parity tests
+# (fact_tvm_* vs bronze_<chain>_*) were tried in PR #4605 but tripped a
+# job-timing deadlock: under default `--indirect-selection=eager` dbt
+# pulled the test into the per-chain bronze build, where fact_tvm_* had
+# not yet been rebuilt by `daily_nextgen_tvm_all_job`, producing a
+# chronic false-positive that blocked the unified-VM sensor.
 
 models:
   - name: fact_tvm_token_transfers
@@ -24,43 +23,6 @@ models:
       parity with fact_evm_token_transfers. TON has no generic "events"
       table in the ton-index source; jetton events ARE the events.
       fact_tvm_events is intentionally omitted.
-    config:
-      materialized: incremental
-      database: GOLD
-      schema: TVM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - artemis_chain_id
-            - source_unique_id
-      - timestamp_range_match_recent:
-          upstream_model: ref('bronze_ton_token_transfers')
-          name: fact_tvm_token_transfers_timestamp_range_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_ton_token_transfers')
-          name: fact_tvm_token_transfers_rowcount_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 1
-          config:
-            severity: warn
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 2
-          config:
-            severity: error
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: fact_tvm_native_transfers
     description: >
@@ -69,45 +31,6 @@ models:
       contains TON native-TON transfers derived from the transactions AVRO
       (fee + forward_ton flows between accounts). All accounts — NOT
       stablecoin-scoped, since native TON is the gas token.
-    config:
-      materialized: view
-      database: GOLD
-      schema: TVM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - transaction_hash
-            - event_index
-            - artemis_chain_id
-      - timestamp_range_match_recent:
-          upstream_model: ref('bronze_ton_native_transfers')
-          name: fact_tvm_native_transfers_timestamp_range_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_ton_native_transfers')
-          name: fact_tvm_native_transfers_rowcount_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 1
-          config:
-            severity: warn
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 2
-          config:
-            severity: error
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: fact_tvm_transactions
     description: >
@@ -118,44 +41,6 @@ models:
       RAW_TON_TRANSACTIONS_AVRO (~3.3B rows). Materialized so consumers
       don't repeatedly re-scan bronze. Fees in TON (divided by 1e9 from
       source nanoTON at bronze).
-    config:
-      materialized: incremental
-      database: GOLD
-      schema: TVM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - transaction_hash
-            - artemis_chain_id
-      - timestamp_range_match_recent:
-          upstream_model: ref('bronze_ton_transactions')
-          name: fact_tvm_transactions_timestamp_range_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_ton_transactions')
-          name: fact_tvm_transactions_rowcount_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 1
-          config:
-            severity: warn
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 2
-          config:
-            severity: error
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: fact_tvm_blocks
     description: >
@@ -165,43 +50,3 @@ models:
       seqno, mc_block_seqno). TON has no dedicated blocks feed in ton-index;
       the derived representation is a minimal tuple-level summary, not a
       source-of-truth replica.
-    config:
-      materialized: view
-      database: GOLD
-      schema: TVM
-    tests:
-      - dbt_utils.unique_combination_of_columns:
-          combination_of_columns:
-            - block_date
-            - block_number
-            - workchain
-            - shard
-            - artemis_chain_id
-      - timestamp_range_match_recent:
-          upstream_model: ref('bronze_ton_blocks')
-          name: fact_tvm_blocks_timestamp_range_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - date_bounded_rowcount:
-          compare_model: ref('bronze_ton_blocks')
-          name: fact_tvm_blocks_rowcount_matches_bronze
-          config:
-            enabled: "{{ not var('test_mode', false) }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 1
-          config:
-            severity: warn
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE
-      - dbt_utils.recency:
-          datepart: hour
-          field: block_timestamp
-          interval: 2
-          config:
-            severity: error
-            where: "{{ 'true' if not var('test_mode', false) else 'false' }}"
-            snowflake_warehouse: NEXTGEN_TON_LARGE

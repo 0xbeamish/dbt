@@ -97,6 +97,16 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+      - date_bounded_rowcount:
+          compare_model: ref('raw_ton_transactions')
+          name: bronze_ton_transactions_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - timestamp_range_match_recent:
+          upstream_model: ref('raw_ton_transactions')
+          name: bronze_ton_transactions_timestamp_range_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: bronze_ton_token_transfers
     description: >
@@ -199,6 +209,16 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+      - date_bounded_rowcount:
+          compare_model: ref('raw_ton_jetton_events')
+          name: bronze_ton_token_transfers_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - timestamp_range_match_recent:
+          upstream_model: ref('raw_ton_jetton_events')
+          name: bronze_ton_token_transfers_timestamp_range_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: bronze_ton_native_transfers
     description: >
@@ -291,6 +311,16 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+      - date_bounded_rowcount:
+          compare_model: ref('raw_ton_native_transfers')
+          name: bronze_ton_native_transfers_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - timestamp_range_match_recent:
+          upstream_model: ref('raw_ton_native_transfers')
+          name: bronze_ton_native_transfers_timestamp_range_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_TON_LARGE
 
   - name: bronze_ton_blocks
     description: >
@@ -375,3 +405,13 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+      - date_bounded_rowcount:
+          compare_model: ref('raw_ton_blocks')
+          name: bronze_ton_blocks_rowcount_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_TON_LARGE
+      - timestamp_range_match_recent:
+          upstream_model: ref('raw_ton_blocks')
+          name: bronze_ton_blocks_timestamp_range_matches_raw
+          config:
+            snowflake_warehouse: NEXTGEN_TON_LARGE
