@@ -2,61 +2,60 @@
 
 Operator guidance for `nextgen_dbt/models/dimensions/chains/`. Read alongside the parent `nextgen_dbt/models/dimensions/CLAUDE.md` (SCD2 retire-flag pattern + the chains carve-out) and the local `README.md` (layer responsibilities + design decisions).
 
-This file codifies two operational guardrails surfaced via the 2026-05-15 Phase B sanitization audit (`~/farm-artemis-data/lumbergh/planning/2026-05-15-chains-metadata-sanitization-audit-peter.md`):
+Two operational guardrails:
 
-1. The SCD2 column-value-rename pitfall on a delete-by-absence dim.
+1. The SCD2 column-value-rename pitfall — the previous manual-UPDATE procedure documented here is **DEPRECATED and DOES NOT WORK**. Replaced by an issue-route workflow until Phase 2 lands.
 2. The legitimate multi-VM-row precedent (sei, tron) — *do not* drop these duplicates as part of a future audit.
 
 ---
 
-## Guardrail 1 — SCD2 column-value-rename procedure (operator-required)
+## Guardrail 1 (DEPRECATED — DO NOT FOLLOW THE OLD PROCEDURE)
 
-**The problem.** `chains_seed.csv` is the natural-key carrier for the chains dim. The dim follows the delete-by-absence carve-out documented in the parent `nextgen_dbt/models/dimensions/CLAUDE.md` ("Candidate carve-out: chains"). Delete-by-absence works correctly for **row deletions** (the silver lead/lag boundary closes the prior `is_current=TRUE` row when no replacement arrives for that natural-key).
+**Previous version of this guardrail (commit 2026-05-15) documented a manual UPDATE procedure to close SCD2 orphan rows after a natural-key column-value rename (e.g. aptos `vm_type='move'`→`'movevm'`). THAT PROCEDURE DOES NOT WORK.**
 
-It does **NOT** close the prior `is_current=TRUE` row when the rename is on a **natural-key column value** — i.e. when an operator edits a row's `vm_type` (or any other NK column) from one value to another rather than deleting the row.
+### Why the old procedure fails
 
-Mechanism: silver's SCD2 windowing keys on `(chain, vm_type)`. Renaming `vm_type='move'` → `vm_type='movevm'` for aptos creates a *new partition* with a fresh `(chain, vm_type)` tuple. The new partition gets a fresh `is_current=TRUE` row at the rename timestamp. But the **old partition** (with `vm_type='move'`) retains its prior `is_current=TRUE` row indefinitely — there's no replacement-row arrival to close it via lead/lag, because no row in the seed carries the old NK any more.
+The silver_chains_metadata model re-derives `is_current = (next_change_ts IS NULL)` on every rebuild via LEAD windowing over `(chain, vm_type)` partitions (silver line 365). Operator-set `IS_CURRENT=FALSE` values are silently overwritten back to `TRUE` on the next Dagster run because:
 
-Result: an **orphan `is_current=TRUE` row** in both silver and gold for the old NK. Downstream consumers that don't pin both `chain` AND `vm_type` (e.g., `WHERE chain='aptos' AND is_current=true`) see N=2 rows and fan out at CROSS JOIN — the 2026-05-07 Tron + Sei bronze duplicate incident (PR #4395), and the 2026-05-14 / 2026-05-15 aptos + near orphans (PRs #4596 + #4618).
+- `bronze_chains_metadata` is `incremental, merge` keyed on `(chain, vm_type, observed_at)` — old NK rows persist in bronze forever.
+- `silver_chains_metadata` reads bronze with `observed_at > max(silver.ingested_at)` — a deleted/renamed-away NK never produces a new bronze row, so silver sees no non-arrival signal.
+- The `existing_rows` CTE in silver pulls all silver columns EXCEPT `IS_CURRENT` on read — operator-set `IS_CURRENT=FALSE` is dropped, then `is_current` is re-derived from LEAD windowing.
 
-### Required procedure for an NK-column rename
+The "delete-by-absence carve-out" framing in the parent `dimensions/CLAUDE.md` does **not** apply to chains for this reason. Bronze-driven dims like `coingecko_token_contracts` close by absence because silver reads bronze in full; chains' silver is incremental and forecloses that path.
 
-When renaming a natural-key column value in `chains_seed.csv` (or any analogously delete-by-absence-managed dim):
+Samir's mechanism trace documents the exact code path + Snowflake `query_id` evidence (Dagster run cbadb747-fef8-464c-ba66-716258525231 reverted prior operator UPDATEs):
 
-1. **Land the seed edit + companion bronze/macro/script updates** in the PR (the NK rename half).
-2. **In the same PR or an immediate follow-up**, the operator runs a one-time UPDATE on the orphan SCD2 partition in silver + gold to close its `is_current=TRUE` row:
+- `~/farm-artemis-data/lumbergh/planning/2026-05-15-chains-scd2-rebuild-mechanism-samir.md`
 
-    ```sql
-    -- Template — adjust column names / values per the rename.
-    USE WAREHOUSE COMMON;
+### Current operator workflow (interim, until Phase 2 lands)
 
-    UPDATE GOLD.CHAINS_METADATA.CHAINS
-    SET is_current = FALSE,
-        effective_end_ts = current_timestamp()::timestamp_ntz
-    WHERE chain = '<chain_name>'
-      AND vm_type = '<OLD_vm_type_value>'  -- the deprecated NK value
-      AND is_current = TRUE;
+**DO NOT rename NK column values (`vm_type`, `chain`) in `chains_seed.csv`.**
 
-    -- Same UPDATE on the silver layer if it exposes the column.
-    ```
+If you must rename:
 
-   Run target: **prod** (with Chris explicit sign-off). NOT a regular `dbt run` — this is a manual DML maintenance step.
+1. **File a blocking GitHub issue** describing the rename intent + the chain(s) + column(s) + the downstream caller files that would need to flip.
+2. **Lumbergh routes to the data-fleet** for a coordinated PR + prod **DELETE** (NOT UPDATE) of the orphan rows. The DELETE survives rebuilds because silver's incremental filter (`observed_at > max(ingested_at)`) prevents bronze's historical rows from re-promoting back to silver.
+3. **The detective test** `tests/dimensions/chains/assert_chains_seed_nk_alignment_with_dim_current.sql` surfaces orphan emergence on the next test run. Trust it as the gate. Initial severity is `warn` (Phase 1) — flips to `error` once Phase 2 lands.
 
-3. **Verification**: the dim's `unique_combination_of_columns(name=unique_current_chains)` test stays green AND `SELECT chain, COUNT(*) FROM GOLD.CHAINS_METADATA.CHAINS WHERE is_current=TRUE GROUP BY chain HAVING COUNT(*) > 1` returns zero rows.
+### Phase 2 plan (sequenced; Chris ratify tg 3887)
 
-### Why not handle this automatically?
+Chains will adopt the canonical B-N retire-flag pattern (`is_active` + `deprecated_date` columns on `chains_seed.csv`) — aligns with `protocol_contracts` + `protocols` per `nextgen_dbt/models/dimensions/CLAUDE.md`'s "Canonical retire-flag pattern" section. Once Phase 2 lands, the operator workflow becomes:
 
-- A `delete_by_pk` predicate could be added to silver's lead/lag windowing to close orphans on rename, but it would also close legitimate **multi-VM** rows (sei, tron — see Guardrail 2 below). Conditional handling needs operator intent (was this a rename, or a multi-VM addition?), which a one-time UPDATE encodes via per-rename judgment.
-- The chains-carve-out's `test_chain_assignment_returns_single_row` only validates **EVM-scope** chains (`vm_type='evm'`); non-EVM orphans pass silently. Strengthening the test to cross-validate every chain against `evm_chains_config()` + an analogous registry for non-EVM is plausible follow-up but adds maintenance.
+1. Edit `chains_seed.csv`: set old row's `is_active=FALSE` + `deprecated_date=today`; add new row with `is_active=TRUE`.
+2. SCD2 closes the orphan automatically via updated silver predicate: `is_current = (LEAD IS NULL AND is_active=TRUE AND (deprecated_date IS NULL OR deprecated_date > current_date))`.
+3. The detective test continues to pass; no manual prod DML required.
 
-The current pattern: rename PR + operator UPDATE + this CLAUDE.md note as the durable instruction.
+The detective test naturally extends to retire-aware HYBRID shape per the dimensions/CLAUDE.md convention.
 
 ### Cross-refs
 
-- Parent CLAUDE.md (carve-out reasoning): `nextgen_dbt/models/dimensions/CLAUDE.md` "Candidate carve-out: chains".
+- Detective test: `nextgen_dbt/tests/dimensions/chains/assert_chains_seed_nk_alignment_with_dim_current.sql`.
+- Mechanism trace: `~/farm-artemis-data/lumbergh/planning/2026-05-15-chains-scd2-rebuild-mechanism-samir.md`.
+- System trace: `~/farm-artemis-data/peter/projects/dbt/documentation/plans/2026-05-15-chains-pipeline-system-trace-peter.md`.
+- Future-proof design synthesis: `~/farm-artemis-data/lumbergh/planning/2026-05-15-chains-metadata-future-proof-design-synthesis.md`.
+- Parent CLAUDE.md (retire-flag pattern + carve-out reasoning): `nextgen_dbt/models/dimensions/CLAUDE.md`.
 - Macro that guards CROSS JOIN fan-out at bronze-side callers: `nextgen_dbt/macros/chain_assignment.sql`.
-- Audit doc that surfaced this pattern: `~/farm-artemis-data/lumbergh/planning/2026-05-15-chains-metadata-sanitization-audit-peter.md` §1 F1/F2/F3 + §"PROPOSED CONSOLIDATION SHAPE → SCD2 considerations".
-- Historical incident: PR #4395 (mantle dup), PR #4596 (aptos `move`→`movevm`), PR #4618 (near `near`→`nearvm`).
+- Historical incident PRs: #4395 (mantle dup), #4596 (aptos `move`→`movevm`), #4618 (near `near`→`nearvm`), #4626 (Phase B sanitization).
 
 ---
 
