@@ -88,6 +88,11 @@ new_daily_last_trade AS (
 -- Token universe to forward-fill across the date spine.
 -- On first refresh: tokens that have at least one in-range SELL since 2024-01-01.
 -- On incremental: existing known tokens (from {{ this }}) ∪ any newly-seen tokens in lookback.
+-- Plus resolved tokens from market_metadata: tokens that never had a SELL on the order
+-- book but whose market is closed with a determined winner. These get pinned to 1 (winner)
+-- or 0 (loser) via the final CASE — without this branch, the INNER JOIN in
+-- fact_polymarket_oi_by_market silently drops them and the daily OI undercounts by
+-- ~$15-35M vs TVL (winning-side positions in low-liquidity resolved markets).
 all_tokens AS (
     SELECT clob_token_id, MIN(first_date) AS first_date
     FROM (
@@ -100,6 +105,21 @@ all_tokens AS (
         -- last_known_date so this token participates in every new date spine row.
         SELECT clob_token_id, last_known_date AS first_date FROM known_tokens
         {% endif %}
+        UNION ALL
+        -- Resolved tokens that never traded on the order book. first_date = end_date
+        -- so they enter the spine only from resolution onward (before resolution we have
+        -- no price signal). Pre-2024-01-01 resolutions are dropped to match the order
+        -- book window.
+        SELECT
+            token_id AS clob_token_id,
+            end_date::DATE AS first_date
+        FROM {{ ref("fact_polymarket_market_metadata") }}
+        WHERE closed = TRUE
+          AND winner IS NOT NULL
+          AND end_date IS NOT NULL
+          AND end_date >= '2024-01-01'
+          AND end_date < to_date(sysdate())
+          AND token_id IS NOT NULL
     )
     GROUP BY 1
 ),
@@ -156,6 +176,18 @@ forward_filled AS (
     LEFT JOIN known_tokens kt
         ON td.clob_token_id = kt.clob_token_id
     {% endif %}
+),
+
+-- Dedupe market_metadata: it expands via LATERAL FLATTEN(tokens) producing one row
+-- per (token_id, extraction_timestamp). Without this, the final LEFT JOIN fans out
+-- and inserts duplicates (delete+insert won't catch them since unique_key isn't enforced).
+meta_dedup AS (
+    SELECT token_id, closed, winner, end_date
+    FROM {{ ref("fact_polymarket_market_metadata") }}
+    WHERE token_id IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (
+        PARTITION BY token_id ORDER BY extraction_timestamp DESC NULLS LAST
+    ) = 1
 )
 
 -- Final: pin closed/resolved markets to their winning outcome (1 or 0) past end_date.
@@ -171,7 +203,7 @@ SELECT
         ELSE f.token_price
     END AS token_price
 FROM forward_filled f
-LEFT JOIN {{ ref("fact_polymarket_market_metadata") }} m
+LEFT JOIN meta_dedup m
     ON f.clob_token_id = m.token_id
 WHERE CASE
         WHEN m.closed = TRUE

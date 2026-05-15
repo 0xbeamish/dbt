@@ -7,6 +7,32 @@
     )
 }}
 
+-- Price = COALESCE of three sources, in order of preference:
+--   1. fact_polymarket_token_prices_daily  → forward-filled last SELL fill (the
+--      primary, most accurate source for tokens that trade on the order book)
+--   2. Resolved-market pin                 → IFF(winner, 1, 0) for closed markets
+--      where the token never traded but the outcome is known
+--   3. fact_polymarket_market_metadata.price → the Gamma API price snapshot
+--      (used for open markets with positions but no order-book SELL — minted
+--      via splits / OTC and never sold)
+--
+-- Without sources 2 and 3 the INNER JOIN on token_prices_daily silently drops
+-- ~492K tokens with positions on a given day and OI undercounts TVL by ~10-15%.
+-- Source 3 is a flat snapshot (not per-day) so historical OI for these tokens
+-- is approximated by the latest known metadata price; this is an explicit
+-- trade-off — the alternative is dropping them entirely.
+WITH meta_dedup AS (
+    SELECT
+        token_id,
+        closed,
+        winner,
+        end_date,
+        price AS meta_price
+    FROM {{ ref("fact_polymarket_market_metadata") }}
+    WHERE token_id IS NOT NULL
+    QUALIFY ROW_NUMBER() OVER (PARTITION BY token_id ORDER BY extraction_timestamp DESC NULLS LAST) = 1
+)
+
 SELECT
     p.date,
     g.condition_id,
@@ -94,13 +120,25 @@ SELECT
     END AS category,
     COALESCE(g.event_id, g.condition_id) AS event_id,
     COALESCE(g.event_title, g.condition_id) AS event_title,
-    SUM(p.balance * pr.token_price) AS open_interest
+    SUM(p.balance * COALESCE(
+        pr.token_price,
+        CASE
+            WHEN m.closed = TRUE
+             AND m.winner IS NOT NULL
+             AND m.end_date IS NOT NULL
+             AND p.date >= m.end_date
+                THEN IFF(m.winner, 1::FLOAT, 0::FLOAT)
+        END,
+        m.meta_price
+    )) AS open_interest
 FROM {{ ref("fact_polymarket_positions") }} p
 INNER JOIN {{ ref("fact_polymarket_gamma_token_lookup") }} g
     ON p.token_id = g.clob_token_id
-INNER JOIN {{ ref("fact_polymarket_token_prices_daily") }} pr
+LEFT JOIN {{ ref("fact_polymarket_token_prices_daily") }} pr
     ON p.token_id = pr.clob_token_id
    AND p.date = pr.date
+LEFT JOIN meta_dedup m
+    ON p.token_id = m.token_id
 {% if is_incremental() %}
 WHERE p.date >= (SELECT DATEADD('day', -3, MAX(date)) FROM {{ this }})
 {% endif %}
