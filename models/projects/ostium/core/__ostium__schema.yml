@@ -32,6 +32,36 @@ models:
       column_name: chain
       description: "Ensures that the chain column is not null for by_chain tables"
       severity: error
+- name: ez_ostium_metrics_by_token
+  description: "Ostium perp metrics rolled up by canonical token symbol (XAU, BTC, NVDA, EUR, …). Same source-of-truth as ez_ostium_metrics_by_token_type but grouped at the symbol level."
+  columns:
+  - name: date
+    description: "The date of the metric"
+  - name: token
+    description: "Canonical symbol (null-byte-stripped, uppercased, SPX rewritten to SPX500)"
+  - name: perp_volume
+    description: "Sum of open+close notional fills"
+  - name: perp_txns
+    description: "Distinct trades (collapsed via DISTINCT on (pairs_version, trade_id))"
+  - name: perp_dau
+    description: "Distinct traders on the date for this token"
+  - name: perp_fees
+    description: "Sum of dev/oracle/vault opening fees on the date for this token"
+  tests:
+  - not_null:
+      column_name: date
+      severity: error
+  - not_null:
+      column_name: token
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      severity: error
 - name: ez_ostium_metrics_by_token_type
   description: "Ostium perp metrics rolled up by token_type, joined against the venue-agnostic dim_perp_tokens (Commodities/Indices/Equities/Forex/ETFs/etc)."
   columns:

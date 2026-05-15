@@ -1,11 +1,18 @@
 {{ config(materialized="table", snowflake_warehouse='OSTIUM') }}
 
+/*
+  pairs_version-aware: V1 and V2 use independent trade_id namespaces
+  (V1 orderId from 0x7720…42a9 events, V2 t.index from MarketExecuted).
+  Joining on trade_id alone cross-links unrelated trades and corrupts
+  the close-side notional in `volume_usd`.
+*/
+
 with base as (
-  SELECT 
+  SELECT
     o.*
-    , CASE 
-        WHEN c.trade_id IS NULL THEN ARRAY_CONSTRUCT(o.block_timestamp) 
-        ELSE ARRAY_CONSTRUCT(o.block_timestamp, c.block_timestamp) 
+    , CASE
+        WHEN c.trade_id IS NULL THEN ARRAY_CONSTRUCT(o.block_timestamp)
+        ELSE ARRAY_CONSTRUCT(o.block_timestamp, c.block_timestamp)
       END as timestamp_arr
     , profit_percent
     , close_price
@@ -16,7 +23,9 @@ with base as (
     , funding_fees
     , vault_liq_fees
   from {{ ref("fact_ostium_trades_open") }} o
-  LEFT JOIN {{ ref("fact_ostium_trades_closures") }} c ON o.trade_id = c.trade_id
+  LEFT JOIN {{ ref("fact_ostium_trades_closures") }} c
+    ON o.trade_id = c.trade_id
+    AND o.pairs_version = c.pairs_version
 )
 
 , refine as (
