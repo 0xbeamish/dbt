@@ -1,6 +1,6 @@
 {% macro build_dat_metrics(ticker, coingecko_id, use_intrinio_fallback=false) %}
 
-    {%- set dlt_landing_tickers = ['sbet', 'bmnr', 'mara'] -%}
+    {%- set dlt_landing_tickers = ['sbet', 'bmnr', 'mara', 'sdev'] -%}
 
 with source_data as (
 {% if ticker | lower in dlt_landing_tickers %}
@@ -14,7 +14,12 @@ with source_data as (
         diluted_num_of_shares as num_of_shares,
         num_of_tokens,
         latest_cash,
-        coalesce(options_outstanding, 0) + coalesce(rsu_psu_unvested, 0) as eq_equity_awards
+        {# diluted_num_of_shares from raw_dat_treasury is already fully-diluted
+           (treasury-stock-method, includes options/RSUs/warrants). Re-adding
+           options + RSUs as eq_equity_awards on top would double-count, so
+           null it here. Surfaces 0 for SBET/BMNR/MARA (their options/RSUs
+           are NULL upstream); fixes a latent ~7M overcount for SDEV. #}
+        null::float as eq_equity_awards
     from {{ source('dlt_landing', 'raw_dat_treasury') }}
     where lower(ticker) = lower('{{ ticker }}')
     qualify row_number() over (partition by date::date order by scraped_at desc) = 1

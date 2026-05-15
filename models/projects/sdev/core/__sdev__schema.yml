@@ -1,0 +1,72 @@
+version: 2
+models:
+- name: ez_sdev_metrics
+  description: "This table stores metrics for SDEV (Stablecoin Development Corporation), a digital asset treasury company holding SKY tokens."
+  config:
+    tags: ["production", "sdev", "daily", "aggregate"]
+  columns:
+  - name: eq_convertible_debt
+    description: "The total value of convertible debt instruments in USD"
+  - name: eq_convertible_debt_shares
+    description: "The number of shares that convertible debt can be converted into"
+  - name: created_on
+    description: "Timestamp when the record was created"
+  - name: eq_ev
+    description: "The enterprise value of the DAT company in USD"
+  - name: eq_ev_mNav
+    description: "The mNAV of the DAT company calculated using enterprise value"
+  - name: eq_fd_ev_mNav
+    description: "The fully diluted mNAV of the DAT company calculated using enterprise value"
+  - name: eq_fdm_nav
+    description: "The ratio of fully diluted market cap to NAV, indicating premium or discount"
+  - name: eq_fully_diluted_market_cap
+    description: "The fully diluted market cap of the DAT company in USD"
+  - name: eq_fully_diluted_shares
+    description: "The total number of shares including all convertible securities and warrants"
+  - name: eq_historical_volatility
+    description: "The historical volatility of the DAT company's share price"
+  - name: eq_latest_cash
+    description: "The most recent reported cash balance in USD"
+  - name: eq_m_nav
+    description: "The ratio of market cap to NAV, indicating premium or discount"
+  - name: eq_market_cap
+    description: "The market cap of the DAT company in USD"
+  - name: modified_on
+    description: "Timestamp when the record was last modified"
+  - name: eq_nav
+    description: "The net asset value of the DAT company's crypto holdings in USD"
+  - name: eq_nav_per_share
+    description: "The net asset value per share in USD"
+  - name: eq_non_convertible_debt
+    description: "The total value of non-convertible debt instruments in USD"
+  - name: eq_num_of_shares
+    description: "The total number of outstanding shares"
+  - name: eq_num_of_tokens
+    description: "The number of SKY tokens held by SDEV"
+  - name: share_price
+    description: "The price per share of SDEV in USD"
+  - name: eq_share_volume
+    description: "The daily trading volume of SDEV shares in USD"
+  - name: eq_token_per_share
+    description: "The number of SKY tokens per share"
+  - name: eq_token_price
+    description: "The price of SKY in USD"
+  - name: eq_warrant_shares
+    description: "The number of shares that warrants can be exercised into"
+  - name: eq_warrants
+    description: "The total value of warrants in USD"
+  tests:
+  - not_null:
+      column_name: date
+      description: "Ensures that the date column is not null"
+      severity: error
+  - dbt_utils.recency:
+      datepart: day
+      interval: 2
+      field: date
+      description: "Ensures that the date column contains at least one record from the last 2 days"
+      severity: error
+  - dbt_utils.expression_is_true:
+      expression: date = cast(date as date)
+      description: "Ensures that the date column is properly typed as DATE with yyyy-mm-dd format"
+      severity: error
