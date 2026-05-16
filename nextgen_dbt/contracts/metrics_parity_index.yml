@@ -40,12 +40,12 @@ metric_pairs:
           AND LOWER(contract_address) IN (<CONTRACT_LIST>)
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+      source_table: METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql
       query: |
         SELECT block_date,
                SUM(transfer_volume_usd) AS transfer_volume_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+        FROM METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -77,12 +77,12 @@ metric_pairs:
           AND LOWER(token_address) IN (<CONTRACT_LIST>)
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+      source_table: METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql
       query: |
         SELECT block_date,
                SUM(transfer_volume_usd) AS transfer_volume_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+        FROM METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -156,11 +156,11 @@ metric_pairs:
           AND LOWER(contract_address) IN (<CONTRACT_LIST>)
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+      source_table: METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
       query: |
         SELECT block_date,
                SUM(transfer_count) AS transfer_count
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+        FROM METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -199,12 +199,12 @@ metric_pairs:
           AND LOWER(contract_address) IN (<CONTRACT_LIST>)
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_METRICS_CHAIN
+      source_table: METRICS.EVM.DAILY_TOKEN_METRICS_CHAIN
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql
       query: |
         SELECT block_date,
                unique_senders
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_METRICS_CHAIN
+        FROM METRICS.EVM.DAILY_TOKEN_METRICS_CHAIN
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin';
@@ -237,12 +237,12 @@ metric_pairs:
           AND transfer_volume > 0
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_METRICS_CHAIN
+      source_table: METRICS.EVM.DAILY_TOKEN_METRICS_CHAIN
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql
       query: |
         SELECT block_date,
                unique_receivers
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_METRICS_CHAIN
+        FROM METRICS.EVM.DAILY_TOKEN_METRICS_CHAIN
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin';
@@ -332,12 +332,12 @@ metric_pairs:
           AND chain = 'ethereum'
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_SUPPLY
+      source_table: METRICS.EVM.DAILY_TOKEN_SUPPLY
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql
       query: |
         SELECT block_date,
                SUM(supply_usd) AS stablecoin_supply
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_SUPPLY
+        FROM METRICS.EVM.DAILY_TOKEN_SUPPLY
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -368,7 +368,7 @@ metric_pairs:
           AND chain = 'ethereum'
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_SUPPLY
+      source_table: METRICS.EVM.DAILY_TOKEN_SUPPLY
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql
       query: |
         # Cube exposes p2p_supply_usd as a pre-aggregated column (sum of balance_usd where
@@ -376,7 +376,7 @@ metric_pairs:
         # do not filter on it; read p2p_supply_usd directly.
         SELECT block_date,
                SUM(p2p_supply_usd) AS p2p_stablecoin_supply
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_SUPPLY
+        FROM METRICS.EVM.DAILY_TOKEN_SUPPLY
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -481,11 +481,11 @@ metric_pairs:
         # from regular transfer flows — they aggregate into stablecoin_transfer_volume.
         # See compare_stablecoin_volume_for_branch.sql:282-302 — legacy_value hard-zeroed.
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+      source_table: METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
       query: |
         SELECT block_date,
                SUM(mint_volume_usd) AS mint_volume_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+        FROM METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -511,11 +511,11 @@ metric_pairs:
     legacy:
       source_table: null
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+      source_table: METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
       query: |
         SELECT block_date,
                SUM(burn_volume_usd) AS burn_volume_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+        FROM METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -539,12 +539,12 @@ metric_pairs:
         # artemis_sub_category_id IN ('cex','market_maker') (dbt/macros/p2p/p2p_stablecoin_transfers.sql:88-90),
         # but no legacy column surfaces cex_deposit volume in isolation.
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+      source_table: METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql
       query: |
         SELECT block_date,
                SUM(transfer_volume_usd) AS cex_deposit_volume_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+        FROM METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -580,12 +580,12 @@ metric_pairs:
         # transfers disappear from the legacy p2p surface entirely; nothing else captures
         # them at chain-grain.
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+      source_table: METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql
       query: |
         SELECT block_date,
                SUM(transfer_volume_usd) AS cex_internal_volume_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS
+        FROM METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -621,12 +621,12 @@ metric_pairs:
         FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
         WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_FEES
+      source_table: METRICS.EVM.DAILY_TOKEN_FEES
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_fees.sql
       query: |
         SELECT block_date,
                SUM(fees_usd) AS stablecoin_fees_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_FEES
+        FROM METRICS.EVM.DAILY_TOKEN_FEES
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin'
@@ -653,14 +653,14 @@ metric_pairs:
         FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
         WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_FEES
+      source_table: METRICS.EVM.DAILY_TOKEN_FEES
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_fees.sql
       query: |
         # Cube exposes avg_fee_usd pre-aggregated at chain grain — read directly, do not
         # derive at consumer-side.
         SELECT block_date,
                avg_fee_usd AS avg_stablecoin_fees_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_FEES
+        FROM METRICS.EVM.DAILY_TOKEN_FEES
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin';
@@ -686,7 +686,7 @@ metric_pairs:
         FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_fees
         WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_FEES
+      source_table: METRICS.EVM.DAILY_TOKEN_FEES
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_fees.sql
       query: |
         # Cube grain is (block_date, artemis_chain_id, token_asset_class) — chain-only —
@@ -695,7 +695,7 @@ metric_pairs:
         # aggregate median across rows.
         SELECT block_date,
                median_fee_usd AS median_stablecoin_fees_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_FEES
+        FROM METRICS.EVM.DAILY_TOKEN_FEES
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND token_asset_class = 'stablecoin';
@@ -788,12 +788,12 @@ metric_pairs:
           AND LOWER(contract_address) = '0xdac17f958d2ee523a2206206994597c13d831ec7'
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_METRICS_BY_ENTITY
+      source_table: METRICS.EVM.DAILY_TOKEN_METRICS_BY_ENTITY
       source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_by_entity.sql
       query: |
         SELECT block_date,
                SUM(transfer_volume_usd) AS transfer_volume_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_METRICS_BY_ENTITY
+        FROM METRICS.EVM.DAILY_TOKEN_METRICS_BY_ENTITY
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND artemis_protocol_id = 'tether'
@@ -826,11 +826,11 @@ metric_pairs:
           AND LOWER(contract_address) = '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'
         GROUP BY 1;
     nextgen:
-      source_table: CORE.METRICS.DAILY_EVM_TOKEN_METRICS_BY_ENTITY
+      source_table: METRICS.EVM.DAILY_TOKEN_METRICS_BY_ENTITY
       query: |
         SELECT block_date,
                SUM(transfer_volume_usd) AS transfer_volume_usd
-        FROM CORE.METRICS.DAILY_EVM_TOKEN_METRICS_BY_ENTITY
+        FROM METRICS.EVM.DAILY_TOKEN_METRICS_BY_ENTITY
         WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
           AND chain = 'ethereum'
           AND artemis_protocol_id = 'circle'

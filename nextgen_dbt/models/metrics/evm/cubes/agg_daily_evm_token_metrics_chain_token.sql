@@ -37,7 +37,7 @@
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
 {{ config(
-    alias="daily_evm_token_metrics_chain_token",
+    alias="daily_token_metrics_chain_token",
     enabled=true,
     materialized="incremental",
     unique_key="metric_hash",
@@ -71,8 +71,8 @@
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_token_metrics_chain_token", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     tags=["metrics", "stablecoin", "phase1", "protect_from_full_refresh"],
     contract={"enforced": true}

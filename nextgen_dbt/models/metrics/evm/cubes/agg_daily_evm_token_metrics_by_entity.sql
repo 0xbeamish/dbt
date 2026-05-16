@@ -53,7 +53,7 @@
    the source-table ratification, §A5 for the DIRECT-from-labeled-view rationale. #}
 
 {{ config(
-    alias="daily_evm_token_metrics_by_entity",
+    alias="daily_token_metrics_by_entity",
     enabled=true,
     materialized="incremental",
     unique_key="metric_hash",
@@ -81,8 +81,8 @@
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_token_metrics_by_entity", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     tags=["metrics", "stablecoin", "entity_grain", "phase1", "protect_from_full_refresh"],
     contract={"enforced": true}

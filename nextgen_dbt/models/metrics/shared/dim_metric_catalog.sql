@@ -2,8 +2,8 @@
     alias="dim_metric_catalog",
     materialized="table",
     snowflake_warehouse="NEXTGEN_EVM_XS",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="SHARED",
     group="metrics_shared",
     tags=["metrics", "catalog", "analyst_entry_point", "phase1"],
     contract={"enforced": true}

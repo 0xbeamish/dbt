@@ -55,7 +55,7 @@
    sizing rationale. Daily incremental scans stay on NEXTGEN_EVM_LARGE (first
    prehook arg); only --full-refresh paths get the 4XL bump. #}
 {{ config(
-    alias="daily_evm_token_transfer_metrics",
+    alias="daily_token_transfer_metrics",
     materialized="incremental",
     unique_key="metric_hash",
     incremental_strategy="delete+insert",
@@ -88,8 +88,8 @@
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_token_transfer_metrics", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     tags=["metrics", "stablecoin", "phase1", "protect_from_full_refresh"],
     contract={"enforced": true}

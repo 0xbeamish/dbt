@@ -39,7 +39,7 @@
 {% endif %}
 
 {{ config(
-    alias="daily_movevm_token_transfer_metrics",
+    alias="daily_token_transfer_metrics",
     materialized="incremental",
     unique_key="metric_hash",
     incremental_strategy="delete+insert",
@@ -67,8 +67,8 @@
     snowflake_warehouse='NEXTGEN_MOVEVM_LARGE',
     full_refresh=var("allow_full_refresh_token_transfer_metrics", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="MOVEVM",
     group="metrics_movevm",
     tags=["metrics", "stablecoin", "phase1", "movevm", "protect_from_full_refresh"],
     contract={"enforced": true}

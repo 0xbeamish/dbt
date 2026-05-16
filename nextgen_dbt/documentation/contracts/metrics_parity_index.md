@@ -108,9 +108,9 @@ A tool encountering an unrecognized `parity_status` should fail-loud rather than
 
 ## Database / schema overrides for dev runs
 
-The legacy queries hardcode `PC_DBT_DB.PROD.fact_<chain>_*` paths and the nextgen queries hardcode `CORE.METRICS.DAILY_*` and `GOLD.EVM.*`. **Consuming tools must accept `--legacy-database`, `--legacy-schema`, `--nextgen-database`, `--nextgen-schema` overrides** (or equivalent config) so dev runs land on the developer's clone schemas (`PC_DBT_DB.DEV_<USERNAME>`) rather than prod. Dev runs against prod compute are wasteful and risk noisy reads of in-progress backfills.
+The legacy queries hardcode `PC_DBT_DB.PROD.fact_<chain>_*` paths and the nextgen queries hardcode `METRICS.EVM.DAILY_*` and `GOLD.EVM.*`. **Consuming tools must accept `--legacy-database`, `--legacy-schema`, `--nextgen-database`, `--nextgen-schema` overrides** (or equivalent config) so dev runs land on the developer's clone schemas (`PC_DBT_DB.DEV_<USERNAME>`) rather than prod. Dev runs against prod compute are wasteful and risk noisy reads of in-progress backfills.
 
-Implementation hint for a skill: do a templated string substitution before submitting to Snowflake. The placeholders aren't formalized in the YAML (the SQL is human-readable verbatim), so the substitution is by FQN prefix-match — replace the leading `PC_DBT_DB.PROD.` / `CORE.METRICS.` / `GOLD.EVM.` tokens. A future revision could formalize FQN as a top-level field per cube if the substitution-by-prefix gets brittle.
+Implementation hint for a skill: do a templated string substitution before submitting to Snowflake. The placeholders aren't formalized in the YAML (the SQL is human-readable verbatim), so the substitution is by FQN prefix-match — replace the leading `PC_DBT_DB.PROD.` / `METRICS.EVM.` / `GOLD.EVM.` tokens. A future revision could formalize FQN as a top-level field per cube if the substitution-by-prefix gets brittle.
 
 ## `schema_caveat` semantics
 

@@ -42,7 +42,7 @@
    'token_metrics_chain' / etc. in CORE.REGISTRY.metadata_recency. #}
 
 {{ config(
-    alias="daily_evm_token_fees",
+    alias="daily_token_fees",
     enabled=true,
     materialized="incremental",
     unique_key="metric_hash",
@@ -70,8 +70,8 @@
     snowflake_warehouse='NEXTGEN_EVM_MEDIUM',
     full_refresh=var("allow_full_refresh_token_fees", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     tags=["metrics", "stablecoin", "fees", "phase2", "protect_from_full_refresh"],
     contract={"enforced": true}

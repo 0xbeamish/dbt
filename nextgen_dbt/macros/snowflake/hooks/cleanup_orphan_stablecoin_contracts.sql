@@ -29,7 +29,7 @@
         consumer_model:           Consumer-row id in CORE.REGISTRY.metadata_recency
                                   (e.g., 'token_transfer_metrics', 'token_metrics_symbol').
         target_fqn:               Fully qualified name of the cube to clean
-                                  (e.g., 'CORE.METRICS.daily_token_transfer_metrics').
+                                  (e.g., 'METRICS.EVM.daily_token_transfer_metrics').
                                   Hardcoded because ref() does not resolve inside
                                   EXECUTE IMMEDIATE.
         processed_chains:         List of chain names processed in this run (for watermark

@@ -35,7 +35,7 @@
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
 {{ config(
-    alias="parity_daily_evm_token_address_metrics",
+    alias="parity_daily_token_address_metrics",
     materialized="incremental",
     unique_key="metric_hash",
     incremental_strategy="delete+insert",
@@ -68,8 +68,8 @@
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_token_address_metrics_parity", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm_parity",
     tags=["metrics", "stablecoin", "address_grain", "phase1", "parity", "protect_from_full_refresh"],
     contract={"enforced": true}

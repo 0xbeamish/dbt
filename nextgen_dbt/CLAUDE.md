@@ -50,6 +50,8 @@ Two levels of chain control:
 
 **Metrics-mart cubes** (`parity_*`, `agg_daily_evm_token_*`, `agg_weekly_evm_token_*`, `agg_monthly_evm_token_*`) default to `metrics_enabled_chains()` (currently `['ethereum']`). Use `only_run_chains` to override. Chain-presence detection (see "Auto-backfill on chain rollout" below) kicks in automatically when a new chain joins the list.
 
+**FQN convention (Chris ratify Option C tg 4182, 2026-05-15):** every metrics model materializes to `METRICS.<VM>.<table>` — dedicated `METRICS` database, per-VM schemas mirroring the canonical `GOLD.<chain>.fact_blocks` shape. EVM cubes (incl. parity siblings and breakdown views) → `METRICS.EVM.*`; per-VM cubes → `METRICS.<VM>.*` (SVM / MOVEVM / NEARVM / TVM / XRPL); cross-VM shared (`dim_metric_catalog`) → `METRICS.SHARED.*`. dbt model NAMES retain the `_<vm>_` infix for dbt-side uniqueness (e.g. `agg_daily_evm_token_supply`); the operator-facing Snowflake table name strips the infix via `alias=` (so the model resolves to `METRICS.EVM.daily_token_supply`). The infix discipline mirrors the chains pattern (`gold_ethereum_blocks` + `alias="fact_blocks"` → `GOLD.ETHEREUM.fact_blocks`). Synthesis + lens docs: `lumbergh/planning/2026-05-15-metrics-tier-naming-{synthesis,peter,bolton,slydell,samir}.md`.
+
 **Rollout order:** Enable in `evm_chains_config()` first → validate Gold models → run decoded_events (with `only_run_chains` for new chain) → validate token_transfers → run metrics-mart cubes with `--vars '{"only_run_chains": ["<chain>"], "fully_backfill_chains": ["<chain>"]}'` for first-time backfill (or rely on chain-presence detection if cube is already gated) → validate parity → add chain to `metrics_enabled_chains()` list.
 
 ### Gate-macro lifecycle (`metrics_enabled_chains()`)

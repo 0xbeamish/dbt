@@ -1,8 +1,8 @@
 {{ config(
-    alias="evm_p2p_transfer_metrics",
+    alias="p2p_transfer_metrics",
     materialized="view",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     snowflake_warehouse='NEXTGEN_EVM_XS'
 ) }}

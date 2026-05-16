@@ -16,7 +16,7 @@
    contract_address per row keeps "native" denomination unambiguous. #}
 
 {{ config(
-    alias="monthly_evm_token_transfer_metrics",
+    alias="monthly_token_transfer_metrics",
     enabled=false,
     materialized="incremental",
     unique_key="metric_hash",
@@ -44,8 +44,8 @@
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_monthly_token_transfer_metrics", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     tags=["metrics", "stablecoin", "monthly", "phase1", "protect_from_full_refresh"],
     contract={"enforced": true}

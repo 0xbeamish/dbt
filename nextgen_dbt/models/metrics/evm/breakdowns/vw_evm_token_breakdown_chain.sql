@@ -1,8 +1,8 @@
 {{ config(
-    alias="evm_token_breakdown_chain",
+    alias="token_breakdown_chain",
     materialized="view",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     snowflake_warehouse='NEXTGEN_EVM_XS'
 ) }}

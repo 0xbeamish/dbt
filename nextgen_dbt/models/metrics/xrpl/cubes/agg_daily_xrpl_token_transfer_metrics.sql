@@ -46,7 +46,7 @@
 {% endif %}
 
 {{ config(
-    alias="daily_xrpl_token_transfer_metrics",
+    alias="daily_token_transfer_metrics",
     materialized="incremental",
     unique_key="metric_hash",
     incremental_strategy="delete+insert",
@@ -74,8 +74,8 @@
     snowflake_warehouse='NEXTGEN_RIPPLE_LARGE',
     full_refresh=var("allow_full_refresh_token_transfer_metrics", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="XRPL",
     group="metrics_xrpl",
     tags=["metrics", "stablecoin", "phase1", "xrpl", "protect_from_full_refresh"],
     contract={"enforced": true}

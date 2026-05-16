@@ -14,7 +14,7 @@
    in this grain — same convention as the daily sibling). #}
 
 {{ config(
-    alias="weekly_evm_token_metrics_symbol_transfer_type",
+    alias="weekly_token_metrics_symbol_transfer_type",
     enabled=false,
     materialized="incremental",
     unique_key="metric_hash",
@@ -42,8 +42,8 @@
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_weekly_token_metrics_symbol_transfer_type", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     tags=["metrics", "stablecoin", "weekly", "phase1", "protect_from_full_refresh"],
     contract={"enforced": true}

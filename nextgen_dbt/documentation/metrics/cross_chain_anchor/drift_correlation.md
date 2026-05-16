@@ -55,7 +55,7 @@ GROUP BY 1
 ```sql
 SELECT block_date::STRING AS block_date,
        SUM(IFF(labeled_transfer_type NOT IN ('mint','burn'), transfer_volume_usd, 0)) AS parity_no_mb
-FROM CORE.METRICS.PARITY_DAILY_EVM_TOKEN_TRANSFER_METRICS
+FROM METRICS.EVM.PARITY_DAILY_TOKEN_TRANSFER_METRICS
 WHERE block_date BETWEEN '2026-04-13' AND '2026-05-12'
   AND chain = 'ethereum'
   AND LOWER(contract_address) = '<peg_contract>'

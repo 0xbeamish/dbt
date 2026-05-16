@@ -51,7 +51,7 @@
 {% endif %}
 
 {{ config(
-    alias="daily_evm_token_metrics_symbol",
+    alias="daily_token_metrics_symbol",
     enabled=true,
     materialized="incremental",
     unique_key="metric_hash",
@@ -87,8 +87,8 @@
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_token_metrics_symbol", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     tags=["metrics", "stablecoin", "phase1", "protect_from_full_refresh"],
     contract={"enforced": true}

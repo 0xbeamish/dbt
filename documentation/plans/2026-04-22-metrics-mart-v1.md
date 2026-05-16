@@ -19,6 +19,18 @@ Snowflake table names (cube `alias=`) followed the same transform: `DAILY_TOKEN_
 
 When reading the rest of this plan, mentally substitute the new names. The architectural decisions (DIRECT-EVERYWHERE, thin-mart-on-fat-views, one cube family + semantic layer, A1–A5 ratifications, parity sibling pattern) remain authoritative — only the names changed.
 
+## §UPDATE — Metrics-database graduation, Option C (2026-05-15)
+
+Per Chris ratify Option C (tg 4182), the P2 metrics restructure landed `CORE.METRICS.DAILY_EVM_TOKEN_*` as the FQN shape — single shared schema with the `_EVM_` infix in the table name. That shape was the divergent one in the codebase vs the canonical per-chain `GOLD.<chain>.fact_blocks` pattern. **The naming PR (peter/metrics-db-migration-option-c) graduates metrics to a dedicated `METRICS` database with per-VM schemas:**
+
+- EVM cubes / parity / breakdowns / p2p view → `METRICS.EVM.<table>` (table name strips the `_evm_` infix via `alias=`)
+- Per-VM cubes (svm/movevm/nearvm/tvm/xrpl) → `METRICS.<VM>.<table>`
+- `dim_metric_catalog` → `METRICS.SHARED.dim_metric_catalog`
+
+dbt MODEL names retain the `_<vm>_` infix (e.g. `agg_daily_evm_token_supply`) for dbt-side global uniqueness — the same discipline as `gold_ethereum_blocks` + `alias="fact_blocks"`. Synthesis + lens docs: `~/farm-artemis-data/lumbergh/planning/2026-05-15-metrics-tier-naming-{synthesis,peter,bolton,slydell,samir}.md`. Slydell coordinates Snowflake DDL (`CREATE DATABASE METRICS` + per-VM schemas + GRANTs) + CTAS atomic batch with the dbt PR merge.
+
+The architectural decisions remain authoritative — only the FQN tier (database + schema) graduated.
+
 ## TL;DR
 
 Build the nextgen metrics mart as a **thin mart on fat views** with a **DIRECT-EVERYWHERE** read path (every cube that needs dim-labeled transfer data reads `vw_evm_token_transfers_labeled` directly — single-hop mental model + single-hop detection). A derivation-optimization lane is deferred to a follow-up issue ([#3916](https://github.com/Artemis-xyz/dbt/issues/3916)) so Phase 1 can ship with the cleanest possible architecture + we optimize empirically from observed cost.

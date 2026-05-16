@@ -57,7 +57,7 @@
    §2.2 (supply cube pattern); Chris tg 3631-3635 (audit + parallel-PR ratify). #}
 
 {{ config(
-    alias="daily_evm_token_supply_chain",
+    alias="daily_token_supply_chain",
     enabled=true,
     materialized="incremental",
     unique_key="metric_hash",
@@ -91,8 +91,8 @@
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_token_supply_chain", false),
     on_schema_change="append_new_columns",
-    database="CORE",
-    schema="METRICS",
+    database="METRICS",
+    schema="EVM",
     group="metrics_evm",
     tags=["metrics", "stablecoin", "supply", "phase2", "protect_from_full_refresh"],
     contract={"enforced": true}

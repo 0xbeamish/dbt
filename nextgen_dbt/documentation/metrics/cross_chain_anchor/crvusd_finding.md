@@ -39,7 +39,7 @@ WHERE date BETWEEN '2026-04-13' AND '2026-05-12'
 GROUP BY 1;
 ```
 
-Parity-side mirror query swaps source to `CORE.METRICS.PARITY_DAILY_EVM_TOKEN_TRANSFER_METRICS` with `chain='ethereum'` filter — see [`drift_correlation.md`](drift_correlation.md) for the join shape.
+Parity-side mirror query swaps source to `METRICS.EVM.PARITY_DAILY_TOKEN_TRANSFER_METRICS` with `chain='ethereum'` filter — see [`drift_correlation.md`](drift_correlation.md) for the join shape.
 
 ## Why this is structurally parallel to USDe
 

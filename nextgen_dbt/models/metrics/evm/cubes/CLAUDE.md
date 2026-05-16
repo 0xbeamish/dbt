@@ -1,6 +1,16 @@
 # Stablecoin / Token-Transfer Cubes — CLAUDE.md
 
-Guidance for cube authors under `nextgen_dbt/models/metrics/cubes/`. Read alongside the parent `nextgen_dbt/CLAUDE.md` and the upstream `dimensions/coingecko/{token_contracts,token_prices}/CLAUDE.md` files for the pricing-pipeline narrative.
+Guidance for cube authors under `nextgen_dbt/models/metrics/evm/cubes/`. Read alongside the parent `nextgen_dbt/CLAUDE.md` (in particular the **FQN convention** section) and the upstream `dimensions/coingecko/{token_contracts,token_prices}/CLAUDE.md` files for the pricing-pipeline narrative.
+
+## FQN convention (post-#4663 + Chris ratify Option C tg 4182)
+
+Every cube in this directory materializes to `METRICS.EVM.<table>`. dbt model NAMES retain the `_evm_` infix for dbt-side uniqueness (e.g. `agg_daily_evm_token_supply`); the operator-facing Snowflake table name strips the infix via `alias=` (so the model resolves to `METRICS.EVM.daily_token_supply`). When authoring a new EVM cube:
+
+- `database="METRICS"` + `schema="EVM"` in the `config()` block.
+- `alias="<grain>_token_<facet>"` — no `evm_` token; per-VM disambiguation lives in the schema and the dbt model name, not the alias.
+- `group="metrics_evm"` for cubes/breakdowns/p2p-view; `group="metrics_evm_parity"` for parity siblings.
+
+Parallel pattern: `models/metrics/svm/cubes/` cubes go to `METRICS.SVM.<table>`, etc. The migration is documented at `lumbergh/planning/2026-05-15-metrics-tier-naming-synthesis.md`.
 
 ## Canonical-view exclusion → no-row behavior at the pricing surface
 

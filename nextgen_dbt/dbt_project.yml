@@ -1268,9 +1268,17 @@ models:
     metrics:
       +group: metrics
       +tags: ["production", "metrics"]
-      +database: CORE
+      # Dedicated METRICS database with per-VM schemas — mirrors the canonical
+      # GOLD.<chain>.fact_blocks shape (per-chain schema + shared alias) one
+      # tier up at the VM level. Chris ratify Option C tg 4182; see
+      # `~/farm-artemis-data/lumbergh/planning/2026-05-15-metrics-tier-naming-synthesis.md`
+      # and supporting lens docs (Peter dbt-patterns, Bolton semantic, Slydell
+      # DDL/cost, Samir Dagster) in `lumbergh/planning/` dated 2026-05-15.
+      # Per-VM `+schema:` overrides below win over the safety fallback `METRICS`.
+      +database: METRICS
       +schema: METRICS
       evm:
+        +schema: EVM
         cubes:
           +materialized: incremental
         parity:
@@ -1278,21 +1286,27 @@ models:
         breakdowns:
           +materialized: view
       svm:
+        +schema: SVM
         cubes:
           +materialized: incremental
       movevm:
+        +schema: MOVEVM
         cubes:
           +materialized: incremental
       nearvm:
+        +schema: NEARVM
         cubes:
           +materialized: incremental
       tvm:
+        +schema: TVM
         cubes:
           +materialized: incremental
       xrpl:
+        +schema: XRPL
         cubes:
           +materialized: incremental
       shared:
+        +schema: SHARED
         +materialized: table
 
     # =============================================================================
