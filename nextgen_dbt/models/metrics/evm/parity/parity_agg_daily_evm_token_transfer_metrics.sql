@@ -87,7 +87,7 @@
         ),
         cleanup_orphan_stablecoin_contracts(
             consumer_model='token_transfer_metrics_parity',
-            target_fqn='CORE.METRICS.parity_daily_token_transfer_metrics',
+            target_fqn='METRICS.EVM.parity_daily_token_transfer_metrics',
             processed_chains=only_run_chains
         )
     ],
