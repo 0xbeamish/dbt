@@ -1,35 +1,35 @@
 chain,vm_type,chain_id_format,chain_id_number,legacy_chain_agnostic_id,native_token_symbol,native_token_decimals,chain_type,chain_category,coingecko_id,wormhole_id,gas_token_symbol,gas_token_decimals,gas_token_coingecko_id,settlement_chain_id,tech_stack,da_layer,display_name,block_explorer_url,is_stablecoin_supported,is_bam_supported,is_expensive,is_testnet,is_active,added_by,enforced_token_decimals,supply_start_date
-ethereum,evm,eip155,1,eip155:1,ETH,18,layer-1,smart-contracts,ethereum,2,ETH,18,ethereum,,,ethereum,Ethereum,https://etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2017-11-28
-kaia,evm,eip155,8217,eip155:8217,KLAY,18,layer-1,smart-contracts,klay-token,13,KLAY,18,klay-token,,,klaytn,Kaia,https://scope.klaytn.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2022-05-14
-abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,Abstract,https://abscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,
-plasma,evm,eip155,9745,eip155:9745,XPL,18,layer-1,smart-contracts,plasma,,XPL,18,plasma,,,,Plasma,https://plasmascan.to,TRUE,FALSE,FALSE,FALSE,TRUE,0xbeamish,,2025-09-12
-tempo,evm,eip155,4217,eip155:4217,USD,18,layer-1,smart-contracts,usd-coin,,USD,18,usd-coin,,,reth,Tempo,https://explore.mainnet.tempo.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,6,2026-01-19
-hyperevm,evm,eip155,999,eip155:999,HYPE,18,layer-1,smart-contracts,hyperliquid,,HYPE,18,hyperliquid,,,,HyperEVM,https://hyperevmscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,akhilvajjhala,,2025-03-14
-bsc,evm,eip155,56,eip155:56,BNB,18,layer-1,smart-contracts,binancecoin,4,BNB,18,binancecoin,,,,BNB Smart Chain,https://bscscan.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2020-09-02
-linea,evm,eip155,59144,eip155:59144,ETH,18,layer-2,smart-contracts,linea,,ETH,18,ethereum,1,zk-rollup,ethereum,Linea,https://lineascan.build,TRUE,TRUE,FALSE,FALSE,TRUE,kaviishsethi,,2023-08-03
-soneium,evm,eip155,1868,eip155:1868,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Soneium,https://soneium.blockscout.com,TRUE,TRUE,FALSE,FALSE,TRUE,kaviishsethi,,
-sei,evm,eip155,1329,eip155:1329,SEI,18,layer-1,smart-contracts,sei-network,32,SEI,18,sei-network,,,,Sei,https://seitrace.com,TRUE,TRUE,FALSE,FALSE,TRUE,lucaslu,,2025-01-02
-polygon,evm,eip155,137,eip155:137,POL,18,layer-1,smart-contracts,polygon-ecosystem-token,5,POL,18,polygon-ecosystem-token,,,,Polygon,https://polygonscan.com,TRUE,TRUE,FALSE,FALSE,TRUE,lucaslu,,2020-09-15
-worldchain,evm,eip155,480,eip155:480,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,World Chain,https://worldscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,onchainlu,,
-avalanche,evm,eip155,43114,eip155:43114,AVAX,18,layer-1,smart-contracts,avalanche-2,6,AVAX,18,avalanche-2,,,,Avalanche,https://snowtrace.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2021-02-01
-arbitrum,evm,eip155,42161,eip155:42161,ETH,18,layer-2,smart-contracts,ethereum,23,ETH,18,ethereum,1,arbitrum-nitro,ethereum,Arbitrum One,https://arbiscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2021-06-16
-berachain,evm,eip155,80094,eip155:80094,BERA,18,layer-1,smart-contracts,berachain-bera,,BERA,18,berachain-bera,,,,Berachain,https://berascan.com,TRUE,TRUE,FALSE,FALSE,TRUE,zhengjie,,2025-01-25
-optimism,evm,eip155,10,eip155:10,ETH,18,layer-2,smart-contracts,ethereum,24,ETH,18,ethereum,1,op-stack,ethereum,Optimism,https://optimistic.etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2021-11-12
+ethereum,evm,eip155,1,eip155:1,ETH,18,layer-1,smart-contracts,ethereum,2,ETH,18,ethereum,,,ethereum,Ethereum,https://etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2015-07-30
+kaia,evm,eip155,8217,eip155:8217,KLAY,18,layer-1,smart-contracts,klay-token,13,KLAY,18,klay-token,,,klaytn,Kaia,https://scope.klaytn.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2019-06-24
+abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,Abstract,https://abscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2024-10-25
+plasma,evm,eip155,9745,eip155:9745,XPL,18,layer-1,smart-contracts,plasma,,XPL,18,plasma,,,,Plasma,https://plasmascan.to,TRUE,FALSE,FALSE,FALSE,TRUE,0xbeamish,,2025-09-03
+tempo,evm,eip155,4217,eip155:4217,USD,18,layer-1,smart-contracts,usd-coin,,USD,18,usd-coin,,,reth,Tempo,https://explore.mainnet.tempo.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,6,2026-01-16
+hyperevm,evm,eip155,999,eip155:999,HYPE,18,layer-1,smart-contracts,hyperliquid,,HYPE,18,hyperliquid,,,,HyperEVM,https://hyperevmscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,akhilvajjhala,,2025-02-18
+bsc,evm,eip155,56,eip155:56,BNB,18,layer-1,smart-contracts,binancecoin,4,BNB,18,binancecoin,,,,BNB Smart Chain,https://bscscan.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2020-08-29
+linea,evm,eip155,59144,eip155:59144,ETH,18,layer-2,smart-contracts,linea,,ETH,18,ethereum,1,zk-rollup,ethereum,Linea,https://lineascan.build,TRUE,TRUE,FALSE,FALSE,TRUE,kaviishsethi,,2022-12-08
+soneium,evm,eip155,1868,eip155:1868,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Soneium,https://soneium.blockscout.com,TRUE,TRUE,FALSE,FALSE,TRUE,kaviishsethi,,2024-12-02
+sei,evm,eip155,1329,eip155:1329,SEI,18,layer-1,smart-contracts,sei-network,32,SEI,18,sei-network,,,,Sei,https://seitrace.com,TRUE,TRUE,FALSE,FALSE,TRUE,lucaslu,,2024-05-27
+polygon,evm,eip155,137,eip155:137,POL,18,layer-1,smart-contracts,polygon-ecosystem-token,5,POL,18,polygon-ecosystem-token,,,,Polygon,https://polygonscan.com,TRUE,TRUE,FALSE,FALSE,TRUE,lucaslu,,2020-05-30
+worldchain,evm,eip155,480,eip155:480,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,World Chain,https://worldscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,onchainlu,,2024-06-25
+avalanche,evm,eip155,43114,eip155:43114,AVAX,18,layer-1,smart-contracts,avalanche-2,6,AVAX,18,avalanche-2,,,,Avalanche,https://snowtrace.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2020-09-23
+arbitrum,evm,eip155,42161,eip155:42161,ETH,18,layer-2,smart-contracts,ethereum,23,ETH,18,ethereum,1,arbitrum-nitro,ethereum,Arbitrum One,https://arbiscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2021-05-28
+berachain,evm,eip155,80094,eip155:80094,BERA,18,layer-1,smart-contracts,berachain-bera,,BERA,18,berachain-bera,,,,Berachain,https://berascan.com,TRUE,TRUE,FALSE,FALSE,TRUE,zhengjie,,2025-01-20
+optimism,evm,eip155,10,eip155:10,ETH,18,layer-2,smart-contracts,ethereum,24,ETH,18,ethereum,1,op-stack,ethereum,Optimism,https://optimistic.etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2021-11-11
 story,evm,eip155,1514,eip155:1514,IP,18,layer-1,smart-contracts,story,,IP,18,story,,,,Story,https://www.storyscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
-unichain,evm,eip155,130,eip155:130,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Unichain,https://uniscan.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,
-ink,evm,eip155,57073,eip155:57073,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Ink,https://explorer.inkonchain.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2025-10-01
-codex,evm,eip155,81224,eip155:81224,ETH,18,layer-2,smart-contracts,codex,,ETH,18,ethereum,1,op-stack,ethereum,Codex,https://codexscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,
+unichain,evm,eip155,130,eip155:130,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Unichain,https://uniscan.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2024-11-04
+ink,evm,eip155,57073,eip155:57073,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Ink,https://explorer.inkonchain.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2024-12-06
+codex,evm,eip155,81224,eip155:81224,ETH,18,layer-2,smart-contracts,codex,,ETH,18,ethereum,1,op-stack,ethereum,Codex,https://codexscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2024-10-14
 gnosis,evm,eip155,100,eip155:100,XDAI,18,layer-1,smart-contracts,xdai,25,XDAI,18,xdai,,,,Gnosis Chain,https://gnosisscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,
 celo,evm,eip155,42220,eip155:42220,CELO,18,layer-2,smart-contracts,celo,14,CELO,18,celo,1,op-stack,eigenda,Celo,https://celoscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2020-04-22
-monad,evm,eip155,143,eip155:143,MON,18,layer-1,smart-contracts,monad,,MON,18,monad,,,,Monad,https://monadvision.com,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2025-10-08
-plume,evm,eip155,98866,eip155:98866,PLUME,18,layer-2,smart-contracts,plume,,PLUME,18,plume,1,arbitrum-nitro,dac,Plume,https://explorer.plume.org,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2025-03-12
-tron,evm,eip155,728126428,eip155:728126428,TRX,6,layer-1,smart-contracts,tron,,TRX,6,tron,,,,Tron,https://tronscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,
-base,evm,eip155,8453,eip155:8453,ETH,18,layer-2,smart-contracts,ethereum,30,ETH,18,ethereum,1,op-stack,ethereum,Base,https://basescan.org,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2023-07-28
-zksync,evm,eip155,324,eip155:324,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,zkSync Era,https://era.zksync.network,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,
-sonic,evm,eip155,146,eip155:146,S,18,layer-1,smart-contracts,sonic-3,,S,18,sonic-3,,,,Sonic,https://sonicscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2024-12-17
-stable,evm,eip155,988,eip155:988,STABLE,18,layer-1,smart-contracts,stable-2,,USDT0,6,tether,,,,Stable,https://stablescan.xyz/,TRUE,FALSE,FALSE,FALSE,TRUE,alexweseley,,
-mantle,evm,eip155,5000,eip155:5000,MNT,18,layer-2,smart-contracts,mantle,35,MNT,18,mantle,1,op-stack,eigenda,Mantle,https://mantlescan.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2023-07-12
-provenance,cosmos,cosmos,pio-mainnet-1,cosmos:pio-mainnet-1,HASH,9,layer-1,smart-contracts,hash-2,,HASH,9,hash-2,,,,Provenance,https://explorer.provenance.io,FALSE,FALSE,FALSE,FALSE,TRUE,akhilvajjhala,,
+monad,evm,eip155,143,eip155:143,MON,18,layer-1,smart-contracts,monad,,MON,18,monad,,,,Monad,https://monadvision.com,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2025-05-14
+plume,evm,eip155,98866,eip155:98866,PLUME,18,layer-2,smart-contracts,plume,,PLUME,18,plume,1,arbitrum-nitro,dac,Plume,https://explorer.plume.org,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2025-02-20
+tron,evm,eip155,728126428,eip155:728126428,TRX,6,layer-1,smart-contracts,tron,,TRX,6,tron,,,,Tron,https://tronscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2018-06-24
+base,evm,eip155,8453,eip155:8453,ETH,18,layer-2,smart-contracts,ethereum,30,ETH,18,ethereum,1,op-stack,ethereum,Base,https://basescan.org,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2023-06-15
+zksync,evm,eip155,324,eip155:324,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,zk-stack,ethereum,zkSync Era,https://era.zksync.network,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2023-02-14
+sonic,evm,eip155,146,eip155:146,S,18,layer-1,smart-contracts,sonic-3,,S,18,sonic-3,,,,Sonic,https://sonicscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2024-12-01
+stable,evm,eip155,988,eip155:988,STABLE,18,layer-1,smart-contracts,stable-2,,USDT0,6,tether,,,,Stable,https://stablescan.xyz/,TRUE,FALSE,FALSE,FALSE,TRUE,alexweseley,,2025-11-30
+mantle,evm,eip155,5000,eip155:5000,MNT,18,layer-2,smart-contracts,mantle,35,MNT,18,mantle,1,op-stack,eigenda,Mantle,https://mantlescan.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2023-07-02
+provenance,cosmos,cosmos,pio-mainnet-1,cosmos:pio-mainnet-1,HASH,9,layer-1,smart-contracts,hash-2,,HASH,9,hash-2,,,,Provenance,https://explorer.provenance.io,FALSE,FALSE,FALSE,FALSE,TRUE,akhilvajjhala,,2021-04-20
 bitcoin,utxo,bip122,000000000019d6689c085ae165831e93,bip122:000000000019d6689c085ae165831e93,BTC,8,layer-1,non-programmable,bitcoin,,BTC,8,bitcoin,,,,Bitcoin,https://mempool.space,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 litecoin,utxo,bip122,12a765e31ffd4059bada1e25190f6e98,bip122:12a765e31ffd4059bada1e25190f6e98,LTC,8,layer-1,non-programmable,litecoin,,LTC,8,litecoin,,,,Litecoin,https://litecoinspace.org,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 bitcoin-cash,utxo,,,,BCH,8,layer-1,non-programmable,bitcoin-cash,,BCH,8,bitcoin-cash,,,,Bitcoin Cash,https://blockchair.com/bitcoin-cash,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
@@ -38,9 +38,9 @@ dash,utxo,bip122,00000ffd590b1485b3caadc19b22e126,bip122:00000ffd590b1485b3caadc
 zcash,utxo,bip122,00040fe8ec8471911baa1db1266ea15d,bip122:00040fe8ec8471911baa1db1266ea15d,ZEC,8,layer-1,non-programmable,zcash,,ZEC,8,zcash,,,,Zcash,https://blockchair.com/zcash,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 polkadot,substrate,polkadot,91b171bb158e2d3848fa23a9f1c25182,polkadot:91b171bb158e2d3848fa23a9f1c25182,DOT,10,layer-1,smart-contracts,polkadot,2,DOT,10,polkadot,,,,Polkadot,https://polkadot.subscan.io,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 kusama,substrate,polkadot,b0a8d493285c2df73290dfb7e61f870f,polkadot:b0a8d493285c2df73290dfb7e61f870f,KSM,12,layer-1,smart-contracts,kusama,,KSM,12,kusama,,,,Kusama,https://kusama.subscan.io,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
-aptos,movevm,aip,1,aip:1,APT,8,layer-1,smart-contracts,aptos,22,APT,8,aptos,,,,Aptos,https://explorer.aptoslabs.com,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
+aptos,movevm,aip,1,aip:1,APT,8,layer-1,smart-contracts,aptos,22,APT,8,aptos,,,,Aptos,https://explorer.aptoslabs.com,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,2022-10-12
 sui,movevm,sui,35834a8a,sui:35834a8a,SUI,9,layer-1,smart-contracts,sui,21,SUI,9,sui,,,,Sui,https://suivision.xyz,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
-solana,svm,solana,mainnet-beta,solana:mainnet,SOL,9,layer-1,smart-contracts,solana,1,SOL,9,solana,,,solana,Solana,https://solscan.io,TRUE,TRUE,TRUE,FALSE,TRUE,akhilvajjhala,,
+solana,svm,solana,mainnet-beta,solana:mainnet,SOL,9,layer-1,smart-contracts,solana,1,SOL,9,solana,,,solana,Solana,https://solscan.io,TRUE,TRUE,TRUE,FALSE,TRUE,akhilvajjhala,,2020-03-16
 ripple,xrpl,xrpl,0,xrpl:0,XRP,6,layer-1,non-programmable,ripple,,XRP,6,ripple,,,,XRP Ledger,https://livenet.xrpl.org,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 stellar,stellar,stellar,pubnet,stellar:pubnet,XLM,7,layer-1,smart-contracts,stellar,,XLM,7,stellar,,,,Stellar,https://stellar.expert/explorer/public,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 cardano,cardano,cardano,764824073,cardano:764824073,ADA,6,layer-1,smart-contracts,cardano,,ADA,6,cardano,,,,Cardano,https://cardanoscan.io,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
@@ -49,10 +49,10 @@ tezos,tezos,tezos,NetXdQprcVkpaWU,tezos:NetXdQprcVkpaWU,XTZ,6,layer-1,smart-cont
 algorand,algorand,algorand,wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8,algorand:wGHE2Pwdvd7S12BL5FaOP20EGYesN73ktiC1qzkkit8,ALGO,6,layer-1,smart-contracts,algorand,,ALGO,6,algorand,,,,Algorand,https://allo.info,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 hedera,hedera,hedera,mainnet,hedera:mainnet,HBAR,8,layer-1,smart-contracts,hedera-hashgraph,,HBAR,8,hedera-hashgraph,,,,Hedera,https://hashscan.io/mainnet,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 filecoin,filecoin,fil,f,fil:f,FIL,18,layer-1,smart-contracts,filecoin,,FIL,18,filecoin,,,,Filecoin,https://filfox.info,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
-ton,tvm,,,,TON,9,layer-1,smart-contracts,the-open-network,,TON,9,the-open-network,,,,Toncoin,https://tonviewer.com,TRUE,FALSE,FALSE,FALSE,TRUE,akhilvajjhala,,
+ton,tvm,,,,TON,9,layer-1,smart-contracts,the-open-network,,TON,9,the-open-network,,,,Toncoin,https://tonviewer.com,TRUE,FALSE,FALSE,FALSE,TRUE,akhilvajjhala,,2026-05-11
 internet-computer,icp,,,,ICP,8,layer-1,smart-contracts,internet-computer,,ICP,8,internet-computer,,,,Internet Computer,https://dashboard.internetcomputer.org,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
-katana,evm,eip155,747474,eip155:747474,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Katana,https://katanascan.com,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,2025-05-27
+katana,evm,eip155,747474,eip155:747474,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Katana,https://katanascan.com,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,2025-05-08
 blast,evm,eip155,81457,eip155:81457,ETH,18,layer-2,smart-contracts,blast,36,ETH,18,ethereum,1,op-stack,ethereum,Blast,https://blastscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,
-near,nearvm,near,mainnet,near:mainnet,NEAR,24,layer-1,smart-contracts,near,15,NEAR,24,near,,,,NEAR,https://nearblocks.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
+near,nearvm,near,mainnet,near:mainnet,NEAR,24,layer-1,smart-contracts,near,15,NEAR,24,near,,,,NEAR,https://nearblocks.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,2020-07-21
 sei,cosmos,cosmos,pacific-1,cosmos:pacific-1,SEI,6,layer-1,smart-contracts,sei-network,32,SEI,6,sei-network,,cosmos-sdk,,Sei,https://www.seiscan.app,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 tron,tvm,eip155,728126428,eip155:728126428,TRX,6,layer-1,smart-contracts,tron,,TRX,6,tron,,,,Tron,https://tronscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,
