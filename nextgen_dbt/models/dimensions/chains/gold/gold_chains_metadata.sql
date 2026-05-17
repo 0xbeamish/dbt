@@ -66,6 +66,7 @@ select
     is_active,
     added_by,
     enforced_token_decimals,
+    supply_start_date,
     effective_start_ts,
     effective_end_ts,
     is_current,

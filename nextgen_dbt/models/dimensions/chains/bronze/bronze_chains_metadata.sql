@@ -66,6 +66,7 @@ select
     end as is_active,
     nullif(added_by, '') as added_by,
     try_to_number(nullif(trim(enforced_token_decimals), '')) as enforced_token_decimals,
+    try_to_date(nullif(trim(supply_start_date), '')) as supply_start_date,
     'seed' as source_system,
     1 as source_rank,  -- Seed is authoritative source
     current_timestamp::timestamp_ntz as observed_at,

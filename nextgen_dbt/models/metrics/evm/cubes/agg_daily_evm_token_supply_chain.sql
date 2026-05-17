@@ -18,10 +18,10 @@
 {# Auto-backfill new chains added to metrics_enabled_chains() since last run. #}
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
-{# Supply chain ranges bridge — see agg_daily_evm_token_supply for context. #}
-{% if needs_model_build() %}
-  {{ create_supply_chain_ranges_bridge('_supply_chain_ranges') }}
-{% endif %}
+-- depends_on: {{ ref('gold_chains_metadata') }}
+{# Per-chain supply_start_date anchors live on gold_chains_metadata.supply_start_date —
+   operator-controlled via chains_seed.csv. build_supply_date_spine CROSS JOINs the
+   chains dim. See agg_daily_evm_token_supply for the full context. #}
 
 {# --- Phase 2.2 chain-grain supply + holder cube ---
    Mirrors agg_daily_evm_token_supply at chain-only grain. Created per Chris tg 3631 audit +

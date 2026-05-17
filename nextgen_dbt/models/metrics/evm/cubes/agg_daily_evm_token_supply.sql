@@ -33,13 +33,12 @@
 {# Auto-backfill new chains added to metrics_enabled_chains() since last run. #}
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
-{# Supply chain ranges bridge — materializes per-chain (min_dt, max_dt) for
-   `build_supply_date_spine` to CROSS JOIN against (Chris D2 lock tg 3805+3806).
-   Phase-1b parse-time invocation via run_query — pre-hook ref() resolution is broken
-   for this case (resolves to the calling model). #}
-{% if needs_model_build() %}
-  {{ create_supply_chain_ranges_bridge('_supply_chain_ranges') }}
-{% endif %}
+-- depends_on: {{ ref('gold_chains_metadata') }}
+{# Per-chain supply_start_date anchors live on gold_chains_metadata.supply_start_date —
+   operator-controlled via chains_seed.csv, propagated through the chains medallion.
+   `build_supply_date_spine` CROSS JOINs the chains dim with a date generator to emit
+   (chain, snapshot_date) tuples bounded below by supply_start_date and above by
+   current_date. No bridge table, no session-temp, no parse-time run_query. #}
 
 {{ config(
     alias="daily_token_supply",

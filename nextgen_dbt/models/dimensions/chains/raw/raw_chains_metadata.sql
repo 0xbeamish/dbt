@@ -32,6 +32,7 @@ select
     IS_TESTNET,
     IS_ACTIVE,
     ADDED_BY,
-    ENFORCED_TOKEN_DECIMALS
+    ENFORCED_TOKEN_DECIMALS,
+    SUPPLY_START_DATE
 from {{ ref("chains_seed") }}
 
