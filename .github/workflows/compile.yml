@@ -358,47 +358,33 @@ jobs:
           role-to-assume: arn:aws:iam::215785546856:role/GitHubAction-AssumeRoleWithAction
           aws-region: us-east-1
 
-      # Per-artifact downloads — same v8 path-semantic fix as push-manifest-to-s3.
+      # Pull all five manifests from S3 (not workflow artifacts). Workflow
+      # artifacts only exist for projects built in *this* run, and post-#4497
+      # `build` only builds changed projects — so on a single-satellite merge
+      # 4 of 5 artifacts don't exist and download-artifact errors surface in
+      # the UI. Worse, the catalog would regenerate with only the changed
+      # project's models, dropping the other 4 from S3.
+      #
+      # S3 is the source of truth: push-manifest-to-s3 (this job's prereq)
+      # has just refreshed any changed projects, and unchanged projects'
+      # manifests on S3 are still current from prior runs. Pulling all five
+      # from S3 keeps the catalog complete on every merge.
+      #
       # generate_ai_agent_catalog.py --manifest-dir artifacts/ walks
-      # artifacts/manifest-<project>/manifest.json, so the per-artifact subdir
-      # layout must be preserved. generate-catalog runs unconditionally on main
-      # post push-manifest-to-s3, so all five projects' manifests are pulled
-      # (no per-project `if:` gate — different from the push-manifest-to-s3 job
-      # which uploads only changed projects).
-      - name: Download root manifest
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: manifest-root
-          path: artifacts/manifest-root/
-        continue-on-error: true
-
-      - name: Download nextgen_dbt manifest
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: manifest-nextgen_dbt
-          path: artifacts/manifest-nextgen_dbt/
-        continue-on-error: true
-
-      - name: Download bigquery_eu manifest
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: manifest-bigquery_eu
-          path: artifacts/manifest-bigquery_eu/
-        continue-on-error: true
-
-      - name: Download bigquery_us manifest
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: manifest-bigquery_us
-          path: artifacts/manifest-bigquery_us/
-        continue-on-error: true
-
-      - name: Download snowflake_closed_source manifest
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
-        with:
-          name: manifest-snowflake_closed_source
-          path: artifacts/manifest-snowflake_closed_source/
-        continue-on-error: true
+      # artifacts/manifest-<project>/manifest.json and labels each project by
+      # the subdir name, so preserve that layout. Note S3 uses `dbt/` for the
+      # root project while the script's label is `root`.
+      - name: Download manifests from S3
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/manifest-root artifacts/manifest-nextgen_dbt \
+                   artifacts/manifest-bigquery_eu artifacts/manifest-bigquery_us \
+                   artifacts/manifest-snowflake_closed_source
+          aws s3 cp s3://artemis-internal/dbt-artifacts/dbt/manifest.json artifacts/manifest-root/manifest.json
+          aws s3 cp s3://artemis-internal/dbt-artifacts/nextgen_dbt/manifest.json artifacts/manifest-nextgen_dbt/manifest.json
+          aws s3 cp s3://artemis-internal/dbt-artifacts/bigquery_eu/manifest.json artifacts/manifest-bigquery_eu/manifest.json
+          aws s3 cp s3://artemis-internal/dbt-artifacts/bigquery_us/manifest.json artifacts/manifest-bigquery_us/manifest.json
+          aws s3 cp s3://artemis-internal/dbt-artifacts/snowflake_closed_source/manifest.json artifacts/manifest-snowflake_closed_source/manifest.json
 
       - name: Generate AI agent catalog
         run: |
