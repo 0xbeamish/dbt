@@ -113,10 +113,14 @@ with_currency as (
             else null
         end as derivation_class
     from with_fiscal
-    qualify row_number() over (
-        partition by cik, concept, period, statement_type, currency, fiscal_year_end
-        order by _parsed_at desc
-    ) = 1
+    {# -- Per-accession latest-ingest filter: drops rows from prior parser runs of the
+         same filing. Prevents phantom rows when a parser fix shifts period/fiscal_year
+         labels (e.g. '2025-FY' -> '2024-FY'); under the previous partition both rows
+         survived under different period strings. _parsed_at is per-batch (all rows
+         in one parse share the same timestamp), so the equality keeps every row of
+         the latest parse and drops every row of earlier parses, including same-day
+         re-parses with distinct timestamps. -- #}
+    qualify _parsed_at = max(_parsed_at) over (partition by accession_number)
 ),
 
 {# -- Period date lookup from XBRL data.
@@ -309,7 +313,8 @@ share_count_quarantine as (
 final as (
     select
         md5(
-            coalesce(cik, '') || '|'
+            coalesce(accession_number, '') || '|'
+            || coalesce(cik, '') || '|'
             || coalesce(concept, '') || '|'
             || coalesce(cast(fiscal_year as varchar), '') || '|'
             || coalesce(fiscal_period, '') || '|'
