@@ -77,18 +77,23 @@
 ) }}
 
 -- Phase 2.2 of metrics-mart v1 — circulating supply via FORWARD-FILLED address balances.
+-- WIDE-CUBE design — emits paired `_all` + `_scrubbed` columns per measure:
+--   `_all`     = full universe; every holder counted, treasury+bridge+pegkeeper+premint INCLUDED
+--   `_scrubbed`= Fork C5 umbrella applied via `is_circulating_for_this_token` (treasury,
+--                bridge, pegkeeper, premint zeroed) + legacy COALESCE-to-1 pricing on USD
+-- Both columns aggregate from the same source rows in the same GROUP BY pass —
+-- atomic by `metric_hash`. Replaces the production+parity sibling architecture.
 --
--- v2 architecture per Chris ratify tg 3645+3647: forward-fill happens at CALCULATION TIME
--- inside this cube, NOT as a separate view layer. Mirrors Peter's parity sibling
--- parity_agg_daily_evm_token_supply (commit 60f5d30e7). The retired snapshot view
--- (vw_evm_address_balances_snapshot) was a saved-SQL stage with no materialization
--- benefit — the same LEAD-over-enriched compute happens inline here.
+-- v2 forward-fill architecture: LEAD-based half-open intervals via the canonical event-
+-- driven `vw_evm_address_balances_enriched`. Uniqueness invariant on the enriched view
+-- is enforced by the upstream test `unique_combination_of_columns` on
+-- (chain, address, contract_address, block_date) — no cube-side QUALIFY dedup needed.
 --
 -- Source semantics: every balance row covers a single holder address on a single
 -- (date, contract, chain). Aggregating to the (date, chain, contract, asset_class) grain
--- via SUM gives total supply (treasury + bridge addresses included to match legacy
--- stablecoin_supply convention; consumers excluding reserves filter on
--- `is_circulating_for_this_token = TRUE` at query time on the labeled view).
+-- via SUM gives total supply. The `_scrubbed` CASE-WHEN zeros reserve-address contributions
+-- to mirror legacy stablecoin_metrics_automatic_labels.sql:12-39 premint+bridge zeroing
+-- (extended to also cover treasury + pegkeeper via Fork C5).
 --
 -- Prior bug (pre-ART-7631): the cube SUMmed vw_evm_address_balances_labeled directly,
 -- but the event-driven base emits one row per (address, contract) only on dates with
@@ -139,6 +144,8 @@ with enriched_intervals as (
         ab.token_asset_class,
         ab.balance_native,
         ab.balance_usd,
+        coalesce(ab.balance_usd, ab.balance_native)            as balance_usd_legacy,
+        ab.is_circulating_for_this_token,
         ab.block_date                                          as valid_from,
         coalesce(
             lead(ab.block_date) over (
@@ -174,7 +181,9 @@ stablecoin_balances as (
         ei.token_symbol,
         ei.token_asset_class,
         ei.balance_native,
-        ei.balance_usd
+        ei.balance_usd,
+        ei.balance_usd_legacy,
+        ei.is_circulating_for_this_token
     from date_spine ds
     inner join enriched_intervals ei
         on  ds.chain         = ei.chain
@@ -223,13 +232,20 @@ daily_supply as (
 
         -- balance_native is FLOAT on the enriched view (raw / 10^decimals); cast SUM to FLOAT
         -- to match schema.yml data_type=float contract (FIXED vs REAL otherwise mismatches).
-        sum(balance_usd) as supply_usd,
-        sum(balance_native)::float as supply_native,
+        --
+        -- _all flavor: full universe (treasury + bridge + pegkeeper + premint INCLUDED).
+        -- balance_usd uses raw amount_usd (NULL when pricing missing — nextgen-honest).
+        sum(balance_usd)                                                                              as supply_usd_all,
+        sum(balance_native)::float                                                                    as supply_native_all,
+        count(distinct address)                                                                       as holder_count_all,
 
-        -- Distinct-count discipline: holder counts are recomputed fresh at this grain
-        -- against the per-address forward-filled source. balance_native > 0 is already
-        -- filtered above, so `count(distinct address)` suffices.
-        count(distinct address) as holder_count
+        -- _scrubbed flavor: Fork C5 umbrella applied — treasury/bridge/pegkeeper/premint
+        -- contribute 0 to the sum/count via is_circulating_for_this_token CASE-WHEN.
+        -- USD uses balance_usd_legacy = COALESCE(balance_usd, balance_native) — mirrors
+        -- legacy waterfall_stablecoin_prices.sql:39 `else 1` fallback for pricing gaps.
+        sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end)               as supply_usd_scrubbed,
+        sum(case when is_circulating_for_this_token then balance_native    else 0 end)::float         as supply_native_scrubbed,
+        count(distinct case when is_circulating_for_this_token then address end)                      as holder_count_scrubbed
     from stablecoin_balances
     group by 1, 2, 3, 4, 5
 )
@@ -242,9 +258,12 @@ select
     token_symbol,
     token_asset_class,
 
-    supply_usd,
-    supply_native,
-    holder_count,
+    supply_usd_all,
+    supply_native_all,
+    holder_count_all,
+    supply_usd_scrubbed,
+    supply_native_scrubbed,
+    holder_count_scrubbed,
 
     -- Hash-key tuple: (block_date, artemis_chain_id, contract_address, token_asset_class) per plan §2.2 + Bolton I6.
     -- token_symbol is a display column resolved from the current SCD2 dim row and is NOT in the hash — a symbol rename would otherwise double historical rows.
@@ -256,9 +275,12 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(supply_usd::varchar, '0'),
-        coalesce(supply_native::varchar, '0'),
-        coalesce(holder_count::varchar, '0')
+        coalesce(supply_usd_all::varchar, '0'),
+        coalesce(supply_native_all::varchar, '0'),
+        coalesce(holder_count_all::varchar, '0'),
+        coalesce(supply_usd_scrubbed::varchar, '0'),
+        coalesce(supply_native_scrubbed::varchar, '0'),
+        coalesce(holder_count_scrubbed::varchar, '0')
     )) as value_hash,
 
     -- Freshness columns per plan §1.6 (populated via SELECT, not Snowflake column DEFAULT — dbt delete+insert provides every column from staging).

@@ -52,14 +52,29 @@ legacy as (
     group by 1, 2, 3
 ),
 
-nextgen as (
-    -- THIN: SELECT holder_count from agg_daily_evm_token_supply (cube already does the
-    -- per-contract-per-day COUNT DISTINCT against the forward-filled snapshot).
+nextgen_scrubbed as (
+    -- holder_count_scrubbed mirrors legacy parity: Fork C5 umbrella zeros
+    -- treasury/bridge/pegkeeper/premint addresses out of the DISTINCT count.
+    -- Replaces the retired parity cube path.
     select
         block_date,
         chain,
         lower(contract_address)         as contract_address,
-        holder_count::float             as value
+        holder_count_scrubbed::float    as value
+    from {{ ref('agg_daily_evm_token_supply') }}
+    where chain = 'ethereum'
+      and token_asset_class = 'stablecoin'
+      and block_date >= dateadd('day', -90, current_date)
+      and lower(contract_address) in (select contract_address from stablecoin_universe)
+),
+
+nextgen_all as (
+    -- holder_count_all: raw — every distinct holder address with positive balance.
+    select
+        block_date,
+        chain,
+        lower(contract_address)         as contract_address,
+        holder_count_all::float         as value
     from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -69,16 +84,21 @@ nextgen as (
 
 paired as (
     select
-        coalesce(l.block_date, n.block_date)             as block_date,
-        coalesce(l.chain, n.chain)                       as chain,
-        coalesce(l.contract_address, n.contract_address) as contract_address,
-        l.value as legacy_value,
-        n.value as nextgen_value
+        coalesce(l.block_date, ns.block_date, na.block_date)             as block_date,
+        coalesce(l.chain, ns.chain, na.chain)                            as chain,
+        coalesce(l.contract_address, ns.contract_address, na.contract_address) as contract_address,
+        l.value  as legacy_value,
+        ns.value as nextgen_scrubbed_value,
+        na.value as nextgen_all_value
     from legacy l
-    full outer join nextgen n
-        on  l.block_date       = n.block_date
-        and l.chain            = n.chain
-        and l.contract_address = n.contract_address
+    full outer join nextgen_scrubbed ns
+        on  l.block_date       = ns.block_date
+        and l.chain            = ns.chain
+        and l.contract_address = ns.contract_address
+    full outer join nextgen_all na
+        on  coalesce(l.block_date, ns.block_date)             = na.block_date
+        and coalesce(l.chain, ns.chain)                       = na.chain
+        and coalesce(l.contract_address, ns.contract_address) = na.contract_address
 )
 
 select
@@ -104,24 +124,53 @@ select
     chain,
     contract_address,
     'stablecoin_tokenholder_count'::varchar as metric,
-    'nextgen'::varchar                      as source,
-    nextgen_value                           as value,
+    'nextgen_scrubbed'::varchar             as source,
+    nextgen_scrubbed_value                  as value,
     {{ warn_relative }}::float              as tolerance_relative,
     {{ absolute_floor }}::float             as tolerance_absolute,
-    -- NULL semantics: arithmetic propagates NULL through abs() / `-` (JY trace).
-    abs(nextgen_value - legacy_value)::float as abs_diff_vs_lg,
-    (abs(nextgen_value - legacy_value)
-        / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+    abs(nextgen_scrubbed_value - legacy_value)::float as abs_diff_vs_lg,
+    (abs(nextgen_scrubbed_value - legacy_value)
+        / nullif(greatest(abs(legacy_value), abs(nextgen_scrubbed_value)), 0)
     )::float                                 as rel_diff_vs_lg,
     '{{ direction }}'::varchar              as direction,
     case
-        when legacy_value is null or nextgen_value is null then 'info'
-        when abs(nextgen_value - legacy_value) < {{ absolute_floor }} then 'pass'
-        when abs(nextgen_value - legacy_value)
-             / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+        when legacy_value is null or nextgen_scrubbed_value is null then 'info'
+        when abs(nextgen_scrubbed_value - legacy_value) < {{ absolute_floor }} then 'pass'
+        when abs(nextgen_scrubbed_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(nextgen_scrubbed_value)), 0)
              >= {{ fail_relative }} then 'fail'
-        when abs(nextgen_value - legacy_value)
-             / nullif(greatest(abs(legacy_value), abs(nextgen_value)), 0)
+        when abs(nextgen_scrubbed_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(nextgen_scrubbed_value)), 0)
+             >= {{ warn_relative }} then 'warn'
+        else 'pass'
+    end::varchar                            as status,
+    '{{ parity_status }}'::varchar          as parity_status
+from paired
+
+union all
+
+select
+    block_date,
+    chain,
+    contract_address,
+    'stablecoin_tokenholder_count'::varchar as metric,
+    'nextgen_all'::varchar                  as source,
+    nextgen_all_value                       as value,
+    {{ warn_relative }}::float              as tolerance_relative,
+    {{ absolute_floor }}::float             as tolerance_absolute,
+    abs(nextgen_all_value - legacy_value)::float as abs_diff_vs_lg,
+    (abs(nextgen_all_value - legacy_value)
+        / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
+    )::float                                 as rel_diff_vs_lg,
+    '{{ direction }}'::varchar              as direction,
+    case
+        when legacy_value is null or nextgen_all_value is null then 'info'
+        when abs(nextgen_all_value - legacy_value) < {{ absolute_floor }} then 'pass'
+        when abs(nextgen_all_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
+             >= {{ fail_relative }} then 'fail'
+        when abs(nextgen_all_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
              >= {{ warn_relative }} then 'warn'
         else 'pass'
     end::varchar                            as status,

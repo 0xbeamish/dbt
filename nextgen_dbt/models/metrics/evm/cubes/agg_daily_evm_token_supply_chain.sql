@@ -110,6 +110,8 @@ with enriched_intervals as (
         ab.token_asset_class,
         ab.balance_native,
         ab.balance_usd,
+        coalesce(ab.balance_usd, ab.balance_native)            as balance_usd_legacy,
+        ab.is_circulating_for_this_token,
         ab.block_date                                          as valid_from,
         coalesce(
             lead(ab.block_date) over (
@@ -139,7 +141,9 @@ stablecoin_balances as (
         ei.address,
         ei.token_asset_class,
         ei.balance_native,
-        ei.balance_usd
+        ei.balance_usd,
+        ei.balance_usd_legacy,
+        ei.is_circulating_for_this_token
     from date_spine ds
     inner join enriched_intervals ei
         on  ds.chain         = ei.chain
@@ -172,12 +176,16 @@ daily_supply as (
         chain,
         token_asset_class,
 
-        sum(balance_usd) as supply_usd,
+        -- _all flavor: full universe; chain-grain COUNT(DISTINCT address) deduplicates
+        -- cross-token holders. Load-bearing reason the cube exists.
+        sum(balance_usd)                                                                  as supply_usd_all,
+        count(distinct address)                                                           as holder_count_all,
 
-        -- Chain-grain COUNT(DISTINCT address) — deduplicates cross-token holders.
-        -- This is the load-bearing reason the cube exists: SUM(contract_grain.holder_count)
-        -- would double-count wallets holding multiple stablecoins on the same chain.
-        count(distinct address) as holder_count
+        -- _scrubbed flavor: Fork C5 umbrella applied — treasury/bridge/pegkeeper/premint
+        -- zeroed via is_circulating_for_this_token. USD uses balance_usd_legacy
+        -- (COALESCE-to-1 for pricing gaps, mirrors legacy `_all` waterfall).
+        sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end)   as supply_usd_scrubbed,
+        count(distinct case when is_circulating_for_this_token then address end)          as holder_count_scrubbed
     from stablecoin_balances
     group by 1, 2, 3, 4
 )
@@ -188,8 +196,10 @@ select
     chain,
     token_asset_class,
 
-    supply_usd,
-    holder_count,
+    supply_usd_all,
+    holder_count_all,
+    supply_usd_scrubbed,
+    holder_count_scrubbed,
 
     md5(concat_ws('|',
         coalesce(to_char(block_date, 'YYYY-MM-DD'), ''),
@@ -198,8 +208,10 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(supply_usd::varchar, '0'),
-        coalesce(holder_count::varchar, '0')
+        coalesce(supply_usd_all::varchar, '0'),
+        coalesce(holder_count_all::varchar, '0'),
+        coalesce(supply_usd_scrubbed::varchar, '0'),
+        coalesce(holder_count_scrubbed::varchar, '0')
     )) as value_hash,
 
     current_timestamp::timestamp_ntz as computed_at,

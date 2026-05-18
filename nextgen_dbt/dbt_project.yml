@@ -1281,8 +1281,8 @@ models:
         +schema: EVM
         cubes:
           +materialized: incremental
-        parity:
-          +materialized: incremental
+        # parity/ dir retired (wide-cube cutover) — paired _all/_scrubbed columns on the
+        # cubes themselves replace the separate parity_* sibling cubes.
         breakdowns:
           +materialized: view
       svm:
@@ -1575,9 +1575,9 @@ vars:
   # tests have a one-to-one nextgen mirror via these cubes. Same protect_from_full_refresh tag
   # pattern as production; each cube independently lockable. Companion vars wired in
   # gokustats-back-end NextgenDbtConfig + vars_dict per /add-nextgen-variable.
-  allow_full_refresh_token_transfer_metrics_parity: false
-  allow_full_refresh_token_address_metrics_parity: false
-  allow_full_refresh_token_metrics_chain_token_parity: false
+  # _parity full-refresh vars retired (wide-cube cutover) — paired _all/_scrubbed columns
+  # on the production cubes replace the separate parity_* siblings; per-cube full-refresh
+  # protection is now wholly via the production cube's allow_full_refresh_token_* var.
 
   # Metrics-mart Phase 1.0 backfill date-range controls (consumed by build_chain_date_range_pred_filter).
   # H1 retirement (2026-04-28, PR #4081): `backfill_chains` was retired in favor of the existing

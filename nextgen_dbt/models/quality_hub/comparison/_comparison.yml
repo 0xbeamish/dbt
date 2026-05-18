@@ -34,7 +34,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'parity', 'nextgen']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all']
       - name: value
       - name: tolerance_relative
       - name: tolerance_absolute
@@ -49,35 +49,6 @@ models:
         tests:
           - accepted_values:
               values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
-
-  - name: vw_comparison_stablecoin_transfer_volume_p2p
-    description: |
-      Stablecoin transfer volume (p2p branch) per (block_date, chain, contract_address).
-      Long-form. Legacy applies tx-level cex_filter + contract-address exclusion at the
-      materialized level; nextgen consumes the parity cube which applies the legacy-
-      methodology macro for apples-to-apples filtering. parity_status: parity_warn.
-    columns:
-      - name: block_date
-        tests:
-          - not_null
-      - name: chain
-        tests:
-          - not_null
-      - name: contract_address
-        tests:
-          - not_null
-      - name: metric
-        tests:
-          - not_null
-      - name: source
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['legacy', 'parity', 'nextgen']
-      - name: status
-        tests:
-          - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
 
   - name: vw_comparison_stablecoin_transfer_count
     description: |
@@ -102,7 +73,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'parity', 'nextgen']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all']
       - name: status
         tests:
           - accepted_values:
@@ -132,7 +103,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen', 'external']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all', 'external']
       - name: status
         tests:
           - accepted_values:
@@ -164,7 +135,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'parity', 'nextgen']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all']
       - name: status
         tests:
           - accepted_values:
@@ -206,7 +177,7 @@ models:
   - name: agg_comparison_chain_contract_date
     description: |
       Phase 1.5 contract-grain comparison cube. Wide-form: one row per (run_date,
-      block_date, chain, contract_address, metric) with legacy_value / nextgen_value /
+      block_date, chain, contract_address, metric) with legacy_value / nextgen_all_value /
       external_value as columns + paired diff/status (lg-nx and nx-ext axes) + worst-of
       status_overall. Daily incremental; delete+insert over the unique key. ETH-only;
       Phase 2 multi-chain reshapes by widening the `chain` filter, no grain change.
@@ -238,8 +209,8 @@ models:
           - accepted_values:
               values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
       - name: legacy_value
-      - name: parity_value
-      - name: nextgen_value
+      - name: nextgen_scrubbed_value
+      - name: nextgen_all_value
       - name: external_value
       - name: abs_diff_lg_parity
       - name: rel_diff_lg_parity
@@ -273,7 +244,7 @@ models:
   - name: agg_comparison_chain_date
     description: |
       Phase 1.5 chain-grain comparison cube. Wide-form: one row per (run_date,
-      block_date, chain, metric) with legacy_value / parity_value / nextgen_value /
+      block_date, chain, metric) with legacy_value / nextgen_scrubbed_value / nextgen_all_value /
       external_value + paired diff/status. Sum-additive metrics
       (transfer_volume_{all,p2p}, transfer_count, supply) roll up from
       agg_comparison_chain_contract_date via SUM. Non-additive metrics (dau,

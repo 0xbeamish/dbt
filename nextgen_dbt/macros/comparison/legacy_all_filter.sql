@@ -4,46 +4,44 @@
     lookback_days=none,
     fully_backfill_chains=[],
     only_run_chains=[],
+    use_bridge=true,
     bridge_table_name='_sc_detected_contracts'
 ) %}
     {#-
-        Emit the legacy `_all` branch filter CTE chain — Phase 1 (COALESCE-to-1 pricing) +
-        Phase 2 (NULL/zero amount only). MIRRORS LEGACY VERBATIM per
-        `dbt/macros/stablecoins/stablecoin_metrics_all.sql:16`:
+        Emit the legacy `_all` arm ENRICHMENT CTE chain (Phase 1 only — row-drop
+        WHERE has moved into per-caller CASE-WHEN aggregates for the wide-cube
+        paired `_all` + `_scrubbed` design).
 
-            where transfer_volume > 0
+        SHAPE — single CTE `stablecoin_transfers_enriched`:
+            - Reads source labeled view, scoped by date/chain filters + universe
+              filter + optional bridge widening.
+            - Adds `amount_usd_legacy = COALESCE(amount_usd, amount_native)` — the
+              legacy `_all` waterfall fallback. `amount_usd` stays available (NULL
+              when pricing missing) for `_all`-flavor consumers.
+            - DOES NOT filter on `amount_usd_legacy > 0` — that row-drop is now a
+              CASE-WHEN inside the consumer's SUM/COUNT for `_scrubbed` columns.
+              Keeps all rows visible so paired `_all` aggregates can sum the full
+              universe in the same GROUP BY pass.
 
-        This is the COMPLETE filter set legacy applies for the `_all` branch — no
-        self-transfer exclusion, no intra-CEX/MM filter, no NULL passthrough beyond
-        the amount-not-positive case.
+        WHY THE SHAPE CHANGED — wide-cube design:
+            The wide cube emits paired `_all` + `_scrubbed` columns in a single
+            aggregate per row. `_all` sums every row; `_scrubbed` applies legacy
+            `_all` filter set via CASE-WHEN. Both columns aggregate from the same
+            source rows in the same GROUP BY pass — atomic by `metric_hash`.
+            Pushing the WHERE filter into CASE keeps both aggregations visible to
+            the cube body without two CTEs.
 
-        Naming convention: the macro outputs a CTE chain ending with
-        `stablecoin_transfers_clean` (with trailing comma) so callers (parity cubes
-        and `_all`-semantic comparison views) can chain a Phase 3 aggregate CTE
-        directly after without prefix. This matches the contract previously
-        provided by `apply_legacy_methodology_filters` (deprecated 2026-05-13 per
-        Joanna's parity-decomp finding that intra-CEX/MM was the entire driver of
-        the legacy-vs-parity drift on the `_all` branch).
-
-        WHY THIS MACRO EXISTS (legacy = parity verbatim principle, Chris tg 1951):
-        the legacy `_all` branch reads `fact_<chain>_stablecoin_transfers` with
-        `transfer_volume > 0` only — it INCLUDES self-transfer rows, INCLUDES
-        intra-CEX/MM rows, INCLUDES rows that nextgen labels as `cex_internal`.
-        The previous `apply_legacy_methodology_filters` macro applied the strict
-        p2p filter chain UNIVERSALLY, dropping rows that legacy `_all` keeps.
-        Empirical impact: USDC ~7.7% mean / USDT ~14.0% mean drift on the `_all`
-        branch (Joanna 2026-05-13 decomp).
-
-        Cross-refs:
-        - Legacy source-of-truth: `dbt/macros/stablecoins/stablecoin_metrics_all.sql:16`
-        - Sibling: `legacy_p2p_filter.sql` — applies the strict p2p filter chain
-          (self-transfer + intra-CEX/MM + NULL filters) for callers that want
-          legacy `_p2p` branch semantic.
-        - Deprecated predecessor: `apply_legacy_methodology_filters.sql` (removed
-          this PR). The deprecated macro applied the p2p filter set universally,
-          which was the load-bearing parity-drift bug filed as #4515.
-        - Plan doc: `~/farm-artemis-data/lumbergh/planning/2026-05-13-parity-drift-alignment-plan.md`
-        - Joanna empirical decomp: `~/farm-artemis-data/lumbergh/planning/2026-05-13-parity-filter-decomposition-joanna.md`
+        Legacy `_all` filter set (mirrored in caller's `_scrubbed` CASE-WHEN, not
+        here in the macro):
+            - `amount_usd_legacy IS NOT NULL AND amount_usd_legacy > 0` (mirrors
+              `stablecoin_metrics_all.sql:16` `WHERE transfer_volume > 0`)
+            - At CHAIN-grain (transfer_type collapsed in GROUP BY): also exclude
+              `labeled_transfer_type IN ('mint','burn')` — legacy zeros mint/burn
+              `transfer_volume` upstream at `agg_chain_stablecoin_transfers.sql:423-425`
+              and then drops them via `> 0`. Nextgen labeled view doesn't zero
+              mint/burn volume, so the chain-grain `_scrubbed` filter needs the
+              explicit transfer_type carve-out. At CONTRACT+transfer_type grain,
+              consumers filter mint/burn at query time; no explicit filter needed.
 
         Parameters:
             source_ref: dbt ref/source expression — typically `ref('vw_evm_token_transfers_labeled')`.
@@ -51,33 +49,48 @@
             lookback_days: forwarded to `build_date_cte_filter`.
             fully_backfill_chains: forwarded to `build_chain_in_clause` for the OR-widen path.
             only_run_chains: forwarded to `build_chain_in_clause` for the AND-restrict path.
-            bridge_table_name: session temp table populated by run_stablecoin_detection
+            use_bridge: explicit boolean — when TRUE (default), the macro consults
+                `bridge_table_name` for the contract-OR-clause widening (requires the
+                caller to have invoked `run_stablecoin_detection()` to populate the bridge).
+                When FALSE, the bridge probe is skipped entirely — the macro emits no
+                bridge OR-clause regardless of `bridge_table_name`. Use FALSE for
+                callers that don't run `run_stablecoin_detection()` (e.g. chain-grain
+                cubes without contract_address in their grain — the bridge DELETE
+                pred would parse-fail at MERGE time, so the bridge isn't populated
+                and probing a missing temp table would fail-safe to TRUE and emit
+                an uncompilable OR-clause). Replaces the previous `bridge_table_name=none`
+                kludge; explicit boolean is unambiguous and self-documenting.
+            bridge_table_name: session temp table name when `use_bridge=true`
                 (default '_sc_detected_contracts' — matches the EVM cube family).
-                Pass `none` to disable the bridge check entirely — callers that omit
-                run_stablecoin_detection() MUST pass none, or is_bridge_populated() will
-                probe a non-existent table, fail-safe to true, and emit an OR-clause
-                that Snowflake cannot compile (Object does not exist error).
+
+        Cross-refs:
+            - Legacy source-of-truth: `dbt/macros/stablecoins/stablecoin_metrics_all.sql:16`
+            - `agg_chain_stablecoin_transfers.sql:423-425` — upstream mint/burn volume zeroing
+            - `flavors/scrubbed.md` — canonical `_scrubbed` semantic
     -#}
 -- ===========================================================================
--- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 for missing prices
+-- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 enrichment
 -- ===========================================================================
--- Legacy waterfall_stablecoin_prices.sql:39 falls back to `else 1` when the price feed has
--- no entry. For stablecoin contracts (universe filter on token_asset_class below), this
--- means "1 native unit = $1". We materialize amount_usd_legacy = COALESCE(amount_usd,
--- amount_native) — when amount_usd is NULL (missing price), use amount_native (already
--- decimals-corrected at the labeled view layer).
-with stablecoin_transfers_priced as (
+-- Legacy waterfall_stablecoin_prices.sql:39 falls back to `else 1` when the price
+-- feed has no entry. For stablecoin contracts (universe filter on token_asset_class
+-- below), this means "1 native unit = $1". We carry `amount_usd_legacy = COALESCE(
+-- amount_usd, amount_native)` as a NEW column alongside the raw `amount_usd` — so
+-- `_all`-flavor consumers can sum raw `amount_usd` and `_scrubbed`-flavor consumers
+-- can sum `amount_usd_legacy` (with `> 0` CASE-WHEN gating) in the same aggregate.
+with stablecoin_transfers_enriched as (
     select
-        {{ source_alias }}.* exclude (amount_usd),
+        {{ source_alias }}.*,
         coalesce({{ source_alias }}.amount_usd, {{ source_alias }}.amount_native) as amount_usd_legacy
     from {{ source_ref }} {{ source_alias }}
     where (
         {{ build_date_cte_filter(date_column=source_alias ~ '.block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() and needs_model_build() and bridge_table_name is not none -%}
-        {% set bridge_has_rows = is_bridge_populated(bridge_table_name) %}
-        {% if bridge_has_rows %}
+        {%- if use_bridge %}
+        {%- if is_incremental() and needs_model_build() %}
+        {%- set bridge_has_rows = is_bridge_populated(bridge_table_name) %}
+        {%- if bridge_has_rows %}
         or {{ source_alias }}.contract_address in (select contract_address from {{ bridge_table_name }})
-        {% endif %}
+        {%- endif %}
+        {%- endif %}
         {%- endif %}
         {%- if fully_backfill_chains|length > 0 %}
         or {{ build_chain_in_clause(fully_backfill_chains, table_alias=source_alias) }}
@@ -87,19 +100,5 @@ with stablecoin_transfers_priced as (
       {%- if only_run_chains|length > 0 %}
       and {{ build_chain_in_clause(only_run_chains, table_alias=source_alias) }}
       {%- endif %}
-),
-
--- ===========================================================================
--- Phase 2 — NULL/zero amount filter (legacy `_all` verbatim)
--- ===========================================================================
--- Mirrors `dbt/macros/stablecoins/stablecoin_metrics_all.sql:16` — the ONLY filter
--- legacy `_all` applies at this layer is `transfer_volume > 0`. No self-transfer
--- exclusion, no intra-CEX/MM filter — those belong to the `_p2p` branch only
--- (see `legacy_p2p_filter.sql`).
-stablecoin_transfers_clean as (
-    select *
-    from stablecoin_transfers_priced
-    where amount_usd_legacy is not null
-      and amount_usd_legacy > 0
 ),
 {%- endmacro %}

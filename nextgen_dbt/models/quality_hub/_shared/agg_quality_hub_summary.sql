@@ -22,20 +22,20 @@
 #}
 
 with migration as (
+    -- migration_validation_summary retired alongside the parity cube layer; the
+    -- legacy_vs_parity drift signal it carried is superseded by the wide cube's
+    -- nextgen_scrubbed vs legacy comparison in agg_comparison_chain_*_date.
     select
-        run_date,
+        cast(null as date)             as run_date,
         'migration_validation'::varchar as module,
-        signal_key,
-        grain_keys,
-        grain_keys_hash,
-        value,
-        threshold_warn,
-        threshold_fail,
-        status
-    from {{ ref('agg_migration_validation_summary') }}
-    {% if is_incremental() %}
-    where run_date >= dateadd('day', -7, current_date)
-    {% endif %}
+        cast(null as varchar)          as signal_key,
+        cast(null as varchar)          as grain_keys,
+        cast(null as varchar)          as grain_keys_hash,
+        cast(null as float)            as value,
+        cast(null as float)            as threshold_warn,
+        cast(null as float)            as threshold_fail,
+        cast(null as varchar)          as status
+    where false
 ),
 
 pegs as (

@@ -1427,10 +1427,30 @@ models:
       Circulating flag (post Fork C5 — see metrics/decisions_log.md):
         - `is_circulating_for_this_token` — TRUE when the address is NOT a treasury /
           bridge / pegkeeper / premint address registered against this token's contract
-          in gold_protocol_contracts. Parity supply logic filters on TRUE to mirror
-          legacy supply zeroing per macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39.
+          in gold_protocol_contracts. Wide-cube `_scrubbed` supply variants filter on
+          TRUE to mirror legacy supply zeroing per macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39.
           Single-column flag — no from/to ambiguity at the balance grain, so the
           `_address_` infix used on the token-transfer-side flags is omitted here.
+    tests:
+      # Upstream-first uniqueness gate. The wide supply cube's LEAD-based forward-fill
+      # produces 0-width intervals when (chain, address, contract, block_date) duplicates
+      # exist — silently dropping balance from the snapshot. The canonical view's 3-rule
+      # collision collapse + Fix-A SCD2 discipline on the protocol-contracts joins should
+      # keep this surface unique; this test catches any regression at the producing view
+      # instead of papering at every cube consumer (the upstream-first verdict from the
+      # QUALIFY ROW_NUMBER() investigation — scoped to stablecoin + recent dates to keep
+      # the test cheap, since that's the consumer window for the supply cubes).
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_vw_evm_address_balances_enriched_stablecoin_recent
+          combination_of_columns:
+            - chain
+            - address
+            - contract_address
+            - block_date
+          config:
+            where: "token_asset_class = 'stablecoin' and block_date >= dateadd('day', -7, current_date)"
+            severity: error
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
 
   - name: vw_evm_address_balances_labeled
     description: |
