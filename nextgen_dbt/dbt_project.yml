@@ -1909,3 +1909,22 @@ seeds:
     metric_unit_override_mapping_seed:
       +database: RAW
       +schema: SEEDS
+
+    # Equity dimension seeds — back dim_equity_companies, dim_equity_metrics,
+    # dim_equity_financial_statements, dim_equity_metric_priorities_by_ticker,
+    # dim_equity_metric_mappings, dim_equity_vendor_translations,
+    # and dim_equity_internal_metric_overrides.
+    artemis_equity_companies_seed:
+      +group: equities
+    artemis_equity_financial_statements_seed:
+      +group: equities
+    artemis_equity_metrics_seed:
+      +group: equities
+    artemis_equity_metric_priorities_override_seed:
+      +group: equities
+    vendor_metric_mapping_seed:
+      +group: equities
+    vendor_financial_statements_ranges_seed:
+      +group: equities
+    internal_financial_metrics_override_seed:
+      +group: equities
