@@ -1454,6 +1454,16 @@ tests:
   +snowflake_warehouse: NEXTGEN_TESTING_MEDIUM
 
 vars:
+  # Databases whose +database: config gets a `_DEV` suffix when running with
+  # `--target dev`. Mirrors of these DBs are refreshed every morning by the
+  # daily_snowflake_dev_clone_job in gokustats-back-end. Keep in sync with
+  # DATABASES_TO_CLONE in that repo's snowflake_dev_clone/dev_clone.py.
+  dev_clone_databases:
+    - RAW
+    - BRONZE
+    - SILVER
+    - GOLD
+    - METRICS
   dbt_date:time_zone: "Etc/UTC"
   # NOTE: lookback_days default is handled by get_lookback_days() macro (default: 3 days)
   # Override with: --vars '{"lookback_days": 5}'

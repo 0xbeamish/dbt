@@ -97,6 +97,8 @@ dbt compile --project-dir dbt_postgres -s <model>
 
 All projects share the same `profiles.yml` in the repo root. The profile used is determined by the `profile:` field in each project's `dbt_project.yml`.
 
+> **Default target differs by project.** `nextgen_dbt/` is the only project that defaults to `target: dev` — bare `dbt run --project-dir nextgen_dbt` writes to `<DB>_DEV` zero-copy clones (`GOLD_DEV`, `BRONZE_DEV`, etc.), refreshed daily by Dagster. To run against prod from nextgen, explicitly pass `--target prod`. All other projects (root, iceberg, snowflake_closed_source, bigquery_*, dbt_postgres) default to `target: prod`. See `nextgen_dbt/CLAUDE.md` for the mechanism.
+
 ### Required Environment Variables
 
 | Variable | Used by | Description |

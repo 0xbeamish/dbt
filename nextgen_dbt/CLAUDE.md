@@ -2,6 +2,16 @@
 
 Guidance specific to the `nextgen_dbt/` project. Additive to the root `~/dbt/CLAUDE.md`.
 
+> ## ⚠️ Default dbt target is `dev` (writes to `_DEV` mirrors, not prod)
+>
+> `nextgen_dbt/profiles.yml` sets `target: dev` as the default. **Any dbt command run from this project without an explicit `--target` writes to `<DB>_DEV` mirrors** (`GOLD_DEV`, `BRONZE_DEV`, `SILVER_DEV`, `RAW_DEV`, `METRICS_DEV`) — zero-copy clones of prod that are refreshed daily by Dagster. This is the intended local-dev default and is safe to use freely.
+>
+> - **Local CLI (bare command):** `dbt run`, `dbt build`, `dbt test`, `dbt compile` → **dev mirrors.** Safe.
+> - **Local CLI, prod explicit:** add `--target prod` → writes to real prod DBs. Follow the [root CLAUDE.md "Production target safety" table](../CLAUDE.md#critical-rules) — `dbt run --target prod` against tables/incrementals requires confirmation.
+> - **Dagster:** unaffected. It uses a separate `profiles.yml` at `artemis_dagster/dbt_transform/.dbt/config/profiles.yml` pinned to `target: prod`, and the Python wrapper (`run_dbt_build`) also defaults `target="prod"`. Production scheduling is never touched by changes here.
+>
+> See [Dev Target — `_DEV` Database Mirrors](#dev-target--_dev-database-mirrors) below for the mechanism and the expansion runbook.
+
 ## Working Directory
 
 All dbt commands for nextgen must run from `~/dbt/nextgen_dbt/`:
@@ -9,6 +19,25 @@ All dbt commands for nextgen must run from `~/dbt/nextgen_dbt/`:
 ```bash
 cd ~/dbt/nextgen_dbt && source syncenv && dbt compile -s <model>
 ```
+
+A bare command like the one above uses the default `target: dev` — see the warning above.
+
+## Dev Target — `_DEV` Database Mirrors
+
+`dbt run --target dev` (the default) writes to `<DB>_DEV` zero-copy clones of the prod Snowflake databases (`GOLD_DEV`, `BRONZE_DEV`, …), refreshed daily by `daily_snowflake_dev_clone_job` in the sibling `gokustats-back-end` repo. This lets devs build against near-current prod data without touching prod.
+
+- **How the rewrite happens:** `macros/snowflake/generate_database_name.sql` appends `_DEV` to any database in the `vars.dev_clone_databases` allowlist when `target.name == 'dev'`. Other targets (`prod`, `analyticsxl`) and any DB outside the allowlist pass through unchanged.
+- **Current allowlist** (in `dbt_project.yml`): `RAW`, `BRONZE`, `SILVER`, `GOLD`, `METRICS`. `CORE` and `TRANSFORM` are intentionally out (CORE because the metrics-mart consumes from it but doesn't need a dev mirror today; TRANSFORM because no downstream dbt consumers — leaf models only).
+- **Dagster never sees the suffix.** It pins `target: prod` at two layers: its own `profiles.yml` and the `run_dbt_build` Python wrapper. Production runs always hit unsuffixed databases.
+
+**When adding a model with a new `+database:` config not in the allowlist**, four things must happen for `--target dev` to work end-to-end:
+
+1. Add the DB to `vars.dev_clone_databases` in `dbt_project.yml`.
+2. Add the DB to `DATABASES_TO_CLONE` in `gokustats-back-end`'s `artemis_dagster/extract_load/misc_sources/snowflake_dev_clone/dev_clone.py`.
+3. Add a per-DB block to that repo's `snowflake_dev_clone/setup/dev_clone_role.sql` (source-read grants, initial clone, ownership transfer, seed reader grants).
+4. Have an admin run the new setup block in Snowflake as `ACCOUNTADMIN`.
+
+Without steps 2-4 the daily clone job won't refresh the new DB and `dbt run --target dev` against models on it will fail because `<DB>_DEV` doesn't exist.
 
 ## Architecture Overview
 

@@ -16,6 +16,7 @@ This file provides guidance to Claude Code when working with the Artemis dbt rep
   | `dbt run --target prod` (tables/incremental) | **No — ask first** | Writes data to production, can be expensive and hard to reverse |
   | `dbt build --target prod` | **No — ask first** | Combines run + test; may include table/incremental models |
   | `dbt run --target prod --full-refresh` | **No — ask first** | Drops and recreates tables, irreversible |
+- **`nextgen_dbt/` defaults to `--target dev`, not prod.** Its `profiles.yml` sets `target: dev`, so a bare `dbt run --project-dir nextgen_dbt` (or any command run from inside `nextgen_dbt/` without `--target`) writes to `<DB>_DEV` zero-copy clones (`GOLD_DEV`, `BRONZE_DEV`, …), not to prod. Those mirrors are refreshed daily by Dagster and are safe to write into freely. To hit real prod from `nextgen_dbt/`, **you must explicitly pass `--target prod`** — and then the table above applies. Other projects in this repo (root, `iceberg/`, `snowflake_closed_source/`) do not have this default; their bare commands go straight to prod. See `nextgen_dbt/CLAUDE.md` for the full mechanism.
 - **NEVER use relative paths in models** - Always use `{{ ref('model_name') }}` or `{{ source('source_name', 'table_name') }}`
 - **NEVER execute DROP or CREATE statements in Snowflake** - These DDL operations should only be performed by dbt or manually by the user. This includes `DROP TABLE`, `DROP VIEW`, `DROP SCHEMA`, `CREATE TABLE`, `CREATE VIEW`, `CREATE SCHEMA`, and all variants.
 - **NEVER put SQL comments (`--`) inside Jinja `{{ config() }}` blocks** - dbt parses these as Python function calls where `--` is invalid syntax. Use Jinja comments (`{# ... #}`) outside the config block instead.
@@ -64,7 +65,10 @@ source syncenv
 | Environment | Database | Schema |
 |-------------|----------|--------|
 | Production | `PC_DBT_DB` | `PROD` |
-| Development | `PC_DBT_DB` | `DEV_<USERNAME>` |
+| Development (root / iceberg / snowflake_closed_source) | `PC_DBT_DB` | `DEV_<USERNAME>` |
+| Development (`nextgen_dbt/`) | `<DB>_DEV` (e.g. `GOLD_DEV`, `BRONZE_DEV`, `SILVER_DEV`, `RAW_DEV`, `METRICS_DEV`) | matches prod schema |
+
+For `nextgen_dbt/` the dev surface is **database-level**, not schema-level: each model with a `+database:` config in the dev_clone_databases allowlist gets routed to a `<DB>_DEV` mirror (zero-copy clone of prod, refreshed daily by Dagster). See `nextgen_dbt/CLAUDE.md` for the mechanism. The other projects still use the schema-suffix pattern.
 
 **Always use full FQN in SQL queries:** `DATABASE.SCHEMA.TABLE`
 
