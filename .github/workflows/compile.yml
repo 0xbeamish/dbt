@@ -198,11 +198,14 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     steps:
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
+      - name: Check out
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Export AWS secrets
+        uses: ./.github/actions/export-aws-secrets
         with:
-          role-to-assume: arn:aws:iam::215785546856:role/GitHubAction-AssumeRoleWithAction
-          aws-region: us-east-1
+          secret-ids: |
+            prod/slack/dagster-bot/token
 
       # Per-artifact downloads (Option B per Chris tg 4356) — actions/download-artifact
       # v5+ pattern-mode no longer reliably nests artifacts into subdirs under `path:`.
@@ -287,6 +290,25 @@ jobs:
         run: |
           aws s3 cp artifacts/manifest-snowflake_closed_source/manifest.json s3://artemis-internal/dbt-artifacts/snowflake_closed_source/manifest.json
           aws s3 cp artifacts/manifest-snowflake_closed_source/partial_parse.msgpack s3://artemis-internal/dbt-artifacts/snowflake_closed_source/partial_parse.msgpack
+
+      - name: Send Slack Alert
+        if: failure()
+        uses: slackapi/slack-github-action@b0fa283ad8fea605de13dc3f449259339835fc52 # v2.1.0
+        with:
+          method: chat.postMessage
+          token: ${{ env.SLACK_BOT_TOKEN }}
+          payload: |
+            channel: C03KWK6G7ME
+            blocks:
+              - type: "header"
+                text:
+                  type: "plain_text"
+                  text: "🚨🚨🚨 DBT Manifest Push to S3 FAILURE 🚨🚨🚨"
+                  emoji: true
+              - type: "section"
+                text:
+                  type: "mrkdwn"
+                  text: "- <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Failed Run>\n - <${{ github.event.head_commit.url }}|Commit>\n - Projects: `${{ needs.detect-changes.outputs.changed_projects }}`\n - This blocks `trigger-gokustats` and `generate-catalog` — the dbt deploy is stuck until this is resolved."
 
 
   trigger-gokustats:
