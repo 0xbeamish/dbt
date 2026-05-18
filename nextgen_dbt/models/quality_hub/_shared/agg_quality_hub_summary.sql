@@ -29,7 +29,7 @@ with migration as (
         cast(null as date)             as run_date,
         'migration_validation'::varchar as module,
         cast(null as varchar)          as signal_key,
-        cast(null as varchar)          as grain_keys,
+        cast(null as object)           as grain_keys,
         cast(null as varchar)          as grain_keys_hash,
         cast(null as float)            as value,
         cast(null as float)            as threshold_warn,
