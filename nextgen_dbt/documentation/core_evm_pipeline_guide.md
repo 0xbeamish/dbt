@@ -197,7 +197,8 @@ OR dbt_internal_dest.address IN (SELECT backfill_value FROM _ab_backfill_targets
 ```
 fact_evm_token_transfers
   → vw_evm_token_transfers_enriched
-      Joins: chains_metadata, coingecko_contract_metadata, daily_token_prices,
+      Joins: chains_metadata, vw_coingecko_token_contracts_canonical,
+             vw_coingecko_daily_token_observations_by_chain,
              gold_events_metadata, gold_protocol_contracts (token + from + to)
       Adds: amount_native, amount_usd, event_type/category, token identity,
             reserve detection, transfer_classification, supply impact flags
@@ -214,7 +215,8 @@ fact_evm_token_transfers
 ```
 fact_evm_address_balances
   → vw_evm_address_balances_enriched
-      Joins: chains_metadata, coingecko_contract_metadata, daily_token_prices,
+      Joins: chains_metadata, vw_coingecko_token_contracts_canonical,
+             vw_coingecko_daily_token_observations_by_chain,
              gold_protocol_contracts (token identity + address reserve detection)
       Adds: balance_native, balance_usd, daily flow amounts (native/usd),
             token_symbol, token_asset_class, reserve detection,
