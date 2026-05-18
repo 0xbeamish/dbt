@@ -53,6 +53,10 @@
             only_run_chains: forwarded to `build_chain_in_clause` for the AND-restrict path.
             bridge_table_name: session temp table populated by run_stablecoin_detection
                 (default '_sc_detected_contracts' — matches the EVM cube family).
+                Pass `none` to disable the bridge check entirely — callers that omit
+                run_stablecoin_detection() MUST pass none, or is_bridge_populated() will
+                probe a non-existent table, fail-safe to true, and emit an OR-clause
+                that Snowflake cannot compile (Object does not exist error).
     -#}
 -- ===========================================================================
 -- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 for missing prices
@@ -69,7 +73,7 @@ with stablecoin_transfers_priced as (
     from {{ source_ref }} {{ source_alias }}
     where (
         {{ build_date_cte_filter(date_column=source_alias ~ '.block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() and needs_model_build() -%}
+        {% if is_incremental() and needs_model_build() and bridge_table_name is not none -%}
         {% set bridge_has_rows = is_bridge_populated(bridge_table_name) %}
         {% if bridge_has_rows %}
         or {{ source_alias }}.contract_address in (select contract_address from {{ bridge_table_name }})

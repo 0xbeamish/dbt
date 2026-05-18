@@ -99,16 +99,18 @@
 -- design rationale.
 
 {# Legacy `_all` filter chain — Phase 1 (priced) + Phase 2 (NULL/zero amount only).
-   bridge_table_name passed for macro signature compatibility; chain-grain doesn't
-   run run_stablecoin_detection() so the bridge isn't populated and the
-   is_bridge_populated() check inside the macro omits the OR clause gracefully. #}
+   bridge_table_name=none: chain-grain has no bridge plumbing, so we must opt out
+   explicitly. Passing the default '_sc_detected_contracts' without calling
+   run_stablecoin_detection() would cause is_bridge_populated() to probe a
+   non-existent temp table, fail-safe to true, and emit a bridge OR-clause that
+   Snowflake cannot compile (Object '_SC_DETECTED_CONTRACTS' does not exist). #}
 {{ legacy_all_filter(
     source_ref=ref('vw_evm_token_transfers_labeled'),
     source_alias='ttl',
     lookback_days=lookback_days,
     fully_backfill_chains=fully_backfill_chains,
     only_run_chains=only_run_chains,
-    bridge_table_name='_sc_detected_contracts'
+    bridge_table_name=none
 ) }}
 
 -- ===========================================================================
