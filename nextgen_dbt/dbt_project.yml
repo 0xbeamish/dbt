@@ -1792,9 +1792,6 @@ seeds:
     +database: "{{ env_var('DIM_APPS_RAW_DB', 'RAW') }}"
     +schema: SEEDS
 
-    # Legacy seed (backup)
-    dim_applications_seed: {}
-
     # Protocol dimensions seeds
     protocols_seed:
       +group: protocols
