@@ -1891,22 +1891,42 @@ seeds:
 
     # Comps metric overrides
     comps_metric_override:
+      +group: equities
       +database: RAW
       +schema: SEEDS
 
     metric_override_seed:
+      +group: equities
       +database: RAW
       +schema: SEEDS
 
     seed_crcl_s1_facts:
+      +group: equities
       +database: RAW
       +schema: SEEDS
 
     estimates_metric_priority_seed:
+      +group: equities
       +database: RAW
       +schema: SEEDS
 
     metric_unit_override_mapping_seed:
+      +group: equities
+      +database: RAW
+      +schema: SEEDS
+
+    metric_label_override_seed:
+      +group: equities
+      +database: RAW
+      +schema: SEEDS
+
+    comps_aligned_metrics_override_seed:
+      +group: equities
+      +database: RAW
+      +schema: SEEDS
+
+    artemis_equity_key_metrics_override_seed:
+      +group: equities
       +database: RAW
       +schema: SEEDS
 
