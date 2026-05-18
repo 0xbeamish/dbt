@@ -1936,15 +1936,35 @@ seeds:
     # and dim_equity_internal_metric_overrides.
     artemis_equity_companies_seed:
       +group: equities
+      +database: RAW
+      +schema: SEEDS
+
     artemis_equity_financial_statements_seed:
       +group: equities
+      +database: RAW
+      +schema: SEEDS
+
     artemis_equity_metrics_seed:
       +group: equities
+      +database: RAW
+      +schema: SEEDS
+
     artemis_equity_metric_priorities_override_seed:
       +group: equities
+      +database: RAW
+      +schema: SEEDS
+
     vendor_metric_mapping_seed:
       +group: equities
+      +database: RAW
+      +schema: SEEDS
+
     vendor_financial_statements_ranges_seed:
       +group: equities
+      +database: RAW
+      +schema: SEEDS
+
     internal_financial_metrics_override_seed:
       +group: equities
+      +database: RAW
+      +schema: SEEDS
