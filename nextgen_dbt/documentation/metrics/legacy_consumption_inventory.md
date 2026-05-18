@@ -76,5 +76,4 @@ Empirical grep + classification of `eoa_addresses` usage in nextgen — final ve
 
 **`_scrubbed` does NOT require `is_wallet`** — verified empirically via `classify_labeled_transfer_type` macro trace at `nextgen_dbt/macros/evm/classify_labeled_transfer_type.sql:54-87`. The legacy `_all` arm filter set uses `from_address != to_address`, sub-category/application ID matching, and amount/NULL checks; none reference EOA distinction.
 
-Full canonical verdict: see [`legacy_consumption_inventory.md`](legacy_consumption_inventory.md) §"eoa_addresses assessment" (PR #4736).
 Wallet label utilization audit (Option C ratify): see [`wallet_label_utilization_audit.md`](wallet_label_utilization_audit.md).

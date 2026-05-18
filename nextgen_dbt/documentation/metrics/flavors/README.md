@@ -15,13 +15,15 @@ Nextgen ships **two flavors** of every transfer metric:
 
 **Architecturally:** the two flavors live as **paired columns in a single materialized cube** (single-cube architecture per Chris tg 4564 + tg 4569 ratify). Separate `parity_*` cube materialization is being retired. See [`raw.md`](raw.md) + [`scrubbed.md`](scrubbed.md) for precise definitions.
 
+**Implementation status:** this is the target flavor design. While rollout is in progress, `main` can still contain transitional parity cubes, `_p2p` / `_artemis` catalog entries, and QH comparison views. Those surfaces are migration scaffolding, not active product direction.
+
 ## What this replaces
 
 Legacy had three flavor facts per chain: `fact_<chain>_stablecoin_metrics_all`, `_p2p`, `_artemis`. In nextgen:
 
 - `_raw` is a **new shape** with no legacy counterpart (no legacy fact applied zero filters).
 - `_scrubbed` is the **direct nextgen equivalent of legacy `_all`** — same filter set, expected within tolerance.
-- `_p2p` is **SUNSET ENTIRELY in nextgen consumption** (Chris tg 4543/4631). Legacy fact retained on disk for historical reference; metric-tier consumers (vw_comparison_*_p2p, vw_evm_p2p_transfer_metrics, p2p catalog entries) removed.
+- `_p2p` is **SUNSET ENTIRELY in nextgen consumption** (Chris tg 4543/4631). Legacy fact retained on disk for historical reference; metric-tier consumers (vw_comparison_*_p2p, vw_evm_p2p_transfer_metrics, p2p catalog entries) are slated for cleanup as part of the migration.
 - `_artemis` is **SUNSET ENTIRELY in nextgen consumption** (Chris tg 4543/4569). Legacy `_artemis`'s distinguishing methodology — MEV exclusion, Ethena `contract_to_contract` removal, broader intra-CEX/MM same-sub-category exclusion — is **NOT inherited into `_scrubbed`**. Per Chris tg 4569 explicit ratify: `_scrubbed` is legacy `_all`'s filter set ONLY (NULL/zero + self-transfer + intra-CEX tx-level + COALESCE-to-1), "no more and no less." The intra-CEX tx-level filter that IS in `_scrubbed` comes from legacy `_all`'s basic filter set, NOT from `_artemis`'s broader scope. Legacy `_artemis` fact retained on disk for historical reference.
 
 See [`migration_from_legacy.md`](migration_from_legacy.md) for the migration sequencing + per-PR breakdown.
@@ -47,7 +49,7 @@ The ratified design collapses this to:
 - **One materialized cube per metric grain.**
 - **Two paired columns per measure (`_raw` + `_scrubbed`).** Both emitted in a single SELECT-GROUP-BY pass over the labeled view via paired CASE-WHEN aggregations.
 - **Parity cube materialization retired.** The legacy-`_all` recreation lives as the `_scrubbed` column inside the production cube.
-- **`_p2p` and `_artemis` BOTH retired entirely from production / QH surfaces.** Neither flavor's distinguishing methodology is inherited anywhere in nextgen. Legacy facts retained on disk for historical reference only.
+- **`_p2p` and `_artemis` BOTH sunset from production / QH surfaces.** Neither flavor's distinguishing methodology is inherited anywhere in nextgen. Legacy facts are retained on disk for historical reference only, and transitional consumers are removed through the migration cleanup.
 
 Net outcome: ~50% reduction in cube materialization compute (parity cube eliminated), single migration-validation axis in QH, simpler consumer mental model.
 
@@ -81,7 +83,7 @@ USDT ETH 2026-05-16: legacy `_all` $7.81B; nextgen production $8.03B (+2.78%) �
 - [`../sunset_decisions_log.md`](../sunset_decisions_log.md) — historical sunset decisions log (this PR's `decisions_log.md` is the canonical replacement)
 - [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) — empirical inventory of `_p2p`/`_artemis` consumption in nextgen + QH
 - [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md) — deeper audit of the 8 wallet-dependent `labeled_transfer_type` values
-- [`../eoa_addresses_dependency.md`](../eoa_addresses_dependency.md) — canonical eoa-join verdict (PR #4736)
+- [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" — canonical eoa-join verdict (PR #4736)
 - [`../legacy_methodology/`](../legacy_methodology/) — historical SQL archaeology for legacy filter sets (retained as reference for `_scrubbed` spec)
 
 ## Relevant PRs
@@ -89,7 +91,7 @@ USDT ETH 2026-05-16: legacy `_all` $7.81B; nextgen production $8.03B (+2.78%) �
 - **#4724** — D1 dispatch (ETH parity rollout sequencing)
 - **#4727** — Bootstrap (legacy dim → nextgen seed migration)
 - **#4731** — `trace-contract-pair-upstream` methodology skill (analyst dispatch)
-- **#4733** — this PR (ratified flavor design docs)
+- **#4733** — ratified flavor design docs (this `flavors/` directory)
 - **#4734** — A1 spine bug fix (Peter): `ROW_NUMBER` partition by chain corrected; supply rows expand 34x post-merge
 - **#4735** — drift-fix (banners + INDEX + inventory + sunset_decisions_log)
 - **#4736** — EOA partial drop: supply-cube joins drop (`p2p_supply_*` were `_p2p` flavor mirrors); labeled-view joins stay (load-bearing for `labeled_transfer_type`)

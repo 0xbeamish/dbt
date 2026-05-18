@@ -4,13 +4,15 @@
 
 # Gaps Index
 
-Architectural gaps in the nextgen metrics-mart — what's missing today, why it's not yet built, and the path to closing it. Each entry is a single gap. Pages are short and forward-looking: "we know this is missing, here's the shape of the fix, here's what's blocking it."
+Architectural gaps and superseded gap investigations in the nextgen metrics-mart.
 
-These are *architectural* gaps — known holes in production cube coverage or methodology surface area. Per-chain data quality issues live elsewhere (in `../legacy_methodology/asymmetries_verified.md` for legacy-side; in `../nextgen_architecture/data_coverage_gaps.md` for nextgen-side; in GitHub issues for fix-tracking).
+**Route forward:** the ratified flavor plan is `_raw` + `_scrubbed`. `_scrubbed` mirrors legacy `_all`; `_p2p` and `_artemis` are **not** active nextgen build targets and should sunset from QH / production metric consumption. The `_p2p` and `_artemis` pages remain in this folder as historical methodology references: they explain what those legacy arms were, where they lived, and what a rebuild would have required if that path were ever re-ratified.
+
+Active gaps are known holes in the `_raw` / `_scrubbed` route. Superseded gaps are intentionally preserved for context but are not part of the planned implementation path. Per-chain data quality issues live elsewhere (in `../legacy_methodology/asymmetries_verified.md` for legacy-side; in `../nextgen_architecture/data_coverage_gaps.md` for nextgen-side; in GitHub issues for fix-tracking).
 
 ## Convention
 
-Every gap page follows the same shape:
+Active gap pages follow this shape:
 
 1. **Title + 1-line description** — what's missing.
 2. **Why not yet** — the blocking dependency or sequencing decision that explains why this isn't built today. Cite Chris/Lumbergh ratify messages or planning docs where applicable.
@@ -18,16 +20,18 @@ Every gap page follows the same shape:
 4. **Tracking** — GitHub issue link if one exists, or "tracking-only" if scoped but not actioned. Phase 3 candidates should reference the Phase 3 planning doc when it lands.
 5. **Cross-refs** — affected metric definition pages in `../definitions/`, related planning docs, related decision-log entries.
 
+Superseded gap pages must instead say so at the top, preserve the historical methodology, and state explicitly that the current plan is no nextgen `_p2p` / `_artemis` cube unless a future ratify reverses the sunset decision.
+
 ## Pages
 
-| Gap | File |
-|---|---|
-| No nextgen p2p production cube | [nextgen_p2p_cube.md](nextgen_p2p_cube.md) |
-| No nextgen artemis-labeled cube | [nextgen_artemis_cube.md](nextgen_artemis_cube.md) |
-| No dedicated tokenholder_count cube | [dedicated_tokenholder_count_cube.md](dedicated_tokenholder_count_cube.md) |
-| No chain-grain p2p / artemis rollups | [chain_grain_p2p_artemis_rollups.md](chain_grain_p2p_artemis_rollups.md) |
-| Non-ETH active-window investigation paused | [non_eth_active_window_investigation.md](non_eth_active_window_investigation.md) |
-| Open legacy bug fixes (#4567 / #4568 / #4569) | [legacy_bug_fixes_open.md](legacy_bug_fixes_open.md) |
+| Status | Entry | File |
+|---|---|---|
+| Superseded reference | Historical no-nextgen-p2p-cube investigation | [nextgen_p2p_cube.md](nextgen_p2p_cube.md) |
+| Superseded reference | Historical no-nextgen-artemis-cube investigation | [nextgen_artemis_cube.md](nextgen_artemis_cube.md) |
+| Active / evaluate against `_raw` + `_scrubbed` | No dedicated tokenholder_count cube | [dedicated_tokenholder_count_cube.md](dedicated_tokenholder_count_cube.md) |
+| Superseded reference | Historical chain-grain p2p / artemis rollup investigation | [chain_grain_p2p_artemis_rollups.md](chain_grain_p2p_artemis_rollups.md) |
+| Active / paused | Non-ETH active-window investigation paused | [non_eth_active_window_investigation.md](non_eth_active_window_investigation.md) |
+| Active / legacy cleanup | Open legacy bug fixes (#4567 / #4568 / #4569) | [legacy_bug_fixes_open.md](legacy_bug_fixes_open.md) |
 
 ## How to add a new gap entry
 

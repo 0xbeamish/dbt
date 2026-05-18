@@ -1,8 +1,12 @@
-# No chain-grain p2p / artemis rollups
+# Historical Chain-Grain `_p2p` / `_artemis` Rollup Investigation — Superseded
 
-The chain-grain non-additivity problem (where `COUNT(DISTINCT)` doesn't compose under `SUM`) was resolved for the "all" semantic by introducing chain-grain cubes — `agg_daily_evm_token_metrics_chain` for transfers and `agg_daily_evm_token_supply_chain` for supply/holder counts. The p2p and artemis semantics would need their own chain-grain cubes once their contract-grain production cubes ship.
+**Status:** superseded reference. The current ratified route is `_raw` + `_scrubbed`; `_p2p` and `_artemis` are not active nextgen metric build targets. Do not use this page as an implementation plan.
 
-## Why not yet
+The chain-grain non-additivity problem (where `COUNT(DISTINCT)` does not compose under `SUM`) was resolved for the supported "all" / future `_scrubbed` semantic by introducing chain-grain cubes — `agg_daily_evm_token_metrics_chain` for transfers and `agg_daily_evm_token_supply_chain` for supply/holder counts.
+
+This page preserves the historical reasoning for why `_p2p` and `_artemis` would have needed their own chain-grain cubes if those flavors had remained active. Under the current flavor plan, those cubes should **not** be built unless a future ratify explicitly reverses the sunset.
+
+## Historical Reasoning
 
 The chain-grain cubes only exist because non-additivity forced them. For the "all" branch:
 
@@ -11,11 +15,20 @@ The chain-grain cubes only exist because non-additivity forced them. For the "al
 
 For the "all" branch, the chain-grain cubes (`agg_daily_evm_token_metrics_chain`, `agg_daily_evm_token_supply_chain`) shipped because the comparison-view audit flagged the in-view re-derivation pattern as a quality_hub violation. They now serve as the canonical chain-grain DAU + holder_count surfaces.
 
-The p2p and artemis branches don't yet have *contract-grain* production cubes — see [`nextgen_p2p_cube.md`](nextgen_p2p_cube.md) and [`nextgen_artemis_cube.md`](nextgen_artemis_cube.md). Without the contract-grain layer, building chain-grain rollups would be premature (they'd have nothing to mirror).
+The p2p and artemis branches do not have contract-grain production cubes — see [`nextgen_p2p_cube.md`](nextgen_p2p_cube.md) and [`nextgen_artemis_cube.md`](nextgen_artemis_cube.md). That is now intentional, not merely a sequencing gap.
 
-## Path to resolve
+## Current Route Forward
 
-Sequenced after the contract-grain p2p + artemis cubes land:
+No chain-grain `_p2p` or `_artemis` rollups are planned. The forward path is:
+
+1. Use the supported chain-grain cubes for `_raw` / `_scrubbed` metrics.
+2. Remove `_p2p` and `_artemis` QH / production metric consumers during cleanup.
+3. Preserve legacy facts and methodology docs for historical reference.
+4. Reopen this topic only if `_p2p` or `_artemis` is re-ratified as a nextgen product semantic.
+
+## Historical Rebuild Sketch If Re-Ratified
+
+If `_p2p` or `_artemis` is reintroduced, sequence after the corresponding contract-grain cube lands:
 
 1. **p2p chain-grain cube** (after `agg_daily_evm_token_transfer_metrics_p2p` ships): `agg_daily_evm_token_metrics_chain_p2p.sql` — chain×date grain with the same column shape as `agg_daily_evm_token_metrics_chain` (`transfer_volume_usd`, `transfer_count`, `unique_transactions`, `unique_senders`, `unique_receivers`) computed from `vw_evm_token_transfers_labeled` filtered to the p2p universe (both sides circulating + both wallets).
 
@@ -27,7 +40,7 @@ Sequenced after the contract-grain p2p + artemis cubes land:
 
 ## Tracking
 
-Tracking-only — depends on the upstream contract-grain p2p + artemis cube gaps closing first.
+No active implementation tracking. Rebuild depends on a future ratify that reverses the `_p2p` / `_artemis` sunset.
 
 ## Cross-refs
 

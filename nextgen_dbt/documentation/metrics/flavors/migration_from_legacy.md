@@ -3,6 +3,8 @@
 **Status:** Ratified design 2026-05-18. PRs in flight per the sequencing below.
 **Self-contained** per Chris tg 4625 durable-source-of-truth rule. All decisions explained inline; no external planning doc references.
 
+**Read this as the route forward.** Some retired surfaces may still exist on `main` until the cleanup phases land. Their presence does not change the ratified direction: `_p2p` and `_artemis` sunset from QH / production metric consumption, while their legacy facts and methodology docs remain available for historical reference.
+
 ## What changes
 
 | Aspect | Before (legacy) | After (ratified design) |
@@ -13,8 +15,8 @@
 | Parity cube role | Materialized `parity_agg_*` table, sibling to production | Retired post-soak; replaced by `_scrubbed` column |
 | Legacy `_p2p` flavor | Active source for parity tests + QH metric | **SUNSET ENTIRELY** in nextgen (Chris tg 4543/4631). NO methodology inheritance. Legacy fact retained on disk for historical reference. |
 | Legacy `_artemis` flavor | Active source for parity tests | **SUNSET ENTIRELY** in nextgen (Chris tg 4543/4569). `_artemis`'s distinguishing methodology (MEV exclusion, broader intra-CEX/MM same-sub-category, Ethena c2c removal) is **NOT inherited into `_scrubbed`** — per Chris tg 4569 explicit ratify, `_scrubbed` is legacy `_all` filter set ONLY. Legacy fact retained on disk for historical reference. |
-| Wallet-dependent labels (8 of 14 in `classify_labeled_transfer_type`) | Emitted + consumed by metric layer | EMIT preserved; metric-tier consumers DROPPED (Option C, Chris tg 4631) |
-| `eoa_addresses` join in supply cubes | LEFT JOIN with `is_wallet` flag for `p2p_supply_*` columns | DROPPED (PR #4736); columns retired |
+| Wallet-dependent labels (8 of 14 in `classify_labeled_transfer_type`) | Emitted + consumed by metric layer | EMIT preserved; metric-tier consumers removed during Option C cleanup (Chris tg 4631) |
+| `eoa_addresses` join in supply cubes | LEFT JOIN with `is_wallet` flag for `p2p_supply_*` columns | Removed by the cleanup path when `p2p_supply_*` columns retire |
 | `eoa_addresses` join in 4 labeled views | LEFT JOIN with `is_wallet` flag for `labeled_transfer_type` classification | KEPT (PR #4736); load-bearing for ~100 downstream consumers |
 
 ## What stays the same
@@ -25,22 +27,22 @@
 - The pricing layer (B-path / C-path / waterfall) is unchanged.
 - All 8 wallet-dependent `labeled_transfer_type` values continue to emit (Option C — keep labels, drop metric-tier consumers).
 
-## What gets retired
+## What Gets Retired By The Rollout
 
-- `parity_agg_daily_token_transfer_metrics` (and sibling parity cubes) — materialization dropped post-soak; `_scrubbed` column replaces.
+- `parity_agg_daily_token_transfer_metrics` (and sibling parity cubes) — materialization drops post-soak; `_scrubbed` column replaces it.
 - `_p2p` flavor as a QH parity test axis — dropped; no `status_lg_p2p` going forward.
 - `_artemis` flavor as a QH parity test axis — dropped; no `status_lg_artemis` going forward.
-- The `_p2p` branch in `compare_stablecoin_volume_for_branch.sql` macro — branch eliminated.
-- The `_artemis` branch in `compare_stablecoin_volume_for_branch.sql` macro — branch eliminated.
-- `vw_comparison_stablecoin_transfer_volume_p2p.sql` — deleted (Option C).
-- `vw_evm_p2p_transfer_metrics.sql` — deleted (Option C).
-- 12 `p2p_stablecoin_*` + 3 `artemis_stablecoin_*` entries in `metric_catalog_seed.csv` — removed (Option C).
-- `p2p_supply_usd`, `p2p_supply_native`, `p2p_holder_count` columns from `agg_daily_evm_token_supply` + `agg_daily_evm_token_supply_chain` — dropped via PR #4736.
-- `eoa_addresses` LEFT JOIN from the 2 supply cubes — dropped via PR #4736 (no longer needed after `p2p_supply_*` columns retired).
+- The `_p2p` branch in `compare_stablecoin_volume_for_branch.sql` macro — eliminated.
+- The `_artemis` branch in `compare_stablecoin_volume_for_branch.sql` macro — eliminated.
+- `vw_comparison_stablecoin_transfer_volume_p2p.sql` — deleted (Option C cleanup).
+- `vw_evm_p2p_transfer_metrics.sql` — deleted (Option C cleanup).
+- `p2p_stablecoin_*` + `artemis_stablecoin_*` entries in `metric_catalog_seed.csv` — removed (Option C cleanup).
+- `p2p_supply_usd`, `p2p_supply_native`, `p2p_holder_count` columns from `agg_daily_evm_token_supply` + `agg_daily_evm_token_supply_chain` — removed with the `_p2p` sunset.
+- `eoa_addresses` LEFT JOIN from the supply cubes — removed once `p2p_supply_*` columns are gone.
 
 **NOT retired:**
 - Legacy `fact_<chain>_stablecoin_metrics_p2p` / `_artemis` fact tables remain on disk. Historical record. Queries against them are not blocked, but no QH / production code path consumes them.
-- The 4 labeled-view `eoa_addresses` joins (`vw_evm_token_transfers_labeled`, `vw_evm_native_transfers_labeled`, `vw_evm_transactions_labeled`, `vw_evm_address_balances_labeled`) STAY — load-bearing for `labeled_transfer_type` classification consumed by `_raw` cube + downstream analyst queries.
+- The labeled-view `eoa_addresses` joins stay where load-bearing for `labeled_transfer_type` classification consumed by `_raw` cube + downstream analyst queries.
 - The 8 wallet-dependent `labeled_transfer_type` values (p2p, cex_*, defi_*, wallet_to_contract, contract_to_wallet) continue to emit in the labeled views per Option C ratify.
 - Historical documentation (`legacy_methodology/`, `definitions/`, etc.) preserved for reference (including the historical `_p2p` / `_artemis` methodology descriptions).
 
@@ -51,10 +53,10 @@
 - **#4724** (DONE) — D1 dispatch (ETH parity rollout sequencing).
 - **#4727** (DONE) — Bootstrap (legacy dim → nextgen seed migration).
 - **#4731** (DONE) — `trace-contract-pair-upstream` methodology skill (analyst dispatch).
-- **#4733** (this PR) — ratified flavor design docs at `flavors/`.
-- **#4734** (Peter) — A1 spine bug fix: `ROW_NUMBER` PARTITION BY chain corrected. Supply rows expand 34x post-merge (affects both `_raw` + `_scrubbed` supply columns; expected).
-- **#4735** — drift-fix (banners + INDEX + inventory + sunset_decisions_log) for the existing `metrics/` directory.
-- **#4736** — EOA partial drop: supply-cube joins drop (`p2p_supply_*` were `_p2p` flavor mirrors); labeled-view joins stay. Also side-effect-resolved A2 4XL parallelism bug.
+- **#4733** (DONE) — ratified flavor design docs at `flavors/`.
+- **#4734** (DONE) — A1 spine bug fix (Peter): `ROW_NUMBER` PARTITION BY chain corrected. Supply rows expand 34x post-merge (affects both `_raw` + `_scrubbed` supply columns; expected).
+- **#4735** (DONE) — drift-fix (banners + INDEX + inventory + sunset_decisions_log) for the existing `metrics/` directory.
+- **#4736** (DONE) — EOA partial drop: supply-cube joins drop (`p2p_supply_*` were `_p2p` flavor mirrors); labeled-view joins stay. Also side-effect-resolved A2 4XL parallelism bug.
 - **#4737** — closed (no surviving artifact).
 
 **Phase 2 — Single-cube materialization (PENDING):**
@@ -120,7 +122,7 @@ USDT ETH 2026-05-16: legacy `_all` $7.81B; nextgen production $8.03B (+2.78%). S
 - [`raw.md`](raw.md) — `_raw` flavor definition
 - [`scrubbed.md`](scrubbed.md) — `_scrubbed` flavor definition
 - [`decisions_log.md`](decisions_log.md) — chronological canonical decisions log with tg msg IDs
-- [`../eoa_addresses_dependency.md`](../eoa_addresses_dependency.md) — canonical EOA-join verdict (PR #4736)
+- [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" — canonical EOA-join verdict (PR #4736)
 - [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md) — Option C ratify audit for the 8 wallet-dependent labels
 - [`../sunset_decisions_log.md`](../sunset_decisions_log.md) — historical sunset log (this PR's `decisions_log.md` is the canonical replacement)
 - [`../legacy_methodology/`](../legacy_methodology/) — historical SQL archaeology for `_all`/`_p2p`/`_artemis` filter sets

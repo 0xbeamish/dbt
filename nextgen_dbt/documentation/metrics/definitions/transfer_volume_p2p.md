@@ -32,12 +32,12 @@ Per ratified design ratify: the `_p2p` arm is sunset entirely from nextgen consu
 
 **Why sunset:** the `_p2p` semantic depends on the `is_wallet` flag derived from the `eoa_addresses` LEFT JOIN, and the wallet tagging in `eoa_addresses` is currently untrusted (see [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md) for the Option C ratify covering all 8 wallet-dependent `labeled_transfer_type` values).
 
-**What gets retired** (per PR #4735 Phase 5 + PR #4736):
+**What gets retired by the migration cleanup**:
 - `vw_comparison_stablecoin_transfer_volume_p2p.sql` — deleted
 - `vw_evm_p2p_transfer_metrics.sql` — deleted
-- 12 `p2p_stablecoin_*` entries in `metric_catalog_seed.csv` — removed
-- `p2p_supply_usd`, `p2p_supply_native`, `p2p_holder_count` columns from supply cubes — dropped via PR #4736 (these were `_p2p` arm mirrors)
-- `eoa_addresses` join from 2 supply cubes — dropped via PR #4736 (no longer needed)
+- `p2p_stablecoin_*` entries in `metric_catalog_seed.csv` — removed
+- `p2p_supply_usd`, `p2p_supply_native`, `p2p_holder_count` columns from supply cubes — removed because these are `_p2p` arm mirrors
+- `eoa_addresses` join from supply cubes — removed once `p2p_supply_*` columns are gone
 - `_p2p` branch in `compare_stablecoin_volume_for_branch.sql` macro — eliminated
 
 **What stays:** legacy `fact_<chain>_stablecoin_metrics_p2p` table remains on disk. The 4 labeled-view `eoa_addresses` joins stay (load-bearing for `labeled_transfer_type` classification — see [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict per PR #4736). The 8 wallet-dependent `labeled_transfer_type` labels continue to emit per Option C.

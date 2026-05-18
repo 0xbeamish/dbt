@@ -27,13 +27,13 @@ This doc captures all four lenses + their cross-fleet synthesis + the eventual d
 
 | Section | Purpose | Lens | Status |
 |---|---|---|---|
-| `legacy_methodology/` | What legacy does — the methodology paragraph + per-metric impact + per-chain dispatch | Lens 1 (Peter) | PLACEHOLDER |
-| `dim_tables_by_chain/` | Per-chain dim-table file references — premint + bridge addresses, file:line citations + row counts | Lens 1 + 3 (Peter + Joanna) | PLACEHOLDER (stubs for all 17 chains) |
+| `legacy_methodology/` | What legacy does — the methodology paragraph + per-metric impact + per-chain dispatch | Lens 1 (Peter) | REFERENCE — filled; retained for legacy-arm archaeology |
+| `dim_tables_by_chain/` | Per-chain dim-table file references — premint + bridge addresses, file:line citations + row counts | Lens 1 + 3 (Peter + Joanna) | REFERENCE — filled where known; use as operational inventory |
 | `nextgen_architecture/` | What nextgen has — schema, data coverage gaps, recommended Option X fix | Lens 2 (Bolton) | **DONE** |
-| `cross_chain_anchor/` | Empirical drift correlation + USDe/crvUSD/USDT-eth findings + chain inventory | Lens 3 (Joanna) | PLACEHOLDER |
-| `implementation_path/` | Minimal parity-cube fix shape + ingestion lane + rollout sequencing | Lens 4 (Samir) | PLACEHOLDER (lens not yet landed) |
-| `synthesis/` | Cross-lens synthesis + open questions + implementation dispatch | Lumbergh + Chris | PLACEHOLDER |
-| `decisions_log.md` | Append-only log of ratified decisions | All | PLACEHOLDER |
+| `cross_chain_anchor/` | Empirical drift correlation + USDe/crvUSD/USDT-eth findings + chain inventory | Lens 3 (Joanna) | REFERENCE — filled empirical anchors |
+| `implementation_path/` | Minimal parity-cube fix shape + ingestion lane + rollout sequencing | Lens 4 (Samir) | HISTORICAL — Phase 2 parity path; superseded by `flavors/` for production route |
+| `synthesis/` | Cross-lens synthesis + open questions + implementation dispatch | Lumbergh + Chris | MIXED — retained historical synthesis; see `INDEX.md` first |
+| `decisions_log.md` | Append-only log of ratified decisions | All | REFERENCE — broader parity-audit decisions |
 
 ---
 
@@ -41,11 +41,11 @@ This doc captures all four lenses + their cross-fleet synthesis + the eventual d
 
 | Lens | Doc-fold-in status |
 |---|---|
-| Lens 1 (Peter) | PLACEHOLDER — sections stubbed per outline; Peter to transcribe + cite code refs in follow-up commit |
+| Lens 1 (Peter) | FILLED — legacy methodology and per-chain dim inventory retained as reference |
 | Lens 2 (Bolton) | **DONE this PR** — full content + code refs at `nextgen_architecture/` |
-| Lens 3 (Joanna) | PLACEHOLDER — sections stubbed per outline; Joanna to transcribe + cite code refs in follow-up commit |
-| Lens 4 (Samir) | PLACEHOLDER — sections stubbed with section headings only; Samir to fill on lens landing |
-| Synthesis | PLACEHOLDER — fills after all 4 lenses land |
+| Lens 3 (Joanna) | FILLED — empirical anchors retained as reference |
+| Lens 4 (Samir) | FILLED / HISTORICAL — useful for Phase 2 parity context, not the active flavor route |
+| Synthesis | MIXED — historical synthesis retained; active route forward lives in `flavors/` |
 
 ---
 

@@ -171,7 +171,7 @@ For each stablecoin metric, the legacy pipeline arm + nextgen equivalent:
 
 per ratified design:
 
-1. **`_p2p` arm retired from QH/production:** the legacy `fact_<chain>_stablecoin_metrics_p2p` table remains on disk. No nextgen cube or column mirrors `_p2p`. Metric-tier consumers (`vw_comparison_stablecoin_transfer_volume_p2p.sql`, `vw_evm_p2p_transfer_metrics.sql`, `p2p_stablecoin_*` catalog entries) are dropped via PR #4735's Phase 5 cleanup + PR #4736's supply cube `p2p_supply_*` column removal.
+1. **`_p2p` arm sunsets from QH/production:** the legacy `fact_<chain>_stablecoin_metrics_p2p` table remains on disk. No nextgen cube or column mirrors `_p2p`. Metric-tier consumers (`vw_comparison_stablecoin_transfer_volume_p2p.sql`, `vw_evm_p2p_transfer_metrics.sql`, `p2p_stablecoin_*` catalog entries, and `p2p_supply_*` columns) are migration scaffolding slated for cleanup, not active product direction.
 
 2. **`_artemis` arm retired from QH/production:** the legacy `fact_<chain>_stablecoin_metrics_artemis` table remains on disk. No nextgen cube or column mirrors `_artemis`. The three distinguishing `_artemis` filters (MEV exclusion, intra-CEX same-app, rank-1 collapse) are NOT inherited anywhere in nextgen.
 

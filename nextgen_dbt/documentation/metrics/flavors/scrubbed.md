@@ -39,7 +39,7 @@ The `_artemis` arm represents ~7.7% of USDC volume and ~14.0% of USDT volume red
 
 **Empirically verified** via `nextgen_dbt/macros/evm/classify_labeled_transfer_type.sql:54-87` trace. The legacy `_all` arm filter set (NULL/zero + COALESCE-to-1) doesn't reference EOA-vs-contract distinction. Self-transfer exclusion (if applied inline by parity cube) uses `from_address != to_address` (NOT `is_wallet`). Intra-CEX exclusion (if applied inline by parity cube) uses sub-category + application IDs (NOT `is_wallet`).
 
-Confirmed in PR #4736 which drops the EOA join from supply cubes (`p2p_supply_*` columns were `_p2p` arm mirrors, NOT `_scrubbed`). See [`../eoa_addresses_dependency.md`](../eoa_addresses_dependency.md) for the canonical EOA-join verdict.
+Confirmed by the PR #4736 audit: supply-cube EOA joins are only needed for `p2p_supply_*` columns, which are `_p2p` arm mirrors, NOT `_scrubbed`. See [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict.
 
 ## What this is good for
 
@@ -79,8 +79,8 @@ Legacy `_artemis` arm value for USDe ETH 2026-05-16 = $294.5M (-28% vs `_all`, d
 
 ## PRs landed
 
-- **#4733** (this PR) — ratified `_scrubbed` semantic (= legacy `_all` arm recreation)
-- **#4736** — EOA partial drop confirms `_scrubbed` does NOT need `is_wallet` (supply cube EOA joins dropped because they were `_p2p` arm mirrors, not `_scrubbed`)
+- **#4733** — ratified `_scrubbed` semantic (= legacy `_all` arm recreation)
+- **#4736** — EOA partial-drop audit confirms `_scrubbed` does NOT need `is_wallet` (supply-cube EOA joins existed solely to power the `p2p_supply_*` columns — `_p2p` arm mirrors — and were dropped alongside those columns; `_scrubbed` never depended on them)
 
 ## Open audit items
 

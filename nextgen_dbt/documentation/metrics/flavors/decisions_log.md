@@ -139,7 +139,7 @@ Chris: "Determine empirically: does `_scrubbed` methodology require `is_wallet`?
 
 `is_wallet` is **NOT used in `_scrubbed` METHODOLOGY** — the legacy `_all` filter set uses `from_address != to_address`, sub-category/application ID matching, and amount/NULL checks. None reference EOA distinction.
 
-**However, my tg 4612 claim that supply cubes don't use `is_wallet` was also WRONG** — they DID until PR #4736 dropped them. The canonical verdict lives in [`../eoa_addresses_dependency.md`](../eoa_addresses_dependency.md) (per PR #4736 from a parallel engineer): PARTIAL DROP — 2 supply cube joins DROP, 4 labeled-view joins KEEP. Both my tg 4593 and tg 4612 verdicts are superseded.
+**However, my tg 4612 claim that supply cubes don't use `is_wallet` was also WRONG** — they did for `_p2p` mirror columns. The canonical verdict lives in [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" (per PR #4736 from a parallel engineer): PARTIAL DROP — supply-cube joins tied to `_p2p` mirrors DROP, labeled-view joins KEEP. Both my tg 4593 and tg 4612 verdicts are superseded.
 
 ### Chris tg 4623 — Deeper wallet-label utilization audit
 
@@ -206,7 +206,7 @@ Chris ratified: update the 5 flavor docs to incorporate everything that landed t
 - [`raw.md`](raw.md) — `_raw` flavor definition
 - [`scrubbed.md`](scrubbed.md) — `_scrubbed` flavor definition
 - [`migration_from_legacy.md`](migration_from_legacy.md) — migration sequencing + per-PR breakdown
-- [`../eoa_addresses_dependency.md`](../eoa_addresses_dependency.md) — canonical EOA-join verdict (PR #4736)
+- [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" — canonical EOA-join verdict (PR #4736)
 - [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md) — Option C audit + ratify
 - [`../sunset_decisions_log.md`](../sunset_decisions_log.md) — historical sunset log (this `decisions_log.md` is the canonical replacement)
 - [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) — empirical inventory of `_p2p`/`_artemis` consumption

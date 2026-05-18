@@ -22,6 +22,17 @@
 
 Nextgen ships **two flavors** per metric: **`_raw`** (truly raw, no filters) and **`_scrubbed`** (legacy `_all` arm mirror: NULL/zero + COALESCE-to-1 minimum scope). Legacy `_artemis` and `_p2p` arms are **retired from QH/production consumption** — legacy facts retained on disk for historical reference only. See [`flavors/`](flavors/) for the canonical specification + [`pipeline_arms.md`](pipeline_arms.md) for the arm-by-arm filter inventory.
 
+## Implementation status on `main`
+
+This directory documents the **ratified route forward**, not a claim that every cleanup step has already landed on `main`. Transitional objects may still exist while the rollout is in progress: parity cubes, `status_lg_parity`, `_p2p` comparison views, `_p2p` / `_artemis` metric catalog rows, and p2p supply columns. Treat those as migration scaffolding unless a current doc in `flavors/` says otherwise.
+
+The unambiguous destination is:
+
+1. `_raw` and `_scrubbed` are the supported nextgen flavors.
+2. `_scrubbed` mirrors legacy `_all`; it does **not** inherit `_p2p` or `_artemis` methodology.
+3. `_p2p` and `_artemis` remain documented as legacy arms, but they sunset from QH / production metric consumption.
+4. Any future `_p2p` or `_artemis` rebuild requires a new ratify pass; the superseded gap pages are historical reference, not active plans.
+
 ## Pipeline arm summary
 
 Legacy stablecoin metrics ship in **3 SEPARATE pipeline arms** per chain (not just filter labels on a shared pipeline):
@@ -47,7 +58,7 @@ Full arm-by-arm filter inventory + per-metric mapping table at [`pipeline_arms.m
 | `cross_chain_anchor/` | Joanna's empirical drift findings (USDe, USDT, crvUSD) | 10th — empirical anchor |
 | `dim_tables_by_chain/` | Per-chain dim refs (17 chains) | 11th — operational ref |
 | `implementation_path/` | Parity-audit backwards-compat plan (Phase 2 sequencing) | 12th — historical implementation context |
-| `gaps/` | Open gaps catalog | 13th — punch list |
+| `gaps/` | Active gaps plus superseded `_p2p` / `_artemis` gap investigations retained for history | 13th — punch list / historical context |
 | `synthesis/` | Cross-lens synthesis + open questions (Phase 2 audit) | 14th — historical synthesis |
 | `rollout_playbook.md` | Per-chain parity-rollout playbook (Phase 2) | reference |
 | `decisions_log.md` | Append-only ratified-decisions log (broader scope, parity-audit framing) | reference |
@@ -62,7 +73,7 @@ Full arm-by-arm filter inventory + per-metric mapping table at [`pipeline_arms.m
 - **#4731** — `trace-contract-pair-upstream` methodology skill
 - **#4733** — `flavors/` ratified design docs
 - **#4734** — A1 spine bug fix: `ROW_NUMBER` partition by chain; supply rows expand 34x post-merge
-- **#4735** — this PR family: drift-fix banners + INDEX + inventory + sunset_decisions_log + `pipeline_arms.md` + wallet_label_utilization_audit
+- **#4735** — drift-fix: banners + INDEX + inventory + sunset_decisions_log + `pipeline_arms.md` + wallet_label_utilization_audit
 - **#4736** — EOA partial drop: supply cubes drop join (p2p_supply_* were `_p2p` mirrors); labeled views keep + `legacy_consumption_inventory.md` §"eoa_addresses assessment"
 - **#4737** — closed (no surviving artifact)
 
