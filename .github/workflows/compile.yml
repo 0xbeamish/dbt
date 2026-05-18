@@ -207,16 +207,16 @@ jobs:
           secret-ids: |
             prod/slack/dagster-bot/token
 
-      # Per-artifact downloads (Option B per Chris tg 4356) — actions/download-artifact
-      # v5+ pattern-mode no longer reliably nests artifacts into subdirs under `path:`.
-      # The v4 behavior used `pattern: manifest-*` + `path: artifacts/` and produced
-      # `artifacts/manifest-<project>/<files>`. In v8.0.1 (PR #4632 bump) the same
-      # inputs flatten files directly into `path:` for the single-match case,
-      # breaking the downstream `aws s3 cp artifacts/manifest-<project>/manifest.json`
-      # paths. Empirical proof: run 25994535510 (2026-05-17T15:12Z) — download log
-      # shows `Starting download of artifact to: /home/runner/work/dbt/dbt/artifacts`
-      # (no subdir), then `aws: [ERROR]: The user-provided path
-      # artifacts/manifest-nextgen_dbt/manifest.json does not exist`.
+      # Per-artifact downloads (Option B) — actions/download-artifact v5+ pattern-mode
+      # no longer reliably nests artifacts into subdirs under `path:`. The v4 behavior
+      # used `pattern: manifest-*` + `path: artifacts/` and produced
+      # `artifacts/manifest-<project>/<files>`. After the v4→v8 transition, the same
+      # inputs flatten files directly into `path:` for the single-match case, breaking
+      # the downstream `aws s3 cp artifacts/manifest-<project>/manifest.json` paths.
+      # Empirical signature: download log shows `Starting download of artifact to:
+      # /home/runner/work/dbt/dbt/artifacts` (no subdir), then S3 upload errors with
+      # `aws: [ERROR]: The user-provided path artifacts/manifest-nextgen_dbt/manifest.json
+      # does not exist`.
       #
       # Fix: explicit per-artifact download by `name:` with `path: artifacts/manifest-<project>/`.
       # Each step's `if:` gates on the same exact-token match used by the upload-to-S3

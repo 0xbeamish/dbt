@@ -63,8 +63,11 @@
       A NOT-NULL detective test catches the omission once stablecoin data appears
       upstream for the chain.
 
-    Generator capacity: rowcount=5000 covers 13.6 years per chain. Safe through
-    2030 for any chain anchored as far back as Tether USDT genesis (2017-11-28).
+    Generator capacity: rowcount=5000 supports ~5000 days from any chain's
+    supply_start_date. Verify horizon = min(supply_start_date) + 5000 days against
+    gold_chains_metadata before relying on a specific year — the bound depends on
+    the earliest anchor in the dim, which can shift as new chains are onboarded or
+    existing anchors are re-set.
 
     Usage (full cube-internal pattern):
 
@@ -111,7 +114,19 @@
         -#}
     {#- Snowflake QUALIFY requires a window function in the SELECT, which the
         date-spine SELECT does not have. Wrap the date-generator in a subquery and
-        filter via the outer WHERE. -#}
+        filter via the outer WHERE.
+
+        seq4() emits a single monotonically-increasing value across the CROSS JOIN
+        result, NOT per-chain 0..rowcount-1. Naively using `dateadd(day, seq4(),
+        anchor)` makes each chain receive a sparse, ~rowcount/(N×rowcount)-density
+        subset of seq4 values. For N chains × rowcount generator, each chain gets
+        ~rowcount values scattered in [0, N×rowcount-1] — after `snapshot_date <=
+        current_date` filter, each chain emits ~rowcount/N dates instead of the
+        full daily span (N× under-emission for N chains). Switch to `row_number()
+        over (partition by cd.chain order by seq4()) - 1` to anchor each chain at
+        offset 0 and emit dense per-chain offsets 0..rowcount-1. Verified
+        empirically: post-fix spine emits LEAST(current_date - supply_start_date
+        + 1, rowcount) rows per chain. -#}
     {%- if backfill_start_date is not none and backfill_end_date is not none -%}
         {#- Mode 1: explicit window. Operator-provided dates apply to all chains
             with a non-NULL supply_start_date in the chains dim. -#}
@@ -119,7 +134,11 @@
         from (
             select
                 cd.chain,
-                dateadd(day, seq4(), date '{{ backfill_start_date }}') as snapshot_date
+                dateadd(
+                    day,
+                    row_number() over (partition by cd.chain order by seq4()) - 1,
+                    date '{{ backfill_start_date }}'
+                ) as snapshot_date
             from {{ ref('gold_chains_metadata') }} cd
             cross join table(generator(rowcount => 5000))
             where cd.is_current = true
@@ -135,7 +154,11 @@
         from (
             select
                 cd.chain,
-                dateadd(day, seq4(), cd.supply_start_date) as snapshot_date
+                dateadd(
+                    day,
+                    row_number() over (partition by cd.chain order by seq4()) - 1,
+                    cd.supply_start_date
+                ) as snapshot_date
             from {{ ref('gold_chains_metadata') }} cd
             cross join table(generator(rowcount => 5000))
             where cd.is_current = true
@@ -151,7 +174,11 @@
         from (
             select
                 cd.chain,
-                dateadd(day, seq4() - {{ lookback_days }}, current_date) as snapshot_date
+                dateadd(
+                    day,
+                    (row_number() over (partition by cd.chain order by seq4()) - 1) - {{ lookback_days }},
+                    current_date
+                ) as snapshot_date
             from {{ ref('gold_chains_metadata') }} cd
             cross join table(generator(rowcount => {{ lookback_days }} + 1))
             where cd.is_current = true
