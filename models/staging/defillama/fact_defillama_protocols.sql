@@ -24,6 +24,7 @@ with
             value:"slug"::string as slug,
             value:"parentProtocol"::string as parent_protocol
         from protocol_data, lateral flatten(input => data)
+        where value:"id"::string regexp '^[0-9]+$'
     )
     , overrides as (
         select
