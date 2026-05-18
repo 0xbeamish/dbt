@@ -1,0 +1,213 @@
+# Flavors Design — Canonical Decisions Log
+
+**Status:** comprehensive single source of truth as of 2026-05-18. Self-contained per Chris tg 4625 durable-source-of-truth rule.
+**Supersedes:** earlier session decisions logs (`../sunset_decisions_log.md` retained for historical reference). This doc is the canonical reference going forward.
+
+## Format
+
+Chronological. Each entry cites Chris tg msg ID + PR number(s). Decisions explained inline — NO external planning doc references.
+
+---
+
+## 2026-05-17 — USDe / USDT empirical deep-dive (trigger)
+
+**Chris tg 4523** (initial dispatch). Trigger for the entire flavor design re-think.
+
+USDe + USDT on Ethereum showed structural divergence between legacy `_all` flavor and nextgen production cube. Joanna empirical findings for USDe ETH 2026-05-16:
+
+| Source | Volume native |
+|---|---:|
+| legacy `fact_ethereum_stablecoin_metrics_all` | 409,803,950 |
+| parity cube `parity_agg_daily_token_transfer_metrics` | 409,605,435 |
+| legacy `fact_ethereum_stablecoin_metrics_artemis` | 294,510,385 |
+| legacy `fact_ethereum_stablecoin_metrics_p2p` | 16,609,245 |
+| production cube `agg_daily_token_transfer_metrics` | 578,948,233 |
+
+Key insight: production cube runs +41% higher than legacy `_all` due to `contract_to_contract` flows (Ethena mint/redeem) preserved in nextgen but filtered out by legacy `_all` via `amount_usd > 0`.
+
+USDT ETH 2026-05-16: smaller delta (+2.78%) because USDT is p2p-dominant with less protocol-internal c2c.
+
+**PR #4731** — `trace-contract-pair-upstream` methodology skill shipped from this dispatch.
+
+---
+
+## 2026-05-18 — Design ratification sequence
+
+### Chris tg ~4543 — Deprecate `_p2p` + `_artemis` intent
+
+Chris signaled intent to deprecate `_p2p` and `_artemis` flavors from production consumption, leaving only one or two surviving production semantics. Specific flavor names ratified in later messages.
+
+### Chris tg 4549 — Initial design ask
+
+Three asks: (1) where does legacy `_all` actually flow / is it vestigial; (2) clarify diff naming — is parity vs legacy actually `parity_artemis` vs `legacy_artemis`; (3) end-state recommendation.
+
+*Joanna findings:*
+- (1) Legacy `_all` NOT vestigial — consumed via `stablecoin_metrics_automatic_labels` macro → 26 production `ez_*_stablecoin_metrics_by_address_with_labels` models.
+- (2) parity vs legacy is `parity_all` vs `legacy_all` (NOT `_artemis`).
+- (3) Naming: `_raw` + `_scrubbed`; KILL `_p2p`; retain `_artemis` during migration then kill later.
+
+### Chris tg 4555 — Pushback on parity-flavor finding
+
+Chris: "I think parity is a recreation of `_artemis`. Legacy is a selection from `_artemis`. Is that correct?"
+
+*Joanna empirical verification* (USDe ETH 5/16):
+- legacy `_all` = $409,803,950 ← exact match to QH `LEGACY_VALUE`
+- legacy `_artemis` = $294,510,385 ← -28% smaller than `_all`
+- QH `PARITY_VALUE` = $409,605,435 ≈ `_all` (~0.05% off)
+
+**Verdict:** parity cube IS legacy-`_all` recreation, NOT `_artemis`. Hypothesis refuted by empirical. Intra-CEX/MM filter in parity cube feels artemis-flavored but `_all` also has basic legacy filters.
+
+### Chris tg 4561 — Ratify: nextgen ONLY builds `all` flavor
+
+Chris: "in nextgen we ONLY want to build the 'all' flavor which is what I think we are doing in parity via conditionals. Confirm?"
+
+*Joanna confirmation:* YES with nuance. Parity cube IS doing conditionals-on-top-of-labeled-view pattern. Production cube is the parallel raw `_all` cube WITHOUT legacy filters. Two `_all`-shaped cubes today; end-state simplification possible.
+
+### Chris tg 4564 — Architectural ask: single cube with paired columns
+
+Chris: "Design-wise, can we produce `_raw` and `_scrubbed` versions of the metrics in one swoop, removing the need for the parity cubes? Hypothetically."
+
+*Joanna deep eval:* Three options:
+- **Option A (single wide cube with paired CASE-WHEN columns)** — RECOMMENDED. ~50-60% storage reduction; atomic refresh; lower switching cost.
+- Option B (two sibling cubes `_raw` + `_scrubbed`) — same compute as today, just renamed.
+- Option C (`_raw` cube + `_scrubbed` view) — viable but requires parity cube during cutover.
+
+**Chris tg 4566 ratified Option A.** Trade-offs accepted: wider tables, `status_lg_parity` requires recompute strategy.
+
+### Chris tg 4569 — RATIFY: `_scrubbed` semantics
+
+Chris: "`_scrubbed` in nextgen should include ALL filter approaches used in legacy 'all', but no more or no less (nothing from `_artemis` or `_p2p`)."
+
+**Authoritative `_scrubbed` filter set:**
+1. `coalesce(amount_usd, amount_native) IS NOT NULL AND > 0` (NULL/zero filter)
+2. `from_address != to_address` (self-transfer exclusion)
+3. Intra-CEX tx-level same-app exclusion
+4. COALESCE-to-1 for missing prices (legacy `_all` behavior)
+
+Explicitly NOT in `_scrubbed`:
+- NO Ethena `contract_to_contract` removal (that's `_artemis`'s legacy job)
+- NO transfer-type subsetting (that's `_p2p`'s legacy job)
+- NO MEV / rank-1-collapse exclusion
+
+*Implications:* QH migration axis collapses to one signal (`status_lg_scrubbed`). `_artemis` + `_p2p` legacy facts retained on disk for historical reference, NOT queried by QH or production. `_raw` has no legacy counterpart by design.
+
+### Chris tg 4574 — Docs request
+
+Ship ratified docs at `flavors/`; then en-masse drift review of existing `metrics/` docs.
+
+*Outcome:* **PR #4733** (this PR) ships 5 flavor docs. **PR #4735** ships drift-fix (banners + INDEX + inventory + sunset_decisions_log).
+
+### Chris tg 4584 — Empirical inventory ask
+
+Two grep asks: (1) do nextgen cubes produce `_p2p`/`_artemis` variants; (2) does QH query legacy `_p2p`/`_artemis`.
+
+*Outcome:* (1) NO separate materialized cubes. Test-tier branching only (via `compare_stablecoin_volume_for_branch` macro + 27 per-chain test files). (2) YES for `_p2p` (2 QH comparison views + 1 migration-validation view). NO direct queries for `_artemis` (artemis branch in macro routes to `_all`).
+
+Folded into [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) in PR #4735.
+
+### Chris tg 4585 — Option B drift-fix ratify
+
+Ratified comprehensive drift fix (2 stale + 9 ratify-link banners) on existing `metrics/` docs.
+
+*Outcome:* PR #4735.
+
+### Chris tg 4590 — INDEX.md addition
+
+Nav-pointer `INDEX.md` at metrics/ top level for Engineering team.
+
+*Outcome:* shipped in PR #4735 as [`../INDEX.md`](../INDEX.md).
+
+### Chris tg 4593 — Decision log + initial eoa assessment ask
+
+Two asks: (1) compile structured decision log with tg msg IDs; (2) empirical assessment — do we still need `eoa_addresses` join given sunset decisions?
+
+*Joanna initial verdict (WRONG REASONING — superseded by tg 4612 + PR #4736):* claimed all 6 eoa joins are KEEP, including supply cube joins (incorrectly classified them as `_scrubbed`-tied). Reasoning errors corrected below.
+
+### Chris tg 4599 — Drop `p2p_supply_*` from supply cubes
+
+Chris ratified dropping `p2p_supply_usd`, `p2p_supply_native`, `p2p_holder_count` columns from `agg_daily_evm_token_supply` + `agg_daily_evm_token_supply_chain`. These columns were `_p2p` flavor mirrors (used `is_wallet` from `eoa_addresses` join), inconsistent with the `_p2p` retirement decision.
+
+*Outcome:* **PR #4736** (parallel engineer) implements the drop. Side-effect: resolves A2 4XL parallelism bug.
+
+### Chris tg 4612 — Sharper `is_wallet` trace
+
+Chris: "Determine empirically: does `_scrubbed` methodology require `is_wallet`?"
+
+*Joanna empirical re-trace (via `nextgen_dbt/macros/evm/classify_labeled_transfer_type.sql:54-87`):*
+
+`is_wallet` is used by the classification macro to emit **8 of 14 `labeled_transfer_type` values:** `p2p`, `cex_deposit`, `cex_withdrawal`, `cex_internal`, `defi_deposit`, `defi_withdrawal`, `wallet_to_contract`, `contract_to_wallet`. The other 6 labels (`mint`, `burn`, `bridge_transfer`, `defi_internal`, `contract_to_contract`, `uncategorized`) do NOT depend on `is_wallet`.
+
+`is_wallet` is **NOT used in `_scrubbed` METHODOLOGY** — the legacy `_all` filter set uses `from_address != to_address`, sub-category/application ID matching, and amount/NULL checks. None reference EOA distinction.
+
+**However, my tg 4612 claim that supply cubes don't use `is_wallet` was also WRONG** — they DID until PR #4736 dropped them. The canonical verdict lives in [`../eoa_addresses_dependency.md`](../eoa_addresses_dependency.md) (per PR #4736 from a parallel engineer): PARTIAL DROP — 2 supply cube joins DROP, 4 labeled-view joins KEEP. Both my tg 4593 and tg 4612 verdicts are superseded.
+
+### Chris tg 4623 — Deeper wallet-label utilization audit
+
+Chris: given the trust concern with wallet tagging, should we sunset the 8 wallet-dependent labels too?
+
+*Joanna empirical audit:* per-label downstream consumer trace + 3 sunset options ranked by blast radius:
+- Option A (no blast): keep all 8 labels, mark "low-trust" — leaves untrusted metrics consumable
+- Option B (medium blast, ~50 files): drop all 8 labels; emit `uncategorized` — macro refactor + 4 views + 13 cubes + 75 schema entries + 28 tests
+- Option C (low blast, 2-3 PRs): keep labels emitting; drop metric-tier consumers — lowest blast radius, clean rebuild path
+
+Recommendation: **Option C.** Full audit at [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md).
+
+### Chris tg 4625 — Durable-source-of-truth docs principle
+
+Chris ratified: docs in dbt repo MUST self-contain decisions. NO links to transient planning docs (lumbergh/planning, joanna/planning, samir/planning, etc.). Re-explain inline or migrate content into the repo.
+
+*Application:* this `decisions_log.md` is self-contained. All other flavor docs (`README.md`, `raw.md`, `scrubbed.md`, `migration_from_legacy.md`) also self-contained per this rule.
+
+### Chris tg 4631 — Option C ratified on wallet label sunset
+
+Chris ratified Option C from the wallet label utilization audit:
+- KEEP all 8 wallet-dependent labels EMITTING upstream in `classify_labeled_transfer_type`
+- DROP metric-tier consumers: `vw_comparison_*_p2p`, `vw_evm_p2p_transfer_metrics`, `p2p_stablecoin_*` + `artemis_stablecoin_*` entries in `metric_catalog_seed.csv`
+- `eoa_addresses` join: stays in 4 labeled views (per PR #4736); fully retiring requires Option B (not pursued)
+
+Rebuild path: when wallet tagging is rebuilt more robustly (regenerated `eoa_addresses` from higher-trust source — Etherscan tags, third-party labeling service), re-introduce metric-tier consumers via standard PR flow.
+
+### Chris tg 4637 — Final pass at PR #4733 as canonical reference
+
+Chris ratified: update the 5 flavor docs to incorporate everything that landed today. Strip external planning doc refs per tg 4625. Cite PRs inline. This `decisions_log.md` becomes the comprehensive single source of truth.
+
+*Outcome:* this push.
+
+---
+
+## PRs landed (chronological)
+
+| PR | Description |
+|---|---|
+| **#4724** | D1 dispatch — ETH parity rollout sequencing |
+| **#4727** | Bootstrap — legacy dim → nextgen seed migration |
+| **#4731** | `trace-contract-pair-upstream` methodology skill |
+| **#4733** | This PR — ratified flavor design docs |
+| **#4734** | A1 spine bug fix (Peter) — `ROW_NUMBER` PARTITION BY chain corrected; supply rows expand 34x post-merge |
+| **#4735** | Drift-fix — banners + INDEX + inventory + sunset_decisions_log for existing `metrics/` directory |
+| **#4736** | EOA partial drop — supply cubes drop `is_wallet` join (`p2p_supply_*` columns retired); labeled views keep; side-effect-resolves A2 4XL parallelism bug |
+| **#4737** | Closed (no surviving artifact) |
+
+## Bronze ethereum genesis 7/29 hard-set
+
+`bronze_ethereum_genesis_transactions.sql:47-51` hard-sets date to 2026-07-29 INTENTIONALLY (avoids CoinGecko 7/30 collision; visually identifiable in downstream queries). Documented for future readers — do NOT "fix" this; the date offset is by design.
+
+## Open items still pending Chris ratify
+
+1. **`_scrubbed` COALESCE-to-1 retention** — retain legacy COALESCE-to-1 fallback (matches legacy `_all` output exactly; ratified per tg 4569 filter set #5) OR drop for cleaner pricing-gap discipline. **Defaulting to RETAIN per tg 4569** — will revisit post-legacy-decom.
+2. **Intra-CEX filter scope alignment** — Peter audit pre-cutover. Current parity cube applies "same sub-category + same application" filter (may be broader than legacy `_all`'s tx-level). Empirically within tolerance (~0.05% on USDe ETH 5/16) but worth final diligence.
+3. **`status_lg_parity` rename timing in QH** — atomic vs alias approach. Cross-fleet coordination with Erlich frontend.
+4. **View-tier refactor** — Bolton GH issue (separate, in flight): tier `vw_evm_token_transfers*` by join-load post in-flight PRs. Follow-up, not blocking.
+5. **Wallet-tagging rebuild trigger** — criterion for re-introducing metric-tier consumers of wallet-dependent labels. Recommend: when `eoa_addresses` regeneration ships with documented audit trail (per-address source attribution) — triggers a new ratify pass.
+
+## In-repo cross-references
+
+- [`README.md`](README.md) — overview
+- [`raw.md`](raw.md) — `_raw` flavor definition
+- [`scrubbed.md`](scrubbed.md) — `_scrubbed` flavor definition
+- [`migration_from_legacy.md`](migration_from_legacy.md) — migration sequencing + per-PR breakdown
+- [`../eoa_addresses_dependency.md`](../eoa_addresses_dependency.md) — canonical EOA-join verdict (PR #4736)
+- [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md) — Option C audit + ratify
+- [`../sunset_decisions_log.md`](../sunset_decisions_log.md) — historical sunset log (this `decisions_log.md` is the canonical replacement)
+- [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) — empirical inventory of `_p2p`/`_artemis` consumption
+- [`../INDEX.md`](../INDEX.md) — engineering team nav-pointer
