@@ -30,7 +30,11 @@ metric_mapping as (
 mapped as (
     select
         e.*,
-        mm.artemis_metric
+        coalesce(mm.artemis_metric,
+            case lower(e.metric_standardized)
+                when 'target_price' then 'target_price'
+            end
+        ) as artemis_metric
     from estimates e
     left join metric_mapping mm
         on lower(e.metric_standardized) = mm.metric_standardized_lower
