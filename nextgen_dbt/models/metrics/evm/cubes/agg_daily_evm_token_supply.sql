@@ -1,7 +1,6 @@
 -- metric_hash_version: v1
 -- depends_on: {{ ref('gold_protocol_contracts') }}
 -- depends_on: {{ ref('vw_evm_address_balances_enriched') }}
--- depends_on: {{ ref('eoa_addresses') }}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 
@@ -102,11 +101,6 @@
 -- holders. For each snapshot_date, every address whose interval covers that date
 -- contributes its balance to the supply SUM.
 --
--- is_wallet (for p2p_supply computation) is sourced via LEFT JOIN to eoa_addresses
--- inside the enriched_intervals CTE — same shape as vw_evm_address_balances_labeled.
--- The parity sibling does NOT need is_wallet (no p2p_* metrics), so it skips the EOA
--- join; this production cube exposes p2p_* + total variants, so the EOA join is required.
---
 -- balance_native > 0 filter at the join level drops:
 --   - Sub-dollar float-precision noise (~25 tokens — float cumulative sums in
 --     fact_evm_address_balances lose precision in the low bits; per-token total negative
@@ -134,9 +128,6 @@ with enriched_intervals as (
     -- The last interval extends to '9999-12-31' so the latest balance is forward-filled
     -- through the current snapshot window.
     --
-    -- LEFT JOIN to eoa_addresses adds is_wallet — needed downstream for p2p_supply and
-    -- p2p_holder_count. Mirrors the EOA join in vw_evm_address_balances_labeled.
-    --
     -- Pre-filter `token_asset_class = 'stablecoin'` matches the cube's cheat filter
     -- (Phase 2.2 v1 scope) and reduces the LEAD partition surface.
     select
@@ -148,7 +139,6 @@ with enriched_intervals as (
         ab.token_asset_class,
         ab.balance_native,
         ab.balance_usd,
-        eoa.address is not null                                as is_wallet,
         ab.block_date                                          as valid_from,
         coalesce(
             lead(ab.block_date) over (
@@ -158,9 +148,6 @@ with enriched_intervals as (
             date '9999-12-31'
         )                                                      as valid_to_exclusive
     from {{ ref('vw_evm_address_balances_enriched') }} ab
-    left join {{ ref('eoa_addresses') }} eoa
-        on ab.address = eoa.address
-        and ab.chain = eoa.chain
     where ab.token_asset_class = 'stablecoin'
 ),
 
@@ -184,7 +171,6 @@ stablecoin_balances as (
         ei.chain,
         ei.contract_address,
         ei.address,
-        ei.is_wallet,
         ei.token_symbol,
         ei.token_asset_class,
         ei.balance_native,
@@ -239,14 +225,11 @@ daily_supply as (
         -- to match schema.yml data_type=float contract (FIXED vs REAL otherwise mismatches).
         sum(balance_usd) as supply_usd,
         sum(balance_native)::float as supply_native,
-        sum(case when is_wallet then balance_usd else 0 end) as p2p_supply_usd,
-        sum(case when is_wallet then balance_native else 0 end)::float as p2p_supply_native,
 
         -- Distinct-count discipline: holder counts are recomputed fresh at this grain
         -- against the per-address forward-filled source. balance_native > 0 is already
         -- filtered above, so `count(distinct address)` suffices.
-        count(distinct address) as holder_count,
-        count(distinct case when is_wallet then address end) as p2p_holder_count
+        count(distinct address) as holder_count
     from stablecoin_balances
     group by 1, 2, 3, 4, 5
 )
@@ -261,10 +244,7 @@ select
 
     supply_usd,
     supply_native,
-    p2p_supply_usd,
-    p2p_supply_native,
     holder_count,
-    p2p_holder_count,
 
     -- Hash-key tuple: (block_date, artemis_chain_id, contract_address, token_asset_class) per plan §2.2 + Bolton I6.
     -- token_symbol is a display column resolved from the current SCD2 dim row and is NOT in the hash — a symbol rename would otherwise double historical rows.
@@ -278,10 +258,7 @@ select
     md5(concat_ws('|',
         coalesce(supply_usd::varchar, '0'),
         coalesce(supply_native::varchar, '0'),
-        coalesce(p2p_supply_usd::varchar, '0'),
-        coalesce(p2p_supply_native::varchar, '0'),
-        coalesce(holder_count::varchar, '0'),
-        coalesce(p2p_holder_count::varchar, '0')
+        coalesce(holder_count::varchar, '0')
     )) as value_hash,
 
     -- Freshness columns per plan §1.6 (populated via SELECT, not Snowflake column DEFAULT — dbt delete+insert provides every column from staging).

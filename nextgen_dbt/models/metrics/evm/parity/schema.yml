@@ -421,11 +421,10 @@ models:
       **Column naming**: parity-prefixed measure columns (`parity_supply_usd`,
       `parity_supply_native`, `parity_holder_count`) to signal Fork F-corrected
       semantics distinct from the production sibling's same-named columns. Parity
-      tests reference the parity-prefixed columns explicitly. Per v2 dispatch
-      (Chris tg 3647) — leaner output shape than the production sibling; p2p variants
-      omitted (production sibling owns p2p_supply / p2p_holder_count; parity surface
-      mirrors legacy `agg_daily_stablecoin_breakdown_with_labels_silver` which has the
-      single `stablecoin_supply` measure).
+      tests reference the parity-prefixed columns explicitly. The cube surface
+      mirrors legacy `agg_daily_stablecoin_breakdown_with_labels_silver` which has
+      the single `stablecoin_supply` measure; p2p variants are not materialized
+      (sunset alongside the production sibling's p2p_supply_* columns).
 
       **Watermark**: own row in CORE.REGISTRY.metadata_recency under
       `consumer_model='token_supply_parity'`. Independent of the production cube's

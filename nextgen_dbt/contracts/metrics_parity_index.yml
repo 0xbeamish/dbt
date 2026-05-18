@@ -353,42 +353,10 @@ metric_pairs:
         is hard to absorb visually on a chart.
     owner_on_failure: peter (pricing) + bolton (balance source alignment)
 
-  - metric_name: p2p_stablecoin_supply
-    description: USD stablecoin supply restricted to wallet holders (is_wallet=TRUE).
-    grain: chain_contract_date
-    branch: p2p
-    parity_status: pending_phase_2
-    legacy:
-      source_table: PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
-      query: |
-        SELECT date AS block_date,
-               SUM(CASE WHEN is_wallet::NUMBER = 1 THEN stablecoin_supply ELSE 0 END) AS p2p_stablecoin_supply
-        FROM PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
-        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND chain = 'ethereum'
-        GROUP BY 1;
-    nextgen:
-      source_table: METRICS.EVM.DAILY_TOKEN_SUPPLY
-      source_model: nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql
-      query: |
-        # Cube exposes p2p_supply_usd as a pre-aggregated column (sum of balance_usd where
-        # is_wallet=TRUE inside the GROUP BY). is_wallet is NOT a column on the cube target —
-        # do not filter on it; read p2p_supply_usd directly.
-        SELECT block_date,
-               SUM(p2p_supply_usd) AS p2p_stablecoin_supply
-        FROM METRICS.EVM.DAILY_TOKEN_SUPPLY
-        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND chain = 'ethereum'
-          AND token_asset_class = 'stablecoin'
-        GROUP BY 1;
-    tolerance:
-      relative: 0.0005
-      absolute_usd: 200000000
-      direction: bidirectional
-      notes: |
-        Same rationale as stablecoin_supply tolerance. Cube pre-aggregates the wallet-filter
-        path so consumer queries read p2p_supply_usd directly.
-    owner_on_failure: peter + bolton
+  # p2p_stablecoin_supply parity entry retired alongside the cube's p2p_supply_*
+  # columns (Chris ratify, _p2p flavor sunset). Wallet-only stablecoin supply
+  # comparisons are no longer materialized on the nextgen side; consumers needing
+  # the wallet-filtered path query the labeled balances view directly.
 
   - metric_name: stablecoin_tokenholder_count
     description: Count of distinct addresses holding non-zero stablecoin balance per chain per date.

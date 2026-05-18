@@ -1,7 +1,6 @@
 -- metric_hash_version: v1
 -- depends_on: {{ ref('gold_protocol_contracts') }}
 -- depends_on: {{ ref('vw_evm_address_balances_enriched') }}
--- depends_on: {{ ref('eoa_addresses') }}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
 
@@ -101,9 +100,7 @@
 -- Cube-internal forward-fill per Chris tg 3645+3647: read vw_evm_address_balances_enriched
 -- directly, build [valid_from, valid_to_exclusive) intervals inline via LEAD, then JOIN
 -- against the date_spine. Mirrors Peter's parity_agg_daily_evm_token_supply (commit 60f5d30e7)
--- and the production sibling agg_daily_evm_token_supply (same v2 refactor). is_wallet is
--- sourced via LEFT JOIN to eoa_addresses inside the enriched_intervals CTE (chain-grain
--- cube computes p2p_supply_usd + p2p_holder_count, so the EOA join is required).
+-- and the production sibling agg_daily_evm_token_supply (same v2 refactor).
 with enriched_intervals as (
     select
         ab.artemis_chain_id,
@@ -113,7 +110,6 @@ with enriched_intervals as (
         ab.token_asset_class,
         ab.balance_native,
         ab.balance_usd,
-        eoa.address is not null                                as is_wallet,
         ab.block_date                                          as valid_from,
         coalesce(
             lead(ab.block_date) over (
@@ -123,9 +119,6 @@ with enriched_intervals as (
             date '9999-12-31'
         )                                                      as valid_to_exclusive
     from {{ ref('vw_evm_address_balances_enriched') }} ab
-    left join {{ ref('eoa_addresses') }} eoa
-        on ab.address = eoa.address
-        and ab.chain = eoa.chain
     where ab.token_asset_class = 'stablecoin'
 ),
 
@@ -144,7 +137,6 @@ stablecoin_balances as (
         ei.artemis_chain_id,
         ei.chain,
         ei.address,
-        ei.is_wallet,
         ei.token_asset_class,
         ei.balance_native,
         ei.balance_usd
@@ -181,13 +173,11 @@ daily_supply as (
         token_asset_class,
 
         sum(balance_usd) as supply_usd,
-        sum(case when is_wallet then balance_usd else 0 end) as p2p_supply_usd,
 
         -- Chain-grain COUNT(DISTINCT address) — deduplicates cross-token holders.
         -- This is the load-bearing reason the cube exists: SUM(contract_grain.holder_count)
         -- would double-count wallets holding multiple stablecoins on the same chain.
-        count(distinct address) as holder_count,
-        count(distinct case when is_wallet then address end) as p2p_holder_count
+        count(distinct address) as holder_count
     from stablecoin_balances
     group by 1, 2, 3, 4
 )
@@ -199,9 +189,7 @@ select
     token_asset_class,
 
     supply_usd,
-    p2p_supply_usd,
     holder_count,
-    p2p_holder_count,
 
     md5(concat_ws('|',
         coalesce(to_char(block_date, 'YYYY-MM-DD'), ''),
@@ -211,9 +199,7 @@ select
 
     md5(concat_ws('|',
         coalesce(supply_usd::varchar, '0'),
-        coalesce(p2p_supply_usd::varchar, '0'),
-        coalesce(holder_count::varchar, '0'),
-        coalesce(p2p_holder_count::varchar, '0')
+        coalesce(holder_count::varchar, '0')
     )) as value_hash,
 
     current_timestamp::timestamp_ntz as computed_at,
