@@ -42,6 +42,22 @@ Chain-grain holder count: column `holder_count` on [`agg_daily_evm_token_supply_
 
 Parity sibling: [`parity_agg_daily_evm_token_supply.parity_holder_count`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_supply.sql). Applies Fork F via `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)` — reserve addresses contribute NULL which COUNT(DISTINCT) ignores, mirroring legacy's `WHERE stablecoin_supply > 0` propagation of the zeroing. Per the ratified single-cube architecture, this parity column folds into the production cube as the `holder_count_scrubbed` paired column post-Phase-2 cutover.
 
+## `_scrubbed` = Fork C5 umbrella + canonical parity test post-cutover
+
+The `_scrubbed` flavor for tokenholder count is the Fork F mechanism applied via the Fork C5 umbrella — identical to the supply-class `_scrubbed` filter set (see [`supply.md`](supply.md) "Legacy chain-asymmetric vs nextgen symmetric" framing). The umbrella `('treasury', 'bridge', 'pegkeeper', 'premint')` is the closed set; `_scrubbed` zeros these contract types in the COUNT DISTINCT via the `is_circulating_for_this_token` flag.
+
+Post-Phase-2 cutover, **`holder_count_scrubbed` becomes the canonical column for QH `legacy ↔ nextgen_scrubbed` parity comparison** for tokenholder_count. The bare `holder_count` column (= `nextgen_all`) is the no-methodology variant. Three QH arms:
+
+| Arm | Source | Aggregation |
+|---|---|---|
+| `legacy` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `COUNT(DISTINCT address WHERE stablecoin_supply > 0)` — with chain-asymmetric premint(/bridge) zeroing baked in |
+| `nextgen_scrubbed` | `agg_daily_evm_token_supply_chain.holder_count_scrubbed` | `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)` — Fork C5 umbrella symmetric |
+| `nextgen_all` | `agg_daily_evm_token_supply_chain.holder_count` | `COUNT(DISTINCT address)` over positive-balance addresses — no Fork F |
+
+The current parity_index entry for `stablecoin_tokenholder_count` reads `GOLD.EVM.VW_ADDRESS_BALANCES_LABELED` directly (labeled-view direct read). Per the architectural principle "QH consumes ONLY from `METRICS.<VM>.<table>` surfaces," this entry MUST migrate to read from `METRICS.EVM.DAILY_TOKEN_SUPPLY_CHAIN.holder_count_scrubbed` post-cutover. Documented in `metrics_parity_index.yml` as a cutover task.
+
+**Tolerance band per-chain calibration**: the published tolerance (`0.001 relative / 100 absolute / bidirectional`) is ETH-calibrated. On chains where legacy applies no zeroing but nextgen `_scrubbed` zeroes the full Fork C5 umbrella (Avalanche, Sei, Plume, etc.), structural delta may exceed the band. Recommendation: downgrade these chains to `parity_drift_known` with documented expected-delta notes, mirroring the supply-class `Drift expectation` pattern in [`supply.md`](supply.md).
+
 ## Drift expectation
 
 - **Production vs legacy (lg ↔ nx)**: production includes Fork C5 umbrella addresses (treasury/bridge/pegkeeper/premint); legacy excludes them via the `stablecoin_supply > 0` filter cascading the row-level zeroing. So production holder count > legacy holder count by ~(# of reserve-style addresses with positive balance for that contract). Typically a small fixed offset per stablecoin contract.

@@ -46,6 +46,22 @@ The quality_hub comparison view `agg_comparison_chain_date` has three DAU arms:
 
 The contract-grain DAU view (`vw_comparison_stablecoin_dau.sql`) retains an inline `legacy_all_filter` parity arm because `COUNT(DISTINCT from_address)` at contract-grain is non-additive across `labeled_transfer_type` rows — no cube can serve. Intentionally documented at the view's header.
 
+## Mint/burn handling in `_scrubbed` DAU
+
+`nextgen_scrubbed` DAU additionally excludes rows where `transfer_category IN ('mint', 'burn')` from the COUNT DISTINCT aggregation. This filter sits INSIDE the CASE-WHEN on the `_scrubbed` aggregation column at the wide cube (post-cutover); pre-cutover the parity comparison view layer applies it directly. The shared `legacy_all_filter` macro does NOT apply this filter — it's metric-specific.
+
+**Why the filter is in `_scrubbed`**: legacy `_all` arm effectively excludes mint/burn rows via a two-step upstream zeroing chain (`agg_chain_stablecoin_transfers.sql:423-425` zeros `transfer_volume` for mint/burn rows → `stablecoin_metrics_all.sql:16`'s `WHERE transfer_volume > 0` filter drops them). The nextgen `legacy_all_filter` macro mirrors only the surface `> 0` filter, so mint senders (`0x0`) and burn-receiving senders leak through `_scrubbed` aggregations without the additional category filter.
+
+**Empirical magnitude (USDY, 30-day ETH window)**: gap between legacy and nextgen `_scrubbed` DAU was ~66 distinct senders absent the filter; closes to 0 with the mint/burn exclusion. Per-day per-stablecoin delta typically falls in the +1 to +4 sender range — small in absolute terms, large enough to push tight-tolerance parity tests into the warn/fail band.
+
+**Filter location** — the exclusion lives INSIDE the DAU column's CASE-WHEN, NOT in the shared `legacy_all_filter.sql` macro. The macro is consumed by parity cubes that emit `mint_volume_usd` / `burn_volume_usd` per-bucket columns and need mint/burn rows present. Same architectural pattern as `vw_comparison_stablecoin_transfer_volume_all`, which applies `labeled_transfer_type NOT IN ('mint','burn')` at the view layer for the analogous reason.
+
+**Semantic tension (durable note)**: minters and burners ARE active addresses on chain — they signal real protocol activity (Tether treasury mint, MakerDAO redeem, sUSDe minting). Legacy convention treats these as mechanical issuer-flow rather than user-activity DAU. The `_scrubbed` flavor inherits legacy convention; if the canonical definition of "active addresses" shifts to include mechanical minters in a future revision, the `_scrubbed` DAU CASE-WHEN should be revisited. For now: `nextgen_scrubbed` excludes; `nextgen_all` includes. Consumers needing "all active addresses including issuers" read `nextgen_all`; consumers needing legacy-equivalent parity read `nextgen_scrubbed`.
+
+**Deferred follow-up**: premint-sender exclusion is OPEN (whether legacy ETH/TRON DAU additionally excludes premint senders via the supply-side zeroing chain is unverified). Investigate post-cutover if a residual gap surfaces on premint-active contracts. See [`../flavors/scrubbed.md`](../flavors/scrubbed.md) "Open audit items" §4.
+
+Cross-reference: [`../flavors/scrubbed.md`](../flavors/scrubbed.md) "Mint/burn exclusion for DAU + chain-grain transfer" subsection — canonical filter-set definition with the same magnitude empirical reference.
+
 ## Drift expectation
 
 - **Production vs legacy (lg ↔ nx)**: empirically validated within parity band on ETH. Pricing-gap NULL rows contribute to nextgen DAU (since `COUNT(DISTINCT)` doesn't care about price); legacy contributes them too via `transfer_volume > 0` with the waterfall fallback. Drift comes from price-feed-induced row drops, not address-set differences.

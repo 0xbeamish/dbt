@@ -175,6 +175,32 @@ Chris ratified: update the 5 flavor docs to incorporate everything that landed t
 
 ---
 
+## 2026-05-18 — Mint/burn exclusion for `_scrubbed` DAU + chain-grain transfer (Fork-F-adjacent)
+
+**Trigger:** in-flight PR #4594 (`fix(quality-hub): exclude mint/burn from stablecoin_dau parity arm`). The `/migration-validation/dau` surface was failing on 28/29 days for USDY and 43/68 ETH stablecoins overall. Root cause: parity arm was missing the mint/burn exclusion that legacy's `_metrics_all` table implicitly applies via upstream zeroing.
+
+**Empirical case:**
+- Legacy `_all` arm zeros `transfer_volume` for mint/burn rows at `macros/stablecoins/agg_chain_stablecoin_transfers.sql:423-425`, then drops them via `where transfer_volume > 0` at `macros/stablecoins/stablecoin_metrics_all.sql:16`.
+- Nextgen `legacy_all_filter.sql` macro mirrors only the surface `> 0` filter on `amount_usd_legacy`, not the upstream zeroing.
+- Mint senders (`0x0`) + burn-receiving senders leak through `_scrubbed` aggregations.
+- USDY 30-day parity gap = 66 distinct senders pre-fix → 0 post-fix; ETH stablecoin diverging-contract count 43 → 17 (residual 17 are non-mint/burn root causes — universe drift + premint addresses + non-USD-peg pricing; separately tracked).
+
+**Ratified decision:** `_scrubbed` aligns with legacy. Mint/burn rows excluded from DAU + chain-grain transfer aggregations via CASE-WHEN at the consuming aggregation (NOT in the shared `legacy_all_filter` macro). The macro is consumed by parity cubes that need mint/burn rows for `mint_volume_usd` / `burn_volume_usd` per-bucket columns; filtering at the macro layer would zero those columns. Same architectural pattern as `vw_comparison_stablecoin_transfer_volume_all` (which applies `labeled_transfer_type NOT IN ('mint','burn')` at the view layer for analogous reasons).
+
+**Filter location post-cutover**: the mint/burn exclusion moves from the comparison-view layer (current PR #4594 fix surface) INTO the wide cube's `_scrubbed` aggregation CASE-WHEN. Single-cube architecture absorbs it cleanly.
+
+**Semantic tension (durable note)**: minters and burners ARE active addresses on chain — they signal real protocol activity (Tether treasury mint, MakerDAO redeem, sUSDe minting). Legacy convention treats these as mechanical issuer-flow rather than user-activity DAU. The `_scrubbed` flavor inherits legacy convention; if the canonical definition of "active addresses" shifts to include mechanical minters in a future revision, the `_scrubbed` DAU CASE-WHEN should be revisited. For now: `nextgen_scrubbed` excludes; `nextgen_all` includes. Consumers needing "all active addresses including issuers" read `nextgen_all`; consumers needing legacy-equivalent parity read `nextgen_scrubbed`.
+
+**Naming convention ratified alongside this decision**: the three-arm QH migration-validation surface uses `legacy | nextgen_scrubbed | nextgen_all` (NOT `_raw`). The `nextgen_all` arm is what was previously referred to as `_raw` in earlier flavor doc drafts; renamed for clarity that it parallels the legacy `_all` arm in the "no methodology filters" sense. Existing `_raw`-tagged content in the flavor docs will be reconciled to `nextgen_all` in a follow-up sweep — not blocking this PR.
+
+**Deferred follow-up**: PR #4594 explicitly defers premint-sender exclusion ("needs `fact_ethereum_stablecoin_premint_addresses` registered as a `LEGACY_PROD` source"). Whether legacy DAU on ETH/TRON additionally excludes premint senders upstream via the same zeroing mechanism is open. Investigate post-cutover if a residual gap surfaces on premint-active contracts.
+
+*PRs touching this decision:*
+- **PR #4594** — comparison-view layer fix (open at the time of this ratify); applies `transfer_category NOT IN ('mint','burn')` to parity arm of `vw_comparison_stablecoin_dau.sql` + `agg_comparison_chain_date.sql`.
+- **The wide-cube cutover PR** (sequenced next) — absorbs the filter into the `_scrubbed` aggregation CASE-WHEN at the materialization layer; supersedes #4594's consumer-view fix.
+
+---
+
 ## PRs landed (chronological)
 
 | PR | Description |
@@ -187,6 +213,7 @@ Chris ratified: update the 5 flavor docs to incorporate everything that landed t
 | **#4735** | Drift-fix — banners + INDEX + inventory + sunset_decisions_log for existing `metrics/` directory |
 | **#4736** | EOA partial drop — supply cubes drop `is_wallet` join (`p2p_supply_*` columns retired); labeled views keep; side-effect-resolves A2 4XL parallelism bug |
 | **#4737** | Closed (no surviving artifact) |
+| **#4594** | `nextgen_scrubbed` DAU + chain-grain transfer: `transfer_category NOT IN ('mint','burn')` exclusion applied at consumer-view layer (pre-wide-cube). Mirrors legacy two-step upstream zeroing. Wide-cube cutover absorbs this filter into the `_scrubbed` aggregation CASE-WHEN. |
 
 ## Bronze ethereum genesis 7/29 hard-set
 

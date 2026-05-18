@@ -1,7 +1,8 @@
 # `_scrubbed` Flavor
 
-**Status:** Ratified 2026-05-18 (Chris tg 4569).
-**One-line definition:** legacy `_all` arm methodology recreation — mirrors the legacy `_all` pipeline arm (NOT the legacy `_artemis` pipeline arm, which is sunset entirely).
+**Status:** ratified by Chris. Updated to reflect the metric-class-conditional filter set (transfer / supply / DAU / tokenholder), the Fork F + Fork C5 umbrella for balance-grain metrics, and the mint/burn exclusion for DAU + chain-grain transfer metrics surfaced by PR #4594.
+**One-line definition:** nextgen mirror of legacy methodology for the comparable arm — transfer-class metrics mirror legacy `_all` filter set; supply-class metrics mirror legacy `stablecoin_supply` semantic via the Fork C5 umbrella; DAU + chain-grain transfer additionally exclude mint/burn rows to match legacy upstream zeroing.
+**QH naming convention:** `legacy | nextgen_scrubbed | nextgen_all` (not `_raw`) — three-arm migration-validation surface. The wide cube's paired-column shape backs `nextgen_scrubbed` and `nextgen_all`; the parity cube retires once `_scrubbed` ships in production.
 
 ## Pipeline arm correspondence
 
@@ -13,77 +14,164 @@ Legacy stablecoin metrics ship in three distinct PIPELINE ARMS (not just filter 
 
 **`_scrubbed` corresponds to legacy `_all` ONLY.** The thin legacy `_all` filter set is mirrored via the nextgen `legacy_all_filter.sql` macro + the parity cube (`parity_agg_daily_evm_token_transfer_metrics.sql`). `_artemis` and `_p2p` arm methodologies are sunset entirely from nextgen consumption.
 
-## Filter set
+## Metric-class-conditional filter sets
 
-Per Chris tg 4569 explicit ratify, `_scrubbed` applies the legacy `_all` arm's filter set — nothing more, nothing less. The exact filter inventory:
+`_scrubbed` is metric-class-aware. The legacy methodology mirror differs by what's being aggregated; one filter set does not fit every cube.
 
-**Filters confirmed empirically in the legacy `_all` arm:**
-1. **`transfer_volume > 0`** (NULL/zero amount filter) — source: `stablecoin_metrics_all.sql:16`. Mirrored in nextgen `legacy_all_filter.sql` as `amount_usd_legacy IS NOT NULL AND > 0`.
-2. **COALESCE-to-1 for missing prices** — source: `waterfall_stablecoin_prices.sql:39` `else 1` fallback. Mirrored in nextgen `legacy_all_filter.sql` as `amount_usd_legacy = coalesce(amount_usd, amount_native)`.
+### Transfer-volume class — `agg_daily_evm_token_transfer_metrics`, `agg_daily_evm_token_metrics_chain`, `agg_daily_evm_token_metrics_chain_token`, weekly/monthly rollups
 
-**OPEN: filter scope reconciliation between nextgen parity cube vs `legacy_all_filter.sql` macro.** The parity cube SQL (`parity_agg_daily_evm_token_transfer_metrics.sql`) may apply additional inline filters (e.g., self-transfer exclusion via `from_address != to_address`, intra-CEX tx-level same-app exclusion via sub-category/application ID matching) that are NOT present in the thin `legacy_all_filter.sql` macro. If so, the parity cube is more-filtered than the macro and may not be a pure legacy `_all` mirror. Empirical match within 0.05% on USDe ETH 2026-05-16 (parity $409.6M vs legacy `_all` $409.8M) suggests the over-filtering is small at scale for USDe, but may diverge for contracts with more self-transfer or intra-CEX activity. **Pre-cutover audit recommended** to reconcile parity cube vs macro filter scope.
+Mirrors legacy `_all` arm thin set:
+1. **`amount_usd_legacy IS NOT NULL AND > 0`** (NULL/zero amount filter) — `legacy_all_filter.sql` mirror of `stablecoin_metrics_all.sql:16` `transfer_volume > 0`
+2. **COALESCE-to-1 for missing prices** — `amount_usd_legacy = coalesce(amount_usd, amount_native)`; mirrors legacy `waterfall_stablecoin_prices.sql:39` `else 1` fallback
 
-Upstream `fact_<chain>_stablecoin_transfers` may apply additional row-level filters (e.g., premint/bridge address exclusion) that are baked in before the metric macro runs. Those are inherited transparently by `_scrubbed`.
+NO Fork F application — transfers don't carry balance-level circulating semantics. Self-transfer + intra-CEX rows are INCLUDED (legacy `_all` keeps them; explicitly documented in `legacy_all_filter.sql` header to distinguish from the `_p2p` arm which drops both).
 
-## What is EXPLICITLY NOT in `_scrubbed` (per tg 4569)
+### Supply class — `agg_daily_evm_token_supply`, `agg_daily_evm_token_supply_chain`
 
+Mirrors legacy `stablecoin_supply` semantic via Fork F:
+1. **`balance_native > 0`** (noise floor — drops sub-dollar float-precision residuals; not a methodology filter; applied to both `_scrubbed` and `_raw`)
+2. **Fork F zeroing** via `is_circulating_for_this_token = FALSE` → balance contribution zeroed (Fork C5 umbrella: `'treasury', 'bridge', 'pegkeeper', 'premint'`). See "Fork F + Fork C5 umbrella" subsection below.
+3. **COALESCE-to-1 for missing prices** (inherited via `vw_evm_address_balances_enriched` with C-path pricing; mirrors legacy waterfall fallback for stablecoins)
+4. **Holder count discipline**: `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)` (mirrors legacy zeroing propagation via `WHERE stablecoin_supply > 0`)
+
+### DAU class — `unique_senders` on `agg_daily_evm_token_metrics_chain`
+
+Mirrors legacy `unique_senders` over the `_all` arm row set, PLUS the mint/burn exclusion that legacy effectively applies via upstream zeroing (per PR #4594 finding):
+1. Universe + legacy `_all` thin row filter (inherited from transfer-volume class)
+2. **Mint/burn aggregation filter**: `COUNT(DISTINCT CASE WHEN transfer_category NOT IN ('mint', 'burn') THEN from_address END)`
+
+See "Mint/burn exclusion for DAU + chain-grain transfer" subsection below.
+
+### Tokenholder-count class — chain-grain `holder_count` on supply cubes
+
+Mirrors legacy `stablecoin_tokenholder_count` semantic via Fork F applied to COUNT DISTINCT:
+1. **`balance_native > 0`** (noise floor)
+2. **`COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)`** — Fork F propagated into the COUNT via NULL-ignoring semantics
+
+### Fees class — `agg_daily_evm_token_fees`
+
+TBD. Not yet materialized with paired `_scrubbed`/`nextgen_all` columns. Defer to fees-cube ratify dispatch. Lean: no Fork F (fees are transaction-grain, not balance-grain); apply legacy thin row filter only.
+
+## Fork F + Fork C5 umbrella (supply + tokenholder)
+
+Fork F is the principle of zeroing balance contributions from addresses whose `contract_type` falls inside the **Fork C5 umbrella**: `('treasury', 'bridge', 'pegkeeper', 'premint')`. Fork F's mechanism in nextgen is the row-level flag `is_circulating_for_this_token` (= TRUE when the address is NOT in the umbrella).
+
+**Legacy applied this PER CHAIN ASYMMETRICALLY** via `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39`:
+- **ETH + TRON**: zero premint + bridge addresses (chain-level address-list lookup via `fact_<chain>_stablecoin_premint_addresses` + `_bridge_addresses`).
+- **SOL / CELO / TON / SUI / POLYGON / AVALANCHE / APTOS / KAIA / KATANA / NEAR**: zero premint only.
+- **All other chains**: NO zeroing.
+
+**Nextgen `_scrubbed` applies the Fork C5 umbrella SYMMETRICALLY** on every chain. This makes nextgen MORE filtered than legacy on chains where legacy doesn't zero anything (treasury + pegkeeper categories have no legacy analog).
+
+This is a **deliberate parity-vs-legacy delta** ratified by Chris. The umbrella expansion is the "circulating supply" definition Chris ratified for the wide cube — it includes premint alongside bridge, pegkeeper, and treasury, all flagged via the single `is_circulating_for_this_token` row-level attribute.
+
+Empirical impact:
+- ETH USDT/USDC: within parity-warn band post-#4581 seed reclassification.
+- Non-ETH/TRON chains: structural drift expected (nextgen excludes Fork C5 umbrella that legacy keeps). Documented in `definitions/supply.md` "Drift expectation" + `legacy_methodology/asymmetries_verified.md`.
+
+## Mint/burn exclusion for DAU + chain-grain transfer (PR #4594)
+
+Legacy `_all` arm effectively excludes mint/burn rows via a TWO-STEP upstream mechanism:
+1. `macros/stablecoins/agg_chain_stablecoin_transfers.sql:423-425` zeros `transfer_volume` for mint/burn rows.
+2. `macros/stablecoins/stablecoin_metrics_all.sql:16` filters `transfer_volume > 0` — which after step 1 is FALSE for mint/burn rows → dropped.
+
+The nextgen `legacy_all_filter.sql` macro mirrors only the **surface** `> 0` filter on `amount_usd_legacy`, NOT the upstream zeroing. Net effect: mint senders (`0x0`) + burn-receiving senders LEAK through `_scrubbed` aggregations relative to legacy. PR #4594 surfaced this on `stablecoin_dau` parity arm — USDY 30-day gap = 66 distinct-sender count pre-fix; ETH stablecoin diverging-contract count 43 → 17 (the residual 17 are non-mint/burn root causes — universe drift + premint addresses + non-USD-peg pricing).
+
+**Ratified resolution:** `_scrubbed` aligns with legacy by excluding `transfer_category IN ('mint', 'burn')` rows from DAU + chain-grain transfer aggregations. Applied as a CASE-WHEN inside the aggregation expression at the materialization layer (wide cube), or inside the comparison view's CTE pre-wide-cube (PR #4594's choice for the parity surface).
+
+**Magnitude of impact (empirical reference)**: +1 to +4 distinct senders per chain-day per stablecoin contract if the filter were absent.
+
+**Filter location**: the mint/burn exclusion lives INSIDE the consuming aggregation (DAU CASE-WHEN, chain-grain transfer CASE-WHEN), NOT in the shared `legacy_all_filter.sql` macro. The macro is consumed by parity cubes that emit `mint_volume_usd` / `burn_volume_usd` per-bucket columns and need the mint/burn rows present. Pattern matches the existing `vw_comparison_stablecoin_transfer_volume_all` which applies `labeled_transfer_type NOT IN ('mint', 'burn')` at the view layer for the same reason.
+
+**Semantic tension (documented for future revision)**: minters and burners ARE active addresses on chain — they signal real protocol activity (Tether treasury mint, MakerDAO redeem). Legacy convention treats these as mechanical issuer-flow rather than user-activity DAU. The `_scrubbed` flavor inherits legacy convention; if the canonical definition of "active addresses" shifts to include mechanical minters, future revisions should reconsider. For now: `_scrubbed` excludes; `nextgen_all` includes. Consumers needing the "all active addresses including issuers" semantic read `nextgen_all`; consumers needing legacy-equivalent parity read `nextgen_scrubbed`.
+
+**Deferred follow-up**: PR #4594 explicitly defers premint-sender exclusion ("needs `fact_ethereum_stablecoin_premint_addresses` registered as a `LEGACY_PROD` source"). Whether legacy DAU on ETH/TRON additionally excludes premint senders upstream via the same zeroing mechanism is open; investigate post-cutover if a residual gap surfaces on premint-active contracts.
+
+## What is EXPLICITLY NOT in `_scrubbed`
+
+Across all metric classes:
 - ❌ **No MEV category exclusion** (that's `_artemis` arm's job, `stablecoin_metrics_artemis.sql:51`)
 - ❌ **No intra-CEX/MM same-app tx-level exclusion broader than tx-level** (that's `_artemis` arm's job, lines 53-65)
 - ❌ **No rank-1 transfer collapse per tx** (that's `_artemis` arm's job, lines 59-76)
 - ❌ **No Ethena `contract_to_contract` removal** (that's `_artemis` arm's job)
 - ❌ **No transfer-type subsetting** (that's `_p2p` arm's job)
 
+Class-specific exclusions:
+- ❌ **Transfer-volume `_scrubbed`**: no Fork F. Transfers don't apply balance-level circulating semantics. (Fork F lives on the supply + tokenholder classes only.)
+- ❌ **Supply `_scrubbed`**: no self-transfer / intra-CEX / mint-burn exclusions — those concepts are flow-level, not balance-level.
+- ❌ **DAU `_scrubbed`**: no Fork F on senders. Legacy doesn't apply this; nextgen parity doesn't either. Treasury senders count as active addresses in the legacy mirror.
+
 The `_artemis` arm represents ~7.7% of USDC volume and ~14.0% of USDT volume reduction vs `_all` (per historical decomp). Consumers needing those `_artemis` semantics continue to query the legacy `fact_<chain>_stablecoin_metrics_artemis` table on disk — no nextgen rebuild planned.
 
 ## `_scrubbed` does NOT require `is_wallet`
 
-**Empirically verified** via `nextgen_dbt/macros/evm/classify_labeled_transfer_type.sql:54-87` trace. The legacy `_all` arm filter set (NULL/zero + COALESCE-to-1) doesn't reference EOA-vs-contract distinction. Self-transfer exclusion (if applied inline by parity cube) uses `from_address != to_address` (NOT `is_wallet`). Intra-CEX exclusion (if applied inline by parity cube) uses sub-category + application IDs (NOT `is_wallet`).
+**Empirically verified** via `nextgen_dbt/macros/evm/classify_labeled_transfer_type.sql:54-87` trace. The legacy `_all` arm filter set (NULL/zero + COALESCE-to-1 + mint/burn exclusion at consumer) doesn't reference EOA-vs-contract distinction. Self-transfer exclusion (if applied inline by parity cube) uses `from_address != to_address` (NOT `is_wallet`). Intra-CEX exclusion (if applied inline by parity cube) uses sub-category + application IDs (NOT `is_wallet`).
 
 Confirmed by the PR #4736 audit: supply-cube EOA joins are only needed for `p2p_supply_*` columns, which are `_p2p` arm mirrors, NOT `_scrubbed`. See [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict.
 
 ## What this is good for
 
-- **Migration parity with legacy `_all` arm** — `_scrubbed` should equal legacy `_all` arm output within tolerance (empirically ~0.05% diff for USDe ETH 5/16).
-- **Default "reasonable" semantic** — consumers who want the legacy-default flavor without the extra `_artemis` arm opinions get `_scrubbed`.
-- **QH migration-validation** — `status_lg_scrubbed` (formerly `status_lg_parity`) is the SOLE migration axis post-cutover. The diff axis is `nextgen _scrubbed` ↔ `legacy _all`.
+- **Migration parity with legacy `_all` arm** — `_scrubbed` should equal legacy `_all` arm output within tolerance (empirically ~0.05% diff on USDe ETH transfer-volume; +1-4 per-day DAU gap absent the PR #4594 mint/burn filter).
+- **Default "reasonable" semantic** — consumers who want the legacy-default flavor without the extra `_artemis` arm opinions get `nextgen_scrubbed`.
+- **QH migration-validation** — `status_lg_scrubbed` (formerly `status_lg_parity`) is the SOLE migration axis post-cutover. The diff axis is `nextgen_scrubbed ↔ legacy`.
 
 ## What this is NOT good for
 
-- **"All economic activity" view** — `_scrubbed` drops NULL/zero rows and (potentially) self-transfers + intra-CEX flows per parity cube inline filters. Use `_raw` if you want the full universe.
+- **"All economic activity" view** — `_scrubbed` drops NULL/zero rows, mint/burn rows for DAU, and Fork C5 umbrella balances for supply/tokenholder. Use `nextgen_all` if you want the full universe.
 - **Legacy `_artemis` value reproduction** — `_scrubbed` does NOT include MEV exclusion, Ethena c2c removal, or broader intra-CEX/MM same-sub-category exclusion. Consumers needing `_artemis` arm values continue to query the legacy `fact_<chain>_stablecoin_metrics_artemis` table directly; no nextgen rebuild planned.
-- **Methodology-research questions** — `_scrubbed` is a single filter set; for analyzing how filter choices change values, query the labeled view directly with bespoke predicates.
+- **Methodology-research questions** — `_scrubbed` is a single ratified filter set per metric class; for analyzing how filter choices change values, query the labeled view directly with bespoke predicates.
 
 ## Materialization
 
-`_scrubbed` is a **column in the single materialized cube `agg_daily_token_transfer_metrics`**, paired with `_raw`. Per Chris tg 4564 + tg 4569 single-cube architecture: same row pass, two paired aggregations. **No separate parity cube post-cutover** (the parity cube becomes obsolete once `_scrubbed` ships in production).
+`_scrubbed` is a **column flavor on the single materialized cube family**, paired with `nextgen_all` (formerly called `_raw`). Per ratified single-cube architecture: same row pass, two paired aggregations per metric class. **No separate parity cube post-cutover** (the parity cube becomes obsolete once `_scrubbed` ships in production).
 
-See [`raw.md`](raw.md) for the paired `_raw` column definition.
+Wide-cube column naming follows the `<measure>_<flavor>_<unit>` convention:
+- `transfer_volume_scrubbed_usd` + `transfer_volume_native` (bare = `nextgen_all`)
+- `supply_scrubbed_usd` + `supply_usd` (bare = `nextgen_all`)
+- `unique_senders_scrubbed` + `unique_senders` (bare = `nextgen_all`)
+- `holder_count_scrubbed` + `holder_count` (bare = `nextgen_all`)
+
+See [`raw.md`](raw.md) for the paired `nextgen_all` column definition (currently named `_raw` in the existing flavor doc; will be reconciled to `nextgen_all` in a follow-up sweep).
 See [`migration_from_legacy.md`](migration_from_legacy.md) for the cube-design rationale.
 
 ## Edge case: COALESCE-to-1 pricing fallback
 
-Unlike `_raw` (which keeps `transfer_volume_raw_usd` NULL when pricing is missing), `_scrubbed` applies the legacy `_all` arm COALESCE-to-1 behavior — it uses `coalesce(amount_usd, amount_native)` to populate USD values, with implicit $1 assumption for unpriced stablecoins. This mirrors the legacy `_all` arm output and enables clean parity comparison.
+Unlike `nextgen_all` (which keeps USD columns NULL when pricing is missing), `_scrubbed` applies the legacy `_all` arm COALESCE-to-1 behavior — it uses `coalesce(amount_usd, amount_native)` to populate USD values, with implicit $1 assumption for unpriced stablecoins. This mirrors the legacy `_all` arm output and enables clean parity comparison.
 
-Trade-off: `_scrubbed` USD values may overstate volume for genuinely-unpriced tokens. Consumers query `_raw` for honest pricing-gap signals and `_scrubbed` for legacy parity.
+Trade-off: `_scrubbed` USD values may overstate volume for genuinely-unpriced tokens. Consumers query `nextgen_all` for honest pricing-gap signals and `nextgen_scrubbed` for legacy parity.
 
 ## Empirical reference
 
-USDe on ETH 2026-05-16:
+**Transfer-volume** (USDe on ETH 2026-05-16):
 - legacy `_all` arm (`fact_ethereum_stablecoin_metrics_all`): $409.8M
 - current parity cube (≈ future `_scrubbed` column): $409.6M (~0.05% off, within tolerance — validates `_scrubbed` design)
-- production cube (`_raw`): $579M (+41% larger, includes c2c flow)
+- production cube (`nextgen_all`): $579M (+41% larger, includes c2c flow)
 
-The ~0.05% gap between legacy `_all` and parity cube is the implementation residual; expected to remain (or improve) after the cube migration. Worth a Peter pre-cutover audit to reconcile the parity cube's inline filter scope vs the thinner `legacy_all_filter.sql` macro.
+The ~0.05% gap between legacy `_all` and parity cube is the implementation residual; expected to remain (or improve) after the cube migration. Pre-cutover audit recommended to reconcile the parity cube's inline filter scope vs the thinner `legacy_all_filter.sql` macro.
 
 Legacy `_artemis` arm value for USDe ETH 2026-05-16 = $294.5M (-28% vs `_all`, due to MEV exclusion + intra-CEX + rank-1 collapse). **NOT inherited into `_scrubbed`** — `_scrubbed` mirrors `_all`, not `_artemis`.
+
+**Supply** (ETH USDT/USDC):
+- Within parity-warn band post-#4581 seed reclassification.
+- Non-ETH/TRON chains: structural drift attributable to Fork C5 umbrella symmetric application vs legacy chain-asymmetric premint+bridge.
+- This is expected — `_scrubbed` for supply is NOT a 1:1 legacy mirror by design (per Fork F + Fork C5 umbrella ratify); see `definitions/supply.md` "Drift expectation".
+
+**DAU** (USDY 30-day window, pre + post PR #4594):
+- Pre-fix: sum of absolute parity gap = 66 distinct senders over 30 days
+- Post-fix (mint/burn excluded): sum of absolute parity gap = 0
+- ETH stablecoin diverging-contract count: 43 → 17 (residual 17 are non-mint/burn root causes — universe drift + premint addresses + non-USD-peg pricing; separately tracked)
 
 ## PRs landed
 
 - **#4733** — ratified `_scrubbed` semantic (= legacy `_all` arm recreation)
 - **#4736** — EOA partial-drop audit confirms `_scrubbed` does NOT need `is_wallet` (supply-cube EOA joins existed solely to power the `p2p_supply_*` columns — `_p2p` arm mirrors — and were dropped alongside those columns; `_scrubbed` never depended on them)
+- **#4594** — `nextgen_scrubbed` DAU + chain-grain transfer parity arm: `transfer_category NOT IN ('mint', 'burn')` exclusion applied at consumer-view layer (mirrors legacy two-step upstream zeroing). Wide cube absorbs this filter into the `_scrubbed` aggregation CASE-WHEN post-cutover.
 
 ## Open audit items
 
-1. **Parity cube vs `legacy_all_filter.sql` macro scope reconciliation** (Peter pre-cutover). Parity cube SQL may apply inline self-transfer + intra-CEX filters that the thinner macro does not. If so, parity cube is over-filtered vs legacy `_all`. Empirical match within 0.05% on USDe suggests the over-filtering is small at scale but may diverge for contracts with more self-transfer / intra-CEX activity.
-2. **Upstream `fact_<chain>_stablecoin_transfers` filter inventory** (audit). What row-level filters does the base transfers fact apply before reaching the metric macro? Premint/bridge address exclusion is one; others to be confirmed.
-3. **`_scrubbed` COALESCE-to-1 retention post-legacy-decom** (defer). Once legacy is fully decommissioned, consider whether to keep the implicit-$1 fallback or switch to nextgen pricing-gap discipline (NULL USD when pricing missing). Per Chris tg 4569: RETAIN for cutover; revisit post-decom.
+1. **Parity cube vs `legacy_all_filter.sql` macro scope reconciliation** (transfer-volume class). Parity cube SQL may apply inline self-transfer + intra-CEX filters that the thinner macro does not. Empirical match within 0.05% on USDe suggests the over-filtering is small at scale but may diverge for contracts with more self-transfer / intra-CEX activity.
+2. **Upstream `fact_<chain>_stablecoin_transfers` filter inventory**. What row-level filters does the base transfers fact apply before reaching the metric macro? Premint/bridge address exclusion is one; others to be confirmed.
+3. **`_scrubbed` COALESCE-to-1 retention post-legacy-decom**. Once legacy is fully decommissioned, consider whether to keep the implicit-$1 fallback or switch to nextgen pricing-gap discipline (NULL USD when pricing missing). Ratified RETAIN for cutover; revisit post-decom.
+4. **DAU premint-sender exclusion** (deferred per PR #4594 footnote). Whether legacy DAU on ETH/TRON additionally excludes premint senders upstream is open. Investigate post-cutover if a residual gap surfaces on premint-active contracts.
+5. **Fork C5 enum finality**. Confirm `('treasury', 'bridge', 'pegkeeper', 'premint')` is the closed set for the supply + tokenholder `_scrubbed` filter. Any future addition (e.g., a new `contract_type` like `restricted` or `lock_box`) should explicitly join the umbrella OR be excluded; not silently inferred.
+6. **Future-revision pointer — semantic tension on mint/burn DAU**: minters and burners are real on-chain activity. Legacy convention treats them as mechanical, hence excluded. If consumer feedback or a future semantic ratify shifts the canonical "active addresses" definition, the `_scrubbed` DAU CASE-WHEN should be revisited. Recommend keeping the current legacy mirror until/unless explicit ratify shift.

@@ -45,6 +45,19 @@ count(*) as transfer_count,
 
 Empirically (USDe ETH 2026-05-16): `_raw` = $579M vs legacy `_all` = $410M (+41% gap, driven by `contract_to_contract` flows from Ethena mint/redeem mechanics that legacy `_all` drops).
 
+## Chain-grain `_scrubbed` — mint/burn exclusion (PR #4594)
+
+The chain-grain `_scrubbed` transfer-volume aggregations on `agg_daily_evm_token_metrics_chain` (and the chain-grain comparison view `agg_comparison_chain_date`) additionally exclude rows where `transfer_category IN ('mint', 'burn')`. This mirrors legacy `_all` arm's effective exclusion via a two-step upstream zeroing chain:
+
+1. `macros/stablecoins/agg_chain_stablecoin_transfers.sql:423-425` zeros `transfer_volume` for mint/burn rows.
+2. `macros/stablecoins/stablecoin_metrics_all.sql:16` filters `WHERE transfer_volume > 0` — drops those rows.
+
+The shared `legacy_all_filter.sql` macro mirrors only the surface `> 0` filter (NOT the upstream zeroing), so absent the additional category filter, `_scrubbed` chain-grain transfer-volume would include mint/burn rows that legacy drops. Empirical magnitude: typically small at the SUM level but enough to push tight-tolerance parity tests out of band on contracts with material mint/burn activity (e.g., USDY).
+
+**Filter location**: the mint/burn exclusion lives INSIDE the consuming `_scrubbed` aggregation's CASE-WHEN (or in the comparison view CTE pre-wide-cube-cutover, per PR #4594), NOT in the shared `legacy_all_filter.sql` macro. The macro is consumed by parity cubes that emit `mint_volume_usd` / `burn_volume_usd` per-bucket columns and need mint/burn rows present; filtering at the macro layer would zero those columns. This mirrors the existing `vw_comparison_stablecoin_transfer_volume_all` pattern (which applies `labeled_transfer_type NOT IN ('mint','burn')` at the view layer for the analogous reason).
+
+Cross-reference: [`../flavors/scrubbed.md`](../flavors/scrubbed.md) "Mint/burn exclusion for DAU + chain-grain transfer" subsection — canonical filter-set definition.
+
 ## Drift expectation
 
 - **`_scrubbed` vs legacy `_all`**: empirically ~0.05% diff on USDe ETH 2026-05-16. Within parity-warn band per `_validation_thresholds.yml`. Open audit item: reconcile parity cube SQL vs `legacy_all_filter.sql` macro filter scope (parity cube may apply MORE inline filters than the thin macro — needs Peter audit pre-cutover).
