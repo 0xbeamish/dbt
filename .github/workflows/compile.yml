@@ -204,11 +204,56 @@ jobs:
           role-to-assume: arn:aws:iam::215785546856:role/GitHubAction-AssumeRoleWithAction
           aws-region: us-east-1
 
-      - name: Download manifest artifacts
+      # Per-artifact downloads (Option B per Chris tg 4356) — actions/download-artifact
+      # v5+ pattern-mode no longer reliably nests artifacts into subdirs under `path:`.
+      # The v4 behavior used `pattern: manifest-*` + `path: artifacts/` and produced
+      # `artifacts/manifest-<project>/<files>`. In v8.0.1 (PR #4632 bump) the same
+      # inputs flatten files directly into `path:` for the single-match case,
+      # breaking the downstream `aws s3 cp artifacts/manifest-<project>/manifest.json`
+      # paths. Empirical proof: run 25994535510 (2026-05-17T15:12Z) — download log
+      # shows `Starting download of artifact to: /home/runner/work/dbt/dbt/artifacts`
+      # (no subdir), then `aws: [ERROR]: The user-provided path
+      # artifacts/manifest-nextgen_dbt/manifest.json does not exist`.
+      #
+      # Fix: explicit per-artifact download by `name:` with `path: artifacts/manifest-<project>/`.
+      # Each step's `if:` gates on the same exact-token match used by the upload-to-S3
+      # steps below (so the matrix-discovered project set drives both download and
+      # upload). Single-artifact-by-name extracts directly into the named `path:`,
+      # preserving the v4 layout downstream consumers depend on.
+      - name: Download root manifest
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',root,')
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: manifest-*
-          path: artifacts/
+          name: manifest-root
+          path: artifacts/manifest-root/
+
+      - name: Download nextgen_dbt manifest
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',nextgen_dbt,')
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-nextgen_dbt
+          path: artifacts/manifest-nextgen_dbt/
+
+      - name: Download bigquery_eu manifest
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',bigquery_eu,')
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-bigquery_eu
+          path: artifacts/manifest-bigquery_eu/
+
+      - name: Download bigquery_us manifest
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',bigquery_us,')
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-bigquery_us
+          path: artifacts/manifest-bigquery_us/
+
+      - name: Download snowflake_closed_source manifest
+        if: contains(format(',{0},', needs.detect-changes.outputs.changed_projects), ',snowflake_closed_source,')
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-snowflake_closed_source
+          path: artifacts/manifest-snowflake_closed_source/
 
       # Exact-token match: wrap CSV in commas (",root,nextgen_dbt,...,") so
       # substrings don't false-positive. Survives future project names that
@@ -291,11 +336,47 @@ jobs:
           role-to-assume: arn:aws:iam::215785546856:role/GitHubAction-AssumeRoleWithAction
           aws-region: us-east-1
 
-      - name: Download manifest artifacts
+      # Per-artifact downloads — same v8 path-semantic fix as push-manifest-to-s3.
+      # generate_ai_agent_catalog.py --manifest-dir artifacts/ walks
+      # artifacts/manifest-<project>/manifest.json, so the per-artifact subdir
+      # layout must be preserved. generate-catalog runs unconditionally on main
+      # post push-manifest-to-s3, so all five projects' manifests are pulled
+      # (no per-project `if:` gate — different from the push-manifest-to-s3 job
+      # which uploads only changed projects).
+      - name: Download root manifest
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          pattern: manifest-*
-          path: artifacts/
+          name: manifest-root
+          path: artifacts/manifest-root/
+        continue-on-error: true
+
+      - name: Download nextgen_dbt manifest
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-nextgen_dbt
+          path: artifacts/manifest-nextgen_dbt/
+        continue-on-error: true
+
+      - name: Download bigquery_eu manifest
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-bigquery_eu
+          path: artifacts/manifest-bigquery_eu/
+        continue-on-error: true
+
+      - name: Download bigquery_us manifest
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-bigquery_us
+          path: artifacts/manifest-bigquery_us/
+        continue-on-error: true
+
+      - name: Download snowflake_closed_source manifest
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: manifest-snowflake_closed_source
+          path: artifacts/manifest-snowflake_closed_source/
+        continue-on-error: true
 
       - name: Generate AI agent catalog
         run: |
