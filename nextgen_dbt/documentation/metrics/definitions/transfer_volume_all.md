@@ -1,8 +1,12 @@
+> **📍 Pipeline arm:** `_all` arm. See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** `_scrubbed` column on the single production cube `agg_daily_token_transfer_metrics` (paired with `_raw`), per the ratified single-cube architecture (Chris's ratify + ratify). The standalone parity cube `parity_agg_daily_evm_token_transfer_metrics` is the current materialization but is being retired post-soak in favor of the `_scrubbed` column. See [`../flavors/scrubbed.md`](../flavors/scrubbed.md) for the canonical `_scrubbed` definition.
+
+---
+
 # `stablecoin_transfer_volume_all`
 
-Gross stablecoin transfer volume per (date, chain, contract, from_address), summed over every transfer event the chain emits with `transfer_volume > 0`. The "all" branch — no self-transfer exclusion, no intra-CEX/MM filter, no MEV filter.
+Gross stablecoin transfer volume per (date, chain, contract, from_address), summed over every transfer event the chain emits with `transfer_volume > 0`. The `_all` arm — no self-transfer exclusion, no intra-CEX/MM filter, no MEV filter at the metric-macro layer (upstream `fact_<chain>_stablecoin_transfers` may apply premint/bridge address exclusion).
 
-## Legacy
+## Legacy `_all` arm
 
 Source: [`macros/stablecoins/stablecoin_metrics_all.sql:1-80`](../../../macros/stablecoins/stablecoin_metrics_all.sql) — per-chain macro invoked by `fact_<chain>_stablecoin_metrics_all`.
 
@@ -16,37 +20,49 @@ where transfer_volume > 0
 
 Pricing is applied downstream via the `waterfall_stablecoin_prices` macro at line 50 — when the price feed has no entry the waterfall falls back to `else 1`, meaning "1 native unit = $1" for stablecoin contracts. Mirroring that fallback verbatim is what `nextgen_dbt/macros/comparison/legacy_all_filter.sql` does on the nextgen side (via `coalesce(amount_usd, amount_native) as amount_usd_legacy`).
 
-## Nextgen
+## Nextgen — `_scrubbed` column (ratified design)
 
-Production cube: [`nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql:103-167`](../../models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql).
+per ratified design, the nextgen `_scrubbed` column on `agg_daily_token_transfer_metrics` mirrors the legacy `_all` arm filter set EXACTLY — nothing more, nothing less:
+1. `coalesce(amount_usd, amount_native) IS NOT NULL AND > 0` (NULL/zero filter)
+2. COALESCE-to-1 for missing prices via `coalesce(amount_usd, amount_native)`
 
-Reads `vw_evm_token_transfers_labeled` (the labeled view that carries dim enrichment + EOA labels). Per-(date, chain, contract, token_symbol, asset_class, labeled_transfer_type) grain:
+Materialized as a paired CASE-WHEN column alongside `_raw` in the single production cube (single-cube architecture per ratified design). See [`../flavors/scrubbed.md`](../flavors/scrubbed.md) for the full filter set + open audit items.
+
+**Current state (pre-Phase-2 cutover):** the `_scrubbed` semantic is materialized via the standalone parity cube [`nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql). Post-cutover, this gets folded into the production cube as the `transfer_volume_scrubbed_*` paired columns + the standalone parity cube retires.
+
+## Nextgen — `_raw` column (new design, no legacy counterpart)
+
+per ratified design, the nextgen `_raw` column on `agg_daily_token_transfer_metrics` applies NO filters (just the universe filter `token_asset_class = 'stablecoin'` for v1 scope):
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql:150-152
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql:150-152 (current production cube; will be paired with _scrubbed post-cutover)
 sum(amount_usd) as transfer_volume_usd,
 sum(amount_native)::float as transfer_volume_native,
 count(*) as transfer_count,
 ```
 
-Production cube does **not** apply the legacy `waterfall` fallback — rows with `amount_usd IS NULL` (no price feed) drop their USD contribution. This is the intentional methodology delta vs legacy.
+`_raw` has NO legacy counterpart — no legacy pipeline arm applied zero filters. It's the honest-flow metric for consumers who want to see all transfer activity. See [`../flavors/raw.md`](../flavors/raw.md) for the full definition.
 
-Parity sibling: [`nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql). Applies `legacy_all_filter` macro (Phase 1 priced + Phase 2 NULL/zero amount) + Fork F CASE-WHEN zeroing on `is_from_address_circulating AND is_to_address_circulating`. Output column `transfer_volume_usd` is the cent-perfect mirror of legacy.
+Empirically (USDe ETH 2026-05-16): `_raw` = $579M vs legacy `_all` = $410M (+41% gap, driven by `contract_to_contract` flows from Ethena mint/redeem mechanics that legacy `_all` drops).
 
 ## Drift expectation
 
-- **Production vs legacy (lg ↔ nx)**: pricing-gap drift only — rows where `amount_usd IS NULL` (no coingecko price for that contract on that date) drop their contribution on the nextgen side but contribute `amount_native * 1` on the legacy side. Bounded; for ratified stablecoins ~zero.
-- **Parity vs legacy (lg ↔ parity)**: cent-perfect for Phase 1 priced + Phase 2 NULL/zero filter chain. Empirically validated on USDC/USDT/DAI ethereum 2025-2026 windows; within parity band (warn_relative `0.5%`, fail_relative `1.5%` per `_validation_thresholds.yml`).
+- **`_scrubbed` vs legacy `_all`**: empirically ~0.05% diff on USDe ETH 2026-05-16. Within parity-warn band per `_validation_thresholds.yml`. Open audit item: reconcile parity cube SQL vs `legacy_all_filter.sql` macro filter scope (parity cube may apply MORE inline filters than the thin macro — needs Peter audit pre-cutover).
+- **`_raw` vs legacy `_all`**: structural +41% on c2c-heavy contracts (USDe), +2-3% on p2p-dominant (USDT). Intentional methodology delta — `_raw` is the honest flow.
 
 ## Status
 
-**Phase 1 covered** — parity cube cent-perfect against legacy on ratified chains/contracts. Production cube is the post-migration target and intentionally diverges on pricing-gap handling.
+**Phase 1 covered** — parity cube cent-perfect against legacy on ratified chains/contracts. Single-cube refactor (paired `_raw` + `_scrubbed` columns) is Phase 2 work per [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md).
 
 ## Cross-refs
 
-- Parity cube: `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`
+- Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
+- Canonical `_scrubbed` definition: [`../flavors/scrubbed.md`](../flavors/scrubbed.md)
+- Canonical `_raw` definition: [`../flavors/raw.md`](../flavors/raw.md)
+- Migration sequencing: [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md)
+- Decisions log: [`../flavors/decisions_log.md`](../flavors/decisions_log.md)
+- Parity cube (current): `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`
 - Filter macro: `nextgen_dbt/macros/comparison/legacy_all_filter.sql`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_all.sql`
-- Chain-grain rollup: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql` (`transfer_volume_usd` column)
-- Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F (Fork F).
-- Decisions: [`../decisions_log.md`](../decisions_log.md) Fork A=F (fix-on-fold-in).
+- Chain-grain rollup: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`
+- Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F (Fork F)

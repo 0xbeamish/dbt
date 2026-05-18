@@ -4,8 +4,6 @@
 
 **Status:** DONE this PR (Lens 3 — Joanna).
 
-**Source doc:** `~/farm-artemis-data/lumbergh/planning/2026-05-14-cross-chain-premint-bridge-audit-joanna.md` §3.
-
 ---
 
 ## Headline
@@ -14,7 +12,7 @@
 
 This is the load-bearing empirical finding of Lens 3: it confirms the USDe-trace hypothesis (Joanna 2026-05-13) generalizes — drift is not noise, not methodology drift, not a #4516 regression. It is determined by whether a (chain, peg) has rows in the legacy premint/bridge dim tables and whether those rows correspond to active on-chain flow.
 
-## Empirical drift table — 6 ETH pegs, 29 complete days (2026-04-13 .. 2026-05-11)
+## Empirical drift table — 6 ETH pegs, 29 complete days (2026-04-13. 2026-05-11)
 
 | peg | premint addrs | bridge addrs | mean signed rel_diff | mean abs | max abs | sign-flip days |
 |---|---:|---:|---:|---:|---:|---:|
@@ -43,10 +41,10 @@ The magnitude of structural drift scales with the **fraction of the peg's daily 
 
 ```sql
 SELECT date::STRING AS block_date,
-       SUM(stablecoin_transfer_volume) AS legacy_vol
+ SUM(stablecoin_transfer_volume) AS legacy_vol
 FROM PC_DBT_DB.PROD.FACT_ETHEREUM_STABLECOIN_METRICS_ALL
 WHERE date BETWEEN '2026-04-13' AND '2026-05-12'
-  AND LOWER(contract_address) = '<peg_contract>'
+ AND LOWER(contract_address) = '<peg_contract>'
 GROUP BY 1
 ```
 
@@ -54,53 +52,53 @@ GROUP BY 1
 
 ```sql
 SELECT block_date::STRING AS block_date,
-       SUM(IFF(labeled_transfer_type NOT IN ('mint','burn'), transfer_volume_usd, 0)) AS parity_no_mb
+ SUM(IFF(labeled_transfer_type NOT IN ('mint','burn'), transfer_volume_usd, 0)) AS parity_no_mb
 FROM METRICS.EVM.PARITY_DAILY_TOKEN_TRANSFER_METRICS
 WHERE block_date BETWEEN '2026-04-13' AND '2026-05-12'
-  AND chain = 'ethereum'
-  AND LOWER(contract_address) = '<peg_contract>'
-  AND token_asset_class = 'stablecoin'
+ AND chain = 'ethereum'
+ AND LOWER(contract_address) = '<peg_contract>'
+ AND token_asset_class = 'stablecoin'
 GROUP BY 1
 ```
 
 Joined on `block_date`, rel_diff computed as `100 * (parity_no_mb - legacy_vol) / MAX(|legacy_vol|, |parity_no_mb|)`. Same shape applied per-peg; aggregated to the table above.
 
-Reproduction script: `~/farm-artemis-data/joanna/projects/dbt/cross_chain_empirical.py` (Joanna 2026-05-14).
+Reproduction script: prior empirical sweep (Joanna 2026-05-14).
 
 ## File-of-record links
 
 Legacy dim tables driving the correlation:
 
-- ETH premint: [`../../../../models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql)
-- ETH bridge: [`../../../../models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql)
+- ETH premint: [`. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql`](. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql)
+- ETH bridge: [`. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql`](. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql)
 
-Legacy macro that joins them and applies the mint/burn classification — [`../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 379-405 for the ETH branch:
+Legacy macro that joins them and applies the mint/burn classification — [`. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 379-405 for the ETH branch:
 
 ```sql
 from_address = '0x0000000000000000000000000000000000000000'
-    or event_name = 'Issue'
-    or lower(from_address) in (select distinct (lower(premint_address))
-                               from {{ ref("fact_ethereum_stablecoin_premint_addresses") }})
+ or event_name = 'Issue'
+ or lower(from_address) in (select distinct (lower(premint_address))
+ from {{ ref("fact_ethereum_stablecoin_premint_addresses") }})
 as is_mint,
 to_address = '0x0000000000000000000000000000000000000000'
-    or event_name = 'Redeem'
-    or lower(to_address) in (select distinct (lower(premint_address))
-                             from {{ ref("fact_ethereum_stablecoin_premint_addresses") }})
+ or event_name = 'Redeem'
+ or lower(to_address) in (select distinct (lower(premint_address))
+ from {{ ref("fact_ethereum_stablecoin_premint_addresses") }})
 as is_burn,
 lower(from_address) in (select distinct (lower(premint_address))
-                        from {{ ref("fact_ethereum_stablecoin_bridge_addresses") }})
-    as is_bridge_mint,
+ from {{ ref("fact_ethereum_stablecoin_bridge_addresses") }})
+ as is_bridge_mint,
 lower(to_address) in (select distinct (lower(premint_address))
-                      from {{ ref("fact_ethereum_stablecoin_bridge_addresses") }})
-    as is_bridge_burn,
+ from {{ ref("fact_ethereum_stablecoin_bridge_addresses") }})
+ as is_bridge_burn,
 ```
 
-The is_mint/is_burn/is_bridge_mint/is_bridge_burn flags then drive the `transfer_volume` column to zero in the aggregate ([line 423-425](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql)):
+The is_mint/is_burn/is_bridge_mint/is_bridge_burn flags then drive the `transfer_volume` column to zero in the aggregate ([line 423-425](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql)):
 
 ```sql
 case
-    when not is_mint and not is_burn then amount
-    else 0
+ when not is_mint and not is_burn then amount
+ else 0
 end as transfer_volume,
 ```
 
@@ -111,5 +109,5 @@ end as transfer_volume,
 - New finding (crvUSD/eth +76 % outlier): [`crvusd_finding.md`](crvusd_finding.md)
 - USDT outlier explanation: [`usdt_outlier_explanation.md`](usdt_outlier_explanation.md)
 - 17-chain inventory: [`chain_inventory.md`](chain_inventory.md)
-- Ethereum dim-table refs: [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md)
-- Nextgen architecture coverage gap: [`../nextgen_architecture/data_coverage_gaps.md`](../nextgen_architecture/data_coverage_gaps.md)
+- Ethereum dim-table refs: [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md)
+- Nextgen architecture coverage gap: [`. /nextgen_architecture/data_coverage_gaps.md`](. /nextgen_architecture/data_coverage_gaps.md)

@@ -1,8 +1,12 @@
+> **📍 Scope note:** This document is part of the legacy→parity audit (Phase 2 context). The **current ratified production-flavor design** lives at [`../flavors/`](../flavors/) — start there for the canonical view. Navigation: [`../INDEX.md`](../INDEX.md). Summary: parity ≡ legacy `_all` filter recreation; nextgen `_raw` is a new unfiltered cut; **we ship both `_raw` + `_scrubbed`**. `_artemis` and `_p2p` are marked for retirement from QH/production consumption (legacy facts retained for historical reference). Related PRs: #4724 (D1), #4727 (bootstrap), #4733 (flavor docs), #4731 (skill). See [`../sunset_decisions_log.md`](../sunset_decisions_log.md) for chronological ratifications.
+
+---
+
 # Cross-VM filter inconsistency — EVM vs MoveVM/SVM consumer convention
 
 **Purpose:** flag the cross-VM consumer-side filter divergence. EVM enriched views never reference `contract_type='premint'`; MoveVM/SVM enriched views do. Same dim, two filter conventions.
 
-**Source:** Bolton Lens 2 — `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-nextgen-architecture-bolton.md` §1 + §6.
+**Source:** Bolton Lens 2 — nextgen architecture audit findings.
 
 ---
 
@@ -79,7 +83,7 @@ After fix, the 5 sites would read:
 
 ## Open question for cross-fleet synthesis
 
-Should EVM, MoveVM, and SVM all converge on the same predicate (`treasury` + `bridge` + `premint`) for reserve-style detection? Or is per-VM differentiation legitimate? My read: convergence wins (cross-VM consumer simplicity, easier mental model), but per-VM differentiation may have historical reasons worth preserving. Surface to synthesis.
+Should EVM, MoveVM, and SVM all converge on the same predicate (`treasury` + `bridge` + `premint`) for reserve-style detection? Or is per-VM differentiation legitimate? Convergence wins (cross-VM consumer simplicity, easier mental model), but per-VM differentiation may have historical reasons worth preserving.
 
 ## Cross-references
 

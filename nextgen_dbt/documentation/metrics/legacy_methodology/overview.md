@@ -1,8 +1,12 @@
+> **📍 Pipeline arms reference:** the canonical 3-arm framework (legacy `_all` + `_p2p` + `_artemis` as separate pipelines + nextgen `_raw` + `_scrubbed` flavors) lives at [`../pipeline_arms.md`](../pipeline_arms.md). The methodology described in this doc is the legacy `_all` arm (supply-side zeroing) + per-arm transfer tagging shared across `_all` and `_artemis` upstream. **`_p2p` and `_artemis` arms are SUNSET ENTIRELY in nextgen consumption** (Chris's ratify) — legacy facts retained on disk for historical reference only. **`_scrubbed` in nextgen mirrors `_all` arm methodology ONLY**, NOT `_artemis`. See [`../flavors/`](../flavors/) for nextgen design + [`../INDEX.md`](../INDEX.md) for navigation.
+
+---
+
 # Legacy methodology — overview
 
 **Purpose:** the methodology paragraph + per-metric impact map for what legacy SQL actually does with premint/bridge dim tables.
 
-**Source attribution:** Lens 1 (Peter) — `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-legacy-archaeology-peter.md` §5 (methodology) + §4 (per-metric impact map). Empirical asymmetry verification §9.
+**Source attribution:** Lens 1 (Peter) — archaeology findings on the legacy `_all` arm + cross-arm transfer-tagging shared at the upstream `fact_<chain>_stablecoin_transfers` layer.
 
 ---
 
@@ -13,6 +17,8 @@ Legacy stablecoin metrics apply two coordinated transformations against per-chai
 On the **supply side**, [`stablecoin_metrics_automatic_labels`](../../../../macros/stablecoins/stablecoin_metrics_automatic_labels.sql) CASE-WHEN-zeroes the `stablecoin_supply` column of any (date, contract, address) row whose `address` appears in the chain's relevant dim tables, with a hardcoded exemption for the BSC-USD1 bridge pair (`0x47ac...6D503` / `0xc5f0...6409`); downstream `WHERE stablecoin_supply > 0` filters then drop these rows from `agg_daily_stablecoin_breakdown_with_labels_silver`, which is the legacy comparison-view source for `vw_comparison_stablecoin_supply.legacy` and `vw_comparison_stablecoin_tokenholder_count.legacy`.
 
 On the **transfer side**, [`agg_chain_stablecoin_transfers`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql) flags every transfer originating-from a premint or bridge address as `is_mint` / `is_bridge_mint`, every transfer destined-to such an address as `is_burn` / `is_bridge_burn`, sets `transfer_volume = 0` for any tagged mint/burn row (bridge mints/burns retain transfer_volume on ETH per the macro's branching), and pushes `inflow = ±amount` for downstream net-supply-change tracking; the legacy source `fact_ethereum_stablecoin_metrics_all` then filters `WHERE transfer_volume > 0` ([`stablecoin_metrics_all.sql:16`](../../../../macros/stablecoins/stablecoin_metrics_all.sql)), propagating the exclusion into the comparison view's `transfer_volume_all`, `transfer_count`, and `dau` axes.
+
+**Important arm distinction (per ratified design + [`../pipeline_arms.md`](../pipeline_arms.md)):** the `_all`/`_p2p`/`_artemis` arms are SEPARATE pipelines. The supply-side zeroing + transfer-tagging described above feeds the `_all` arm. The `_p2p` arm has its own upstream (`fact_<chain>_p2p_stablecoin_transfers`) with its own transfer-type subsetting. The `_artemis` arm has its own macro ([`stablecoin_metrics_artemis.sql`](../../../../macros/stablecoins/stablecoin_metrics_artemis.sql)) layering MEV exclusion + intra-CEX/MM same-app exclusion + rank-1 transfer collapse on top of the `_all` base. Nextgen `_scrubbed` mirrors only the `_all` arm methodology, not `_artemis` or `_p2p`.
 
 Per-chain participation is non-uniform — ETH/tron apply BOTH bridge + premint, ten EVM/non-EVM chains apply premint-only, eight other EVM chains apply NEITHER and rely on canonical `from=0x0` / `to=0x0` mint detection (see [`per_chain_coverage_matrix.md`](per_chain_coverage_matrix.md)). Three known asymmetries exist between the labels-macro and transfers-macro coverage sets — empirically verified in [`asymmetries_verified.md`](asymmetries_verified.md) — that present a deliberate-divergence choice for the parity-cube fold-in.
 
@@ -36,7 +42,8 @@ Full verbatim snippets in [`supply_zeroing.md`](supply_zeroing.md) + [`transfer_
 | `stablecoin_supply` (`vw_comparison_stablecoin_supply.legacy`) | [`vw_comparison_stablecoin_supply.sql:47-58`](../../models/quality_hub/comparison/vw_comparison_stablecoin_supply.sql) reads `agg_daily_stablecoin_breakdown_with_labels_silver` | **YES — directly.** | `stablecoin_metrics_automatic_labels.sql:12-39` CASE zeros supply for premint+bridge addresses. |
 | `stablecoin_tokenholder_count` (`vw_comparison_stablecoin_tokenholder_count.legacy`) | [`vw_comparison_stablecoin_tokenholder_count.sql:46-57`](../../models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql) reads same source, filters `WHERE stablecoin_supply > 0` | **YES — indirectly.** | Supply zeroing → `> 0` filter → row drops from holder count. |
 | `stablecoin_transfer_volume_all` (`vw_comparison_stablecoin_transfer_volume_all.legacy`) | [`vw_comparison_stablecoin_transfer_volume_all.sql:40-48`](../../models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_all.sql) reads `fact_ethereum_stablecoin_metrics_all` | **YES — directly.** | Transfers macro flags premint/bridge transfers as `is_mint`/`is_burn`/`is_bridge_*`; `transfer_volume = 0`; downstream `WHERE transfer_volume > 0` drops from aggregation. |
-| `stablecoin_transfer_volume_p2p` (`vw_comparison_stablecoin_transfer_volume_p2p.legacy`) | [`vw_comparison_stablecoin_transfer_volume_p2p.sql:38-48`](../../models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_p2p.sql) reads `fact_ethereum_stablecoin_metrics_p2p` | **LIKELY YES — needs verification.** | [`stablecoin_metrics_p2p.sql:6-27`](../../../../macros/stablecoins/stablecoin_metrics_p2p.sql) reads `fact_<chain>_p2p_stablecoin_transfers` (different upstream). Whether this path applies the premint/bridge filtering is out of Lens 1's scope — flagged in [`../synthesis/open_questions.md`](../synthesis/open_questions.md). |
+| `stablecoin_transfer_volume_p2p` (sunset per ratified design) | [`vw_comparison_stablecoin_transfer_volume_p2p.sql:38-48`](../../models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_p2p.sql) (retiring) reads `fact_ethereum_stablecoin_metrics_p2p` | **`_p2p` arm uses different upstream.** | [`stablecoin_metrics_p2p.sql:6-27`](../../../../macros/stablecoins/stablecoin_metrics_p2p.sql) reads `fact_<chain>_p2p_stablecoin_transfers` (different upstream). SUNSET ENTIRELY in nextgen consumption per ratified design. |
+| `stablecoin_transfer_volume_artemis` (sunset per ratified design) | reads `fact_<chain>_stablecoin_metrics_artemis` | **`_artemis` arm has its own filter chain.** | [`stablecoin_metrics_artemis.sql`](../../../../macros/stablecoins/stablecoin_metrics_artemis.sql) layers MEV exclusion + intra-CEX/MM same-app exclusion + rank-1 collapse on top of `_all` base. SUNSET ENTIRELY in nextgen; NOT inherited into `_scrubbed`. |
 | `stablecoin_dau` (`vw_comparison_stablecoin_dau.legacy` + `agg_comparison_chain_date.sql:152-164` re-derive) | reads `fact_ethereum_stablecoin_metrics_all` | **YES — indirectly.** | Same filter chain — mint/burn rows have `transfer_volume = 0`, don't enter `_metrics_all`; DAU on post-zeroing dataset excludes mint-only-active addresses. |
 | `stablecoin_transfer_count` (`stablecoin_daily_txns`) | same upstream as `_all` | **YES — indirectly.** | Same filter; txns counted only where `transfer_volume > 0`. |
 | bridge-supply decomposition (`native_usd`, `not_issued_usd`, `bridged_usd`, `net_circulation_usd`) | [`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql`](../../../../models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql) | **YES — definitionally.** | Entire model is derived from premint+bridge dim. NOT currently in comparison-view parity surface. |
@@ -65,8 +72,8 @@ May be intentional (premint addresses are often institutional and treated specia
 
 ```sql
 and not (
-    lower(address) = lower('0x47ac0Fb4F2D84898e4D9E7b4DaB3C24507a6D503')
-    and lower(contract_address) = lower('0xc5f0f7b66764F6ec8C8Dff7BA683102295E16409')
+ lower(address) = lower('0x47ac0Fb4F2D84898e4D9E7b4DaB3C24507a6D503')
+ and lower(contract_address) = lower('0xc5f0f7b66764F6ec8C8Dff7BA683102295E16409')
 )
 ```
 
@@ -78,6 +85,7 @@ Notable as the only `(address, contract)` pair-match in the macro — it's the i
 
 ## Cross-references
 
+- Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
 - Per-file deep-dive: [`supply_zeroing.md`](supply_zeroing.md) + [`transfer_tagging.md`](transfer_tagging.md)
 - Per-chain coverage matrix: [`per_chain_coverage_matrix.md`](per_chain_coverage_matrix.md)
 - Asymmetries verified: [`asymmetries_verified.md`](asymmetries_verified.md)
@@ -85,3 +93,4 @@ Notable as the only `(address, contract)` pair-match in the macro — it's the i
 - Cross-chain anchor (Joanna): [`../cross_chain_anchor/`](../cross_chain_anchor/)
 - Nextgen-side schema audit (Bolton): [`../nextgen_architecture/`](../nextgen_architecture/)
 - Open questions for synthesis: [`../synthesis/open_questions.md`](../synthesis/open_questions.md)
+- Nextgen ratified flavor design: [`../flavors/`](../flavors/)

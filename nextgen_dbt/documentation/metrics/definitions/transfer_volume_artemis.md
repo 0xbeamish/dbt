@@ -1,67 +1,85 @@
+> **⚠️ SUNSET STATUS:** the `_artemis` pipeline arm is **SUNSET ENTIRELY in nextgen consumption** per ratified design (2026-05-18 ratify). Legacy `fact_<chain>_stablecoin_metrics_artemis` table remains on disk for historical reference; no nextgen mirror is planned. **The `_artemis` arm's distinguishing methodology** (MEV exclusion + intra-CEX/MM same-app exclusion + rank-1 transfer collapse) is **NOT inherited into `_scrubbed`** — `_scrubbed` mirrors legacy `_all` arm ONLY (per ratified design). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework.
+
+---
+
 # `stablecoin_transfer_volume_artemis`
 
-Artemis-labeled MEV-filtered transfer volume — the "all" universe minus rows where either side is labeled MEV, minus intra-CEX/MM round-trips, deduped to the max-volume transfer per `tx_hash`. Surfaces "economically meaningful" transfer activity for analytics products.
+Artemis-labeled MEV-filtered transfer volume — the `_all` universe minus rows where either side is labeled MEV, minus intra-CEX/MM round-trips, deduped to the max-volume transfer per `tx_hash`. Surfaces "economically meaningful" transfer activity for analytics products.
 
-## Legacy
+**Important:** legacy `_artemis` is a SEPARATE PIPELINE ARM (not a filter label on the shared base). It reads the same base transfers as `_all` and applies three additional layered filters NOT present in `_all`.
+
+## Legacy `_artemis` arm
 
 Source: [`macros/stablecoins/stablecoin_metrics_artemis.sql:1-130`](../../../macros/stablecoins/stablecoin_metrics_artemis.sql) — per-chain macro invoked by `fact_<chain>_stablecoin_metrics_artemis`.
 
-Three load-bearing filters layered on the "all" universe:
+Three load-bearing filters layered on the `_all` universe:
 
 ```sql
 -- macros/stablecoins/stablecoin_metrics_artemis.sql:39-65
 artemis_mev_filtered as (
-    select ...
-    from stablecoin_transfers st
-    left join filtered_contracts dl on lower(st.from_address) = lower(dl.address)
-    left join filtered_contracts dlt on lower(st.to_address) = lower(dlt.address)
-    where lower(from_category) != 'mev' and lower(to_category) != 'mev'
+ select ...
+ from stablecoin_transfers st
+ left join filtered_contracts dl on lower(st.from_address) = lower(dl.address)
+ left join filtered_contracts dlt on lower(st.to_address) = lower(dlt.address)
+ where lower(from_category) != 'mev' and lower(to_category) != 'mev'
 ),
 artemis_cex_filters as (
-    select distinct tx_hash
-    from artemis_mev_filtered
-    where from_app = to_app
-        and lower(from_sub_category) in ('cex', 'market_maker')
+ select distinct tx_hash
+ from artemis_mev_filtered
+ where from_app = to_app
+ and lower(from_sub_category) in ('cex', 'market_maker')
 ),
 artemis_ranked_transfer_filter as (
-    select artemis_mev_filtered.*,
-        row_number() over (partition by tx_hash order by transfer_volume desc) AS rn
-    from artemis_mev_filtered
-    where tx_hash not in (select tx_hash from artemis_cex_filters)
+ select artemis_mev_filtered.*,
+ row_number() over (partition by tx_hash order by transfer_volume desc) AS rn
+ from artemis_mev_filtered
+ where tx_hash not in (select tx_hash from artemis_cex_filters)
 ),
 artemis_max_transfer_filter as (
-    ...
-    from artemis_ranked_transfer_filter
-    where rn = 1
+ ...
+ from artemis_ranked_transfer_filter
+ where rn = 1
 )
 ```
 
 Joins `dim_all_addresses_labeled_gold` for the Artemis address labels (app + category + sub_category). The MEV exclusion is a direct WHERE on `from_category != 'mev'`; the intra-CEX/MM filter is a transaction-level exclusion (whole `tx_hash` dropped if both sides resolve to the same CEX or market_maker app); the max-transfer-per-tx rule collapses multi-leg transactions to a single representative leg.
 
-## Nextgen
+Empirical magnitude (USDe ETH 2026-05-16): legacy `_artemis` = $294.5M (-28% vs `_all` baseline $409.8M). The 28% reduction is the cumulative effect of MEV + intra-CEX + rank-1 collapse filters.
 
-**No production artemis cube exists today.** The MEV filter requires the `dim_all_addresses_labeled_gold` integration which lives in the legacy stack — nextgen would need to read the same dim (or a future labels integration) and apply equivalent CTE filters.
+## Nextgen — NO mirror (sunset)
 
-The nextgen labeled view (`vw_evm_token_transfers_labeled`) currently joins `gold_address_labels` (a different dim from `dim_all_addresses_labeled_gold`) and surfaces a `labeled_transfer_type` column, but the address-labels coverage doesn't yet line up with the Artemis MEV/CEX/MM taxonomy.
+Per ratified design ratify: the `_artemis` arm is sunset entirely from nextgen consumption. No nextgen cube or column mirrors legacy `_artemis`.
 
-## Drift expectation
+**Critically, the `_artemis` distinguishing filters are NOT inherited into nextgen `_scrubbed`.** per ratified design, `_scrubbed` is the legacy `_all` arm filter set ONLY — nothing from `_artemis`. The three `_artemis` filters (MEV exclusion, intra-CEX/MM same-app exclusion, rank-1 transfer collapse) are NOT reproduced anywhere in nextgen.
 
-Not measurable today — no nextgen cube to compare against. Once a production artemis cube ships, parity will require:
+**Why sunset:** combination of (a) wallet-tagging trust concern (the `_artemis` filter chain depends on the same `is_wallet` derivation that underlies the `_p2p` sunset — see [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md)), and (b) labels-dim integration complexity (the `dim_all_addresses_labeled_gold` legacy dim isn't directly available in nextgen).
 
-1. Confirming the labels dim used by nextgen carries `(category, sub_category)` values that map cleanly to `dim_all_addresses_labeled_gold.artemis_category_id` + `artemis_sub_category_id`.
-2. Mirroring the three CTE filters (MEV exclusion, intra-CEX/MM exclusion, max-transfer-per-tx) on the nextgen substrate.
+**What gets retired** (per PR #4735 Phase 5):
+- `_artemis` branch in `compare_stablecoin_volume_for_branch.sql` macro — eliminated
+- 3 `artemis_stablecoin_*` entries in `metric_catalog_seed.csv` — removed
+- Per-chain `compare_*_stablecoin_volume.sql` test files — simplified to drop `_artemis` branch invocation
+
+**What stays:** legacy `fact_<chain>_stablecoin_metrics_artemis` table remains on disk for historical reference.
+
+**Consumer rewrite:** there is no nextgen equivalent. Consumers needing legacy `_artemis` values continue to query the legacy fact directly. No rewrite recipe.
+
+## Rebuild path
+
+A nextgen `_artemis` cube would require:
+1. Wallet tagging rebuild (same prerequisite as `_p2p`)
+2. Labels-dim integration into nextgen (`dim_all_addresses_labeled_gold` or equivalent)
+3. New ratify pass on whether the `_artemis` semantic is still valuable post-cutover
+
+No rebuild planned in the near term.
 
 ## Status
 
-**TBD — gap.** See [`../gaps/nextgen_artemis_cube.md`](../gaps/nextgen_artemis_cube.md).
-
-Phase 3 candidate per Chris tg 3740. Requires labels-dim integration to land first.
+**SUNSET** (Chris's ratify ratify, 2026-05-18). No nextgen consumption. Legacy facts on disk for historical reference only. **Methodology NOT inherited into `_scrubbed`.**
 
 ## Cross-refs
 
+- Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
+- Why `_scrubbed` is NOT `_artemis`: [`../flavors/scrubbed.md`](../flavors/scrubbed.md) "What is EXPLICITLY NOT in `_scrubbed`" section
+- Wallet label sunset audit: [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md)
+- Sunset decisions log: [`../flavors/decisions_log.md`](../flavors/decisions_log.md)
 - Legacy dim source: `models/dimensions/dim_all_addresses_labeled_gold.sql` (legacy tree)
-- Nextgen labels dim: `nextgen_dbt/models/dimensions/address_labels/` (separate taxonomy; coverage gap)
-- Comparison view: none today (no parity cube to compare against)
-- Gap entry: [`../gaps/nextgen_artemis_cube.md`](../gaps/nextgen_artemis_cube.md)
-- Chain-grain artemis gap: [`../gaps/chain_grain_p2p_artemis_rollups.md`](../gaps/chain_grain_p2p_artemis_rollups.md)
-- Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) (Phase 3 scope — not yet detailed).

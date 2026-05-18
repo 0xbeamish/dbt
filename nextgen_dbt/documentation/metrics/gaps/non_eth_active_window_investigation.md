@@ -1,6 +1,6 @@
 # Non-ETH active-window investigation paused
 
-The active-window hypothesis (gokustats-back-end issue #5564) was investigated end-to-end for ETH and resolved as Hypothesis I — the ingest pipeline's active-window filter was the load-bearing cause of the supply gap on certain ETH stablecoins. Non-ETH chains may have analogous gaps; the per-chain investigation is paused per Chris tg 3743 until those chains are enabled in the rollout sequence.
+The active-window hypothesis (gokustats-back-end issue #5564) was investigated end-to-end for ETH and resolved as Hypothesis I — the ingest pipeline's active-window filter was the load-bearing cause of the supply gap on certain ETH stablecoins. Non-ETH chains may have analogous gaps; the per-chain investigation is paused per ratified design until those chains are enabled in the rollout sequence.
 
 ## Why not yet
 
@@ -8,7 +8,7 @@ ETH is the rollout-anchor chain — Phase 1 + Phase 2 are scoped to ETH-only out
 
 1. **Each chain's ingest pipeline has its own active-window logic.** Different chains use different upstream sources (Goldsky, Flipside, Dune); the active-window filter behavior is source-dependent.
 2. **Investigation requires per-chain empirical evidence.** Reproducing the Hypothesis I trace requires Snowflake queries against each chain's bronze/silver tables to confirm the same gap shape exists.
-3. **Non-ETH chains aren't yet in the parity ratify sequence.** Per Chris tg 3743 the Phase 1a expansion is paused — chains are added to `metrics_enabled_chains()` one at a time as their parity surfaces ratify.
+3. **Non-ETH chains aren't yet in the parity ratify sequence.** per ratified design the Phase 1a expansion is paused — chains are added to `metrics_enabled_chains()` one at a time as their parity surfaces ratify.
 
 Paused, not abandoned. Re-opens per chain as that chain enters the rollout.
 

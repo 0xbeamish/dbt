@@ -1,3 +1,7 @@
+> **📍 Scope note:** This document is part of the legacy→parity audit (Phase 2 context). The **current ratified production-flavor design** lives at [`flavors/`](flavors/) — start there for the canonical view. Navigation: [`INDEX.md`](INDEX.md). Summary: parity ≡ legacy `_all` filter recreation; nextgen `_raw` is a new unfiltered cut; **we ship both `_raw` + `_scrubbed`**. `_artemis` and `_p2p` are marked for retirement from QH/production consumption (legacy facts retained for historical reference). Related PRs: #4724 (D1), #4727 (bootstrap), #4733 (flavor docs), #4731 (skill). See [`sunset_decisions_log.md`](sunset_decisions_log.md) for chronological ratifications. **Note on Fork A entries below:** these document the parity-cube bridge work (Phase 2). The production-cube flavor design (`_raw` + `_scrubbed`, Phase 3) is a separate ratify tracked in `flavors/decisions_log.md` + `sunset_decisions_log.md`.
+
+---
+
 # Decisions log (append-only)
 
 **Purpose:** ratified decisions from the metrics audit. Append-only — each entry represents a Chris-ratified decision with cross-fleet impact.
@@ -51,7 +55,7 @@ Create `nextgen_dbt/documentation/metrics/` as the authoritative reference for t
 
 #### Rationale
 
-Phase 2 of the parity work surfaced multiple semantically-related findings across 4 parallel lenses. Without a single reference surface, the findings risk fragmenting across `~/farm-artemis-data/lumbergh/planning/` docs that don't cross-reference. This doc consolidates the findings + provides the canonical structure for future synthesis dispatches.
+Phase 2 of the parity work surfaced multiple semantically-related findings across 4 parallel lenses. Without a single reference surface, the findings risk fragmenting across transient planning docs that don't cross-reference. This doc consolidates the findings + provides the canonical structure for future synthesis dispatches.
 
 #### Implementation
 
@@ -67,17 +71,18 @@ Phase 2 of the parity work surfaced multiple semantically-related findings acros
 
 ## Next-steps enumeration
 
-A comprehensive enumeration of ALL POTENTIAL next steps for the Phase 2 audit lives at [`synthesis/next_steps.md`](synthesis/next_steps.md) — 4 implementation forks (A/B/C/D) + dispatch-list PRs + cross-fleet asks + sequencing lean. Per Chris tg 3521 ("the doc should make it clear as to what the next steps are — all potential ones"). As Chris ratifies each fork, locked decisions move from `next_steps.md` to entries below.
+A comprehensive enumeration of ALL POTENTIAL next steps for the Phase 2 audit lives at [`synthesis/next_steps.md`](synthesis/next_steps.md) — 4 implementation forks (A/B/C/D) + dispatch-list PRs + cross-fleet asks + sequencing lean. Per ratified design ("the doc should make it clear as to what the next steps are — all potential ones"). As Chris ratifies each fork, locked decisions move from `next_steps.md` to entries below.
 
 ---
 
 ## 2026-05-14 — Fork A locked: F (Fix-on-Fold-in via nextgen assets)
 
-**Ratified by:** Chris (tg 3556)
+**Ratified by:** Chris
 **Lens(es):** Bolton Lens 2 + Peter Lens 1 + cross-fleet synthesis
 **Impact:** parity-cube fold-in uses nextgen-native `gold_protocol_contracts`; no runtime joins to legacy dim; H deferred.
 **Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork A; [`nextgen_architecture/treasury_premint_semantic_alignment.md`](nextgen_architecture/treasury_premint_semantic_alignment.md) §6
 **Implementation status:** awaits dispatch
+**Note (2026-05-18):** Fork A is parity-cube bridge work (Phase 2). The production-cube flavor design (`_raw` + `_scrubbed`) is a separate Phase 3 ratify — see [`flavors/decisions_log.md`](flavors/decisions_log.md) + [`sunset_decisions_log.md`](sunset_decisions_log.md).
 
 ### Decision
 
@@ -96,7 +101,7 @@ F decouples nextgen runtime from legacy dim. The 4 known legacy asymmetries (sei
 
 ## 2026-05-14 — Fork B locked: B1 (legacy dim as one-time seed input)
 
-**Ratified by:** Chris (tg 3556)
+**Ratified by:** Chris
 **Lens(es):** Bolton Lens 2 + Joanna Lens 3 + Peter Lens 1
 **Impact:** seed-PR migration sweeps `fact_<chain>_stablecoin_premint_addresses` + `bridge_addresses` (17 chains per Joanna Lens 3) into nextgen `protocol_contracts_seed.csv`.
 **Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork B; [`nextgen_architecture/option_x_recommendation.md`](nextgen_architecture/option_x_recommendation.md) Part 1
@@ -108,7 +113,7 @@ Fork B resolves to **Option B1 (legacy dim as one-time seed input)** — fast bo
 
 ### Rationale
 
-"Legacy is our universe right now" — per Chris tg 3556. The 19 legacy dim entries (17 chains, 19 (chain, table) pairs per Joanna Lens 3 §1) represent the existing universe of premint/bridge addresses. Bulk migration captures that coverage; scratch-curation is the long-term steady-state but not the bootstrap path.
+"Legacy is our universe right now" — per ratified design. The 19 legacy dim entries (17 chains, 19 (chain, table) pairs per Joanna Lens 3 §1) represent the existing universe of premint/bridge addresses. Bulk migration captures that coverage; scratch-curation is the long-term steady-state but not the bootstrap path.
 
 ### Implementation
 
@@ -119,10 +124,10 @@ Fork B resolves to **Option B1 (legacy dim as one-time seed input)** — fast bo
 
 ## 2026-05-14 — Fork C locked: C5 (refined two-tier umbrella)
 
-**Ratified by:** Chris (tg 3556 + tg 3543 schema-near-data principle)
+**Ratified by:** Chris (ratify + ratify schema-near-data principle)
 **Lens(es):** Bolton Lens 2 + Peter Lens 1 + cross-VM consumer-predicate audit
 **Impact:** schema enum already supports the umbrella pattern; consumer-flag rename + 'premint' legacy-backward-compat note land in implementation PR.
-**Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork C; [`nextgen_architecture/treasury_premint_semantic_alignment.md`](nextgen_architecture/treasury_premint_semantic_alignment.md); [`nextgen_architecture/rename_history_audit_pending.md`](nextgen_architecture/rename_history_audit_pending.md); [`../../models/dimensions/protocol_contracts/README.md`](../../models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Pegkeeper Umbrella for Parity Logic" (this PR)
+**Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork C; [`nextgen_architecture/treasury_premint_semantic_alignment.md`](nextgen_architecture/treasury_premint_semantic_alignment.md); [`nextgen_architecture/rename_history_audit_pending.md`](nextgen_architecture/rename_history_audit_pending.md); [`. /. /models/dimensions/protocol_contracts/README.md`](. /. /models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Pegkeeper Umbrella for Parity Logic" (this PR)
 **Implementation status:** schema unchanged this PR; consumer-flag rename in follow-up parity-cube fold-in PR
 
 ### Decision
@@ -136,7 +141,7 @@ Fork C resolves to **Option C5 (refined two-tier umbrella ALREADY in schema)**:
 
 ### Rationale
 
-The schema already encodes the umbrella pattern via `contract_type` + `contract_subtype` — per [`../../models/dimensions/protocol_contracts/README.md`](../../models/dimensions/protocol_contracts/README.md) existing structure. No schema-enum change needed. The Peter A1 grep gate from `rename_history_audit_pending.md` is no longer blocking — Chris's tg 3556 directly resolves the terminology question: keep `'premint'` for backward-compat, treat `'treasury'` + subtype as the canonical pattern.
+The schema already encodes the umbrella pattern via `contract_type` + `contract_subtype` — per [`. /. /models/dimensions/protocol_contracts/README.md`](. /. /models/dimensions/protocol_contracts/README.md) existing structure. No schema-enum change needed. The Peter A1 grep gate from `rename_history_audit_pending.md` is no longer blocking — Chris's ratify directly resolves the terminology question: keep `'premint'` for backward-compat, treat `'treasury'` + subtype as the canonical pattern.
 
 `is_circulating` (positive-case flag) reads more naturally in downstream consumer SQL than the negative `is_reserve_address`. Aligns with the typical filter shape `WHERE is_circulating = TRUE`.
 
@@ -150,7 +155,7 @@ The schema already encodes the umbrella pattern via `contract_type` + `contract_
 
 ## 2026-05-14 — Fork D locked: D1 (ETH-only first; Phase 1a follows uniformly)
 
-**Ratified by:** Chris (tg 3556)
+**Ratified by:** Chris
 **Lens(es):** Bolton + Peter sequencing leans
 **Impact:** Phase 1 = ETH-only. Arbitrum + 15 other chains follow in Phase 1a per the same playbook pattern.
 **Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork D; [`rollout_playbook.md`](rollout_playbook.md) §"PER-CHAIN SEED PR"
@@ -174,4 +179,4 @@ Tightest blast radius for Phase 1; ETH is the densest dim surface (17 premint + 
 
 ## Playbook format ratification
 
-**Per Chris tg 3556:** the per-chain rollout playbook is **markdown first** ([`rollout_playbook.md`](rollout_playbook.md)). Promote to a `/skill` once ETH + Phase 1a have proven the sequence empirically.
+**Per ratified design:** the per-chain rollout playbook is **markdown first** ([`rollout_playbook.md`](rollout_playbook.md)). Promote to a `/skill` once ETH + Phase 1a have proven the sequence empirically.

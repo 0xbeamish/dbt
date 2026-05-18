@@ -2,7 +2,7 @@
 
 **Purpose:** quantify the row-level gap in `gold_protocol_contracts` for premint/bridge classifications. The schema supports these contract_types; the data doesn't populate them on EVM.
 
-**Source:** Bolton Lens 2 — `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-nextgen-architecture-bolton.md` §2 + §3 + §7.
+**Source:** Bolton Lens 2 — data coverage gap audit.
 
 ---
 
@@ -43,7 +43,7 @@ Result:
 
 ## Why this matters
 
-Legacy has per-chain `fact_<chain>_stablecoin_premint_addresses` + `fact_<chain>_stablecoin_bridge_addresses` dim tables consumed by `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39` and `macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425` to classify FROM=premint/bridge as mint and TO=premint/bridge as burn. Per Joanna's empirical decomp (`~/farm-artemis-data/lumbergh/planning/2026-05-14-cross-chain-premint-bridge-audit-joanna.md` §3):
+Legacy has per-chain `fact_<chain>_stablecoin_premint_addresses` + `fact_<chain>_stablecoin_bridge_addresses` dim tables consumed by `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39` and `macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425` to classify FROM=premint/bridge as mint and TO=premint/bridge as burn. Per the cross-chain empirical decomp:
 
 | peg | premint addrs | bridge addrs | mean signed rel_diff | max abs |
 |---|---:|---:|---:|---:|
@@ -58,7 +58,7 @@ The drift is **structurally 1-to-1 with premint/bridge dim membership** on the l
 
 ## Per-chain coverage matrix (nextgen vs legacy)
 
-Combining nextgen's current state with Joanna's legacy-side inventory (`~/farm-artemis-data/lumbergh/planning/2026-05-14-cross-chain-premint-bridge-audit-joanna.md` §1):
+Combining nextgen's current state with the legacy-side inventory:
 
 | Chain | Legacy premint dim rows | Legacy bridge dim rows | Nextgen `contract_type='premint'` rows | Nextgen `contract_type='bridge'` rows |
 |---|---:|---:|---:|---:|
@@ -85,5 +85,5 @@ Combining nextgen's current state with Joanna's legacy-side inventory (`~/farm-a
 - Schema definition: [`schema.md`](schema.md)
 - Specific misclassification (Ethena MintingV2): [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md)
 - Recommended fix: [`option_x_recommendation.md`](option_x_recommendation.md)
-- Legacy dim-table file references per chain: [`../dim_tables_by_chain/`](../dim_tables_by_chain/)
-- Empirical drift correlation: [`../cross_chain_anchor/drift_correlation.md`](../cross_chain_anchor/drift_correlation.md) (PLACEHOLDER — Lens 3)
+- Legacy dim-table file references per chain: [`. /dim_tables_by_chain/`](. /dim_tables_by_chain/)
+- Empirical drift correlation: [`. /cross_chain_anchor/drift_correlation.md`](. /cross_chain_anchor/drift_correlation.md) (PLACEHOLDER — Lens 3)

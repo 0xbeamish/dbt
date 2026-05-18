@@ -1,6 +1,10 @@
+> **📍 Scope note:** This document is part of the legacy→parity audit (Phase 2 context). The **current ratified production-flavor design** lives at [`flavors/`](flavors/) — start there for the canonical view. Navigation: [`INDEX.md`](INDEX.md). Summary: parity ≡ legacy `_all` filter recreation; nextgen `_raw` is a new unfiltered cut; **we ship both `_raw` + `_scrubbed`**. `_artemis` and `_p2p` are marked for retirement from QH/production consumption (legacy facts retained for historical reference). Related PRs: #4724 (D1), #4727 (bootstrap), #4733 (flavor docs), #4731 (skill). See [`sunset_decisions_log.md`](sunset_decisions_log.md) for chronological ratifications.
+
+---
+
 # Metrics Validation — North Star Reference
 
-**Purpose:** the authoritative reference for the legacy → parity → nextgen-new methodology audit. Per Chris ratify tg 3496: "This document will be our north star thru next phases of seeking parity."
+**Purpose:** the authoritative reference for the legacy → parity → nextgen-new methodology audit. Per Chris's ratify: "This document will be our north star thru next phases of seeking parity."
 
 **Designed for ongoing teammate additions, not a one-shot snapshot.** New lens findings layer in via follow-up commits to this directory. Synthesis lives in `synthesis/`; ratified decisions in `decisions_log.md` (append-only).
 
@@ -35,13 +39,13 @@ This doc captures all four lenses + their cross-fleet synthesis + the eventual d
 
 ## Status board
 
-| Lens | Source doc | Doc-fold-in status |
-|---|---|---|
-| Lens 1 (Peter) | `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-legacy-archaeology-peter.md` | PLACEHOLDER — sections stubbed per outline; Peter to transcribe + cite code refs in follow-up commit |
-| Lens 2 (Bolton) | `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-nextgen-architecture-bolton.md` | **DONE this PR** — full content + code refs at `nextgen_architecture/` |
-| Lens 3 (Joanna) | `~/farm-artemis-data/lumbergh/planning/2026-05-14-cross-chain-premint-bridge-audit-joanna.md` | PLACEHOLDER — sections stubbed per outline; Joanna to transcribe + cite code refs in follow-up commit |
-| Lens 4 (Samir) | (not yet landed) | PLACEHOLDER — sections stubbed with section headings only; Samir to fill on lens landing |
-| Synthesis | (per Lumbergh) | PLACEHOLDER — fills after all 4 lenses land |
+| Lens | Doc-fold-in status |
+|---|---|
+| Lens 1 (Peter) | PLACEHOLDER — sections stubbed per outline; Peter to transcribe + cite code refs in follow-up commit |
+| Lens 2 (Bolton) | **DONE this PR** — full content + code refs at `nextgen_architecture/` |
+| Lens 3 (Joanna) | PLACEHOLDER — sections stubbed per outline; Joanna to transcribe + cite code refs in follow-up commit |
+| Lens 4 (Samir) | PLACEHOLDER — sections stubbed with section headings only; Samir to fill on lens landing |
+| Synthesis | PLACEHOLDER — fills after all 4 lenses land |
 
 ---
 
@@ -53,7 +57,7 @@ Every file in this directory must include:
 2. **Source attribution** — which lens / which dispatch / which BOTREPORT this content came from.
 3. **Code refs** in the form `path/to/file.sql:LINE_START-LINE_END` — clickable in editors.
 4. **Snippets pulled directly from source SQL** (5-15 lines each, with sufficient context for the reader to understand the surrounding code).
-5. **File-of-record links** — relative paths to the dbt source files this doc references (e.g., `../../models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`).
+5. **File-of-record links** — relative paths to the dbt source files this doc references (e.g., `. /. /models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`).
 6. **Cross-references** to related sections (e.g., "see `legacy_methodology/asymmetries_verified.md` for verification status").
 
 When a teammate fills a `PLACEHOLDER.md` stub:
@@ -70,8 +74,6 @@ When a teammate fills a `PLACEHOLDER.md` stub:
 - Parent issue: **dbt#4561** (Phase 2 multi-lens audit)
 - Related: gokustats#5562 (`dbt_parity` double-fire), gokustats#5564 (active-window hypothesis)
 - Phase 1 close: PR #4516 (Shape 2 parity-cube fix)
-- USDe row-level trace anchor: `~/farm-artemis-data/lumbergh/planning/2026-05-13-usde-rowlevel-trace-joanna.md`
-- Quality-hub global review: `~/farm-artemis-data/lumbergh/planning/2026-05-13-quality-hub-global-review-bolton.md`
 
 ---
 

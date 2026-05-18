@@ -2,7 +2,7 @@
 
 **Purpose:** inventory the canonical nextgen contract-classification dim. Confirm what classifications it supports today.
 
-**Source:** Bolton Lens 2 — `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-nextgen-architecture-bolton.md` §1.
+**Source:** Bolton Lens 2 — schema analysis.
 
 ---
 
@@ -10,20 +10,20 @@
 
 ```
 nextgen_dbt/models/dimensions/protocol_contracts/
-├── seeds/protocol_contracts_seed.csv          ← authoritative seed (canonical contract list)
+├── seeds/protocol_contracts_seed.csv ← authoritative seed (canonical contract list)
 ├── raw/raw_protocol_contracts.sql
 ├── bronze/bronze_protocol_contracts.sql
-├── silver/silver_protocol_contracts.sql        ← SCD2 windowing
-└── gold/gold_protocol_contracts.sql            ← published gold model
-└── gold/schema.yml                             ← column contracts
+├── silver/silver_protocol_contracts.sql ← SCD2 windowing
+└── gold/gold_protocol_contracts.sql ← published gold model
+└── gold/schema.yml ← column contracts
 ```
 
 File-of-record links:
 
-- Gold model: [`../../models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`](../../models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql)
-- Gold schema: [`../../models/dimensions/protocol_contracts/gold/schema.yml`](../../models/dimensions/protocol_contracts/gold/schema.yml)
-- Seed: [`../../models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`](../../models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv)
-- Silver SCD2: [`../../models/dimensions/protocol_contracts/silver/silver_protocol_contracts.sql`](../../models/dimensions/protocol_contracts/silver/silver_protocol_contracts.sql)
+- Gold model: [`. /. /models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`](. /. /models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql)
+- Gold schema: [`. /. /models/dimensions/protocol_contracts/gold/schema.yml`](. /. /models/dimensions/protocol_contracts/gold/schema.yml)
+- Seed: [`. /. /models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`](. /. /models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv)
+- Silver SCD2: [`. /. /models/dimensions/protocol_contracts/silver/silver_protocol_contracts.sql`](. /. /models/dimensions/protocol_contracts/silver/silver_protocol_contracts.sql)
 
 ## Materialization
 
@@ -61,11 +61,11 @@ Classification-relevant columns:
 `gold/schema.yml:90-94`:
 
 ```yaml
-      - name: contract_type
-        description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, pegkeeper, premint, infrastructure, other)"
-        tests:
-          - accepted_values:
-              values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'pegkeeper', 'premint', 'infrastructure', 'other']
+ - name: contract_type
+ description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, pegkeeper, premint, infrastructure, other)"
+ tests:
+ - accepted_values:
+ values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'pegkeeper', 'premint', 'infrastructure', 'other']
 ```
 
 ## Headline finding
@@ -78,5 +78,5 @@ Classification-relevant columns:
 - Anchor-case misclassification: [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md)
 - Cross-VM filter inconsistency: [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md)
 - Recommended fix: [`option_x_recommendation.md`](option_x_recommendation.md)
-- Legacy-side equivalents: [`../legacy_methodology/overview.md`](../legacy_methodology/overview.md) (PLACEHOLDER — Lens 1)
-- Per-chain dim-table refs: [`../dim_tables_by_chain/`](../dim_tables_by_chain/)
+- Legacy-side equivalents: [`. /legacy_methodology/overview.md`](. /legacy_methodology/overview.md) (PLACEHOLDER — Lens 1)
+- Per-chain dim-table refs: [`. /dim_tables_by_chain/`](. /dim_tables_by_chain/)

@@ -2,7 +2,7 @@
 
 **Purpose:** which fleets ship which PRs, in what order, to land the premint methodology fold-in cleanly.
 
-**Source:** Samir Lens 4 — `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-implementation-samir.md` §3.
+**Source:** Samir Lens 4 — cross-fleet sync analysis.
 
 ---
 
@@ -67,11 +67,11 @@ PR #5563 (Samir, 2026-05-13) wired `daily_nextgen_quality_hub_job` + sensor. **I
 
 **Workaround:** manual `dbt run --select parity_agg_daily_evm_token_transfer_metrics --target prod` post-merge. Per Chris's recent pattern, this is the operational path while R5 is held.
 
-R5 blocker chain (Slydell-a Path A + Path B/C2) is documented in `~/farm-artemis-data/samir/planning/2026-05-12-metrics-sensor-rearm-blocked.md`. Resolution is its own multi-PR sequence — out of scope for this Phase 2 fold-in.
+R5 blocker chain (Slydell-a Path A + Path B/C2) is documented in the row-level trace. Resolution is its own multi-PR sequence — out of scope for this Phase 2 fold-in.
 
 ### Peter's Step 5 ETH parity-cube rebuild — sequencing aligned
 
-Peter's `~/farm-artemis-data/peter/planning/2026-04-30-metrics-mart-operational-reset.md` Step 5 is an ETH-first parity-cube rebuild. **Time the Phase 2 PR merge to land BEFORE Peter's Step 5** — the rebuild then naturally picks up the new methodology in one shot. Alternative: land Phase 2 after Step 5 and do a separate one-time full-refresh on ETH parity cube (gated by `allow_full_refresh_token_transfer_metrics_parity` var, which is `false` by default per `protect_from_full_refresh` tag).
+Peter's metrics-mart operational reset Step 5 is an ETH-first parity-cube rebuild. **Time the Phase 2 PR merge to land BEFORE Peter's Step 5** — the rebuild then naturally picks up the new methodology in one shot. Alternative: land Phase 2 after Step 5 and do a separate one-time full-refresh on ETH parity cube (gated by `allow_full_refresh_token_transfer_metrics_parity` var, which is `false` by default per `protect_from_full_refresh` tag).
 
 Surface to Lumbergh to coordinate timing with Peter.
 
@@ -105,4 +105,4 @@ Cache invalidation cadence is out of my read scope (different repo per `lumbergh
 - [`source_data_ingestion.md`](source_data_ingestion.md) — seed-CSV maintenance + no gokustats lane
 - [`backwards_compat_rollout.md`](backwards_compat_rollout.md) — ETH-only Phase 1 mechanism + Phase 2 expansion
 - [`sequencing.md`](sequencing.md) — timing with R1, R5, Peter's Step 5
-- [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md) — path M/F/H decision context
+- [`. /legacy_methodology/asymmetries_verified.md`](. /legacy_methodology/asymmetries_verified.md) — path M/F/H decision context

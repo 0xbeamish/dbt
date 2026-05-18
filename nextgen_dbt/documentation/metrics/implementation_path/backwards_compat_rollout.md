@@ -1,8 +1,12 @@
+> **📍 Scope note:** This document is part of the legacy→parity audit (Phase 2 context). The **current ratified production-flavor design** lives at [`../flavors/`](../flavors/) — start there for the canonical view. Navigation: [`../INDEX.md`](../INDEX.md). Summary: parity ≡ legacy `_all` filter recreation; nextgen `_raw` is a new unfiltered cut; **we ship both `_raw` + `_scrubbed`**. `_artemis` and `_p2p` are marked for retirement from QH/production consumption (legacy facts retained for historical reference). Related PRs: #4724 (D1), #4727 (bootstrap), #4733 (flavor docs), #4731 (skill). See [`../sunset_decisions_log.md`](../sunset_decisions_log.md) for chronological ratifications. **Phase-gate note:** the Phase 1/2 sequencing described in this doc is parity-audit scope. Production-cube flavor design (`_raw` + `_scrubbed`) has its own independent sequencing tracked in `../flavors/migration_from_legacy.md`.
+
+---
+
 # Backwards-compat + rollout shape
 
 **Purpose:** how Phase 1 (ETH-only) ships safely, and how Phase 2 (other chains) auto-expands.
 
-**Source:** Samir Lens 4 — `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-implementation-samir.md` §4.
+**Source:** Samir Lens 4 — implementation lens findings on parity-cube rollout sequencing.
 
 ---
 
@@ -13,7 +17,7 @@ ETH-only scope is enforced by the existing rollout gate from PR #4503:
 ```jinja
 -- nextgen_dbt/macros/config/evm_chains_config.sql:metrics_enabled_chains
 {% macro metrics_enabled_chains() %}
-  {{ return(['ethereum']) }}
+ {{ return(['ethereum']) }}
 {% endmacro %}
 ```
 
@@ -22,7 +26,7 @@ Consumer pattern at the top of each parity + production cube (e.g., [`../../../m
 ```jinja
 {%- set only_run_chains = var('only_run_chains', []) -%}
 {%- if only_run_chains | length == 0 -%}
-    {%- set only_run_chains = metrics_enabled_chains() -%}
+ {%- set only_run_chains = metrics_enabled_chains() -%}
 {%- endif -%}
 ```
 
@@ -41,13 +45,13 @@ If Option X Part 1 ships `contract_type='premint'` rows for ETH only (initial sc
 When Phase 2 lifts the ETH-only restriction:
 
 1. **`metrics_enabled_chains()` gate flip** — add the new chain to the macro:
-   ```jinja
-   {% macro metrics_enabled_chains() %}
-     {{ return(['ethereum', 'arbitrum']) }}  -- example: enable arbitrum
-   {% endmacro %}
-   ```
-2. **Seed-CSV additions** — port legacy `fact_arbitrum_stablecoin_bridge_addresses` entries into `protocol_contracts_seed.csv` with `contract_type='premint'` (or `'bridge'` per the legacy semantic; per Peter Lens 1 path M/F/H decision).
-3. **Auto-backfill via `apply_metrics_chain_presence_detection`** — the existing macro [`../../../macros/incremental/apply_metrics_chain_presence_detection.sql`](../../../macros/incremental/apply_metrics_chain_presence_detection.sql) auto-detects the newly-enabled chain on the parity cube's first run after the gate flip and appends it to `fully_backfill_chains` for full-history materialization.
+ ```jinja
+ {% macro metrics_enabled_chains() %}
+ {{ return(['ethereum', 'arbitrum']) }}
+ {% endmacro %}
+ ```
+2. **Seed-CSV additions** — port legacy `fact_arbitrum_stablecoin_bridge_addresses` entries into `protocol_contracts_seed.csv` with appropriate `contract_type`.
+3. **Auto-backfill** via the existing `apply_metrics_chain_presence_detection` macro — auto-detects the newly-enabled chain on the parity cube's first run after the gate flip and appends it to `fully_backfill_chains` for full-history materialization.
 
 **No `legacy_all_filter` change required for Phase 2.** The Lens 4 add-on is chain-agnostic. The gate macro is the only knob.
 
@@ -55,11 +59,11 @@ When Phase 2 lifts the ETH-only restriction:
 
 ## §3 — Per-chain dispatch — Path M / F / H
 
-Per Peter Lens 1 Q1 (see [`../synthesis/open_questions.md`](../synthesis/open_questions.md)), legacy per-chain dispatch in `agg_chain_stablecoin_transfers` is NOT uniform:
+Legacy per-chain dispatch in `agg_chain_stablecoin_transfers` is NOT uniform:
 
 | Chain | Premint dim used? | Bridge dim used? |
 |-------|-------------------|------------------|
-| ethereum | ✅ (yes — `from/to IN premint_addresses`) | ❌ (declared dep but unused in ETH branch) |
+| ethereum | ✅ | ❌ (declared dep but unused in ETH branch) |
 | tron | ✅ | ✅ (both as `is_bridge_mint` / `is_bridge_burn`) |
 | arbitrum | ❌ (not in macro elif for premint) | ✅ |
 | sei | ❌ (premint dim exists but not in labels-macro elif — bug #4569) |
@@ -70,15 +74,13 @@ Three fork paths:
 
 | Path | Parity cube behavior | Trade-off |
 |------|---------------------|-----------|
-| **M (mirror verbatim)** | Replicate legacy's per-chain dispatch quirks (including the avalanche/polygon premint-not-folded asymmetry). Parity ≈ legacy on all chains. | Pros: ratifies parity-verbatim principle. Cons: parity inherits ~$3.75B + $6.88B/month of fake numbers across affected chains. |
-| **F (fix at fold-in)** | Use uniform premint+bridge classification across all chains. Parity DIVERGES from legacy by ~−$3.75B supply, ~−$6.88B/month transfer volume. | Pros: parity is correct. Cons: requires re-ratify of "parity" definition. |
+| **M (mirror verbatim)** | Replicate legacy's per-chain dispatch quirks. Parity ≈ legacy on all chains. | Pros: ratifies parity-verbatim. Cons: parity inherits ~$3.75B + $6.88B/month fake numbers. |
+| **F (fix at fold-in)** | Use uniform premint+bridge classification across all chains. Parity DIVERGES from legacy by ~-$3.75B supply, ~-$6.88B/month transfer volume. | Pros: parity is correct. Cons: requires re-ratify. |
 | **H (hybrid, sequenced)** | File legacy bugs (done), mirror verbatim in parity for seed fold-in, divergence narrows as legacy fixes land. | Pros: clean separation. Cons: temporary period where both surfaces carry the bug. |
 
 The Lens 4 add-on in [`minimal_parity_cube_fix.md`](minimal_parity_cube_fix.md) §2 (case expression on `is_from/to_reserve_address`) does NOT differentiate by chain. **That implicitly chooses Path F** if shipped as-is.
 
 **For ETH-only Phase 1**, the chain-uniformity question is moot — only ETH rows materialize. Path M/F/H decision becomes load-bearing when Phase 2 expands.
-
-**Surface to Chris** — see [`../synthesis/open_questions.md`](../synthesis/open_questions.md) "From Lens 1" Q1 for the ratify call.
 
 ---
 
@@ -86,11 +88,11 @@ The Lens 4 add-on in [`minimal_parity_cube_fix.md`](minimal_parity_cube_fix.md) 
 
 The Phase 2 fold-in does NOT need a `var('enable_legacy_premint_methodology', true)` runtime toggle. Reasons:
 
-- Chris's ratify [tg 3425/3428/3505] is the gate — no need for a runtime toggle on top of a methodology decision.
+- Chris's ratify is the gate — no need for a runtime toggle on top of a methodology decision.
 - The hardcoded `metrics_enabled_chains()` IS the gate. Adding a second var doubles the surface for no operational benefit.
 - Future code has to remember to flip the var for new chains. The macro-based gate is simpler.
 
-If Bolton or Joanna prefer a var-gate for caution (e.g., to enable selective parity-cube re-materialization without the fix), it's a 2-line addition. Defer to consensus.
+If Bolton or Joanna prefer a var-gate for caution, it's a 2-line addition. Defer to consensus.
 
 ---
 
@@ -108,7 +110,7 @@ Existing analyst queries against the parity cube continue to work; their sums ju
 
 ## §6 — Materialization-guard interaction (Bolton Lens 2)
 
-Bolton's lens flagged a materialization-guard concern (per [`../nextgen_architecture/materialization_guard.md`](../nextgen_architecture/materialization_guard.md) if exists) about parity cube re-materialization on schema change. The Phase 2 fix is NOT a schema change — only value semantics shift. So:
+Bolton's lens flagged a materialization-guard concern about parity cube re-materialization on schema change. The Phase 2 fix is NOT a schema change — only value semantics shift. So:
 
 - `on_schema_change="append_new_columns"` config on the parity cube is non-load-bearing here.
 - `protect_from_full_refresh` tag stays on; we don't `--full-refresh` for this fix.
@@ -124,5 +126,5 @@ Bolton's lens flagged a materialization-guard concern (per [`../nextgen_architec
 - [`source_data_ingestion.md`](source_data_ingestion.md) — seed-CSV maintenance
 - [`cross_fleet_sync.md`](cross_fleet_sync.md) — PR sequencing across fleets
 - [`sequencing.md`](sequencing.md) — timing with R5 + Peter's Step 5
-- [`../legacy_methodology/per_chain_coverage_matrix.md`](../legacy_methodology/per_chain_coverage_matrix.md) — per-chain premint/bridge inventory (Peter PLACEHOLDER)
-- [`../synthesis/open_questions.md`](../synthesis/open_questions.md) — Path M/F/H ratify call from Peter Lens 1
+- [`../legacy_methodology/per_chain_coverage_matrix.md`](../legacy_methodology/per_chain_coverage_matrix.md) — per-chain premint/bridge inventory
+- [`../synthesis/open_questions.md`](../synthesis/open_questions.md) — Path M/F/H ratify call from Lens 1

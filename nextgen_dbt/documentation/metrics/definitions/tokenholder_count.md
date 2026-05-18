@@ -1,3 +1,7 @@
+> **📍 Pipeline arm:** holder count is a sibling of `stablecoin_supply` (same `_all` arm cousin pipeline). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **PR #4736 update:** the `p2p_holder_count` column has been DROPPED from `agg_daily_evm_token_supply` + `agg_daily_evm_token_supply_chain` cubes (it was a `_p2p` arm mirror; sunset with `_p2p` retirement per ratified design). See [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict.
+
+---
+
 # `stablecoin_tokenholder_count`
 
 Count of distinct holder addresses with `stablecoin_supply > 0` per (date, chain, contract). Both legacy and nextgen compute this against the *same* supply universe used for `stablecoin_supply` — it's a sibling metric, not an independent rollup.
@@ -13,33 +17,34 @@ The downstream rollup that surfaces a chain-grain holder count is the parity-ind
 count(distinct case when stablecoin_supply > 0 then address end)::float as value
 from {{ source('LEGACY_PROD', 'agg_daily_stablecoin_breakdown_with_labels_silver') }}
 where chain = 'ethereum'
-  and lower(contract_address) in (select contract_address from stablecoin_universe)
+ and lower(contract_address) in (select contract_address from stablecoin_universe)
 ```
 
 The `case when stablecoin_supply > 0` predicate is load-bearing — it propagates the supply zeroing into the holder count, so premint addresses don't show up as "holders" even though they appear in the breakdown rows.
 
-## Nextgen
+## Nextgen (post PR #4736)
 
-Production: column [`holder_count` on `agg_daily_evm_token_supply.sql:234`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql) — `COUNT(DISTINCT address)` taken at the cube's contract-day grain over the forward-filled snapshot:
+Production: column [`holder_count` on `agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql) — `COUNT(DISTINCT address)` taken at the cube's contract-day grain over the forward-filled snapshot:
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql:231-235
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql (post PR #4736 — p2p_holder_count column dropped)
 -- Distinct-count discipline: holder counts are recomputed fresh at this grain
 -- against the per-address forward-filled source. balance_native > 0 is already
 -- filtered above, so `count(distinct address)` suffices.
-count(distinct address) as holder_count,
-count(distinct case when is_wallet then address end) as p2p_holder_count
+count(distinct address) as holder_count
 ```
 
-The `balance_native > 0` filter is applied earlier in the `stablecoin_balances` CTE (line 185), so by the time the COUNT(DISTINCT) runs every row already meets the positive-balance requirement.
+The `balance_native > 0` filter is applied earlier in the `stablecoin_balances` CTE, so by the time the COUNT(DISTINCT) runs every row already meets the positive-balance requirement.
 
-Chain-grain holder count: column `holder_count` on [`agg_daily_evm_token_supply_chain.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply_chain.sql) — `COUNT(DISTINCT address)` at chain-grain. This is the non-additive computation that motivated the chain-grain cube's existence (SUM-of-contract-grain rollup would double-count cross-token wallets).
+**PR #4736 update:** the `p2p_holder_count` column (which was `COUNT(DISTINCT address) WHERE is_wallet`) has been DROPPED. The `is_wallet` flag came from the `eoa_addresses` LEFT JOIN, which was a `_p2p` arm mirror. With `_p2p` sunset, both the column and the join retire. Canonical verdict: [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment".
 
-Parity sibling: [`parity_agg_daily_evm_token_supply.parity_holder_count`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_supply.sql). Applies Fork F via `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)` — reserve addresses contribute NULL which COUNT(DISTINCT) ignores, mirroring legacy's `WHERE stablecoin_supply > 0` propagation of the zeroing.
+Chain-grain holder count: column `holder_count` on [`agg_daily_evm_token_supply_chain.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply_chain.sql) — `COUNT(DISTINCT address)` at chain-grain. This is the non-additive computation that motivated the chain-grain cube's existence (SUM-of-contract-grain rollup would double-count cross-token wallets). Similarly `p2p_holder_count` chain-grain column dropped per PR #4736.
+
+Parity sibling: [`parity_agg_daily_evm_token_supply.parity_holder_count`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_supply.sql). Applies Fork F via `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)` — reserve addresses contribute NULL which COUNT(DISTINCT) ignores, mirroring legacy's `WHERE stablecoin_supply > 0` propagation of the zeroing. Per the ratified single-cube architecture, this parity column folds into the production cube as the `holder_count_scrubbed` paired column post-Phase-2 cutover.
 
 ## Drift expectation
 
-- **Production vs legacy (lg ↔ nx)**: production includes Fork C5 umbrella addresses (treasury/bridge/pegkeeper/premint), legacy excludes them via the `stablecoin_supply > 0` filter cascading the row-level zeroing. So production holder count > legacy holder count by ~(# of reserve-style addresses with positive balance for that contract). Typically a small fixed offset per stablecoin contract.
+- **Production vs legacy (lg ↔ nx)**: production includes Fork C5 umbrella addresses (treasury/bridge/pegkeeper/premint); legacy excludes them via the `stablecoin_supply > 0` filter cascading the row-level zeroing. So production holder count > legacy holder count by ~(# of reserve-style addresses with positive balance for that contract). Typically a small fixed offset per stablecoin contract.
 - **Parity vs legacy (lg ↔ parity)**: cent-perfect — both apply the umbrella zeroing/exclusion. Empirically aligned on USDT/USDC ethereum.
 
 ## Status
@@ -48,10 +53,12 @@ Parity sibling: [`parity_agg_daily_evm_token_supply.parity_holder_count`](../../
 
 ## Cross-refs
 
-- Production column: `agg_daily_evm_token_supply.holder_count` (+ `p2p_holder_count`).
-- Chain-grain column: `agg_daily_evm_token_supply_chain.holder_count`.
-- Parity column: `parity_agg_daily_evm_token_supply.parity_holder_count`.
+- Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
+- EOA partial drop verdict: [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" (canonical, PR #4736)
+- Production column: `agg_daily_evm_token_supply.holder_count` (`p2p_holder_count` dropped per PR #4736)
+- Chain-grain column: `agg_daily_evm_token_supply_chain.holder_count`
+- Parity column: `parity_agg_daily_evm_token_supply.parity_holder_count`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql`
 - Gap entry: [`../gaps/dedicated_tokenholder_count_cube.md`](../gaps/dedicated_tokenholder_count_cube.md)
-- Supply definition (sibling): [supply.md](supply.md)
-- Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F.
+- Supply definition (sibling): [`supply.md`](supply.md)
+- Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F

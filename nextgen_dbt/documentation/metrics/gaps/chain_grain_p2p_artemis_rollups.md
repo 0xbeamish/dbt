@@ -9,7 +9,7 @@ The chain-grain cubes only exist because non-additivity forced them. For the "al
 - Sum-additive metrics (`transfer_volume_usd`, `transfer_count`, `supply_usd`) can be rolled up from contract-grain to chain-grain via plain `SUM` over the contract-grain cube — no separate cube needed.
 - Non-additive metrics (`unique_senders` / DAU, `holder_count`) cannot be rolled up via `SUM` because cross-token wallets would double-count. They need a freshly-computed `COUNT(DISTINCT)` at the chain×date grain.
 
-For the "all" branch, the chain-grain cubes (`agg_daily_evm_token_metrics_chain`, `agg_daily_evm_token_supply_chain`) shipped because the comparison-view audit (Chris tg 3631) flagged the in-view re-derivation pattern as a quality_hub violation. They now serve as the canonical chain-grain DAU + holder_count surfaces.
+For the "all" branch, the chain-grain cubes (`agg_daily_evm_token_metrics_chain`, `agg_daily_evm_token_supply_chain`) shipped because the comparison-view audit flagged the in-view re-derivation pattern as a quality_hub violation. They now serve as the canonical chain-grain DAU + holder_count surfaces.
 
 The p2p and artemis branches don't yet have *contract-grain* production cubes — see [`nextgen_p2p_cube.md`](nextgen_p2p_cube.md) and [`nextgen_artemis_cube.md`](nextgen_artemis_cube.md). Without the contract-grain layer, building chain-grain rollups would be premature (they'd have nothing to mirror).
 

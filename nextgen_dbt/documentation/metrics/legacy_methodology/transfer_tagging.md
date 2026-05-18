@@ -1,8 +1,12 @@
+> **📍 Pipeline arms reference:** the canonical 3-arm framework lives at [`../pipeline_arms.md`](../pipeline_arms.md). The transfer-tagging path described in this doc lives at the upstream `fact_<chain>_stablecoin_transfers` layer — SHARED across the `_all` and `_artemis` arms (both read this same base). `_p2p` arm reads a DIFFERENT upstream (`fact_<chain>_p2p_stablecoin_transfers`) and is not tagged by this path. **`_p2p` + `_artemis` arms are SUNSET ENTIRELY in nextgen consumption** (Chris's ratify). **Nextgen `_scrubbed` mirrors `_all` arm methodology ONLY**, NOT `_artemis`.
+
+---
+
 # Legacy transfer-tagging path
 
 **Purpose:** the per-chain macro that flags transfers as `is_mint` / `is_burn` / `is_bridge_mint` / `is_bridge_burn` from premint+bridge dim tables and zeros their `transfer_volume`. Source for the comparison-view legacy `transfer_volume_all` + DAU + transfer_count CTEs.
 
-**Source attribution:** Lens 1 (Peter) — `~/farm-artemis-data/lumbergh/planning/2026-05-14-phase2-legacy-archaeology-peter.md` §2 Consumer B.
+**Source attribution:** Lens 1 (Peter) archaeology findings on the legacy transfer-side tagging.
 
 **File of record:** [`../../macros/stablecoins/agg_chain_stablecoin_transfers.sql`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql)
 
@@ -38,43 +42,43 @@ The canonical full-coverage shape. Lines 379-425 contain the relevant is_mint / 
 
 ```sql
 from_address = '0x0000000000000000000000000000000000000000'
-    or event_name = 'Issue'
-    {% if chain in ("ethereum") %}
-    or lower(from_address) in (
-        select distinct (lower(premint_address))
-        from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
-    )
-    {% endif %}
+ or event_name = 'Issue'
+ {% if chain in ("ethereum") %}
+ or lower(from_address) in (
+ select distinct (lower(premint_address))
+ from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
+ )
+ {% endif %}
 as is_mint,
 to_address = '0x0000000000000000000000000000000000000000'
-    or event_name = 'Redeem'
-    {% if chain in ("ethereum") %}
-    or lower(to_address) in (
-        select distinct (lower(premint_address))
-        from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
-    )
-    {% endif %}
+ or event_name = 'Redeem'
+ {% if chain in ("ethereum") %}
+ or lower(to_address) in (
+ select distinct (lower(premint_address))
+ from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
+ )
+ {% endif %}
 as is_burn,
 {% if chain in ("ethereum") %}
-    lower(from_address) in (
-        select distinct (lower(premint_address))
-        from {{ ref("fact_ethereum_stablecoin_bridge_addresses") }}
-    ) as is_bridge_mint,
-    lower(to_address) in (
-        select distinct (lower(premint_address))
-        from {{ ref("fact_ethereum_stablecoin_bridge_addresses") }}
-    ) as is_bridge_burn,
+ lower(from_address) in (
+ select distinct (lower(premint_address))
+ from {{ ref("fact_ethereum_stablecoin_bridge_addresses") }}
+ ) as is_bridge_mint,
+ lower(to_address) in (
+ select distinct (lower(premint_address))
+ from {{ ref("fact_ethereum_stablecoin_bridge_addresses") }}
+ ) as is_bridge_burn,
 {% endif %}
 ...
 case
-    {% if chain in ("ethereum") %}
-        when is_mint or is_bridge_mint then amount when is_burn or is_bridge_burn then -1 * amount else 0
-    {% else %}
-        when is_mint then amount when is_burn then -1 * amount else 0
-    {% endif %}
+ {% if chain in ("ethereum") %}
+ when is_mint or is_bridge_mint then amount when is_burn or is_bridge_burn then -1 * amount else 0
+ {% else %}
+ when is_mint then amount when is_burn then -1 * amount else 0
+ {% endif %}
 end as inflow,
 case
-    when not is_mint and not is_burn then amount else 0
+ when not is_mint and not is_burn then amount else 0
 end as transfer_volume,
 ```
 
@@ -95,109 +99,20 @@ Subtle: bridge addresses do NOT zero transfer_volume — only premint addresses 
 
 ---
 
-## §3 — Tron branch (lines 72-121) — full bridge + premint coverage
-
-```sql
-{% elif chain in ("tron") %}
-    ...
-    from_address = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
-    or lower(from_address) in (
-        select distinct (lower(premint_address))
-        from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
-    ) as is_mint,
-    to_address = 'T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb'
-    or lower(to_address) in (
-        select distinct (lower(premint_address))
-        from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
-    )
-    as is_burn,
-    lower(to_address) in (
-        select distinct (lower(premint_address))
-        from {{ ref("fact_tron_stablecoin_bridge_addresses") }}
-    ) as is_bridge_burn,
-    lower(from_address) in (
-        select distinct (lower(premint_address))
-        from {{ ref("fact_tron_stablecoin_bridge_addresses") }}
-    ) as is_bridge_mint,
-    ...
-```
-
-Same shape as ETH default-branch-with-conditional. Tron's canonical mint address is `T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb` (NOT `0x0...`). Both bridge + premint dim tables referenced.
-
----
-
-## §4 — celo/kaia/aptos/sei/katana/near branch (lines 290-328) — premint-only
-
-```sql
-{% elif chain in ("celo", "kaia", "aptos", 'sei', 'katana', 'near') %}
-    select
-        ...
-        from_address in ('0x0000000000000000000000000000000000000000', 'system')
-            or lower(from_address) in (
-                select distinct (lower(premint_address))
-                from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
-            )
-        as is_mint,
-        to_address in ('0x0000000000000000000000000000000000000000', 'system')
-            or lower(to_address) in (
-                select distinct (lower(premint_address))
-                from {{ ref("fact_"~chain~"_stablecoin_premint_addresses") }}
-            )
-        as is_burn,
-        ...
-```
-
-Six chains: celo, kaia, aptos, sei, katana, near. Each consumes its premint dim. `'system'` is the canonical mint-from address on these chains (in addition to `0x0`).
-
-**Sei asymmetry note:** sei IS in this transfers-macro elif (so transfers ARE tagged from sei premint) but sei is NOT in the labels macro elif at `stablecoin_metrics_automatic_labels.sql:31` (so supply is NOT zeroed). Confirmed in [`asymmetries_verified.md`](asymmetries_verified.md).
-
----
-
-## §5 — Solana branch (lines 165-289) — 3-case split with premint dim
-
-Solana uses a different upstream (Flipside `fact_token_mint_actions` + `fact_token_burn_actions` + `fact_transfers`) and splits into three cases:
-
-```sql
--- CASE 1: Mints into non-premint addresses
-... WHERE mint in (...) AND lower(token_account) NOT IN (
-    select distinct (lower(premint_address)) from fact_solana_stablecoin_premint_addresses
-)
-
--- CASE 2: Burns into non-premint addresses
-... WHERE mint in (...) AND lower(token_account) NOT IN (...)
-
--- CASE 3: Transfers between pre-mint and non-premint addresses (quasi-mint/burns)
--- is_mint = from in premint AND to not in premint
--- is_burn = from not in premint AND to in premint
-```
-
-CASE 3 is the most relevant — premint addresses are the source of quasi-mints (from-premint) and the destination of quasi-burns (to-premint). Premint references at lines 195 / 207 / 229 / 247 / 250 / 254 / 258 / 261. Solana's 18 premint rows make it the second-densest premint surface after ETH's 17.
-
----
-
-## §6 — Other branches summary
-
-- **`ton` branch (lines 124-164):** premint-only. References at lines 136 + 140. `type = 'mint'` OR from-address-in-premint → `is_mint`; `type = 'burn'` OR to-address-in-premint → `is_burn`.
-- **`ripple` branch (lines 7-39):** contract-address-as-mint-source (`from_address = t1.contract_address` → `is_mint`). No dim tables. XRP-style.
-- **`stellar` branch (lines 40-71):** event-type-based (`lower(event_type) = 'mint'`). No dim tables.
-- **`mantle/sonic/hyperevm/arbitrum/linea/plasma/monad/tempo` branch (lines 329-355):** `is_mint = from_address in ('0x0...')` ONLY — no premint OR bridge dim referenced even though arbitrum HAS a bridge dim table. Asymmetry confirmed in [`asymmetries_verified.md`](asymmetries_verified.md).
-
----
-
 ## §7 — Downstream flow
 
 Per-chain consumer pattern:
 
 ```
 models/staging/<chain>/fact_<chain>_stablecoin_transfers.sql
-    invokes agg_chain_stablecoin_transfers('<chain>', '')
-        → emits per-row (block_timestamp, tx_hash, from/to_address, is_mint/burn, inflow, transfer_volume, ...)
-            → materialized as fact_<chain>_stablecoin_transfers
+ invokes agg_chain_stablecoin_transfers('<chain>', '')
+ → emits per-row (block_timestamp, tx_hash, from/to_address, is_mint/burn, inflow, transfer_volume, ...)
+ → materialized as fact_<chain>_stablecoin_transfers
 ```
 
 Each chain has a thin wrapper at `fact_<chain>_stablecoin_transfers.sql` — e.g., ETH version at [`models/staging/ethereum/fact_ethereum_stablecoin_transfers.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_transfers.sql) (13 lines, just instantiates the macro).
 
-**Exception — sui has a custom transfers model**, NOT a macro wrapper. [`models/staging/sui/fact_sui_stablecoin_transfers.sql`](../../../../models/staging/sui/fact_sui_stablecoin_transfers.sql) inlines is_mint/is_burn detection using the sui premint dim directly. This is why sui is correctly handled on the transfer side despite not appearing in any macro elif — see [`asymmetries_verified.md`](asymmetries_verified.md) sui correction note.
+**Exception — sui has a custom transfers model**, NOT a macro wrapper. [`models/staging/sui/fact_sui_stablecoin_transfers.sql`](../../../../models/staging/sui/fact_sui_stablecoin_transfers.sql) inlines is_mint/is_burn detection using the sui premint dim directly.
 
 **Downstream filter** in [`stablecoin_metrics_all.sql:16`](../../../../macros/stablecoins/stablecoin_metrics_all.sql):
 
@@ -205,16 +120,28 @@ Each chain has a thin wrapper at `fact_<chain>_stablecoin_transfers.sql` — e.g
 where transfer_volume > 0
 ```
 
-Tagged mint/burn rows have `transfer_volume = 0`; they're dropped by this filter when `fact_<chain>_stablecoin_metrics_all` aggregates `sum(transfer_volume)` and `sum(case when stablecoin_transfers.from_address is not null then 1 else 0 end) as stablecoin_daily_txns`.
+Tagged mint/burn rows have `transfer_volume = 0`; they're dropped by this filter when `fact_<chain>_stablecoin_metrics_all` aggregates.
 
-**Bridge mint/burn rows retain transfer_volume > 0 on ETH** (per §2 above), so they ARE counted in `fact_ethereum_stablecoin_metrics_all`. The bridge effect on transfer volume is therefore NOT zeroed by this path — only by the supply-side labels macro (which doesn't zero on the transfer side, just the balance side). This is the most subtle part of the legacy methodology: bridge addresses appear in both bridge dim AND get labeled-zero on the supply side, but their transfers are still counted as "real" transfer volume.
+**Bridge mint/burn rows retain transfer_volume > 0 on ETH**, so they ARE counted in `fact_ethereum_stablecoin_metrics_all`. The bridge effect on transfer volume is therefore NOT zeroed by this path — only by the supply-side labels macro (which doesn't zero on the transfer side, just the balance side). This is the most subtle part of the legacy methodology.
+
+---
+
+## §8 — Per-arm consumption
+
+- **`_all` arm** ([`stablecoin_metrics_all.sql`](../../../../macros/stablecoins/stablecoin_metrics_all.sql)): reads `fact_<chain>_stablecoin_transfers` (this transfer-tagging path's output). Filters `transfer_volume > 0`. Nextgen `_scrubbed` mirrors this arm.
+- **`_artemis` arm** ([`stablecoin_metrics_artemis.sql`](../../../../macros/stablecoins/stablecoin_metrics_artemis.sql)): reads `fact_<chain>_stablecoin_transfers` (SAME base) and applies additional filters (MEV exclusion + intra-CEX/MM same-app + rank-1 collapse). SUNSET in nextgen.
+- **`_p2p` arm** ([`stablecoin_metrics_p2p.sql`](../../../../macros/stablecoins/stablecoin_metrics_p2p.sql)): reads a DIFFERENT upstream (`fact_<chain>_p2p_stablecoin_transfers`). NOT tagged by this path. SUNSET in nextgen.
+
+See [`../pipeline_arms.md`](../pipeline_arms.md) for the full 3-arm filter inventory.
 
 ---
 
 ## Cross-references
 
+- Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
 - Methodology overview: [`overview.md`](overview.md)
 - Supply-side path: [`supply_zeroing.md`](supply_zeroing.md)
 - Per-chain coverage matrix: [`per_chain_coverage_matrix.md`](per_chain_coverage_matrix.md)
-- Asymmetries verified empirically: [`asymmetries_verified.md`](asymmetries_verified.md) — avalanche + polygon (premint not consumed despite labels-side use) and arbitrum (bridge not consumed at all)
-- Caller wrappers: per-chain `fact_<chain>_stablecoin_transfers.sql` (one-line wrappers, except sui's custom model)
+- Asymmetries verified empirically: [`asymmetries_verified.md`](asymmetries_verified.md)
+- Caller wrappers: per-chain `fact_<chain>_stablecoin_transfers.sql`
+- Nextgen flavor design: [`../flavors/`](../flavors/)

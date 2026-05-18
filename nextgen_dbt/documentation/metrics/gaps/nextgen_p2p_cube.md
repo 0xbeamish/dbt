@@ -11,21 +11,21 @@ Phase 1 sequenced the *transfer_volume_all* family first (`agg_daily_evm_token_t
 
 Phase 2 then prioritized Fork F (parity methodology layer for supply) and the comparison-cube thinning (PR #4559). Bandwidth pacing pushed p2p production-cube to Phase 3.
 
-Per Chris tg 3740 the gap is explicitly named on the Phase 3 candidate list.
+Per ratified design the gap is explicitly named on the Phase 3 candidate list.
 
 ## Path to resolve
 
 **Deliverable shape** (proposed; ratify before implementation):
 
 - New cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics_p2p.sql`
-  - Grain: (block_date, artemis_chain_id, chain, contract_address, token_symbol, token_asset_class)
-  - Filter: `is_from_address_circulating AND is_to_address_circulating AND is_wallet_from AND is_wallet_to`
-    (Fork F + EOA-both-sides; matches legacy's `fact_<chain>_p2p_stablecoin_transfers` upstream filter).
-  - Columns: `transfer_volume_usd`, `transfer_volume_native`, `transfer_count`, `unique_senders`, `unique_receivers`.
+ - Grain: (block_date, artemis_chain_id, chain, contract_address, token_symbol, token_asset_class)
+ - Filter: `is_from_address_circulating AND is_to_address_circulating AND is_wallet_from AND is_wallet_to`
+ (Fork F + EOA-both-sides; matches legacy's `fact_<chain>_p2p_stablecoin_transfers` upstream filter).
+ - Columns: `transfer_volume_usd`, `transfer_volume_native`, `transfer_count`, `unique_senders`, `unique_receivers`.
 
 - New parity sibling: `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics_p2p.sql`
-  - Uses `legacy_p2p_filter` macro (already exists at `nextgen_dbt/macros/comparison/legacy_p2p_filter.sql`) — applies the strict-p2p filter chain (self-transfer + intra-CEX/MM exclusion + NULL/zero amount filter).
-  - Output column shape mirrors the production cube; parity-comparison-ready.
+ - Uses `legacy_p2p_filter` macro (already exists at `nextgen_dbt/macros/comparison/legacy_p2p_filter.sql`) — applies the strict-p2p filter chain (self-transfer + intra-CEX/MM exclusion + NULL/zero amount filter).
+ - Output column shape mirrors the production cube; parity-comparison-ready.
 
 - Chain-grain sibling: `agg_daily_evm_token_transfer_metrics_chain_p2p.sql` (and parity sibling) — see [`chain_grain_p2p_artemis_rollups.md`](chain_grain_p2p_artemis_rollups.md).
 

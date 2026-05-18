@@ -1,46 +1,62 @@
+> **⚠️ SUNSET STATUS:** the `_p2p` pipeline arm is **SUNSET ENTIRELY in nextgen consumption** per ratified design (2026-05-18 ratify). Legacy `fact_<chain>_stablecoin_metrics_p2p` table remains on disk for historical reference; no nextgen mirror is planned. The wallet-tagging trust concern that drove the sunset (`is_wallet` derived from `eoa_addresses` join) is documented at [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md). Rebuild trigger: when wallet tagging is regenerated from a higher-trust source. See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework + sunset implications.
+
+---
+
 # `stablecoin_transfer_volume_p2p`
 
-Peer-to-peer stablecoin transfer volume — gross "all" volume minus contract-mediated transfers (transfers where either side is a smart contract address, including CEX deposit/withdraw flows, DEX pool legs, multisigs). Legacy reads a *different upstream fact table* than the "all" branch.
+Peer-to-peer stablecoin transfer volume — gross `_all` volume minus contract-mediated transfers (transfers where either side is a smart contract address, including CEX deposit/withdraw flows, DEX pool legs, multisigs). Legacy reads a *different upstream fact table* than the `_all` arm — the `_p2p` arm is a SEPARATE pipeline arm, not a filter on the shared base.
 
-## Legacy
+## Legacy `_p2p` arm
 
 Source: [`macros/stablecoins/stablecoin_metrics_p2p.sql:1-67`](../../../macros/stablecoins/stablecoin_metrics_p2p.sql) — per-chain macro invoked by `fact_<chain>_stablecoin_metrics_p2p`.
 
-**Critical difference from `_all`**: this macro reads `fact_<chain>_p2p_stablecoin_transfers` — a *pre-filtered* fact table — not the same `fact_<chain>_stablecoin_transfers` that backs the "all" branch. The p2p filter has already been applied upstream by the per-chain p2p staging models:
+**Critical difference from `_all` arm**: this macro reads `fact_<chain>_p2p_stablecoin_transfers` — a *pre-filtered* fact table — not the same `fact_<chain>_stablecoin_transfers` that backs the `_all` arm. The p2p filter has already been applied upstream by the per-chain p2p staging models:
 
 ```sql
--- macros/stablecoins/stablecoin_metrics_p2p.sql:13-18
-, token_address as contract_address
-, symbol
-, amount_usd as transfer_volume
-, to_address
+-- macros/stablecoins/stablecoin_metrics_p2p.sql:13-18, token_address as contract_address, symbol, amount_usd as transfer_volume, to_address
 from {{ ref("fact_" ~ chain ~ "_p2p_stablecoin_transfers") }} t
 left join {{ ref( "fact_" ~ chain ~ "_stablecoin_contracts") }} c
 ```
 
 Aggregation pattern is otherwise identical to `_all` — `SUM(transfer_volume)` per (date, from_address, contract) with `amount_usd > 0`.
 
-## Nextgen
+The `_p2p` filter signature (applied upstream in `fact_<chain>_p2p_stablecoin_transfers`):
+- Transfer-type subset: `p2p` + `cex_deposit` + `cex_withdrawal`
+- Excludes `cex_internal` (tx-level intra-CEX same-app filter)
 
-**No production p2p cube exists today.** The `vw_evm_token_transfers_labeled` view carries a `labeled_transfer_type` column derived from `is_from_address_circulating` + `is_to_address_circulating` + EOA labels, so a downstream cube *could* surface a p2p-filtered slice — but no production cube does so currently. The transfer-side cubes (`agg_daily_evm_token_transfer_metrics`, `agg_daily_evm_token_metrics_chain`) carry the gross "all" totals plus mint/burn/release/deposit slices, not a p2p slice.
+Empirical magnitude (USDe ETH 2026-05-16): legacy `_p2p` = $16.6M (~4% of `_all` baseline $409.8M). Transfer-type subset is small relative to `_all`.
 
-The comparison view `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_p2p.sql` exists for the legacy↔nextgen comparison signal, but its parity arm computes the p2p semantic *inline* (via the `legacy_p2p_filter` macro) rather than reading from a parity cube.
+## Nextgen — NO mirror (sunset)
 
-## Drift expectation
+Per ratified design ratify: the `_p2p` arm is sunset entirely from nextgen consumption. No nextgen cube or column mirrors legacy `_p2p`.
 
-- **Production vs legacy (lg ↔ nx)**: not currently emitted by a cube — comparison surfaced from the inline parity arm in the comparison view, which mirrors legacy methodology over the nextgen substrate.
-- **Parity vs legacy (lg ↔ parity)**: cent-perfect on the strict-p2p filter chain (self-transfer + intra-CEX/MM exclusion + NULL/zero amount filter) per #4516. Empirically validated on USDC/USDT ethereum.
+**Why sunset:** the `_p2p` semantic depends on the `is_wallet` flag derived from the `eoa_addresses` LEFT JOIN, and the wallet tagging in `eoa_addresses` is currently untrusted (see [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md) for the Option C ratify covering all 8 wallet-dependent `labeled_transfer_type` values).
+
+**What gets retired** (per PR #4735 Phase 5 + PR #4736):
+- `vw_comparison_stablecoin_transfer_volume_p2p.sql` — deleted
+- `vw_evm_p2p_transfer_metrics.sql` — deleted
+- 12 `p2p_stablecoin_*` entries in `metric_catalog_seed.csv` — removed
+- `p2p_supply_usd`, `p2p_supply_native`, `p2p_holder_count` columns from supply cubes — dropped via PR #4736 (these were `_p2p` arm mirrors)
+- `eoa_addresses` join from 2 supply cubes — dropped via PR #4736 (no longer needed)
+- `_p2p` branch in `compare_stablecoin_volume_for_branch.sql` macro — eliminated
+
+**What stays:** legacy `fact_<chain>_stablecoin_metrics_p2p` table remains on disk. The 4 labeled-view `eoa_addresses` joins stay (load-bearing for `labeled_transfer_type` classification — see [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict per PR #4736). The 8 wallet-dependent `labeled_transfer_type` labels continue to emit per Option C.
+
+**Consumer rewrite recipe:** queries that previously filtered legacy `_p2p` can re-derive an approximate equivalent from nextgen `_raw` by filtering `labeled_transfer_type IN ('p2p', 'cex_deposit', 'cex_withdrawal')`. Quality depends on wallet tagging trust; not a 1:1 replacement.
+
+## Rebuild path
+
+When `eoa_addresses` is regenerated from a higher-trust source (Etherscan tags, third-party labeling service), a new ratify pass can re-introduce a nextgen `_p2p` cube via standard PR flow. No rebuild planned in the near term.
 
 ## Status
 
-**TBD — gap.** See [`../gaps/nextgen_p2p_cube.md`](../gaps/nextgen_p2p_cube.md).
-
-A production `agg_daily_evm_token_transfer_metrics_p2p` cube + parity sibling `parity_agg_daily_evm_token_transfer_metrics_p2p` would close the loop. Phase 3 candidate per Chris tg 3740 gap-list.
+**SUNSET** (Chris's ratify ratify, 2026-05-18). No nextgen consumption. Legacy facts on disk for historical reference only.
 
 ## Cross-refs
 
-- Filter macro: `nextgen_dbt/macros/comparison/legacy_p2p_filter.sql` (strict-p2p sibling of `legacy_all_filter`).
-- Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_p2p.sql`
-- Gap entry: [`../gaps/nextgen_p2p_cube.md`](../gaps/nextgen_p2p_cube.md)
-- Chain-grain p2p gap: [`../gaps/chain_grain_p2p_artemis_rollups.md`](../gaps/chain_grain_p2p_artemis_rollups.md)
-- Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F.
+- Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
+- Wallet label sunset audit (Option C): [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md)
+- EOA partial drop verdict: [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment"
+- `_p2p`/`_artemis` consumption inventory: [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md)
+- Sunset decisions log: [`../flavors/decisions_log.md`](../flavors/decisions_log.md) (canonical) + [`../sunset_decisions_log.md`](../sunset_decisions_log.md) (chronological)
+- Filter macro (now-retiring): `nextgen_dbt/macros/comparison/legacy_p2p_filter.sql`

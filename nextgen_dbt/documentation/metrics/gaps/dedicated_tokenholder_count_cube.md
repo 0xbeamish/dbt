@@ -25,7 +25,7 @@ A *dedicated* `agg_daily_evm_token_holder_count` cube would be appropriate if:
 2. **Cardinality outgrows the supply cube.** Holder counts on stablecoins are bounded — tens of millions of distinct holders per token at most. The supply cube has no cardinality pressure today.
 3. **Methodology forks emerge.** If a "holder count with strict-p2p filter" semantic ratifies (currently no such ask), it'd need its own cube — but the existing `p2p_holder_count` column on the supply cube covers the EOA-only case adequately.
 
-Per Chris tg 3740 this is flagged as "adequate for Phase 1" — no immediate driver.
+Per ratified design this is flagged as "adequate for Phase 1" — no immediate driver.
 
 ## Path to resolve
 

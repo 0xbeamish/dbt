@@ -4,8 +4,6 @@
 
 **Status:** DONE this PR (Lens 3 — Joanna).
 
-**Source doc:** `~/farm-artemis-data/lumbergh/planning/2026-05-14-cross-chain-premint-bridge-audit-joanna.md` §4 "crvUSD on ETH".
-
 ---
 
 ## Headline
@@ -35,7 +33,7 @@ Worth a 5-min Curve-side check from Peter to confirm the controller identity —
 SELECT date::STRING AS block_date, SUM(stablecoin_transfer_volume) AS legacy_vol
 FROM PC_DBT_DB.PROD.FACT_ETHEREUM_STABLECOIN_METRICS_ALL
 WHERE date BETWEEN '2026-04-13' AND '2026-05-12'
-  AND LOWER(contract_address) = '0xf939e0a03fb07f59a73314e73794be0e57ac1b4e'  -- crvUSD
+ AND LOWER(contract_address) = '0xf939e0a03fb07f59a73314e73794be0e57ac1b4e' -- crvUSD
 GROUP BY 1;
 ```
 
@@ -54,13 +52,12 @@ Future protocol-mint stablecoins (GHO, sUSDe-style staked variants, etc.) will e
 
 ## File-of-record links
 
-- Legacy premint dim: [`../../../../models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql) — contract `0xf939e0a03fb07f59a73314e73794be0e57ac1b4e` (crvUSD) row count: 15 premint addresses.
-- Legacy macro that joins it: [`../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 382-395 (ETH branch).
+- Legacy premint dim: [`. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql`](. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql) — contract `0xf939e0a03fb07f59a73314e73794be0e57ac1b4e` (crvUSD) row count: 15 premint addresses.
+- Legacy macro that joins it: [`. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 382-395 (ETH branch).
 
 ## Cross-references
 
 - Drift correlation overview: [`drift_correlation.md`](drift_correlation.md)
 - USDT outlier siblings (same root cause via bridge dim): [`usdt_outlier_explanation.md`](usdt_outlier_explanation.md)
-- USDe row-level trace (anchor case): `~/farm-artemis-data/lumbergh/planning/2026-05-13-usde-rowlevel-trace-joanna.md`
-- Ethereum dim-table refs: [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md)
-- Nextgen Ethena misclassification (sibling for USDe): [`../nextgen_architecture/ethena_mintingv2_misclassification.md`](../nextgen_architecture/ethena_mintingv2_misclassification.md)
+- Ethereum dim-table refs: [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md)
+- Nextgen Ethena misclassification (sibling for USDe): [`. /nextgen_architecture/ethena_mintingv2_misclassification.md`](. /nextgen_architecture/ethena_mintingv2_misclassification.md)

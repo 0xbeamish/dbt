@@ -4,8 +4,6 @@
 
 **Status:** DONE this PR (Lens 3 — Joanna). Closes #4563.
 
-**Source doc:** `~/farm-artemis-data/lumbergh/planning/2026-05-14-cross-chain-premint-bridge-audit-joanna.md` §4 "USDT on ETH" + headline #3.
-
 ---
 
 ## Headline
@@ -44,7 +42,7 @@ These are hypotheses worth confirming via per-bridge-address transaction trace; 
 SELECT date::STRING AS block_date, SUM(stablecoin_transfer_volume) AS legacy_vol
 FROM PC_DBT_DB.PROD.FACT_ETHEREUM_STABLECOIN_METRICS_ALL
 WHERE date BETWEEN '2026-04-13' AND '2026-05-12'
-  AND LOWER(contract_address) = '0xdac17f958d2ee523a2206206994597c13d831ec7'  -- USDT
+ AND LOWER(contract_address) = '0xdac17f958d2ee523a2206206994597c13d831ec7' -- USDT
 GROUP BY 1;
 ```
 
@@ -56,12 +54,12 @@ dbt#4563 ("investigate: USDT 3-outlier-day drift") flagged these days as a follo
 
 ## File-of-record links
 
-- Legacy bridge dim: [`../../../../models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql) — USDT contract `0xdac17f958d2ee523a2206206994597c13d831ec7` row count: 8 bridge addresses.
-- Legacy macro that joins it: [`../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 397-405 (ETH branch — `is_bridge_mint` / `is_bridge_burn` flags).
+- Legacy bridge dim: [`. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql`](. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql) — USDT contract `0xdac17f958d2ee523a2206206994597c13d831ec7` row count: 8 bridge addresses.
+- Legacy macro that joins it: [`. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 397-405 (ETH branch — `is_bridge_mint` / `is_bridge_burn` flags).
 
 ## Cross-references
 
 - Drift correlation overview: [`drift_correlation.md`](drift_correlation.md)
 - crvUSD sibling finding (premint variant): [`crvusd_finding.md`](crvusd_finding.md)
-- Ethereum dim-table refs: [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md)
+- Ethereum dim-table refs: [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md)
 - Closes: dbt#4563

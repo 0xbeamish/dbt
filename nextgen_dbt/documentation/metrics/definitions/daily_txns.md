@@ -1,8 +1,12 @@
+> **📍 Pipeline arm:** daily_txns derives from the `_all` arm (same per-row filter universe as `transfer_volume_all`). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** `transfer_count` column on the production cube (will be paired with a `_scrubbed`-flavored variant post-Phase-2 cutover).
+
+---
+
 # `stablecoin_daily_txns`
 
 Count of stablecoin transfer events per (date, chain, contract) — every row in `fact_<chain>_stablecoin_transfers` with `transfer_volume > 0` contributes 1. Legacy uses a defensive `CASE WHEN from_address IS NOT NULL THEN 1` formulation; effectively a `COUNT(*)` on the filtered transfer rows.
 
-## Legacy
+## Legacy `_all` arm
 
 Source: [`macros/stablecoins/stablecoin_metrics_all.sql:34-40`](../../../macros/stablecoins/stablecoin_metrics_all.sql) — same per-chain macro that emits `stablecoin_transfer_volume`. The `daily_txns` aggregation is computed alongside the volume in the same GROUP BY:
 
@@ -36,7 +40,9 @@ count(distinct to_address) as unique_receivers,
 
 Chain-grain `transfer_count`: column on `agg_daily_evm_token_metrics_chain.sql:120`.
 
-Parity sibling: `transfer_count` column on [`parity_agg_daily_evm_token_transfer_metrics`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) — applies Fork F CASE-WHEN to zero rows where either side is a reserve address (`is_from_address_circulating AND is_to_address_circulating`).
+Parity sibling (current, pre-cutover): `transfer_count` column on [`parity_agg_daily_evm_token_transfer_metrics`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) — applies Fork F CASE-WHEN to zero rows where either side is a reserve address (`is_from_address_circulating AND is_to_address_circulating`).
+
+Post-Phase-2 cutover (per [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md)), the production cube will gain paired `transfer_count_raw` + `transfer_count_scrubbed` columns mirroring the transfer-volume pattern.
 
 ## Drift expectation
 
@@ -49,9 +55,10 @@ Parity sibling: `transfer_count` column on [`parity_agg_daily_evm_token_transfer
 
 ## Cross-refs
 
+- Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
 - Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql`
 - Chain-grain: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`
 - Parity cube: `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count.sql`
-- Related: [transfer_volume_all.md](transfer_volume_all.md) (shares the same filter universe).
-- Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F.
+- Related: [`transfer_volume_all.md`](transfer_volume_all.md) (shares the same filter universe)
+- Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F

@@ -2,13 +2,13 @@
 
 **Purpose:** record the historical rename context that explains the EVM `treasury`/`premint` empirical pattern, plus the open audit item for full terminology reconciliation across legacy + nextgen.
 
-**Source:** Chris tg 3510 (rename history recall + audit ratification). Cross-link: [`treasury_premint_semantic_alignment.md`](treasury_premint_semantic_alignment.md).
+**Source:** Chris's ratify (rename history recall + audit ratification). Cross-link: [`treasury_premint_semantic_alignment.md`](treasury_premint_semantic_alignment.md).
 
 ---
 
 ## §1 — Rename history note
 
-Per Chris tg 3510: nextgen renamed `premint` → `treasury` historically. That rename has not been propagated consistently across the platform, which is why:
+per ratified design: nextgen renamed `premint` → `treasury` historically. That rename has not been propagated consistently across the platform, which is why:
 
 - **EVM has 0 `contract_type='premint'` rows today** (per [`data_coverage_gaps.md`](data_coverage_gaps.md)). Addresses that were originally classified as `premint` on EVM were re-classified under `treasury` when the rename landed for the EVM consumer surface.
 - **All 16 `contract_type='premint'` rows are on Solana** (per [`data_coverage_gaps.md`](data_coverage_gaps.md)). The Solana classification predates the rename or was layered in by a different operator pass; the historical `premint` term survives there.
@@ -98,4 +98,4 @@ Option F's seed-PR scope therefore depends on the audit outcome. Recommend Lumbe
 - [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md) — the EVM vs MoveVM/SVM divergence this rename history explains.
 - [`../legacy_methodology/overview.md`](../legacy_methodology/overview.md) — Peter's Lens 1 (PLACEHOLDER) — A1 grep target.
 - [`../synthesis/open_questions.md`](../synthesis/open_questions.md) — the audit item is also cross-linked there as a pending pre-implementation decision.
-- Source: Chris tg 3510.
+- Source: Chris's ratify.
