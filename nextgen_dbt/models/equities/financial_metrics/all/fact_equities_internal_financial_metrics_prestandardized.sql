@@ -410,6 +410,7 @@ select
     dimensions,
     is_nil
 from xbrl_dated
+where value is not null
 
 union all
 
