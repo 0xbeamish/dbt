@@ -54,7 +54,8 @@ with post_temporal as (
         unit,
         ingested_at
     from {{ ref('fact_equities_internal_financial_metrics_post_temporal') }}
-    where artemis_metric is not null
+    where ticker is not null
+      and artemis_metric is not null
       and value is not null
 ),
 

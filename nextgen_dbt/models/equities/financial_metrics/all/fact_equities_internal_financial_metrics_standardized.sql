@@ -156,7 +156,11 @@ deduped_by_artemis as (
         row_number() over (
             partition by d.ticker, coalesce(d.artemis_metric, d.label || '::' || d.unique_id), d.fiscal_year, d.fiscal_period
             order by
-                case when d.source_system != 'ir_extract' then 0 else 1 end,       {# prefer EDGAR over ir_extract #}
+                case
+                    when d.source_system != 'ir_extract' and d.form_type not ilike '%8-K%' then 0  {# periodic EDGAR (10-K/10-Q) first #}
+                    when d.source_system != 'ir_extract' and d.form_type ilike '%8-K%' then 1   {# 8-K second #}
+                    else 2                                                                       {# ir_extract last #}
+                end,
                 case when d.dimensions is null then 0 else 1 end,                   {# prefer consolidated over segment/component #}
                 case
                     when d.concept = 'us-gaap:NetIncomeLoss' then 0
