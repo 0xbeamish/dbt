@@ -68,15 +68,3 @@ models:
         tests: [not_null]
       - name: contract_address
         tests: [not_null]
-
-  - name: dim_stellar_addresses_iceberg
-    description: BQ-side iceberg producer for dim_stellar_addresses.
-    columns:
-      - name: address
-        tests: [not_null, unique]
-
-  - name: dim_stellar_contracts_iceberg
-    description: BQ-side iceberg producer for dim_stellar_contracts.
-    columns:
-      - name: contract_address
-        tests: [not_null, unique]
