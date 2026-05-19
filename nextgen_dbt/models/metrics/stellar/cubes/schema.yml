@@ -1,0 +1,70 @@
+version: 2
+
+models:
+  - name: agg_daily_stellar_token_transfer_metrics
+    description: |
+      METRICS.STELLAR.DAILY_TOKEN_TRANSFER_METRICS — Stellar per-VM
+      stablecoin token-transfer cube. Mirrors agg_daily_evm_token_transfer_metrics
+      column shape; address-case-preserving Base32 (no LOWER on metric_hash)
+      per feedback_case_sensitive_chain_addresses.md.
+
+      Reads vw_stellar_token_transfers_labeled (general view) + filters
+      to token_asset_class = 'stablecoin' at query time, mirroring the
+      EVM cube pattern (general fact + scope-at-cube).
+
+      release/deposit volumes hardcoded 0 today — Stellar
+      protocol_contracts seed lacks treasury/bridge classification for
+      stablecoin issuers (see PR #4052 review). Auto-flips when seed is
+      enriched; no code change needed.
+
+      Warehouse: NEXTGEN_STELLAR_LARGE incremental, NEXTGEN_STELLAR_2XL on
+      --full-refresh.
+    config:
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - contract_address
+            - token_symbol
+            - labeled_transfer_type
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd >= 0"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 2
+          config:
+            severity: warn
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: error
+    columns:
+      - name: block_date
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: contract_address
+        description: "Stellar contract address — Base32 case-preserving (NOT lowercased)."
+        tests: [not_null]
+      - name: token_symbol
+        tests: [not_null]
+      - name: token_asset_class
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['stablecoin']
+      - name: labeled_transfer_type
+        tests: [not_null]
+      - name: metric_hash
+        tests:
+          - not_null
+          - unique

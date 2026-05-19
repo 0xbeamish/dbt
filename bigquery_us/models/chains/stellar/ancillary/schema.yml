@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: dim_stellar_addresses
+    description: >
+      Every Stellar address observed in the last 30 days (default; var
+      override) with its prefix-based type classification. Sourced from
+      bronze_stellar_token_transfers (from/to) + bronze_stellar_operations
+      (source_account). Merge on `address`; last_seen_at_date refreshed
+      per run. Comprehensive coverage requires
+      `--vars '{"dim_lookback_days": 365}'` on first backfill.
+    columns:
+      - name: address
+        description: Stellar address (G…, C…, L…, M…, or B… prefix).
+        tests: [not_null, unique]
+      - name: address_type
+        description: >
+          Stellar StrKey version-byte classification per SEP-23
+          (https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0023.md).
+          G=account, C=soroban_contract, L=liquidity_pool, M=muxed,
+          B=claimable_balance. T (pre-auth tx hash) + X (hash-x signer) fall
+          through to 'unclassified'.
+        tests:
+          - accepted_values:
+              values: ['account', 'soroban_contract', 'liquidity_pool', 'muxed', 'claimable_balance', 'unclassified']
+      - name: last_seen_at_date
+        description: Most recent date this address appeared in token_transfers or operations.
+        tests: [not_null]
+
+  - name: dim_stellar_contracts
+    description: >
+      Every Stellar asset/contract observed in the token-transfers
+      lookback window (default 30 days). One row per canonical
+      contract_address ('native' / asset_code-asset_issuer / Soroban SAC
+      contract_id). Joins ARTEMIS_STELLAR_CONTRACTS.stellar_contracts_v2
+      seed for human labels (name, app, category, sub_category) — matches
+      seed.address against both contract_id (Soroban SAC) and asset_issuer
+      (classic asset issuer); coalesce prefers the contract_id match.
+    columns:
+      - name: contract_address
+        description: Canonical asset identifier. 'native' for XLM,
+                     asset_code-asset_issuer for classic, SAC contract_id
+                     for Soroban tokens.
+        tests: [not_null, unique]
+      - name: asset_type
+        tests:
+          - accepted_values:
+              values: ['native', 'credit_alphanum4', 'credit_alphanum12']
+      - name: is_labeled
+        description: TRUE iff a row matched in stellar_contracts_v2 seed.
+        tests: [not_null]
+      - name: last_seen_at_date
+        tests: [not_null]

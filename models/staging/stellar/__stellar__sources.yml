@@ -31,3 +31,35 @@ sources:
           meta:
             dagster:
               asset_key: ["fact_stellar_token_transfers_bigquery_iceberg"]
+      # Nextgen Stellar gold replication (slice 4). One BQ-produced Iceberg
+      # table per gold view + dim — read via the standard pre-hook trio.
+      - name: gold_stellar_ledgers_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["gold_stellar_ledgers_iceberg"]
+      - name: gold_stellar_transactions_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["gold_stellar_transactions_iceberg"]
+      - name: gold_stellar_operations_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["gold_stellar_operations_iceberg"]
+      - name: gold_stellar_contract_events_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["gold_stellar_contract_events_iceberg"]
+      - name: gold_stellar_token_transfers_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["gold_stellar_token_transfers_iceberg"]
+      - name: gold_stellar_balances_iceberg
+        config:
+          meta:
+            dagster:
+              asset_key: ["gold_stellar_balances_iceberg"]

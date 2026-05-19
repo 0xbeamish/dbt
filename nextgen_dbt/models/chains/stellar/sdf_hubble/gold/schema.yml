@@ -1,0 +1,75 @@
+version: 2
+
+models:
+  - name: gold_stellar_ledgers
+    description: >
+      Nextgen Stellar ledgers (chain-head primitive). Gold layer of the
+      medallion — materialized incremental from gold_stellar_ledgers_iceberg
+      via the SF iceberg stage (refresh-iceberg pre-hook trio). Lands at
+      GOLD.STELLAR.gold_stellar_ledgers. One row per ledger close.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [block_number, artemis_chain_id]
+
+  - name: gold_stellar_transactions
+    description: >
+      Nextgen Stellar transactions — one row per signed tx envelope. Carries
+      Soroban fee accounting (fee_charged + resource_fee + non_refundable +
+      refundable + rent breakdown) + is_soroban discriminator. Lands at
+      GOLD.STELLAR.gold_stellar_transactions.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [transaction_hash, artemis_chain_id]
+
+  - name: gold_stellar_operations
+    description: >
+      Nextgen Stellar typed operations (payment, path_payment_*, manage_*_offer,
+      change_trust, invoke_host_function, liquidity_pool_*, etc.). No EVM
+      analog. details_json holds op-type-specific payload. Lands at
+      GOLD.STELLAR.gold_stellar_operations.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [operation_id, artemis_chain_id]
+
+  - name: gold_stellar_contract_events
+    description: >
+      Nextgen Stellar Soroban contract events (classic has no event log).
+      unique_key=event_id (TO_HEX(SHA256(contract_event_xdr))). Lands at
+      GOLD.STELLAR.gold_stellar_contract_events.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [event_id, artemis_chain_id]
+
+  - name: gold_stellar_token_transfers
+    description: >
+      Nextgen Stellar token transfers — unified classic + Soroban
+      (is_soroban discriminator). Lands at GOLD.STELLAR.gold_stellar_token_transfers.
+      Stellar Base32 case-sensitive — direct equality on join boundaries,
+      no lower().
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - transaction_hash
+            - transfer_index
+            - transfer_type
+            - from_address
+            - to_address
+            - contract_address
+            - symbol
+            - artemis_chain_id
+
+  - name: gold_stellar_balances
+    description: >
+      Nextgen Stellar end-of-day balances per (block_date, address,
+      contract_address). Decimal-adjusted at source. Lands at
+      GOLD.STELLAR.gold_stellar_balances. previous_balance + daily_net_flow_native
+      rebuilt at vw_stellar_balances_enriched (view layer).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - address
+            - contract_address
+            - symbol
+            - artemis_chain_id

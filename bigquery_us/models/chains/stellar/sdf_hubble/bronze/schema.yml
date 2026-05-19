@@ -1,0 +1,93 @@
+version: 2
+
+models:
+  - name: bronze_stellar_ledgers
+    description: >
+      BRONZE Stellar ledgers — adds artemis_chain_id, chain, vm_type,
+      source_system, source_unique_id, source_row_hash, ingested_at universal
+      columns. Stellar-native column names (sequence, ledger_hash, closed_at)
+      preserved; Gold aliases to block_number/block_hash/block_timestamp via
+      inline column lists.
+    columns:
+      - name: sequence
+        description: Ledger sequence number.
+        tests: [not_null, unique]
+      - name: artemis_chain_id
+        description: Deterministic md5(chain || '|' || vm_type). For Stellar this is constant.
+        tests: [not_null]
+      - name: source_row_hash
+        description: Content hash excluding ingest timestamps. Used for change detection.
+        tests: [not_null]
+
+  - name: bronze_stellar_transactions
+    description: BRONZE Stellar transactions. Adds is_soroban discriminator + universal cols.
+    columns:
+      - name: transaction_hash
+        tests: [not_null, unique]
+      - name: is_soroban
+        description: TRUE iff the transaction incurred Soroban resource fees.
+        tests: [not_null]
+
+  - name: bronze_stellar_operations
+    description: >
+      BRONZE Stellar operations. Resolves source_account (op_source_account ||
+      txn_account), classifies op_type, propagates Soroban host-function fields.
+    columns:
+      - name: operation_id
+        tests: [not_null, unique]
+      - name: transaction_hash
+        tests: [not_null]
+
+  - name: bronze_stellar_contract_events
+    description: >
+      BRONZE Soroban contract events with topics_decoded flattened to topic_0..3.
+      Natural key is `event_id = TO_HEX(SHA256(contract_event_xdr))`. Source
+      rows are NOT unique on (tx_hash, operation_id, contract_id) — one op
+      can emit multiple events from the same contract.
+    columns:
+      - name: event_id
+        description: TO_HEX(SHA256(contract_event_xdr)). Unique per emitted event.
+        tests: [not_null, unique]
+      - name: contract_id
+        tests: [not_null]
+      - name: closed_at_date
+        tests: [not_null]
+
+  - name: bronze_stellar_token_transfers
+    description: >
+      BRONZE Stellar token transfers. Synthesizes contract_address ('native' /
+      asset_code-asset_issuer / contract_id) and classifies from/to address
+      prefixes. Casts amount_raw STRING to NUMERIC.
+    columns:
+      - name: unique_key
+        tests: [not_null, unique]
+      - name: contract_address
+        description: Synthesized canonical asset identifier (native | code-issuer | SAC contract_id).
+        tests: [not_null]
+      - name: from_address_type
+        tests:
+          - accepted_values:
+              values: ['account', 'soroban_contract', 'liquidity_pool', 'muxed', 'claimable_balance', 'unclassified']
+      - name: to_address_type
+        tests:
+          - accepted_values:
+              values: ['account', 'soroban_contract', 'liquidity_pool', 'muxed', 'claimable_balance', 'unclassified']
+
+  - name: bronze_stellar_balances
+    description: >
+      BRONZE Stellar daily balances. Sums SDF's 4-component split
+      (trustline + offer + liquidity_pool + contract) into a single `balance`
+      per (day, address, asset). Components preserved in additional_chain_metadata.
+      Snapshot-only — previous_balance + daily_net_flow_native were removed
+      because the naive `LAG() OVER (closed_at_date)` had a ratchet bug at the
+      lookback edge (oldest day in window saw NULL LAG and stamped it
+      permanently). Recompute deltas at Silver / metric layer with full
+      history in scope.
+    columns:
+      - name: closed_at_date
+        tests: [not_null]
+      - name: address
+        tests: [not_null]
+      - name: balance
+        tests: [not_null]
+

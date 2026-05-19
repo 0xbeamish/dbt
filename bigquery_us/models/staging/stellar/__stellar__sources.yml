@@ -22,6 +22,7 @@ sources:
       - name: trade_agg
       - name: enriched_history_operations_soroban
       - name: asset_balances__daily_agg
+      - name: account_balances__daily_agg  # per-(day, account, asset) balances — used by nextgen Stellar bronze_stellar_balances
   - name: ARTEMIS_STELLAR_CONTRACTS
     database: bitcoin-data-374615
     schema: PROD_INTERNAL_US

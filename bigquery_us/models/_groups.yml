@@ -1,0 +1,29 @@
+version: 2
+
+groups:
+  - name: stellar
+    owner:
+      name: data-team
+      email: data@artemis.xyz
+    description: >
+      Nextgen Stellar Layer 1 medallion (RAW → BRONZE → GOLD — no Silver in
+      this design) sourced from SDF Hubble (crypto-stellar.crypto_stellar.*
+      and hubble-261722.sdf_marts.*). BigQuery-native pipeline.
+
+  - name: stellar_metrics
+    owner:
+      name: data-team
+      email: data@artemis.xyz
+    description: >
+      Nextgen Stellar Layer 2 chain aggregations (ez_stellar_metrics*,
+      dim_stellar_all_addresses) computed from Layer 1 GOLD facts. These
+      replicate slim daily to Snowflake PC_DBT_DB.PROD to feed the existing
+      bam_models/all_chains_* cross-chain leaderboards.
+
+  - name: stellar_core
+    owner:
+      name: data-team
+      email: data@artemis.xyz
+    description: >
+      Nextgen Stellar core / consumer-facing models — fact_stellar_stablecoin_transfers
+      (seed-filtered), labeled / as-of views. Reads Layer 1 GOLD facts.

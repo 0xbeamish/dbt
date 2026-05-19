@@ -1,0 +1,99 @@
+version: 2
+
+models:
+  - name: fact_stellar_token_transfers
+    description: |
+      GOLD.STELLAR.FACT_STELLAR_TOKEN_TRANSFERS — general Stellar token
+      transfers (classic + Soroban unified via is_soroban). NOT
+      stablecoin-scoped; mirrors EVM fact_evm_token_transfers pattern.
+
+      Pure pass-through view over gold_stellar_token_transfers (iceberg-
+      federated source). Detection bridge skipped at fact layer per Q1
+      design choice — Stellar has no Soroban ABI registry.
+    columns:
+      - name: contract_address
+        description: "Stellar asset identifier — Base32, case-preserving."
+      - name: from_address
+        description: "Sending address — Base32, case-preserving."
+      - name: to_address
+        description: "Receiving address — Base32, case-preserving."
+      - name: is_soroban
+        description: "TRUE for Soroban invoke_host_function transfers; FALSE for classic operations."
+
+  - name: vw_stellar_token_transfers_enriched
+    description: |
+      GOLD.STELLAR.VW_TOKEN_TRANSFERS_ENRICHED — enriched general token
+      transfers. Mirrors vw_evm_token_transfers_enriched. Token identity +
+      pricing + reserve detection. Non-stablecoin tokens get NULL
+      token_asset_class; consumers filter at query time. Stellar `clawback`
+      bucketed into is_supply_decrease_burn.
+
+  - name: vw_stellar_token_transfers_labeled
+    description: |
+      GOLD.STELLAR.VW_TOKEN_TRANSFERS_LABELED — general labeled token
+      transfers. Mirrors vw_evm_token_transfers_labeled. No EOA detection
+      (Stellar has no classic-account EOA/contract distinction);
+      is_from_wallet / is_to_wallet are NULL.
+
+  - name: vw_stellar_token_transfers_asof
+    description: |
+      GOLD.STELLAR.VW_TOKEN_TRANSFERS_ASOF — audit / time-travel labeled
+      transfers. Mirrors vw_evm_token_transfers_asof. SCD2 join scaffolded
+      but inactive until nextgen dim_address_labels lands. When active, uses
+      direct equality (NO lower() on Stellar Base32).
+
+  - name: fact_stellar_address_balances
+    description: |
+      GOLD.STELLAR.FACT_STELLAR_ADDRESS_BALANCES — reconstructed running
+      balances per (chain, address, contract, block_date). Mirrors
+      fact_evm_address_balances: unpivots fact_stellar_token_transfers into
+      credit/debit flows, daily aggregates, carry-forward prior balance,
+      SUM() OVER() for running balance.
+
+      Stellar specifics:
+      - NULL from_address (mint) / NULL to_address (burn) handled by
+        IS NOT NULL filter on the unpivot — only the real address gets a flow.
+      - amount is decimal-adjusted at source (SDF); balance_native passes
+        through. No balance_raw.
+      - LiquidityPool + ClaimableBalance: SDF emits one row per asset
+        affected per op; rows handled uniformly by the unpivot.
+      - No backfill targets bridge (Q1 design choice — Stellar has no
+        SCD2 event dim to detect changes against).
+    columns:
+      - name: address
+        description: "Holder address — Base32, case-preserving."
+      - name: contract_address
+        description: "Asset identifier — Base32, case-preserving."
+      - name: block_date
+        description: "UTC date of the snapshot."
+      - name: balance_native
+        description: "Reconstructed running balance (decimal-adjusted)."
+      - name: daily_credits_native
+        description: "Sum of inbound flows for the day."
+      - name: daily_debits_native
+        description: "Sum of outbound flows for the day (negative)."
+      - name: daily_net_flow_native
+        description: "= daily_credits_native + daily_debits_native (signed)."
+      - name: transfer_count
+        description: "Count of transfer rows credited or debited to this (address, contract) on the day."
+
+  - name: vw_stellar_address_balances_enriched
+    description: |
+      GOLD.STELLAR.VW_ADDRESS_BALANCES_ENRICHED — enriched balances.
+      Mirrors vw_evm_address_balances_enriched. Token identity + pricing +
+      reserve detection over fact_stellar_address_balances. Stellar
+      balance_native passes through (already decimal-adjusted).
+
+  - name: vw_stellar_address_balances_labeled
+    description: |
+      GOLD.STELLAR.VW_ADDRESS_BALANCES_LABELED — labeled balances.
+      Mirrors vw_evm_address_balances_labeled. Address labels via
+      LEGACY_PROD.dim_all_addresses_labeled_gold (TODO swap to nextgen).
+      No EOA detection on Stellar.
+
+  - name: vw_stellar_current_balances
+    description: |
+      GOLD.STELLAR.VW_CURRENT_BALANCES — current balance per (chain,
+      address, contract). Mirrors vw_evm_current_balances exactly.
+      QUALIFY ROW_NUMBER OVER (PARTITION BY artemis_chain_id, address,
+      contract_address ORDER BY block_date DESC) = 1 over enriched view.

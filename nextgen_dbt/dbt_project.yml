@@ -1200,6 +1200,36 @@ models:
           +schema: XRPL
           +materialized: view
 
+      # =============================================================================
+      # STELLAR — Medallion lives in bigquery_us; nextgen surface is gold-views-only.
+      # raw/bronze/silver dirs are deprecated stubs (enabled=false) to preserve
+      # the standard chain layout. See chains/stellar/sdf_hubble/raw/*.sql headers.
+      # =============================================================================
+      stellar:
+        +meta:
+          domain: "crypto"
+        +group: stellar
+        +tags: ["stellar"]
+        # Per-source medallion (SDF Hubble via BigQuery iceberg federation)
+        # Gold models read iceberg-federated tables directly via SF iceberg
+        # stage — no separate consumer or `_all/` UNION layer (single-chain
+        # family today; reintroduce `_all/` only when a multi-chain wrapper
+        # is needed). Per-model alias= drops the chain prefix at the SF
+        # surface (fact_blocks, fact_transactions, etc.) for cross-chain
+        # canonical naming.
+        sdf_hubble:
+          raw:
+            +enabled: false
+          bronze:
+            +enabled: false
+          silver:
+            +enabled: false
+          gold:
+            +tags: ["production", "stellar_facts"]
+            +database: GOLD
+            +schema: STELLAR
+            +materialized: incremental
+
     # =============================================================================
     # CORE - Processed/transformed tables built on unified chain data
     # =============================================================================
@@ -1228,6 +1258,13 @@ models:
         +tags: ["xrpl"]
         +database: GOLD
         +schema: XRPL
+        +materialized: view
+      stellar:
+        +enabled: true
+        +group: stellar_core
+        +tags: ["stellar"]
+        +database: GOLD
+        +schema: STELLAR
         +materialized: view
 
     # =============================================================================
@@ -1305,9 +1342,15 @@ models:
         +schema: XRPL
         cubes:
           +materialized: incremental
+      stellar:
+        +schema: STELLAR
+        cubes:
+          +materialized: incremental
       shared:
         +schema: SHARED
         +materialized: table
+        cubes:
+          +materialized: incremental
 
     # =============================================================================
     # REGISTRY - Lightweight lookup tables for incremental logic

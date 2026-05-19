@@ -1,0 +1,134 @@
+version: 2
+
+models:
+  - name: raw_stellar_token_transfers
+    description: >
+      **Tier 1 (core)** — pre-decoded classic + Soroban token movements from
+      SDF Hubble's `hubble-261722.sdf_marts.token_transfers`. One row per
+      (tx, op, from, to, asset, amount). Unifies classic payments and
+      Soroban SAC transfer host-fn calls via the `is_soroban` flag.
+
+      **Powers**: stablecoin transfer volume (USDC, EURC, USDGLO, BENJI,
+      PYUSD, USDY, GYEN), `ez_stablecoin_transfers`, top-token transfer
+      charts, P2P metrics. **THE most important RAW table.**
+
+      VIEW (zero storage). Source partition: closed_at TIMESTAMP DAY (8 TB
+      total). Bronze 3-day filter scans ~5.6 GB.
+    columns:
+      - name: unique_key
+        description: SDF-computed hex-sha256 surrogate over the natural grain.
+      - name: closed_at_date
+        description: DATE(closed_at). Partition column.
+
+  - name: raw_stellar_balances
+    description: >
+      **Tier 1 (core)** — per-(day, account, asset) end-of-day balance
+      snapshot from SDF's `crypto_stellar_dbt.account_balances__daily_agg`.
+      Pre-computed by SDF — replaces the 511M-row legacy event-sourced
+      `fact_stellar_address_balances` (which we'd otherwise need to
+      reconstruct from credits/debits).
+
+      **Powers**: stablecoin holders dashboards
+      (`ez_stellar_stablecoin_metrics_by_address_with_labels`), per-address
+      breakdown, TVL-by-holder, top-holders leaderboards.
+
+      VIEW. Source partition: day DATE DAY (11 TB total). Bronze 3-day
+      filter scans ~27 GB UPPER_BOUND (actual prune ~8 GB).
+    columns:
+      - name: closed_at_date
+        description: Day of the balance snapshot (renamed from source `day`). Partition column.
+      - name: account_id
+        description: Stellar account ID (G… address).
+
+  - name: raw_stellar_transactions
+    description: >
+      **Tier 1 (core)** — top-level signed Stellar transactions, one row
+      per submitted tx. Includes Soroban fee accounting columns
+      (`resource_fee`, `inclusion_fee_charged`, `non_refundable_resource_
+      fee_charged`, `refundable_resource_fee_charged`, `rent_fee_charged`)
+      which are NULL for classic txs.
+
+      **Powers**: DAU (`COUNT(DISTINCT account)`), classic vs Soroban txn
+      counts, daily fees (`SUM(fee_charged)`), daily resource fees, success
+      rate. Powers the chain-level fields of `ez_stellar_metrics`.
+
+      VIEW. Source partition: batch_run_date DATETIME MONTH (42 TB total).
+      Bronze 3-day filter scans ~438 MB.
+    columns:
+      - name: transaction_hash
+        description: 64-hex Stellar transaction hash.
+      - name: transaction_id
+        description: SDF internal transaction id (aliased from source `id`).
+      - name: closed_at_date
+        description: DATE(closed_at). Bronze partition column.
+
+  - name: raw_stellar_operations
+    description: >
+      **Tier 1 (core)** — per-transaction operations. A Stellar tx contains
+      1-100 typed operations (payment, path_payment_*, manage_*_offer,
+      change_trust, set_options, invoke_host_function, …). Sourced from
+      SDF's denormalized `enriched_history_operations` view — projects core
+      identity + universal payment fields + Soroban host-function fields +
+      `details_json` catch-all that carries the op-type-specific payload.
+
+      **Powers**: per-application activity (which contracts called),
+      op-type breakdowns (DEX trades, trust line changes, claimable
+      balances, Soroban host-fn invocations), active addresses (more
+      granular than transactions). Powers
+      `ez_stellar_metrics_by_application_v2` / `_by_category_v2` /
+      `_by_subcategory`.
+
+      VIEW. Underlying TABLE in `crypto_stellar_dbt.enriched_history_
+      operations` (closed_at TIMESTAMP MONTH, 25 TB total). Bronze 3-day
+      filter scans ~2.06 GB.
+    columns:
+      - name: operation_id
+        description: SDF internal operation id (aliased from source `op_id`).
+      - name: transaction_hash
+        description: Parent transaction hash.
+      - name: closed_at_date
+        description: DATE(closed_at). Bronze partition column.
+
+  - name: raw_stellar_ledgers
+    description: >
+      **Tier 2 (small, cheap to keep)** — Stellar's chain-head primitive,
+      one row per closed ledger (~5 sec cadence). Carries `total_coins`,
+      `fee_pool`, `protocol_version`, ledger-level counts.
+
+      **Powers**: `ledgers_closed` metric (chain liveness), protocol
+      version + base_fee history, XLM total supply context. The
+      `transaction_count` / `operation_count` fields are pre-aggregated
+      per-ledger summaries — useful for quick chain-activity rollups
+      without scanning transactions/operations themselves.
+
+      VIEW. Source partition: closed_at TIMESTAMP MONTH (75 GB total —
+      tiny vs the operational tables). Bronze 3-day filter scans ~1.4 MB.
+    columns:
+      - name: sequence
+        description: Ledger sequence number — Stellar's block-equivalent.
+      - name: closed_at
+        description: Ledger close timestamp (UTC). Source partition column.
+      - name: closed_at_date
+        description: DATE(closed_at). Bronze partition column.
+
+  - name: raw_stellar_contract_events
+    description: >
+      **Tier 2 (mostly forward-looking)** — Soroban contract events only.
+      Classic Stellar (98.5% of historical activity) has no event log; this
+      table only captures the Soroban share (~3.8M events vs 254M classic
+      transfers). Topics + data live as raw JSON; Bronze flattens
+      topics_decoded[0..3] into topic_0..3 columns.
+
+      **Powers**: Soroban DEX activity (Blend, Phoenix DEX, StellarSwap),
+      `active_contracts` count (distinct `contract_id` per day), eventual
+      `ez_stellar_soroban_metrics`. Becomes more important as Soroban
+      adoption grows.
+
+      VIEW. Source partition: closed_at TIMESTAMP MONTH (24 TB total).
+      Bronze 3-day filter scans ~5.85 GB.
+    columns:
+      - name: contract_id
+        description: The Soroban contract that emitted the event.
+      - name: closed_at_date
+        description: DATE(closed_at). Bronze partition column.
+

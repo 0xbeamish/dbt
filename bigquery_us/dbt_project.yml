@@ -31,7 +31,40 @@ clean-targets:         # directories to be removed by `dbt clean`
 # as tables. These settings can be overridden in the individual model files
 # using the `{{ config(...) }}` macro.
 models:
+  artemis_dbt_bigquery_us:
+    chains:
+      stellar:
+        +group: stellar
+        sdf_hubble:
+          raw:
+            # RAW is materialized as VIEWS — zero storage, zero scheduled compute.
+            # BigQuery's planner inlines the view's SQL into the calling Bronze
+            # query so partition pruning pushes through to the underlying source's
+            # partition column. Verified via dry-run.
+            +schema: raw_stellar
+            +materialized: view
+            +tags: ["stellar", "nextgen-stellar", "raw"]
+          bronze:
+            +schema: bronze_stellar
+            +materialized: incremental
+            +tags: ["stellar", "nextgen-stellar", "bronze"]
+          # silver/ is intentionally absent — 3-layer (RAW → BRONZE → GOLD) per
+          # XRPL precedent. No Silver needed for non-VM pre-decoded sources.
+          gold:
+            +schema: gold_stellar
+            +materialized: view
+            +tags: ["stellar", "nextgen-stellar", "gold"]
+        ancillary:
+          +schema: gold_stellar
+          +materialized: incremental
+          +tags: ["stellar", "nextgen-stellar", "dim"]
+        # metrics/ and core/ blocks land in slice 5 alongside the first
+        # models that need them. Empty subdirs would emit dbt unused-config
+        # warnings, so the config is added in slice 5 rather than here.
 
 
 vars:
   dbt_date:time_zone: 'Etc/UTC'
+  # Nextgen Stellar incremental controls. See macros/utils/get_lookback_days.sql.
+  # lookback_days: 3       # uncomment to override the production default
+  # test_mode: false       # uncomment to use the dev lookback (1 day)

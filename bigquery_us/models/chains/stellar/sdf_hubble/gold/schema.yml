@@ -1,0 +1,69 @@
+version: 2
+
+models:
+  - name: gold_stellar_ledgers
+    description: >
+      GOLD Stellar ledgers (chain-head primitive). View over Bronze with
+      inline column list. Universal time keys
+      (block_number, block_hash, block_timestamp, block_date) aliased from
+      Stellar-native (sequence, ledger_hash, closed_at, closed_at_date).
+    columns:
+      - name: block_number
+        description: Ledger sequence number (aliased from sequence).
+        tests: [not_null]
+      - name: block_timestamp
+        description: Ledger close timestamp (aliased from closed_at).
+        tests: [not_null]
+      - name: block_date
+        description: DATE(closed_at). Partition column on Bronze.
+        tests: [not_null]
+
+  - name: gold_stellar_transactions
+    description: GOLD Stellar transactions. Includes Soroban fee accounting columns.
+    columns:
+      - name: transaction_hash
+        tests: [not_null]
+      - name: block_date
+        tests: [not_null]
+
+  - name: gold_stellar_operations
+    description: GOLD Stellar operations (typed per-transaction operations).
+    columns:
+      - name: operation_id
+        tests: [not_null]
+      - name: transaction_hash
+        tests: [not_null]
+
+  - name: gold_stellar_contract_events
+    description: GOLD Stellar Soroban contract events (Soroban-only).
+    columns:
+      - name: contract_id
+        tests: [not_null]
+      - name: block_date
+        tests: [not_null]
+
+  - name: gold_stellar_token_transfers
+    description: GOLD Stellar token transfers (classic + Soroban unified).
+    columns:
+      - name: unique_key
+        tests: [not_null]
+      - name: contract_address
+        tests: [not_null]
+      - name: from_address_type
+        tests:
+          - accepted_values:
+              values: ['account', 'soroban_contract', 'liquidity_pool', 'muxed', 'claimable_balance', 'unclassified']
+      - name: to_address_type
+        tests:
+          - accepted_values:
+              values: ['account', 'soroban_contract', 'liquidity_pool', 'muxed', 'claimable_balance', 'unclassified']
+
+  - name: gold_stellar_balances
+    description: GOLD Stellar per-(day, address, asset) balances.
+    columns:
+      - name: block_date
+        tests: [not_null]
+      - name: address
+        tests: [not_null]
+      - name: balance
+        tests: [not_null]

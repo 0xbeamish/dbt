@@ -135,6 +135,11 @@ groups:
       name: Akhil
       email: akhil@artemisanalytics.xyz
 
+  - name: metrics_stellar
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
   - name: metrics_shared
     owner:
       name: Chris
@@ -391,6 +396,18 @@ groups:
       name: Akhil
       email: akhil@artemisanalytics.xyz
   - name: tvm_core
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+
+  # =========================================================================
+  # STELLAR
+  # =========================================================================
+  - name: stellar
+    owner:
+      name: Akhil
+      email: akhil@artemisanalytics.xyz
+  - name: stellar_core
     owner:
       name: Akhil
       email: akhil@artemisanalytics.xyz

@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: agg_daily_chain_metrics
+    description: |
+      METRICS.SHARED.DAILY_CHAIN_METRICS — cross-chain chain-rollup cube.
+      One row per (block_date, chain) with chain-level liveness metrics
+      (DAU, txns, fees_native, operations, ledgers, smart-contract
+      activity). Replaces legacy ez_<chain>_metrics family in the root
+      project; consumed by slice-6's rewrite of
+      bam_models/all_chains_gas_dau_txns_by_chain.
+
+      Pattern: per-chain CTE → UNION ALL → one row per (date, chain).
+      Today: Stellar is the only leg. Other chains plug in by adding
+      their own CTE that emits the same column shape; non-applicable
+      columns (classic_txns / soroban_txns / operations / active_contracts)
+      emit NULL.
+
+      Q3 design choice (2026-05-18): cross-chain cube over per-chain
+      cubes. Lands at METRICS.SHARED.* (cross-VM tier per Chris ratify
+      Option C tg 4182, 2026-05-15).
+
+      Address case: per-VM. Stellar Base32 case-sensitive (no LOWER on
+      from_address in the operations CTE). Each chain's CTE handles
+      normalization before the UNION.
+    config:
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - chain
+      - dbt_utils.expression_is_true:
+          expression: "txns is null or classic_txns is null or soroban_txns is null or txns = classic_txns + soroban_txns"
+      - dbt_utils.expression_is_true:
+          expression: "(dau is null or dau >= 0) and (txns is null or txns >= 0) and (fees_native is null or fees_native >= 0)"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 2
+          config:
+            severity: warn
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: error
+    columns:
+      - name: block_date
+        tests: [not_null]
+      - name: chain
+        tests: [not_null]
+      - name: artemis_chain_id
+        tests: [not_null]
+      - name: metric_hash
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        tests: [not_null]
+      - name: is_backfill_in_progress
+        tests: [not_null]

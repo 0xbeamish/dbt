@@ -468,6 +468,64 @@ sources:
         description: "Legacy Solana stablecoin metrics (per-address per-contract per-date)"
       - name: fact_stellar_stablecoin_metrics_all
         description: "Legacy Stellar stablecoin metrics (per-address per-contract per-date)"
+
+      # Nextgen Stellar slice-4 iceberg-federated tables — read DIRECTLY by
+      # nextgen_dbt/models/chains/stellar/sdf_hubble/gold/fact_stellar_*.sql
+      # via the SF iceberg stage (artemis_bigquery_us_iceberg_stage). No
+      # intermediate dbt-managed consumer layer — the refresh-iceberg pre-hook
+      # trio lives on the nextgen_dbt fact model itself.
+      #
+      # Upstream: bigquery_us medallion → BQ iceberg producer
+      # (gs://artemis-biglake-us/*) → SF iceberg-stage federation at
+      # PC_DBT_DB.PROD.gold_stellar_*_iceberg.
+      #
+      # Freshness blocks: SDF Hubble refresh is daily; post-iceberg-federation
+      # we expect ingestion within 36h (warn) / 48h (error).
+      - name: gold_stellar_ledgers_iceberg
+        description: "Nextgen Stellar ledgers iceberg-federated table (chain-head primitive, ~5–6s cadence)."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 48, period: hour}
+        loaded_at_field: ingested_at::timestamp
+      - name: gold_stellar_transactions_iceberg
+        description: "Nextgen Stellar transactions iceberg-federated table — one row per tx, carries Soroban fee accounting fields."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 48, period: hour}
+        loaded_at_field: ingested_at::timestamp
+      - name: gold_stellar_operations_iceberg
+        description: "Nextgen Stellar operations iceberg-federated table — typed per-tx operations (payment, path_payment_*, change_trust, invoke_host_function, etc.)."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 48, period: hour}
+        loaded_at_field: ingested_at::timestamp
+      - name: gold_stellar_contract_events_iceberg
+        description: "Nextgen Stellar Soroban contract events iceberg-federated table (classic has no event log)."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 48, period: hour}
+        loaded_at_field: ingested_at::timestamp
+      - name: gold_stellar_token_transfers_iceberg
+        description: "Nextgen Stellar token transfers iceberg-federated table — unified classic + Soroban (is_soroban discriminator on the row)."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 48, period: hour}
+        loaded_at_field: ingested_at::timestamp
+        columns:
+          - name: asset_type
+            description: "Stellar asset type classifier. native=XLM, credit_alphanum4=4-char asset code, credit_alphanum12=12-char, liquidity_pool_shares=LP token, soroban=SAC. accepted_values guard against silent upstream regressions."
+            tests:
+              - accepted_values:
+                  values: ['native', 'credit_alphanum4', 'credit_alphanum12', 'liquidity_pool_shares', 'soroban']
+                  config:
+                    where: "block_date >= dateadd('day', -7, current_date)"
+                    severity: warn
+      - name: gold_stellar_balances_iceberg
+        description: "Nextgen Stellar per-(day, address, asset) end-of-day balances iceberg-federated table."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 48, period: hour}
+        loaded_at_field: ingested_at::timestamp
       - name: fact_sui_stablecoin_metrics_all
         description: "Legacy Sui stablecoin metrics (per-address per-contract per-date)"
       - name: fact_ton_stablecoin_metrics_all
@@ -568,3 +626,18 @@ sources:
       # ref("dim_address_labels") once nextgen address labels dim is built.
       - name: dim_all_addresses_labeled_gold
         description: "Legacy address labels (per-chain). Sourced by non-EVM stablecoin labeled views; will retire when the nextgen address labels dim lands."
+
+  # ── LEGACY_STELLAR_CORE — chain-rollup parity test source ──
+  # Legacy `ez_stellar_metrics` table at STELLAR.CORE.EZ_METRICS feeds
+  # bam_models/all_chains_gas_dau_txns_by_chain today. Slice-6 will rewrite
+  # the consumer to read METRICS.SHARED.daily_chain_metrics; parity tests
+  # at nextgen_dbt/tests/metrics/compare_stellar_chain_*.sql diff the two
+  # for the 14-day-green gate. Sourced explicitly (vs hardcoded FQN) so the
+  # source graph picks up freshness + lineage.
+  - name: LEGACY_STELLAR_CORE
+    database: STELLAR
+    schema: CORE
+    description: "Legacy Stellar ez_metrics in STELLAR.CORE (separate database from PC_DBT_DB). Slice-7 sunset target."
+    tables:
+      - name: ez_metrics
+        description: "Legacy Stellar chain-level rollup (DAU, txns, fees) — parity diff target for agg_daily_chain_metrics."
