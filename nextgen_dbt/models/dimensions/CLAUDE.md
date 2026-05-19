@@ -83,7 +83,7 @@ The inline note lets future engineers see the deviation without grepping; review
 
 Chain retirement is a forking event (a chain dies entirely) rather than a planned deprecation. Adding `is_active` / `deprecated_date` columns would be dead schema — fields with no realistic operational use. The dim retires chains by absence.
 
-The chains dim has an additional active-list cross-check via `test_chain_assignment_returns_single_row` against `evm_chains_config()` — which independently closes the intentionality axis (consumer-side: "if the chain is registered, it must surface as current"). That cross-check is the natural-absence-dim equivalent of the retire-flag intentionality signal.
+The chains dim has an additional active-list cross-check via `test_chain_assignment_returns_single_row` against all VM family config macros (`evm_chains_config()`, `svm_chains_config()`, `nearvm_chains_config()`, `tvm_chains_config()`, `movevm_chains_config()`, `cosmos_chains_config()`, `xrpl_chains_config()`) — which independently closes the intentionality axis (consumer-side: "if the (chain, vm_type) pair is registered, it must surface as current"). That cross-check is the natural-absence-dim equivalent of the retire-flag intentionality signal.
 
 ### Candidate carve-out: `coingecko_token_contracts`
 
@@ -224,7 +224,7 @@ The retire-flag pattern is in mid-adoption across the fleet:
 
 | Dim | Pattern adoption | Notes |
 |-----|------------------|-------|
-| `chains` | Carve-out (delete-by-absence) | Forking-event retirement; `test_chain_assignment_returns_single_row` provides intentionality cross-check via `evm_chains_config()`. |
+| `chains` | Carve-out (delete-by-absence) | Forking-event retirement; `test_chain_assignment_returns_single_row` provides intentionality cross-check via all VM family config macros (EVM, SVM, NEARVM, TVM, MoveVM, Cosmos, XRPL). |
 | `protocol_contracts` | **ADOPTED** (PR #4423). Silver `is_current` gated on retire predicate; hybrid detective test (PR #4421) treats retired NKs correctly. | B-1 shipped 2026-05-11. |
 | `protocols` | **ADOPTED** (this PR). Seed CSV gains `is_active` + `deprecated_date` columns (no DDL bridge — dbt seed full-refresh handles the schema change atomically per Chris ratify msg 2757). Silver `is_current` gated on the canonical predicate. Detective test evolved to hybrid pattern. | B-2 shipped via this PR. 0 silent-survivor retirees pre-adoption (Step 1 diagnostic) — pure future-proofing. |
 | `coingecko_token_contracts` | Carve-out (bronze-driven + canonical-view exclusion). | Bronze-driven SCD2 — no editable seed to gate; delete-by-absence already closes silver `is_current` when CG drops a row. Explicit exclusion lives at the view layer via `coingecko_canonical_overrides_seed` NULL-canonical semantic (Tempo `pathUSD`). Multi-cg-id history is intentionally preserved per partition for audit. See the carve-out section above. |
@@ -301,7 +301,7 @@ The hybrid pattern is **forward-aware**: post-Fix-B-N silver wiring, retired NKs
 
 | Dim | Detective test shape | Adoption trigger |
 |-----|---------------------|------------------|
-| `chains` | (bespoke `test_chain_assignment_returns_single_row` cross-checks `evm_chains_config()` registry) | Carve-out — no retire-flag pattern; intentionality lives in the active-list cross-check. |
+| `chains` | (bespoke `test_chain_assignment_returns_single_row` cross-checks all VM family config registries) | Carve-out — no retire-flag pattern; intentionality lives in the active-list cross-check. |
 | `protocol_contracts` | **HYBRID** | Adopted ahead of Fix B-1 silver wiring (this PR) — seed already has `is_active` + `deprecated_date`; test ships first so Fix B-1 doesn't re-introduce failure noise on first retire. |
 | `protocols` | **HYBRID** | Adopted in Fix B-2 PR (this PR) — seed CSV gains `is_active` + `deprecated_date`; silver retire predicate + detective test evolution ship together in one PR. |
 | `coingecko_token_contracts` | exactly-1 (legacy shape — stays) | Carve-out from the retire-flag pattern (see canonical-pattern doc above). Bronze-driven SCD2 + canonical-view exclusion together cover the intentionality axis without retire-flag columns; the exactly-1 detective test is the right shape because intentional absence is handled upstream (bronze-side CG drop closes `is_current` automatically; canonical-view exclusion drops at view layer, not dim layer — gold rows still exist for excluded contracts). |
