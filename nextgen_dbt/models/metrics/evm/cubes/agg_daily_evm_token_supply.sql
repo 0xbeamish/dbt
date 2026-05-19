@@ -78,9 +78,9 @@
 
 -- Phase 2.2 of metrics-mart v1 — circulating supply via FORWARD-FILLED address balances.
 -- WIDE-CUBE design — emits paired `_all` + `_scrubbed` columns per measure:
---   `_all`     = full universe; every holder counted, treasury+bridge+pegkeeper+premint INCLUDED
+--   `_all`     = full universe; every holder counted, treasury+bridge+peg_stability_mechanism+premint INCLUDED
 --   `_scrubbed`= Fork C5 umbrella applied via `is_circulating_for_this_token` (treasury,
---                bridge, pegkeeper, premint zeroed) + legacy COALESCE-to-1 pricing on USD
+--                bridge, peg_stability_mechanism, premint zeroed) + legacy COALESCE-to-1 pricing on USD
 -- Both columns aggregate from the same source rows in the same GROUP BY pass —
 -- atomic by `metric_hash`. Replaces the production+parity sibling architecture.
 --
@@ -93,7 +93,7 @@
 -- (date, contract, chain). Aggregating to the (date, chain, contract, asset_class) grain
 -- via SUM gives total supply. The `_scrubbed` CASE-WHEN zeros reserve-address contributions
 -- to mirror legacy stablecoin_metrics_automatic_labels.sql:12-39 premint+bridge zeroing
--- (extended to also cover treasury + pegkeeper via Fork C5).
+-- (extended to also cover treasury + peg_stability_mechanism via Fork C5).
 --
 -- Prior bug (pre-ART-7631): the cube SUMmed vw_evm_address_balances_labeled directly,
 -- but the event-driven base emits one row per (address, contract) only on dates with
@@ -233,13 +233,13 @@ daily_supply as (
         -- balance_native is FLOAT on the enriched view (raw / 10^decimals); cast SUM to FLOAT
         -- to match schema.yml data_type=float contract (FIXED vs REAL otherwise mismatches).
         --
-        -- _all flavor: full universe (treasury + bridge + pegkeeper + premint INCLUDED).
+        -- _all flavor: full universe (treasury + bridge + peg_stability_mechanism + premint INCLUDED).
         -- balance_usd uses raw amount_usd (NULL when pricing missing — nextgen-honest).
         sum(balance_usd)                                                                              as supply_usd_all,
         sum(balance_native)::float                                                                    as supply_native_all,
         count(distinct address)                                                                       as holder_count_all,
 
-        -- _scrubbed flavor: Fork C5 umbrella applied — treasury/bridge/pegkeeper/premint
+        -- _scrubbed flavor: Fork C5 umbrella applied — treasury/bridge/peg_stability_mechanism/premint
         -- contribute 0 to the sum/count via is_circulating_for_this_token CASE-WHEN.
         -- USD uses balance_usd_legacy = COALESCE(balance_usd, balance_native) — mirrors
         -- legacy waterfall_stablecoin_prices.sql:39 `else 1` fallback for pricing gaps.

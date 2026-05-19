@@ -64,7 +64,7 @@ select
     pc_token.asset_class as token_asset_class,
 
     -- ADDRESS DIM FLAG — circulating vs reserve for this specific token.
-    -- Predicate covers the treasury / bridge / pegkeeper / premint umbrella per
+    -- Predicate covers the treasury / bridge / peg_stability_mechanism / premint umbrella per
     -- Fork C5 (see metrics/decisions_log.md). Parity logic filters
     -- on is_circulating_for_this_token = TRUE to mirror legacy supply zeroing
     -- (macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39).
@@ -73,7 +73,7 @@ select
     NOT (
         pc_addr.contract_address is not null
         and pc_addr.parent_contract_address = ab.contract_address
-        and pc_addr.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
+        and pc_addr.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
     ) as is_circulating_for_this_token
 
 from {{ ref("fact_evm_address_balances") }} ab

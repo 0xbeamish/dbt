@@ -15,9 +15,88 @@ seeds:
           meta:
             description: "Fix C preventive: protocol_contracts_seed must be uniquely keyed on (chain, vm_type, contract_address). Catches duplicate-NK seed edits at boundary before they reach silver SCD2 windowing — where they'd manifest as tied lead/lag ordering and non-deterministic is_current selection (mantle bug shape). Per Bolton SCD2 seed audit Section 4."
 
+  - name: protocol_contracts_token_relationships_seed
+    description: |
+      Junction crosswalk seed: one row per (chain, contract_address, linked_chain,
+      linked_token_address, relationship_type, active_from) tuple. Captures
+      protocol-contract → token relationships beyond what a single
+      parent_contract_address scalar on `gold_protocol_contracts` can express.
+
+      Phase 1 (per design doc `documentation/metrics/protocol_contracts_unified_design.md`):
+      starter rows only — 2-3 smoke-test rows exercising distinct
+      relationship_type values. Phase 2 backfills hundreds of rows migrated
+      from `gold_protocol_contracts.parent_contract_address`.
+
+      `active_from` is NOT NULL DEFAULT '1970-01-01' per design §2.A.ii
+      (Option C belt-and-suspenders): NULL on active_from would defeat the
+      ANSI UNIQUE invariant on the composite natural key. Sentinel '1970-01-01'
+      applies uniformly to backfill rows AND live-additions that lack a
+      genuine effective-start timestamp.
+    columns:
+      - name: chain
+        description: "The contract address's home chain (natural key part 1)."
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Protocol contract address (natural key part 2). LOWER-normalized in bronze; the seed should already hold lowercase for EVM addresses."
+        tests:
+          - not_null
+      - name: linked_chain
+        description: "The linked token's chain (natural key part 3). Same-chain default: linked_chain = chain. Cross-chain relationships supported."
+        tests:
+          - not_null
+      - name: linked_token_address
+        description: "The linked token contract address (natural key part 4). LOWER-normalized in bronze."
+        tests:
+          - not_null
+      - name: relationship_type
+        description: "Enum categorizing the relationship (natural key part 5). v1 vocabulary: token_issuer_held / token_bridge_lock / token_wrap_mint / token_collateral_circulating. Drives per-flavor exclusion via flavor IN-lists; the suffix encodes circulation-status (_held/_lock/_mint = excluded; _circulating = NOT excluded)."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - token_issuer_held
+                - token_bridge_lock
+                - token_wrap_mint
+                - token_collateral_circulating
+              config:
+                severity: error
+              meta:
+                description: "Phase 1 v1 vocabulary lock. New values land via the design doc governance process (§10.C) — same PR adds the value here, to the silver+gold schema accepted_values, and to the CLAUDE.md vocabulary table."
+      - name: active_from
+        description: "Relationship validity start date (natural key part 6). NOT NULL DEFAULT '1970-01-01' per design §2.A.ii — Option C belt-and-suspenders against ANSI UNIQUE/NULL defeat. Part of the composite natural key, so NULL would silently break uniqueness."
+        tests:
+          - not_null:
+              config:
+                severity: error
+              meta:
+                description: "Option C belt-and-suspenders — see column doc."
+      - name: active_to
+        description: "Relationship validity end date. NULL = currently active (the common case). Non-NULL only when the relationship has rotated (bridge V1 → V2, etc.). NOT part of the natural key — same NK with a closed active_to + a re-opened row with a fresh active_from represents the rotation."
+      - name: source_identifier
+        description: "Provenance tag — required, names the batch / audit / migration that produced the row. Phase 1 smoke-test rows use 'phase1_smoke_test'; Phase 2 migration uses 'migrated_from_parent_column'; Phase 4 batches use audit-specific identifiers (e.g., 'polygon_bridge_audit_2024')."
+        tests:
+          - not_null
+      - name: notes
+        description: "Free-text justification. NULL permitted but discouraged — every row should explain its reasoning so future-engineer audits can reconstruct intent."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_protocol_contracts_token_relationships_seed_natural_key
+          combination_of_columns:
+            - chain
+            - contract_address
+            - linked_chain
+            - linked_token_address
+            - relationship_type
+            - active_from
+          config:
+            severity: error
+          meta:
+            description: "Seed-boundary preventive: catches duplicate natural keys before they propagate to bronze/silver. The 6-column composite is the design-locked NK per §2.A.ii."
+
 models:
   - name: gold_protocol_contracts
-    description: "Gold layer: Unified protocol contract and special address registry with full historical tracking (SCD Type 2). Contains all protocol-associated addresses: smart contracts (tokens, pools, routers, bridges, vaults), treasury addresses, and special-purpose addresses (fee collectors, multisigs, pegkeepers). Enables joining to protocols dimension via artemis_protocol_id."
+    description: "Gold layer: Unified protocol contract and special address registry with full historical tracking (SCD Type 2). Contains all protocol-associated addresses: smart contracts (tokens, pools, routers, bridges, vaults), treasury addresses, and special-purpose addresses (fee collectors, multisigs, peg-stability mechanisms). Enables joining to protocols dimension via artemis_protocol_id."
     tests:
       - dbt_utils.unique_combination_of_columns:
           name: unique_current_contracts
@@ -88,10 +167,12 @@ models:
         tests:
           - not_null
       - name: contract_type
-        description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, pegkeeper, premint, infrastructure, other)"
+        description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, peg_stability_mechanism, premint, infrastructure, other). The 'peg_stability_mechanism' umbrella (post Option B ratify) collapses the historical 'pegkeeper' + 'psm' Level-1 values; vendor implementations live at contract_subtype (maker_psm / sky_lite_psm / curve_pegkeeper / frax_amo). The accepted_values test below is scoped to is_current=TRUE — historical SCD2 versions preserve the pre-rename labels for audit-trail fidelity and are intentionally NOT re-validated against the post-rename vocabulary."
         tests:
           - accepted_values:
-              values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'pegkeeper', 'premint', 'infrastructure', 'other']
+              values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'peg_stability_mechanism', 'premint', 'infrastructure', 'other']
+              config:
+                where: "is_current = true"
       - name: contract_subtype
         description: "Level 2 classification - How it's IMPLEMENTED. For tokens: erc20/erc721/erc1155/spl_token. For bridges: wormhole/layerzero_oft/circle_cctp/stargate/axelar. For treasuries: reserve/primary_reserve/minter/protocol_owned_liquidity."
       - name: asset_class
@@ -176,3 +257,211 @@ models:
         description: "Hash of mutable attributes for change detection"
         tests:
           - not_null
+
+  - name: gold_protocol_contracts_token_relationships
+    description: |
+      Junction crosswalk between protocol contracts and the tokens they
+      relate to. One row per (chain, contract_address, linked_chain,
+      linked_token_address, relationship_type, active_from) tuple. Schema
+      lock per design `documentation/metrics/protocol_contracts_unified_design.md`
+      §2.A.ii.
+
+      Phase 1 surface: additive. Existing
+      `gold_protocol_contracts.parent_contract_address` is unchanged; this
+      crosswalk lives alongside as a dual-write target. Phase 2 backfills
+      from the parent column; Phase 3 rewrites the
+      `is_circulating_for_this_token` derivation off this surface; Phase 5
+      retires the parent column.
+
+      No SCD2 windowing on this table — `active_from` / `active_to` carry
+      the relationship's lifecycle boundary; the parent dim's `is_current`
+      / `effective_*` carry the address-metadata SCD2 boundary. The two
+      boundaries are intentionally on separate surfaces; see
+      `vw_protocol_contracts_token_relationships_enriched` for the
+      analyst-facing JOIN.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_protocol_contracts_token_relationships_natural_key
+          combination_of_columns:
+            - chain
+            - contract_address
+            - linked_chain
+            - linked_token_address
+            - relationship_type
+            - active_from
+          config:
+            severity: error
+          meta:
+            description: "Composite natural-key invariant per design §2.A.ii. Catches NK drift between the seed boundary and the published surface."
+    columns:
+      - name: artemis_protocol_contracts_token_relationship_id
+        description: "Surrogate key — content-hash of the 6-column natural key via dbt_utils.generate_surrogate_key(). NOT a concat(derived_fk, ':', nk) form — content-hash avoids the surrogate-key derivation hazard documented in models/dimensions/CLAUDE.md."
+        tests:
+          - not_null
+          - unique
+      - name: chain
+        description: "The contract address's home chain (NK part 1)."
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Protocol contract address (NK part 2). LOWER-normalized in bronze for case-insensitive VMs."
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_protocol_contracts')
+              field: contract_address
+              to_condition: "is_current = true"
+              config:
+                severity: warn
+              meta:
+                description: "FK validation — every crosswalk contract_address SHOULD be a known protocol contract (filtered to parent dim is_current). severity=warn (not error) because the analyst-facing `vw_protocol_contracts_token_relationships_enriched` uses LEFT JOIN on this endpoint to preserve rows under incomplete coverage; severity=error would block the LEFT JOIN safety valve from ever surfacing the gap. Phase 4 will tighten as coverage closes. Single-column FK; cross-chain ambiguity gets a separate composite (chain, contract_address) FK test (tracked outside this PR)."
+      - name: linked_chain
+        description: "The linked token's chain (NK part 3). Same-chain default; cross-chain relationships supported."
+        tests:
+          - not_null
+      - name: linked_token_address
+        description: "The linked token contract address (NK part 4). LOWER-normalized in bronze."
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_protocol_contracts')
+              field: contract_address
+              to_condition: "is_current = true"
+              config:
+                severity: warn
+              meta:
+                description: "FK validation — the linked TOKEN SHOULD also be a known protocol contract. severity=warn (not error) because token-side coverage is the load-bearing gap: Phase 4 backfills add multi-bridge / multi-VM token rows iteratively, and during the backfill window crosswalk rows may reference tokens whose protocol_contracts rows haven't landed yet. The enriched view's LEFT JOIN on this endpoint surfaces the gap as NULL token-side columns rather than dropping the row; severity=error here would block the safety valve. Single-column FK; see contract_address FK note for the composite-FK followup."
+      - name: relationship_type
+        description: "Enum categorizing the relationship (NK part 5). Drives per-flavor exclusion via flavor IN-lists."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - token_issuer_held
+                - token_bridge_lock
+                - token_wrap_mint
+                - token_collateral_circulating
+              config:
+                severity: error
+      - name: active_from
+        description: "Relationship validity start date (NK part 6). NOT NULL — see seed schema for Option C belt-and-suspenders rationale."
+        tests:
+          - not_null
+      - name: active_to
+        description: "Relationship validity end date. NULL = currently active. NOT part of the natural key."
+      - name: source_identifier
+        description: "Provenance tag identifying the batch/audit/migration that produced the row."
+        tests:
+          - not_null
+      - name: notes
+        description: "Free-text justification."
+      - name: contract_vm_type
+        description: "Denormalized vm_type for the contract's chain (convenience for downstream joins). Resolved via chains_lookup in bronze."
+        tests:
+          - not_null
+      - name: contract_artemis_chain_id
+        description: "Denormalized FK to chains for the contract's chain."
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_chains_metadata')
+              field: artemis_chain_id
+              to_condition: "is_current = true"
+      - name: linked_vm_type
+        description: "Denormalized vm_type for the linked token's chain."
+        tests:
+          - not_null
+      - name: linked_artemis_chain_id
+        description: "Denormalized FK to chains for the linked token's chain."
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_chains_metadata')
+              field: artemis_chain_id
+              to_condition: "is_current = true"
+      - name: source_system
+        description: "Source-system tag ('seed' for the Phase-1 seed-driven path; future ingestion sources can override)."
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 of mutable attributes (active_to, notes, source_identifier) for change-tracking."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "When the row was last observed in bronze."
+        tests:
+          - not_null
+      - name: updated_at
+        description: "When the gold row was last materialized."
+        tests:
+          - not_null
+
+  - name: vw_protocol_contracts_token_relationships_enriched
+    description: |
+      Analyst-facing enriched view. Denormalizes the junction crosswalk by
+      joining BOTH endpoints back to `gold_protocol_contracts` — address-side
+      and linked-token-side. Ships at Phase 1 per design §8 Q19 + §10 so
+      analysts have an ergonomic surface from day 1.
+
+      One row per crosswalk row. See the view's header docstring for:
+        - Multi-relationship-row case (same address-token pair can carry
+          distinct relationship_type values OR repeat across active_from
+          epochs).
+        - Boundary semantics — `pc_*.is_current` (dim SCD2) vs `active_to`
+          (relationship lifecycle); the two are independent.
+
+      LEFT JOINs preserve crosswalk rows even when the token-side coverage
+      is incomplete (NULL token-side metadata surfaces rather than silently
+      dropping). The bronze + crosswalk FK tests guarantee the address-side
+      JOIN always finds a row in steady state.
+    columns:
+      - name: artemis_protocol_contracts_token_relationship_id
+        description: "Crosswalk surrogate key (pass-through from gold_protocol_contracts_token_relationships)."
+        tests:
+          - not_null
+      - name: chain
+        description: "Contract's chain."
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Protocol contract address."
+        tests:
+          - not_null
+      - name: linked_chain
+        description: "Linked token's chain."
+        tests:
+          - not_null
+      - name: linked_token_address
+        description: "Linked token contract address."
+        tests:
+          - not_null
+      - name: relationship_type
+        description: "Relationship enum."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - token_issuer_held
+                - token_bridge_lock
+                - token_wrap_mint
+                - token_collateral_circulating
+      - name: active_from
+        description: "Relationship validity start."
+        tests:
+          - not_null
+      - name: active_to
+        description: "Relationship validity end. NULL = currently active."
+      - name: contract_protocol_code
+        description: "Protocol code of the address-side contract (from gold_protocol_contracts)."
+      - name: contract_type
+        description: "contract_type of the address-side (from gold_protocol_contracts)."
+      - name: token_symbol
+        description: "Token symbol of the linked token (from gold_protocol_contracts)."
+      - name: token_asset_class
+        description: "asset_class of the linked token (from gold_protocol_contracts). 'stablecoin' / 'governance_token' / 'wrapped_token' / etc."
+      - name: token_peg_currency
+        description: "peg_currency of the linked token, if stablecoin (from gold_protocol_contracts)."
+      - name: contract_is_current
+        description: "Address-side dim SCD2 boundary — TRUE = address metadata is the current SCD2 version. Independent of crosswalk active_to."
+      - name: token_is_current
+        description: "Linked-token-side dim SCD2 boundary — TRUE = token metadata is the current SCD2 version. Independent of crosswalk active_to."

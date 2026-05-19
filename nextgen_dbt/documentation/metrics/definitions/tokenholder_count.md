@@ -44,7 +44,7 @@ Parity sibling: [`parity_agg_daily_evm_token_supply.parity_holder_count`](../../
 
 ## `_scrubbed` = Fork C5 umbrella + canonical parity test post-cutover
 
-The `_scrubbed` flavor for tokenholder count is the Fork F mechanism applied via the Fork C5 umbrella — identical to the supply-class `_scrubbed` filter set (see [`supply.md`](supply.md) "Legacy chain-asymmetric vs nextgen symmetric" framing). The umbrella `('treasury', 'bridge', 'pegkeeper', 'premint')` is the closed set; `_scrubbed` zeros these contract types in the COUNT DISTINCT via the `is_circulating_for_this_token` flag.
+The `_scrubbed` flavor for tokenholder count is the Fork F mechanism applied via the Fork C5 umbrella — identical to the supply-class `_scrubbed` filter set (see [`supply.md`](supply.md) "Legacy chain-asymmetric vs nextgen symmetric" framing). The umbrella `('treasury', 'bridge', 'peg_stability_mechanism', 'premint')` is the closed set; `_scrubbed` zeros these contract types in the COUNT DISTINCT via the `is_circulating_for_this_token` flag.
 
 Post-Phase-2 cutover, **`holder_count_scrubbed` becomes the canonical column for QH `legacy ↔ nextgen_scrubbed` parity comparison** for tokenholder_count. The bare `holder_count` column (= `nextgen_all`) is the no-methodology variant. Three QH arms:
 
@@ -60,7 +60,7 @@ The current parity_index entry for `stablecoin_tokenholder_count` reads `GOLD.EV
 
 ## Drift expectation
 
-- **Production vs legacy (lg ↔ nx)**: production includes Fork C5 umbrella addresses (treasury/bridge/pegkeeper/premint); legacy excludes them via the `stablecoin_supply > 0` filter cascading the row-level zeroing. So production holder count > legacy holder count by ~(# of reserve-style addresses with positive balance for that contract). Typically a small fixed offset per stablecoin contract.
+- **Production vs legacy (lg ↔ nx)**: production includes Fork C5 umbrella addresses (treasury/bridge/peg_stability_mechanism/premint); legacy excludes them via the `stablecoin_supply > 0` filter cascading the row-level zeroing. So production holder count > legacy holder count by ~(# of reserve-style addresses with positive balance for that contract). Typically a small fixed offset per stablecoin contract.
 - **Parity vs legacy (lg ↔ parity)**: cent-perfect — both apply the umbrella zeroing/exclusion. Empirically aligned on USDT/USDC ethereum.
 
 ## Status

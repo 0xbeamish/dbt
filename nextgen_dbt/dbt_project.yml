@@ -1817,6 +1817,17 @@ seeds:
       +group: protocol_contracts
       +database: RAW
       +schema: PROTOCOLS_METADATA
+    protocol_contracts_token_relationships_seed:
+      +group: protocol_contracts
+      +database: RAW
+      +schema: PROTOCOLS_METADATA
+      +column_types:
+        # Option C belt-and-suspenders for active_from: NOT NULL DEFAULT '1970-01-01'
+        # is enforced at the seed via `not_null` test + the canonical sentinel value;
+        # explicit `date` typing prevents dbt's CSV type-inference from mis-inferring
+        # it as varchar when all rows happen to share the sentinel.
+        active_from: date
+        active_to: date
 
     # Discovery seeds (future: factory_registry_seed, bridge_event_signatures_seed)
     discovery:

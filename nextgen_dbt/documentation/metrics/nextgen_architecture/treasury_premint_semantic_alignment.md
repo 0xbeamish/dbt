@@ -20,10 +20,10 @@ All three are valid values in the `contract_type` enum, declared at [`. /. /mode
 
 ```yaml
 - name: contract_type
- description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, pegkeeper, premint, infrastructure, other)"
+ description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, peg_stability_mechanism, premint, infrastructure, other)"
  tests:
  - accepted_values:
- values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'pegkeeper', 'premint', 'infrastructure', 'other']
+ values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'peg_stability_mechanism', 'premint', 'infrastructure', 'other']
 ```
 
 The distinction is real for analysts: a treasury reflects "who controls the supply"; a premint reflects "where the supply was created"; a bridge reflects "how supply moves between chains." These three can describe the same on-chain address in different framings (a protocol's mint-burn module IS a treasury that ALSO mints/burns), but the canonical primary classification differs by which semantic the address most strongly represents.

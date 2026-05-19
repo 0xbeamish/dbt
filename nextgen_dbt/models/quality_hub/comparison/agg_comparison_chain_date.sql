@@ -384,7 +384,7 @@ holders_legacy as (
 
 holders_nextgen_scrubbed as (
     -- Reads holder_count_scrubbed from the wide chain-grain supply cube.
-    -- Fork C5 umbrella applied: treasury/bridge/pegkeeper/premint addresses zeroed.
+    -- Fork C5 umbrella applied: treasury/bridge/peg_stability_mechanism/premint addresses zeroed.
     select
         block_date,
         chain,

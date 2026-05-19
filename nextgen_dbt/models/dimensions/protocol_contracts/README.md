@@ -6,7 +6,7 @@ The `protocol_contracts` dimension is a comprehensive registry of **all protocol
 
 - **Smart contracts:** Deployed code (tokens, pools, routers, bridges, vaults)
 - **Treasury addresses:** Protocol reserves, backing, treasuries
-- **Special-purpose addresses:** Fee collectors, multisigs, pegkeepers
+- **Special-purpose addresses:** Fee collectors, multisigs, peg-stability mechanisms
 
 This unified dimension replaces:
 - Legacy per-chain stablecoin contract tables (one table per chain)
@@ -69,7 +69,7 @@ Primary classification by purpose and function.
 | **`nft`** | NFT collection contracts | Yes (limited) | No (NULL) | CryptoPunks, BAYC, generative art |
 | **`fee_collector`** | Fee collection addresses | No | No (NULL) | Protocol revenue, fee recipients |
 | **`multisig`** | Multisig wallet contracts | No | No (NULL) | Gnosis Safe, DAO multisigs |
-| **`pegkeeper`** | Peg stability mechanisms | No | No (NULL) | Curve pegkeepers, stability modules |
+| **`peg_stability_mechanism`** | Peg-stability modules + pegkeepers (umbrella collapses historical `pegkeeper` + `psm` per Option B ratify) | No | No (NULL) | MakerDAO USDC PSM, Sky DssLitePsm, Curve crvUSD pegkeepers, FRAX AMOs |
 | **`premint`** | Legacy premint addresses (mint authorities, reserves, operations addresses carried over from legacy stablecoin tables) | No | No (NULL) | Circle USDC mint authority, USDC reserve, USDC operations |
 | **`infrastructure`** | Protocol-supporting infrastructure contracts | No | No (NULL) | L2 batch submitters, dispute-game factories, payment routers, lending controllers, price oracles |
 | **`other`** | Edge-case contracts that don't fit the categories above | No | No (NULL) | MEV auction contracts, miscellaneous protocol contracts |
@@ -130,6 +130,17 @@ Technical implementation details and standards.
 - **`gnosis_safe`** - Gnosis Safe multisig
 - **`timelock`** - Timelock controller
 - **`dao_multisig`** - DAO governance multisig
+
+### Peg-Stability-Mechanism Subtypes (contract_type='peg_stability_mechanism')
+
+Vendor implementations of the peg-stability-mechanism umbrella. Each subtype names a specific protocol's PSM/pegkeeper family — the umbrella exists because every implementation shares the same on-chain behavior shape (holds backing for an algorithmic stablecoin; conducts pegkeeping swaps or AMO operations), while the per-vendor mechanism differs in detail.
+
+- **`maker_psm`** - MakerDAO Peg Stability Module contracts (USDC PSM, USDP PSM, GUSD PSM). Hold third-party stablecoins as collateral backing DAI minted via PSM; per-pair `relationship_type` distinguishes "issuer-controlled" (DAI) from "third-party collateral" (USDC, USDP, GUSD).
+- **`sky_lite_psm`** - Sky DssLitePsm (post-MakerDAO Endgame Sky rebrand). Holds DAI as part of Sky's issuer-controlled supply.
+- **`curve_pegkeeper`** - Curve crvUSD PegKeepers and Controllers. Algorithmic supply-management contracts; mint/burn crvUSD against the LLAMMA stableswap pools to defend the $1 peg.
+- **`frax_amo`** - FRAX Algorithmic Market Operations (AMO) contracts. Hold collateral and conduct algorithmic supply ops for FRAX.
+
+NULL is acceptable when the implementing protocol's mechanism doesn't fit an existing subtype label — operators can backfill as new protocols are identified.
 
 ---
 
@@ -238,7 +249,7 @@ Categorizes tokens by their economic function and purpose:
 
 ---
 
-## Treasury/Bridge/Pegkeeper Umbrella for Parity Logic
+## Treasury/Bridge/Peg-Stability-Mechanism Umbrella for Parity Logic
 
 This dim provides the canonical surface for legacy → parity methodology fold-in (per `nextgen_dbt/documentation/metrics/`). The three `contract_type` umbrella values + their subtypes together represent the addresses whose supply is excluded from "circulating" totals and whose transfers are tagged as mint/burn for parity-volume computation.
 
@@ -250,9 +261,9 @@ Three peer first-class values for parity logic — all already in the existing `
 |---|---|---|
 | `treasury` | Entity-controlled wallet — protocol-owned holding address | reserve-style (excluded from circulating) |
 | `bridge` | Cross-chain bridge contract | reserve-style on source chain (locked supply when bridged out) |
-| `pegkeeper` | Algorithmic supply management contract (Curve LLAMMA controllers, peg-stability modules) | reserve-style with active mint/burn behavior |
+| `peg_stability_mechanism` | Peg-stability modules + pegkeepers (umbrella collapses historical `pegkeeper` + `psm` per Option B ratify; vendor specifics live at `contract_subtype`) | reserve-style with active mint/burn behavior |
 
-For parity logic, downstream consumers treat all three uniformly (`contract_type IN ('treasury', 'bridge', 'pegkeeper', 'premint')`). The schema-level distinction is preserved for analyst-facing semantic fidelity; the consumer collapses the distinction for the parity supply / transfer exclusion.
+For parity logic, downstream consumers treat all three uniformly (`contract_type IN ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')`). The schema-level distinction is preserved for analyst-facing semantic fidelity; the consumer collapses the distinction for the parity supply / transfer exclusion.
 
 ### Implementation subtypes (`contract_subtype`)
 
@@ -260,7 +271,7 @@ For parity logic, downstream consumers treat all three uniformly (`contract_type
 
 - **Under `treasury`:** `reserve` / `primary_reserve` / `secondary_reserve` / `minter` / `protocol_owned_liquidity`.
 - **Under `bridge`:** `canonical_bridge` / `wormhole` / `layerzero_oft` / `circle_cctp` / `stargate` / `across` / `axelar` / `hyperlane` / `chainlink_ccip`.
-- **Under `pegkeeper`:** NULL initially (umbrella-specific; sub-classification is a future schema-enum extension).
+- **Under `peg_stability_mechanism`:** `maker_psm` / `sky_lite_psm` / `curve_pegkeeper` / `frax_amo` (see "Peg-Stability-Mechanism Subtypes" section above). NULL acceptable when no existing subtype matches.
 
 When the underlying protocol is known, populate the subtype. NULL is acceptable when unknown — operators can backfill as new protocols are identified.
 
@@ -271,7 +282,7 @@ When the underlying protocol is known, populate the subtype. NULL is acceptable 
 - Tether-style un-released supply → `contract_type='treasury'` + `contract_subtype='reserve'`.
 - Protocol minter modules (Ethena MintingV2, USDS minter, etc.) → `contract_type='treasury'` + `contract_subtype='minter'`.
 
-The 16 existing `contract_type='premint'` rows on Solana stay as-is until the Phase 1a Solana sweep reclassifies them (per `nextgen_dbt/documentation/metrics/rollout_playbook.md` §B "Canonical reclassification case"). Consumer predicates include `'premint'` in the umbrella predicate (`IN ('treasury', 'bridge', 'pegkeeper', 'premint')`) for backward-compat during the transition; once the Solana sweep completes, `'premint'` can be dropped from the predicate in a follow-up PR.
+The 16 existing `contract_type='premint'` rows on Solana stay as-is until the Phase 1a Solana sweep reclassifies them (per `nextgen_dbt/documentation/metrics/rollout_playbook.md` §B "Canonical reclassification case"). Consumer predicates include `'premint'` in the umbrella predicate (`IN ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')`) for backward-compat during the transition; once the Solana sweep completes, `'premint'` can be dropped from the predicate in a follow-up PR.
 
 ### Consumer flag: `is_circulating`
 
@@ -283,7 +294,7 @@ Predicate shape:
 
 ```sql
 NOT (
-    pc.contract_type IN ('treasury', 'bridge', 'pegkeeper', 'premint')
+    pc.contract_type IN ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
     AND pc.contract_address = tt.contract_address  -- matched on (chain, contract_address)
 ) AS is_circulating
 ```

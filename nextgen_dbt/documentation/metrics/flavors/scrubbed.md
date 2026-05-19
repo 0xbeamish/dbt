@@ -30,7 +30,7 @@ NO Fork F application — transfers don't carry balance-level circulating semant
 
 Mirrors legacy `stablecoin_supply` semantic via Fork F:
 1. **`balance_native > 0`** (noise floor — drops sub-dollar float-precision residuals; not a methodology filter; applied to both `_scrubbed` and `_raw`)
-2. **Fork F zeroing** via `is_circulating_for_this_token = FALSE` → balance contribution zeroed (Fork C5 umbrella: `'treasury', 'bridge', 'pegkeeper', 'premint'`). See "Fork F + Fork C5 umbrella" subsection below.
+2. **Fork F zeroing** via `is_circulating_for_this_token = FALSE` → balance contribution zeroed (Fork C5 umbrella: `'treasury', 'bridge', 'peg_stability_mechanism', 'premint'`). See "Fork F + Fork C5 umbrella" subsection below.
 3. **COALESCE-to-1 for missing prices** (inherited via `vw_evm_address_balances_enriched` with C-path pricing; mirrors legacy waterfall fallback for stablecoins)
 4. **Holder count discipline**: `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)` (mirrors legacy zeroing propagation via `WHERE stablecoin_supply > 0`)
 
@@ -54,16 +54,16 @@ TBD. Not yet materialized with paired `_scrubbed`/`nextgen_all` columns. Defer t
 
 ## Fork F + Fork C5 umbrella (supply + tokenholder)
 
-Fork F is the principle of zeroing balance contributions from addresses whose `contract_type` falls inside the **Fork C5 umbrella**: `('treasury', 'bridge', 'pegkeeper', 'premint')`. Fork F's mechanism in nextgen is the row-level flag `is_circulating_for_this_token` (= TRUE when the address is NOT in the umbrella).
+Fork F is the principle of zeroing balance contributions from addresses whose `contract_type` falls inside the **Fork C5 umbrella**: `('treasury', 'bridge', 'peg_stability_mechanism', 'premint')`. Fork F's mechanism in nextgen is the row-level flag `is_circulating_for_this_token` (= TRUE when the address is NOT in the umbrella).
 
 **Legacy applied this PER CHAIN ASYMMETRICALLY** via `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39`:
 - **ETH + TRON**: zero premint + bridge addresses (chain-level address-list lookup via `fact_<chain>_stablecoin_premint_addresses` + `_bridge_addresses`).
 - **SOL / CELO / TON / SUI / POLYGON / AVALANCHE / APTOS / KAIA / KATANA / NEAR**: zero premint only.
 - **All other chains**: NO zeroing.
 
-**Nextgen `_scrubbed` applies the Fork C5 umbrella SYMMETRICALLY** on every chain. This makes nextgen MORE filtered than legacy on chains where legacy doesn't zero anything (treasury + pegkeeper categories have no legacy analog).
+**Nextgen `_scrubbed` applies the Fork C5 umbrella SYMMETRICALLY** on every chain. This makes nextgen MORE filtered than legacy on chains where legacy doesn't zero anything (treasury + peg_stability_mechanism categories have no legacy analog).
 
-This is a **deliberate parity-vs-legacy delta** ratified by Chris. The umbrella expansion is the "circulating supply" definition Chris ratified for the wide cube — it includes premint alongside bridge, pegkeeper, and treasury, all flagged via the single `is_circulating_for_this_token` row-level attribute.
+This is a **deliberate parity-vs-legacy delta** ratified by Chris. The umbrella expansion is the "circulating supply" definition Chris ratified for the wide cube — it includes premint alongside bridge, peg_stability_mechanism, and treasury, all flagged via the single `is_circulating_for_this_token` row-level attribute.
 
 Empirical impact:
 - ETH USDT/USDC: within parity-warn band post-#4581 seed reclassification.
@@ -173,5 +173,5 @@ Legacy `_artemis` arm value for USDe ETH 2026-05-16 = $294.5M (-28% vs `_all`, d
 2. **Upstream `fact_<chain>_stablecoin_transfers` filter inventory**. What row-level filters does the base transfers fact apply before reaching the metric macro? Premint/bridge address exclusion is one; others to be confirmed.
 3. **`_scrubbed` COALESCE-to-1 retention post-legacy-decom**. Once legacy is fully decommissioned, consider whether to keep the implicit-$1 fallback or switch to nextgen pricing-gap discipline (NULL USD when pricing missing). Ratified RETAIN for cutover; revisit post-decom.
 4. **DAU premint-sender exclusion** (deferred per PR #4594 footnote). Whether legacy DAU on ETH/TRON additionally excludes premint senders upstream is open. Investigate post-cutover if a residual gap surfaces on premint-active contracts.
-5. **Fork C5 enum finality**. Confirm `('treasury', 'bridge', 'pegkeeper', 'premint')` is the closed set for the supply + tokenholder `_scrubbed` filter. Any future addition (e.g., a new `contract_type` like `restricted` or `lock_box`) should explicitly join the umbrella OR be excluded; not silently inferred.
+5. **Fork C5 enum finality**. Confirm `('treasury', 'bridge', 'peg_stability_mechanism', 'premint')` is the closed set for the supply + tokenholder `_scrubbed` filter. Any future addition (e.g., a new `contract_type` like `restricted` or `lock_box`) should explicitly join the umbrella OR be excluded; not silently inferred.
 6. **Future-revision pointer — semantic tension on mint/burn DAU**: minters and burners are real on-chain activity. Legacy convention treats them as mechanical, hence excluded. If consumer feedback or a future semantic ratify shifts the canonical "active addresses" definition, the `_scrubbed` DAU CASE-WHEN should be revisited. Recommend keeping the current legacy mirror until/unless explicit ratify shift.

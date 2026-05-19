@@ -57,3 +57,98 @@ models:
               values: ['USD','EUR','GBP','JPY','AUD','BRL','IDR','MXN','CAD','CHF','ZAR','NGN','KES','GHS','KZT','TRY','SGD','RUB','AZN','PHP','XAU']
               config:
                 where: "peg_currency is not null"
+
+  - name: silver_protocol_contracts_token_relationships
+    description: |
+      Silver current-row projection of the protocol-contracts → token
+      relationships crosswalk. NO SCD2 windowing per design lock — MERGE on
+      the surrogate key overwrites the row when bronze observes attribute
+      drift on non-NK columns (notes, active_to, source_identifier).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          name: unique_silver_protocol_contracts_token_relationships_nk
+          combination_of_columns:
+            - chain
+            - contract_address
+            - linked_chain
+            - linked_token_address
+            - relationship_type
+            - active_from
+          config:
+            severity: error
+    columns:
+      - name: artemis_protocol_contracts_token_relationship_id
+        description: "Surrogate key — content-hash form (`dbt_utils.generate_surrogate_key()`) over the 6-column natural key. Pass-through from bronze; MERGE on this key in silver gives the current-row projection."
+        tests:
+          - not_null
+          - unique
+      - name: chain
+        description: "Contract's home chain (natural key part 1). Pass-through from bronze."
+        tests:
+          - not_null
+      - name: contract_vm_type
+        description: "Contract chain's vm_type (denormalized via chains lookup in bronze). Carried for downstream consumer convenience — avoids re-joining chains to read vm_type."
+        tests:
+          - not_null
+      - name: contract_artemis_chain_id
+        description: "FK to chains.artemis_chain_id for the contract's chain (denormalized via chains lookup in bronze). Bronze INNER JOINs to chains, so NULL here would indicate an upstream chains-dim coverage gap."
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Protocol contract address (natural key part 2). LOWER-normalized in bronze for case-insensitive VMs (svm/xrpl/tvm/stellar/ton preserve case)."
+        tests:
+          - not_null
+      - name: linked_chain
+        description: "Linked token's chain (natural key part 3). Same-chain default; cross-chain relationships supported."
+        tests:
+          - not_null
+      - name: linked_vm_type
+        description: "Linked chain's vm_type (denormalized via chains lookup in bronze)."
+        tests:
+          - not_null
+      - name: linked_artemis_chain_id
+        description: "FK to chains.artemis_chain_id for the linked token's chain (denormalized via chains lookup in bronze)."
+        tests:
+          - not_null
+      - name: linked_token_address
+        description: "Linked token contract address (natural key part 4). LOWER-normalized in bronze."
+        tests:
+          - not_null
+      - name: relationship_type
+        description: "Relationship enum (natural key part 5). Drives per-flavor exclusion via flavor IN-lists."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - token_issuer_held
+                - token_bridge_lock
+                - token_wrap_mint
+                - token_collateral_circulating
+      - name: active_from
+        description: "Relationship validity start date (natural key part 6). NOT NULL via Option C belt-and-suspenders (seed not_null + bronze WHERE filter); the composite NK invariant depends on this — NULL would defeat ANSI UNIQUE."
+        tests:
+          - not_null
+      - name: active_to
+        description: "Relationship validity end date. NULL = currently active (the common case). Non-NULL only when the relationship has rotated (bridge V1 → V2, etc.). NOT part of the natural key — the same NK with a closed active_to + a re-opened row with a fresh active_from represents a rotation."
+      - name: source_identifier
+        description: "Provenance tag identifying the batch / audit / migration that produced the row. Phase 1 smoke-test rows: 'phase1_smoke_test'. Phase 2 migration: 'migrated_from_parent_column'. Phase 4 batches: audit-specific identifiers."
+        tests:
+          - not_null
+      - name: notes
+        description: "Free-text justification. NULL permitted but discouraged — every row should explain its reasoning so future-engineer audits can reconstruct intent."
+      - name: source_system
+        description: "Source system tag. Currently 'seed' for the Phase 1 seed-driven path; future ingestion sources (on-chain event observation, third-party registries) would emit different values."
+        tests:
+          - not_null
+      - name: attribute_hash
+        description: "MD5 hash of mutable attributes (active_to, notes, source_identifier) for change detection on non-NK fields. Used by silver to know when bronze observed a real attribute drift vs an identical re-observation."
+        tests:
+          - not_null
+      - name: ingested_at
+        description: "When the row was last observed in bronze (pass-through of bronze's observed_at). Drives silver's incremental high-water-mark via `observed_at > max(ingested_at)`."
+        tests:
+          - not_null
+      - name: updated_at
+        description: "When the silver row was last materialized. Stamped at silver-build time; advances on every run."
+        tests:
+          - not_null

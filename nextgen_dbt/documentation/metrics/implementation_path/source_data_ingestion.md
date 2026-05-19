@@ -17,7 +17,7 @@ Meanwhile (verified via read-only Snowflake query on 2026-05-14):
 
 - Ethena MintingV2 `0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34` IS in the dim on ethereum, but classified as `contract_type='treasury'` with `parent_contract_address='0x4c9edd…68b3'` (USDe).
 - Tether "Un-released Supply" `0x5754284f345afc66a98fbb0a0afe71e0f007b949` — same pattern, `contract_type='treasury'`, parent USDT.
-- crvUSD pegKeeper `0x9201da0D97CaAAff53f01B2fB56767C7072dE340` — `contract_type='treasury'`, subtype `pegkeeper`, parent crvUSD.
+- crvUSD pegKeeper `0x9201da0D97CaAAff53f01B2fB56767C7072dE340` — `contract_type='treasury'`, subtype `peg_stability_mechanism`, parent crvUSD.
 
 **Three patterns mapped to legacy `fact_ethereum_stablecoin_premint_addresses` already exist in the nextgen dim** — just under `contract_type='treasury'` instead of the (more correct) `contract_type='premint'`. Per Bolton's [`. /nextgen_architecture/treasury_premint_semantic_alignment.md`](. /nextgen_architecture/treasury_premint_semantic_alignment.md), the two values are semantically distinct (treasury = entity-controlled wallet; premint = address that received initial supply or hosts a protocol mint-burn module). The reclassification from `treasury` → `premint` is part of Option X Part 1.
 

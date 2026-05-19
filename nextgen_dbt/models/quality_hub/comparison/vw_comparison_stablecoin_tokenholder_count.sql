@@ -54,7 +54,7 @@ legacy as (
 
 nextgen_scrubbed as (
     -- holder_count_scrubbed mirrors legacy parity: Fork C5 umbrella zeros
-    -- treasury/bridge/pegkeeper/premint addresses out of the DISTINCT count.
+    -- treasury/bridge/peg_stability_mechanism/premint addresses out of the DISTINCT count.
     -- Replaces the retired parity cube path.
     select
         block_date,

@@ -20,3 +20,43 @@ models:
         description: "Contract address"
         tests:
           - not_null
+
+  - name: raw_protocol_contracts_token_relationships
+    description: "Raw view of the protocol-contracts → token relationships crosswalk seed with type casting."
+    columns:
+      - name: chain
+        description: "Contract's chain (natural key)."
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Protocol contract address (natural key)."
+        tests:
+          - not_null
+      - name: linked_chain
+        description: "Linked token's chain (natural key)."
+        tests:
+          - not_null
+      - name: linked_token_address
+        description: "Linked token contract address (natural key)."
+        tests:
+          - not_null
+      - name: relationship_type
+        description: "Relationship enum (natural key). Validated at the raw boundary so a typo / invalid enum in the seed CSV is caught at the dim's entry point — bronze/silver/gold all re-enforce, but failing fast at raw points the operator to the seed row rather than a downstream materialization."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - token_issuer_held
+                - token_bridge_lock
+                - token_wrap_mint
+                - token_collateral_circulating
+              config:
+                severity: error
+      - name: active_from
+        description: "Relationship validity start date (natural key)."
+        tests:
+          - not_null
+      - name: source_identifier
+        description: "Provenance tag."
+        tests:
+          - not_null

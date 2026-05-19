@@ -43,7 +43,7 @@ Filters applied at this layer:
 1. **`transfer_volume > 0`** — NULL/zero amount filter
 2. **COALESCE-to-1 for missing prices** — via `waterfall_stablecoin_prices.sql:39` `else 1` fallback (downstream USD pricing step)
 
-That's it at the metric-macro layer. Upstream `fact_<chain>_stablecoin_transfers` may apply additional row-level filters (e.g., premint / bridge / pegkeeper address exclusion via the legacy `_premint_addresses` / `_bridge_addresses` dim joins). Those are inherited transparently by `_all`.
+That's it at the metric-macro layer. Upstream `fact_<chain>_stablecoin_transfers` may apply additional row-level filters (e.g., premint / bridge / peg_stability_mechanism address exclusion via the legacy `_premint_addresses` / `_bridge_addresses` dim joins). Those are inherited transparently by `_all`.
 
 ### Notably NOT in `_all`'s filter set
 

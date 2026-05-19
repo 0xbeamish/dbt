@@ -57,7 +57,7 @@ The forward-fill addresses the pre-ART-7631 bug where the event-driven enriched 
 
 **A1 spine fix (PR #4734):** Peter's fix to `ROW_NUMBER` partition-by-chain causes supply rows to expand 34x post-merge. Expected; pre-merge cube row counts were under-reporting due to the spine bug. Query plans may shift; warehouse-size adjustment may be needed.
 
-Production cube does **not** apply Fork F zeroing on the supply column — treasury/bridge/pegkeeper/premint addresses contribute to `supply_usd` because legacy `stablecoin_supply` *includes* them (the zeroing in legacy only applies to specific premint dim members, not the entire umbrella). The intentional production divergence is documented in the cube docstring.
+Production cube does **not** apply Fork F zeroing on the supply column — treasury/bridge/peg_stability_mechanism/premint addresses contribute to `supply_usd` because legacy `stablecoin_supply` *includes* them (the zeroing in legacy only applies to specific premint dim members, not the entire umbrella). The intentional production divergence is documented in the cube docstring.
 
 ## Nextgen — `_scrubbed` semantic (post-Phase-2 cutover)
 
@@ -72,7 +72,7 @@ sum(case when is_circulating_for_this_token then balance_native else 0 end)::flo
 count(distinct case when is_circulating_for_this_token then address end) as parity_holder_count
 ```
 
-The umbrella `('treasury', 'bridge', 'pegkeeper', 'premint')` per Fork C5 captures more than just premint addresses — this is the deliberate parity-vs-legacy delta documented in the rollout playbook.
+The umbrella `('treasury', 'bridge', 'peg_stability_mechanism', 'premint')` per Fork C5 captures more than just premint addresses — this is the deliberate parity-vs-legacy delta documented in the rollout playbook.
 
 ### Legacy chain-asymmetric vs nextgen symmetric — explicit framing
 
@@ -80,12 +80,12 @@ The two-tier divergence is intentional and durable. To make it scannable for eng
 
 | Chain category | Legacy zeroes (per `automatic_labels.sql:12-39`) | Nextgen `_scrubbed` zeroes (per Fork C5) |
 |---|---|---|
-| **ETH + TRON** | premint + bridge addresses (chain-level address-list lookup) | full Fork C5 umbrella: `('treasury', 'bridge', 'pegkeeper', 'premint')` |
+| **ETH + TRON** | premint + bridge addresses (chain-level address-list lookup) | full Fork C5 umbrella: `('treasury', 'bridge', 'peg_stability_mechanism', 'premint')` |
 | **SOL / CELO / TON / SUI / POLYGON / AVALANCHE / APTOS / KAIA / KATANA / NEAR** | premint only | full Fork C5 umbrella |
 | **All other chains** (no chain match in legacy) | NO zeroing | full Fork C5 umbrella |
 
 Three structural implications:
-1. **Treasury + pegkeeper categories have no legacy analog.** Adding them via Fork C5 makes nextgen `_scrubbed` more comprehensive than legacy on every chain.
+1. **Treasury + peg_stability_mechanism categories have no legacy analog.** Adding them via Fork C5 makes nextgen `_scrubbed` more comprehensive than legacy on every chain.
 2. **Symmetric umbrella application** — Fork C5 runs on ALL chains regardless of category, while legacy applies asymmetrically. This collapses chain-by-chain semantic drift into a single ratified umbrella mechanism (`is_circulating_for_this_token`).
 3. **Empirical impact**: ETH USDT/USDC within parity-warn band post-#4581 seed reclassification (the 18 protocol_contracts seed rows aligned the umbrella to legacy's existing premint+bridge coverage on ETH). Non-ETH/TRON chains carry structural drift attributable to the umbrella expansion — see [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md) per-chain coverage matrix.
 
@@ -95,7 +95,7 @@ The QH three-arm comparison surface (`legacy | nextgen_scrubbed | nextgen_all`) 
 
 - **Production vs legacy (lg ↔ nx)**: legacy mostly matches because premint coverage is small relative to total supply. ETH on USDT/USDC: within parity-warn band post the seed reclassification (PR #4581 — 18 ETH protocol_contracts seed rows). Non-ETH chains may have residual gaps per `../legacy_methodology/asymmetries_verified.md` (sei, arbitrum, avalanche, polygon, sui).
 - **Parity vs legacy (lg ↔ parity)**: cent-perfect on ratified contracts.
-- **Production vs parity (nx ↔ parity)**: deliberate delta — parity zeros `('treasury', 'bridge', 'pegkeeper', 'premint')` addresses; production includes them. The gap is the supply held by Fork C5 umbrella addresses.
+- **Production vs parity (nx ↔ parity)**: deliberate delta — parity zeros `('treasury', 'bridge', 'peg_stability_mechanism', 'premint')` addresses; production includes them. The gap is the supply held by Fork C5 umbrella addresses.
 
 ## Status
 

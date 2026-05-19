@@ -4,7 +4,7 @@
 
 # Per-chain parity-rollout playbook
 
-**Purpose:** operational playbook for migrating legacy premint/bridge/pegkeeper addresses into nextgen `gold_protocol_contracts` + folding the methodology into the parity cube. Per-chain pattern; ETH first (Phase 1), arbitrum + 15 others uniformly (Phase 1a).
+**Purpose:** operational playbook for migrating legacy premint/bridge/peg_stability_mechanism addresses into nextgen `gold_protocol_contracts` + folding the methodology into the parity cube. Per-chain pattern; ETH first (Phase 1), arbitrum + 15 others uniformly (Phase 1a).
 
 **Source:** Chris's ratify (steps surfaced) + 4-fork ratify + multi-lens findings (Peter Lens 1 + Bolton Lens 2 + Joanna Lens 3 + Samir Lens 4 diff estimate).
 
@@ -32,10 +32,10 @@ Per Fork C resolution (`decisions_log.md` 2026-05-14):
 |---|---|---|
 | Tether-style issuer treasury | `treasury` | `reserve` or `primary_reserve` |
 | Protocol minter module (e.g., Ethena MintingV2) | `treasury` | `minter` |
-| Curve LLAMMA controller (pegkeeper) | `pegkeeper` | (NULL initially) |
+| Curve LLAMMA controller (peg_stability_mechanism) | `peg_stability_mechanism` | (NULL initially) |
 | Bridge contract | `bridge` | `wormhole` / `layerzero_oft` / `circle_cctp` / `stargate` / `axelar` / canonical bridge when known; NULL acceptable when unknown |
 
-`'premint'` stays in the `contract_type` enum as legacy backward-compat. **New entries: use `'treasury'` + appropriate `contract_subtype` going forward.** See [`../../models/dimensions/protocol_contracts/README.md`](../../models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Pegkeeper Umbrella for Parity Logic" for the canonical pattern.
+`'premint'` stays in the `contract_type` enum as legacy backward-compat. **New entries: use `'treasury'` + appropriate `contract_subtype` going forward.** See [`../../models/dimensions/protocol_contracts/README.md`](../../models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Peg-Stability-Mechanism Umbrella for Parity Logic" for the canonical pattern.
 
 ### ETH worked example (Phase 1)
 
@@ -45,7 +45,7 @@ Per Fork C resolution (`decisions_log.md` 2026-05-14):
 |---|---:|---|---|
 | Tether USDT un-released supply (`0xdac17f958d2ee523a2206206994597c13d831ec7` / 1 premint) | 1 | `treasury` | `reserve` |
 | Ethena MintingV2 USDe (`0x4c9edd5852cd905f086c759e8383e09bff1e68b3` / 1 premint, contract `0x5d3a1ff2...ef34`) | 1 | `treasury` | `minter` |
-| Curve LLAMMA controllers crvUSD (`0xf939e0a03fb07f59a73314e73794be0e57ac1b4e` / 15 premint addresses) | 15 | `pegkeeper` | (NULL) |
+| Curve LLAMMA controllers crvUSD (`0xf939e0a03fb07f59a73314e73794be0e57ac1b4e` / 15 premint addresses) | 15 | `peg_stability_mechanism` | (NULL) |
 | USDT bridge addresses | 8 | `bridge` | bridge-protocol name when known; NULL otherwise |
 | USDS bridge address (1) | 1 | `bridge` | bridge-protocol name when known; NULL otherwise |
 
@@ -102,7 +102,7 @@ For each chain in scope, run after the seed PR lands and silver SCD2 has materia
 **Premint / treasury parity:**
 ```sql
 WITH legacy AS (SELECT COUNT(*) AS legacy_premint_count FROM PC_DBT_DB.PROD.FACT_<CHAIN>_STABLECOIN_PREMINT_ADDRESSES),
-nextgen AS (SELECT COUNT(*) AS nextgen_treasury_count FROM GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS WHERE chain = '<chain>' AND is_current = TRUE AND contract_type IN ('treasury', 'pegkeeper'))
+nextgen AS (SELECT COUNT(*) AS nextgen_treasury_count FROM GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS WHERE chain = '<chain>' AND is_current = TRUE AND contract_type IN ('treasury', 'peg_stability_mechanism'))
 SELECT legacy.legacy_premint_count, nextgen.nextgen_treasury_count, legacy.legacy_premint_count - nextgen.nextgen_treasury_count AS delta FROM legacy, nextgen;
 ```
 
@@ -144,9 +144,9 @@ Recipe for mapping legacy semantic → nextgen `contract_subtype` value. Uses th
 | Protocol mint-burn module (Ethena MintingV2, USDS minter, etc.) | `minter` |
 | Protocol-owned liquidity / treasury-controlled LP positions | `protocol_owned_liquidity` |
 
-### Pegkeeper subtype
+### Peg-Stability-Mechanism Subtype
 
-NULL initially. Sub-classification (e.g., `llamma_controller`, `arbitrage_pegkeeper`) is a future schema-enum extension if needed.
+NULL initially. Sub-classification (e.g., `llamma_controller`, `arbitrage_peg_stability_mechanism`) is a future schema-enum extension if needed.
 
 ### Bridge subtypes
 
@@ -154,7 +154,7 @@ When known: `wormhole` / `layerzero_oft` / `circle_cctp` / `stargate` / `axelar`
 
 ### Decision priority
 
-If a row could plausibly be either `treasury` or `pegkeeper`, prefer `pegkeeper` ONLY when the contract algorithmically manages peg stability. Passive holding addresses (even when issuer-controlled) are `treasury`.
+If a row could plausibly be either `treasury` or `peg_stability_mechanism`, prefer `peg_stability_mechanism` ONLY when the contract algorithmically manages peg stability. Passive holding addresses (even when issuer-controlled) are `treasury`.
 
 ---
 
@@ -164,7 +164,7 @@ Small PR adding rows to `protocol_contracts_seed.csv`. One PR per chain.
 
 ### PR title pattern
 
-`seed(protocol_contracts): add <chain> treasury+bridge+pegkeeper rows for parity rollout`
+`seed(protocol_contracts): add <chain> treasury+bridge+peg_stability_mechanism rows for parity rollout`
 
 ### PR body skeleton
 
@@ -184,7 +184,7 @@ Phase <1 or 1a> — adds <N> rows to `protocol_contracts_seed.csv` for `<chain>`
 
 `metrics/rollout_playbook.md` §C validation queries:
 - legacy premint count: N
-- nextgen treasury+pegkeeper count post-merge: N (expected match)
+- nextgen treasury+peg_stability_mechanism count post-merge: N (expected match)
 - legacy bridge count: M
 - nextgen bridge count post-merge: M (expected match)
 
@@ -218,7 +218,7 @@ Implementation pattern per Bolton Option X Part 2 + Samir Lens 4.
 
 ### Implementation steps
 
-1. **Extend EVM enriched view predicate.** At the 5 sites: `IN ('treasury', 'bridge')` → `IN ('treasury', 'bridge', 'pegkeeper', 'premint')`.
+1. **Extend EVM enriched view predicate.** At the 5 sites: `IN ('treasury', 'bridge')` → `IN ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')`.
 2. **Rename consumer flag** `is_reserve_address` → `is_circulating` with case flipped to positive (TRUE = normal circulating supply).
 3. **Update parity cube SQL** to filter on `is_circulating` for supply / transfer_volume computations. Mirrors legacy's CASE-WHEN supply zeroing + transfer mint/burn tagging. Apply the BSC-USD1 hardcoded exemption.
 
@@ -305,7 +305,7 @@ For each chain in Phase 1 + Phase 1a, copy this checklist into the seed PR descr
 - [ ] Merged
 
 ### §C — Coverage validation (post-merge)
-- [ ] Legacy premint count = nextgen treasury+pegkeeper count: ___ / ___
+- [ ] Legacy premint count = nextgen treasury+peg_stability_mechanism count: ___ / ___
 - [ ] Legacy bridge count = nextgen bridge count: ___ / ___
 - [ ] Known asymmetries documented
 
@@ -341,6 +341,6 @@ For each chain in Phase 1 + Phase 1a, copy this checklist into the seed PR descr
 - [`legacy_methodology/`](legacy_methodology/) — supply-zeroing + transfer-tagging legacy SQL refs.
 - [`cross_chain_anchor/`](cross_chain_anchor/) — empirical drift correlation + chain inventory.
 - [`dim_tables_by_chain/`](dim_tables_by_chain/) — per-chain legacy dim references.
-- [`../../models/dimensions/protocol_contracts/README.md`](../../models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Pegkeeper Umbrella for Parity Logic" — canonical schema documentation for the umbrella pattern.
+- [`../../models/dimensions/protocol_contracts/README.md`](../../models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Peg-Stability-Mechanism Umbrella for Parity Logic" — canonical schema documentation for the umbrella pattern.
 - [`../../contracts/validation_thresholds.yml`](../../contracts/validation_thresholds.yml) — tolerance bands for §G verification.
 - [`flavors/migration_from_legacy.md`](flavors/migration_from_legacy.md) — production-cube `_raw` + `_scrubbed` sequencing (separate from this parity-audit playbook).

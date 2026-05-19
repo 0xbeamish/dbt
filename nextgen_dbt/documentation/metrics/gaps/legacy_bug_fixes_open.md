@@ -6,7 +6,7 @@ Three legacy bug fixes were filed during the Lens 1 archaeology sweep (2026-05-1
 
 The Lens 1 archaeology sweep empirically verified three asymmetries in the legacy per-chain supply-zeroing umbrella (see `../legacy_methodology/asymmetries_verified.md`). Each is a legacy-side correctness bug — chains where the per-chain CASE in `stablecoin_metrics_automatic_labels.sql` was either missing premint coverage entirely or had an asymmetric umbrella that didn't include all reserve-style addresses for the chain.
 
-Per Fork A=F: the fix lives in legacy, not in nextgen. Nextgen's parity cube applies the *intended* umbrella (Fork C5 4-arm: `treasury`, `bridge`, `pegkeeper`, `premint`) uniformly across chains — when the legacy fix merges, the legacy↔parity drift on those contracts collapses.
+Per Fork A=F: the fix lives in legacy, not in nextgen. Nextgen's parity cube applies the *intended* umbrella (Fork C5 4-arm: `treasury`, `bridge`, `peg_stability_mechanism`, `premint`) uniformly across chains — when the legacy fix merges, the legacy↔parity drift on those contracts collapses.
 
 The legacy fixes haven't merged because:
 1. Each is a per-chain change to the macro's chain-asymmetric CASE — touches a load-bearing legacy file. Requires care.

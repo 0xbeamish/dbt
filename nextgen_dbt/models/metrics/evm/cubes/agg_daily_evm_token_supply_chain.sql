@@ -181,7 +181,7 @@ daily_supply as (
         sum(balance_usd)                                                                  as supply_usd_all,
         count(distinct address)                                                           as holder_count_all,
 
-        -- _scrubbed flavor: Fork C5 umbrella applied — treasury/bridge/pegkeeper/premint
+        -- _scrubbed flavor: Fork C5 umbrella applied — treasury/bridge/peg_stability_mechanism/premint
         -- zeroed via is_circulating_for_this_token. USD uses balance_usd_legacy
         -- (COALESCE-to-1 for pricing gaps, mirrors legacy `_all` waterfall).
         sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end)   as supply_usd_scrubbed,

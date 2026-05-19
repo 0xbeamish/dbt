@@ -77,7 +77,7 @@ nextgen_all as (
 
 nextgen_scrubbed as (
     -- 3-WAY axis: the `_scrubbed` arm reads supply_usd_scrubbed from the SAME wide
-    -- supply cube. Fork C5 umbrella applied (treasury/bridge/pegkeeper/premint zeroed)
+    -- supply cube. Fork C5 umbrella applied (treasury/bridge/peg_stability_mechanism/premint zeroed)
     -- + COALESCE-to-1 pricing. Replaces the retired parity cube.
     select
         block_date,

@@ -46,7 +46,7 @@ Classification-relevant columns:
 | `chain` | varchar | chain slug |
 | `vm_type` | varchar | `'evm'` / `'svm'` / `'movevm'` |
 | `contract_address` | varchar | lowercased on-chain address |
-| **`contract_type`** | varchar | **Level 1 classification — accepted_values: `['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'pegkeeper', 'premint', 'infrastructure', 'other']`** |
+| **`contract_type`** | varchar | **Level 1 classification — accepted_values: `['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'peg_stability_mechanism', 'premint', 'infrastructure', 'other']`** |
 | **`contract_subtype`** | varchar | Level 2 implementation detail. For tokens: erc20/erc721/erc1155/spl_token. For bridges: wormhole/layerzero_oft/circle_cctp/stargate/axelar. For treasuries: reserve/primary_reserve/minter/protocol_owned_liquidity. |
 | `asset_class` | varchar | Level 3 economic function (tokens only). Values: stablecoin/governance_token/lp_token/wrapped_token/yield_bearing/rwa/utility_token/memecoin/synthetic/rebasing/nft_token. |
 | `peg_currency` | varchar | USD/EUR/JPY/XAU/etc. NULL for non-pegged. |
@@ -62,10 +62,10 @@ Classification-relevant columns:
 
 ```yaml
  - name: contract_type
- description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, pegkeeper, premint, infrastructure, other)"
+ description: "Level 1 classification - What the contract IS (token, bridge, treasury, pool, router, vault, lending_pool, staking, governance, factory, nft, fee_collector, multisig, peg_stability_mechanism, premint, infrastructure, other)"
  tests:
  - accepted_values:
- values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'pegkeeper', 'premint', 'infrastructure', 'other']
+ values: ['token', 'bridge', 'treasury', 'pool', 'router', 'vault', 'lending_pool', 'staking', 'governance', 'factory', 'nft', 'fee_collector', 'multisig', 'peg_stability_mechanism', 'premint', 'infrastructure', 'other']
 ```
 
 ## Headline finding

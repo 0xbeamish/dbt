@@ -234,7 +234,7 @@ These are specific instances of "Real divergence" Chris flagged for active inves
 | 7 | **token_symbol NULLs** — stablecoin contracts where `token_symbol` is NULL on the labeled view; affects symbol-cube grouping but not the per-contract parity test directly | Out of scope for this doc — separate symbol-cube concern | Tracked alongside item 5 |
 | 8 | **Protocol-mint contracts not zeroed in parity cube** — USDe drift +29.64% on 2026-04-30 (Joanna row-level trace) entirely from Ethena MintingV2 (`0x5d3a1Ff…ef34`). Legacy `agg_chain_stablecoin_transfers` ETH branch flags `is_mint`/`is_burn` when from/to ∈ `fact_<chain>_stablecoin_premint_addresses` and zeros their `transfer_volume`; parity cube reads `vw_evm_token_transfers_labeled` where these rows are labeled `contract_to_wallet` / `contract_to_contract` / `wallet_to_contract` and contribute positive `amount_usd` to the `_all` branch sum. Same pattern applies to USDT "Un-released Supply" (`0x5754284f…b949`) and crvUSD pegKeepers — any stablecoin whose mint flow goes through a non-`0x0` protocol contract. | Real divergence (semantic mapping gap) | **Treasury and premint are the same categorization** in nextgen — `gold_protocol_contracts.contract_type='treasury'` with `parent_contract_address` pointing to the stablecoin token already encodes the same set. `vw_evm_token_transfers_enriched` already joins to that dim and precomputes `is_from_reserve_address` / `is_to_reserve_address` flags. Fix path: modify `legacy_all_filter` Phase 1 CTE to zero `amount_usd_legacy` when `is_from/to_reserve_address` is TRUE. See §15 below for the full mapping; full Phase 2 audit context (4 ratified forks + Joanna drift correlation + Peter legacy archaeology + Bolton nextgen architecture) at [`metrics/`](metrics/) (PR #4571). |
 
-Items 1, 2, 4 cluster around the labeled_transfer_type accounting (§3a above). Items 3 + 6 have specific PR-gated fixes in flight. Items 5 + 7 are symbol-cube-domain and tracked separately. Item 8 has a clean dim-mapping fix in `legacy_all_filter` — see §15. **For the full Phase 2 audit context** (rollout playbook, treasury/bridge/pegkeeper umbrella, the 4 ratified forks, Joanna's drift correlation, Peter's legacy archaeology, Bolton's nextgen architecture), see [`metrics/`](metrics/) (merged via PR #4571).
+Items 1, 2, 4 cluster around the labeled_transfer_type accounting (§3a above). Items 3 + 6 have specific PR-gated fixes in flight. Items 5 + 7 are symbol-cube-domain and tracked separately. Item 8 has a clean dim-mapping fix in `legacy_all_filter` — see §15. **For the full Phase 2 audit context** (rollout playbook, treasury/bridge/peg_stability_mechanism umbrella, the 4 ratified forks, Joanna's drift correlation, Peter's legacy archaeology, Bolton's nextgen architecture), see [`metrics/`](metrics/) (merged via PR #4571).
 
 ## 11. Adding a new metric family
 
@@ -427,7 +427,7 @@ This doc is the **canonical** table-level mapping. Whenever a fleet member needs
 
 Added 2026-05-14 per Chris ratify (tg 3509) — surfaced from the Phase 2 audit (Samir's implementation-path lens) and Joanna's USDe row-level trace. This section documents one concrete cross-fleet semantic mapping that everyone working on parity should know, with the dim columns that encode it.
 
-> **For the full Phase 2 audit reference** — including the rollout playbook, the treasury/bridge/pegkeeper umbrella semantics, the 4 ratified forks (M/F/H + PR split + bootstrap data source + terminology audit), Joanna's drift correlation across stablecoins, Peter's legacy archaeology + per-chain coverage matrix, and Bolton's nextgen architecture (Option X) — see [`metrics/`](metrics/) (merged via PR #4571). The mapping below is the one-page essential; `metrics/` is the multi-lens long-form.
+> **For the full Phase 2 audit reference** — including the rollout playbook, the treasury/bridge/peg_stability_mechanism umbrella semantics, the 4 ratified forks (M/F/H + PR split + bootstrap data source + terminology audit), Joanna's drift correlation across stablecoins, Peter's legacy archaeology + per-chain coverage matrix, and Bolton's nextgen architecture (Option X) — see [`metrics/`](metrics/) (merged via PR #4571). The mapping below is the one-page essential; `metrics/` is the multi-lens long-form.
 
 ### 15.1 The mapping (one line)
 
@@ -441,7 +441,7 @@ Three of the legacy ETH premint entries, queried against `GOLD.PROTOCOLS_METADAT
 |---|---|---|---|---|
 | `0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34` (Ethena MintingV2) | `treasury` | `treasury` | `0x4c9edd…68b3` (USDe) | ethena |
 | `0x5754284f345afc66a98fbb0a0afe71e0f007b949` (Tether "Un-released Supply") | `treasury` | `treasury` | `0xdAC17F…1ec7` (USDT) | tether |
-| `0x9201da0D97CaAAff53f01B2fB56767C7072dE340` (crvUSD pegKeeper) | `treasury` | `pegkeeper` | `0xf939e0a…1b4e` (crvUSD) | curve |
+| `0x9201da0D97CaAAff53f01B2fB56767C7072dE340` (crvUSD pegKeeper) | `treasury` | `peg_stability_mechanism` | `0xf939e0a…1b4e` (crvUSD) | curve |
 
 Every sampled legacy ETH premint entry resolves to a `contract_type='treasury'` row in `gold_protocol_contracts` with the token contract as its parent. The dim already encodes the mapping; we don't need to reach into legacy staging tables to consume it.
 

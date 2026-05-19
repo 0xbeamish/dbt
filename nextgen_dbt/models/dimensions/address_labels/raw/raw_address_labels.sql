@@ -53,7 +53,7 @@ with seed_source as (
         case
             when pc.contract_type = 'bridge' then 'bridge'
             when pc.contract_type = 'token' then 'token'
-            when pc.contract_type in ('treasury', 'fee_collector', 'multisig', 'pegkeeper') then 'infrastructure'
+            when pc.contract_type in ('treasury', 'fee_collector', 'multisig', 'peg_stability_mechanism') then 'infrastructure'
             when pc.contract_type in ('pool', 'router', 'vault', 'lending_pool', 'staking') then 'defi'
             when pc.contract_type = 'governance' then 'governance'
             when pc.contract_type = 'factory' then 'infrastructure'

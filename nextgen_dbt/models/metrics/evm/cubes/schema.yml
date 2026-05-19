@@ -3380,7 +3380,7 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      # _all flavor — total supply, every holder counted (treasury+bridge+pegkeeper+premint INCLUDED).
+      # _all flavor — total supply, every holder counted (treasury+bridge+peg_stability_mechanism+premint INCLUDED).
       - name: supply_usd_all
         description: "USD-denominated total supply summed across ALL holder addresses (raw flow). NULL signals an upstream pricing gap (nextgen-honest). Compare to `supply_usd_scrubbed` for the legacy-mirror value."
         data_type: float
@@ -3396,7 +3396,7 @@ models:
         data_type: number(38,0)
         tests:
           - not_null
-      # _scrubbed flavor — Fork C5 umbrella applied: treasury / bridge / pegkeeper / premint
+      # _scrubbed flavor — Fork C5 umbrella applied: treasury / bridge / peg_stability_mechanism / premint
       # zeroed via is_circulating_for_this_token. USD uses COALESCE(balance_usd, balance_native)
       # for parity with legacy waterfall_stablecoin_prices.sql:39 `else 1` fallback.
       # See documentation/metrics/flavors/scrubbed.md for the canonical filter inventory.
@@ -3552,7 +3552,7 @@ models:
               values: ['stablecoin']
       # _all flavor — chain-grain raw flow.
       - name: supply_usd_all
-        description: "USD chain-grain supply summed across all stablecoin contracts (raw — treasury+bridge+pegkeeper+premint INCLUDED). NULL signals upstream pricing gap."
+        description: "USD chain-grain supply summed across all stablecoin contracts (raw — treasury+bridge+peg_stability_mechanism+premint INCLUDED). NULL signals upstream pricing gap."
         data_type: float
       - name: holder_count_all
         description: "COUNT(DISTINCT address) at chain-grain — raw. Deduplicated across contracts (cross-token wallets count once). NOT derivable via SUM of contract-grain holder_count."

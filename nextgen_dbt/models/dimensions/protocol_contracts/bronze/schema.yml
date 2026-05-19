@@ -30,3 +30,65 @@ models:
         description: "Peg target currency for stablecoin contracts (ISO 4217 fiat codes for fiat-pegged: USD, EUR, GBP, ...; ISO 4217 commodity codes for asset-backed: XAU). NULL for non-stablecoin contracts."
       - name: is_active
         description: "Whether the contract is currently active"
+
+  - name: bronze_protocol_contracts_token_relationships
+    description: |
+      Bronze layer for the protocol-contracts → token relationships
+      crosswalk. Normalizes addresses (LOWER for case-insensitive VMs;
+      preserves case for svm/xrpl/tvm/stellar/ton) and resolves chain FKs
+      via gold_chains_metadata lookup.
+    columns:
+      - name: artemis_protocol_contracts_token_relationship_id
+        description: "Content-hash surrogate key — `dbt_utils.generate_surrogate_key()` over the 6-column natural key. Avoids the surrogate-key derivation hazard (see models/dimensions/CLAUDE.md)."
+        tests:
+          - not_null
+      - name: chain
+        description: "Contract's chain (natural key)."
+        tests:
+          - not_null
+      - name: contract_vm_type
+        description: "Contract chain's vm_type (resolved via chains lookup)."
+        tests:
+          - not_null
+      - name: contract_artemis_chain_id
+        description: "FK to chains for the contract's chain."
+        tests:
+          - not_null
+      - name: contract_address
+        description: "Protocol contract address (LOWER-normalized for case-insensitive VMs)."
+        tests:
+          - not_null
+      - name: linked_chain
+        description: "Linked token's chain (natural key)."
+        tests:
+          - not_null
+      - name: linked_vm_type
+        description: "Linked chain's vm_type (resolved via chains lookup)."
+        tests:
+          - not_null
+      - name: linked_artemis_chain_id
+        description: "FK to chains for the linked token's chain."
+        tests:
+          - not_null
+      - name: linked_token_address
+        description: "Linked token contract address (LOWER-normalized for case-insensitive VMs)."
+        tests:
+          - not_null
+      - name: relationship_type
+        description: "Relationship enum (v1 vocabulary lock)."
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - token_issuer_held
+                - token_bridge_lock
+                - token_wrap_mint
+                - token_collateral_circulating
+      - name: active_from
+        description: "Relationship validity start date. NOT NULL guaranteed by both seed `not_null` test AND bronze WHERE filter (Option C belt-and-suspenders)."
+        tests:
+          - not_null
+      - name: source_identifier
+        description: "Provenance tag."
+        tests:
+          - not_null

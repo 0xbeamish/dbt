@@ -634,7 +634,7 @@ models:
 
       Circulating flags (post Fork C5 — see metrics/decisions_log.md):
         - `is_from_address_circulating` / `is_to_address_circulating` — TRUE when the
-          address is NOT a treasury / bridge / pegkeeper / premint address registered
+          address is NOT a treasury / bridge / peg_stability_mechanism / premint address registered
           against the transfer's contract in gold_protocol_contracts. User wallets
           default TRUE. Parity logic filters on these to mirror legacy mint/burn
           zeroing per macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425.
@@ -1426,7 +1426,7 @@ models:
 
       Circulating flag (post Fork C5 — see metrics/decisions_log.md):
         - `is_circulating_for_this_token` — TRUE when the address is NOT a treasury /
-          bridge / pegkeeper / premint address registered against this token's contract
+          bridge / peg_stability_mechanism / premint address registered against this token's contract
           in gold_protocol_contracts. Wide-cube `_scrubbed` supply variants filter on
           TRUE to mirror legacy supply zeroing per macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39.
           Single-column flag — no from/to ambiguity at the balance grain, so the

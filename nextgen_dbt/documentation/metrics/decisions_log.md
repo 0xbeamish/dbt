@@ -127,14 +127,14 @@ Fork B resolves to **Option B1 (legacy dim as one-time seed input)** — fast bo
 **Ratified by:** Chris (ratify + ratify schema-near-data principle)
 **Lens(es):** Bolton Lens 2 + Peter Lens 1 + cross-VM consumer-predicate audit
 **Impact:** schema enum already supports the umbrella pattern; consumer-flag rename + 'premint' legacy-backward-compat note land in implementation PR.
-**Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork C; [`nextgen_architecture/treasury_premint_semantic_alignment.md`](nextgen_architecture/treasury_premint_semantic_alignment.md); [`nextgen_architecture/rename_history_audit_pending.md`](nextgen_architecture/rename_history_audit_pending.md); [`. /. /models/dimensions/protocol_contracts/README.md`](. /. /models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Pegkeeper Umbrella for Parity Logic" (this PR)
+**Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork C; [`nextgen_architecture/treasury_premint_semantic_alignment.md`](nextgen_architecture/treasury_premint_semantic_alignment.md); [`nextgen_architecture/rename_history_audit_pending.md`](nextgen_architecture/rename_history_audit_pending.md); [`. /. /models/dimensions/protocol_contracts/README.md`](. /. /models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Peg-Stability-Mechanism Umbrella for Parity Logic" (this PR)
 **Implementation status:** schema unchanged this PR; consumer-flag rename in follow-up parity-cube fold-in PR
 
 ### Decision
 
 Fork C resolves to **Option C5 (refined two-tier umbrella ALREADY in schema)**:
 
-- `contract_type` umbrella values for parity logic: `'treasury'`, `'bridge'`, `'pegkeeper'` as peer first-class. Pegkeeper earned first-class status because algorithmic supply management is semantically distinct from passive reserve / bridge holding.
+- `contract_type` umbrella values for parity logic: `'treasury'`, `'bridge'`, `'peg_stability_mechanism'` as peer first-class. The peg_stability_mechanism category earned first-class status because algorithmic supply management is semantically distinct from passive reserve / bridge holding.
 - `contract_subtype` captures implementation-specific values per umbrella: `reserve` / `primary_reserve` / `minter` / `protocol_owned_liquidity` under `treasury`; `wormhole` / `layerzero_oft` / `circle_cctp` / `stargate` / `axelar` under `bridge`.
 - `'premint'` **kept in `contract_type` enum** as legacy backward-compat. Inline schema comment marks it as legacy term — new entries use `'treasury'` + appropriate `contract_subtype`.
 - Consumer flag `is_reserve_address` **renamed to `is_circulating`** with case flipped to positive (TRUE = normal circulating supply; FALSE = excluded for parity logic).

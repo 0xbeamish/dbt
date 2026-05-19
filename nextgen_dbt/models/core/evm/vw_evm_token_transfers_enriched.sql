@@ -87,7 +87,7 @@ select
     pc_from.contract_type as from_address_type,
     pc_from.contract_subtype as from_address_subtype,
     -- is_from_address_circulating — TRUE when from_address is NOT a reserve-style
-    -- address (treasury / bridge / pegkeeper / premint per Fork C5 umbrella). Default
+    -- address (treasury / bridge / peg_stability_mechanism / premint per Fork C5 umbrella). Default
     -- TRUE for user wallets (pc_from.contract_address IS NULL → NOT FALSE → TRUE).
     -- Parity cube filters on this to mirror legacy mint/burn zeroing per
     -- macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425 + the
@@ -96,7 +96,7 @@ select
     NOT (
         pc_from.contract_address is not null
         and pc_from.parent_contract_address = tt.contract_address
-        and pc_from.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
+        and pc_from.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
     ) as is_from_address_circulating,
 
     -- TO ADDRESS CLASSIFICATION (protocol_contracts on to_address)
@@ -106,7 +106,7 @@ select
     NOT (
         pc_to.contract_address is not null
         and pc_to.parent_contract_address = tt.contract_address
-        and pc_to.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
+        and pc_to.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
     ) as is_to_address_circulating,
 
     -- TRANSFER CLASSIFICATION (derived from protocol_contracts + transfer_category)
@@ -133,13 +133,13 @@ select
     (
         pc_from.contract_address is not null
         and pc_from.parent_contract_address = tt.contract_address
-        and pc_from.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
+        and pc_from.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
     ) as is_supply_increase_release,
     tt.transfer_category = 'burn' as is_supply_decrease_burn,
     (
         pc_to.contract_address is not null
         and pc_to.parent_contract_address = tt.contract_address
-        and pc_to.contract_type in ('treasury', 'bridge', 'pegkeeper', 'premint')
+        and pc_to.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
     ) as is_supply_decrease_deposit
 
 from {{ ref("fact_evm_token_transfers") }} tt
