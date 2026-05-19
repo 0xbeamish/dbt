@@ -31,7 +31,7 @@ GROUP BY 1
 ORDER BY n_addresses DESC;
 ```
 
-Last verified: 2026-05-14 by Lens 3 sweep (Joanna). Reproduction script: `~/farm-artemis-data/joanna/projects/dbt/cross_chain_premint_sweep.py`.
+Last verified: 2026-05-14 by Lens 3 sweep (Joanna)..
 
 ## Verbatim from dim-table SQL (Lens 1)
 

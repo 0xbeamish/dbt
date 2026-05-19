@@ -16,7 +16,7 @@ The three relevant `contract_type` values in `gold_protocol_contracts` are first
 | `premint` | Address that received initial token supply at creation, or that mints/burns tokens through a protocol-level minting module (e.g., Tether's treasury-as-issuer, Ethena's MintingV2 module, Curve's LLAMMA controllers). |
 | `bridge` | Cross-chain bridge contract — locks tokens on the source chain when supply moves to a destination chain (e.g., Stargate, LayerZero OFT, Wormhole). |
 
-All three are valid values in the `contract_type` enum, declared at [`. /. /models/dimensions/protocol_contracts/gold/schema.yml`](. /. /models/dimensions/protocol_contracts/gold/schema.yml) lines 90-94:
+All three are valid values in the `contract_type` enum, declared at [`../../../models/dimensions/protocol_contracts/gold/schema.yml`](../../../models/dimensions/protocol_contracts/gold/schema.yml) lines 90-94:
 
 ```yaml
 - name: contract_type
@@ -68,13 +68,13 @@ The empirical collapse compounds at the consumer-side predicate. EVM enriched vi
 
 Sites in EVM that never reference `'premint'`:
 
-- [`. /. /models/core/evm/vw_evm_token_transfers_enriched.sql`](. /. /models/core/evm/vw_evm_token_transfers_enriched.sql) lines 87, 96, 123, 129
-- [`. /. /models/core/evm/vw_evm_address_balances_enriched.sql`](. /. /models/core/evm/vw_evm_address_balances_enriched.sql) line 64
+- [`../../../models/core/evm/vw_evm_token_transfers_enriched.sql`](../../../models/core/evm/vw_evm_token_transfers_enriched.sql) lines 87, 96, 123, 129
+- [`../../../models/core/evm/vw_evm_address_balances_enriched.sql`](../../../models/core/evm/vw_evm_address_balances_enriched.sql) line 64
 
 Sites in MoveVM/SVM that use `'premint'`:
 
-- [`. /. /models/core/movevm/vw_movevm_stablecoin_token_transfers_enriched.sql`](. /. /models/core/movevm/vw_movevm_stablecoin_token_transfers_enriched.sql) lines 84-106
-- [`. /. /models/core/svm/vw_svm_stablecoin_token_transfers_enriched.sql`](. /. /models/core/svm/vw_svm_stablecoin_token_transfers_enriched.sql) lines 75-76
+- [`../../../models/core/movevm/vw_movevm_stablecoin_token_transfers_enriched.sql`](../../../models/core/movevm/vw_movevm_stablecoin_token_transfers_enriched.sql) lines 84-106
+- [`../../../models/core/svm/vw_svm_stablecoin_token_transfers_enriched.sql`](../../../models/core/svm/vw_svm_stablecoin_token_transfers_enriched.sql) lines 75-76
 
 See [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md) for the full grep + recommended predicate-extension fix.
 
@@ -84,7 +84,7 @@ See [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md) for t
 
 For the purpose of legacy-parity computation, **`treasury`, `premint`, and `bridge` all play the same role**: addresses whose token supply shouldn't count as circulating, and whose transfers should be tagged as mint or burn rather than as regular volume.
 
-Legacy enforces this via two coordinated transformations against per-chain `fact_<chain>_stablecoin_premint_addresses` + `fact_<chain>_stablecoin_bridge_addresses` dim tables (see [`. /legacy_methodology/supply_zeroing.md`](. /legacy_methodology/supply_zeroing.md) + [`. /legacy_methodology/transfer_tagging.md`](. /legacy_methodology/transfer_tagging.md), PLACEHOLDER for Lens 1 fold-in):
+Legacy enforces this via two coordinated transformations against per-chain `fact_<chain>_stablecoin_premint_addresses` + `fact_<chain>_stablecoin_bridge_addresses` dim tables (see [`../legacy_methodology/supply_zeroing.md`](../legacy_methodology/supply_zeroing.md) + [`../legacy_methodology/transfer_tagging.md`](../legacy_methodology/transfer_tagging.md)):
 
 - **Supply side:** `macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39` CASE-WHEN-zeroes `stablecoin_supply` for rows whose `address` matches any premint or bridge address. Both dim types feed the same `WHERE address IN (. .)` predicate.
 - **Transfer side:** `macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425` (ETH branch) tags `is_mint` / `is_burn` for premint matches and `is_bridge_mint` / `is_bridge_burn` for bridge matches, then zeroes `transfer_volume` on any tagged mint/burn row. Both classifications flow through the same downstream `WHERE transfer_volume > 0` filter.
@@ -107,11 +107,11 @@ No schema change needed.
 
 ### Part 2 — Populate `'premint'` values for EVM where they belong
 
-Seed-PR additions to [`. /. /models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`](. /. /models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv):
+Seed-PR additions to [`../../../models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`](../../../models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv):
 
 - Reclassify Ethena MintingV2 on Ethereum from `(unknown, treasury)` → `(ethena, premint)` — see [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md).
-- Migrate the 17 ethereum premint addresses from legacy `ethereum.premint_addresses` (Peter Lens 1 inventory, see [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md) — PLACEHOLDER) into nextgen seed with `contract_type='premint'` + correct `protocol_code`.
-- Extend to other EVM chains as their legacy premint dims map across (Lens 3 chain inventory in [`. /cross_chain_anchor/chain_inventory.md`](. /cross_chain_anchor/chain_inventory.md) — PLACEHOLDER).
+- Migrate the 17 ethereum premint addresses from legacy `ethereum.premint_addresses` (Peter Lens 1 inventory, see [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md)) into nextgen seed with `contract_type='premint'` + correct `protocol_code`.
+- Extend to other EVM chains as their legacy premint dims map across (Lens 3 chain inventory in [`../cross_chain_anchor/chain_inventory.md`](../cross_chain_anchor/chain_inventory.md)).
 
 ### Part 3 — Extend consumer predicate to treat the three uniformly
 
@@ -121,13 +121,13 @@ After the extension, the cube + the enriched views treat `('treasury', 'bridge',
 
 ### Part 4 — Mirror legacy's supply-zeroing + transfer-tagging logic inside the parity cube
 
-For the parity cube ([`. /. /models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](. /. /models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) and siblings), add a CASE-WHEN supply-zeroing layer + transfer mint/burn tagging that JOINs to `gold_protocol_contracts` and treats `contract_type IN ('treasury', 'bridge', 'premint')` as the predicate. The join site is already wired upstream via `vw_evm_token_transfers_labeled` — the parity cube's existing `legacy_all_filter` macro plumbs through there. The new logic adds:
+For the parity cube ([`../../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) and siblings), add a CASE-WHEN supply-zeroing layer + transfer mint/burn tagging that JOINs to `gold_protocol_contracts` and treats `contract_type IN ('treasury', 'bridge', 'premint')` as the predicate. The join site is already wired upstream via `vw_evm_token_transfers_labeled` — the parity cube's existing `legacy_all_filter` macro plumbs through there. The new logic adds:
 
-1. Zero `transfer_volume_usd` rows where FROM is a treasury/bridge/premint address (mirrors `agg_chain_stablecoin_transfers.sql:379-425` ETH-branch mint logic — see [`. /legacy_methodology/transfer_tagging.md`](. /legacy_methodology/transfer_tagging.md), PLACEHOLDER).
+1. Zero `transfer_volume_usd` rows where FROM is a treasury/bridge/premint address (mirrors `agg_chain_stablecoin_transfers.sql:379-425` ETH-branch mint logic — see [`../legacy_methodology/transfer_tagging.md`](../legacy_methodology/transfer_tagging.md)).
 2. Zero rows where TO is a treasury/bridge/premint address (mirrors burn logic).
 3. Sum-additive metrics (transfer_volume, transfer_count) drop the zeroed rows downstream via the existing `WHERE amount_usd_legacy > 0` filter in `legacy_all_filter`.
 
-This is the mirror-legacy-inside-the-cube path that closes the +29.64% USDe drift (and the structural ~+4-12% drift for crvUSD / USDT / bridges per Joanna Lens 3 — see [`. /cross_chain_anchor/drift_correlation.md`](. /cross_chain_anchor/drift_correlation.md), PLACEHOLDER).
+This is the mirror-legacy-inside-the-cube path that closes the +29.64% USDe drift (and the structural ~+4-12% drift for crvUSD / USDT / bridges per Joanna Lens 3 — see [`../cross_chain_anchor/drift_correlation.md`](../cross_chain_anchor/drift_correlation.md)).
 
 ---
 
@@ -148,7 +148,7 @@ This decision sequences with the M/F/H synthesis fork below — surface to Chris
 
 ## §6 — Implications for the M/F/H synthesis fork
 
-Per Peter's asymmetry verification (Lens 1 §9 — see [`. /legacy_methodology/asymmetries_verified.md`](. /legacy_methodology/asymmetries_verified.md), PLACEHOLDER), three architectural paths for the bootstrap question:
+Per Peter's asymmetry verification (Lens 1 §9 — see [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md), three architectural paths for the bootstrap question:
 
 | Path | Shape | Status |
 |---|---|---|
@@ -176,10 +176,10 @@ Net effect of fix-on-fold-in: parity cubes are MORE correct than legacy. Deliber
 - [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md) — single-row anchor case for USDe.
 - [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md) — EVM vs MoveVM/SVM consumer-predicate divergence.
 - [`option_x_recommendation.md`](option_x_recommendation.md) — base Option X 3-part fix; this doc refines it with the treasury/premint alignment.
-- [`. /legacy_methodology/supply_zeroing.md`](. /legacy_methodology/supply_zeroing.md) — legacy supply-zeroing path (PLACEHOLDER — Lens 1).
-- [`. /legacy_methodology/transfer_tagging.md`](. /legacy_methodology/transfer_tagging.md) — legacy transfer-tagging path (PLACEHOLDER — Lens 1).
-- [`. /legacy_methodology/asymmetries_verified.md`](. /legacy_methodology/asymmetries_verified.md) — Peter's 4 asymmetries (PLACEHOLDER — Lens 1).
-- [`. /cross_chain_anchor/drift_correlation.md`](. /cross_chain_anchor/drift_correlation.md) — Joanna's empirical drift correlation (PLACEHOLDER — Lens 3).
-- [`. /cross_chain_anchor/chain_inventory.md`](. /cross_chain_anchor/chain_inventory.md) — 17-chain legacy dim inventory (PLACEHOLDER — Lens 3).
-- [`. /synthesis/open_questions.md`](. /synthesis/open_questions.md) — the bootstrap data-source question is appended here for cross-fleet synthesis.
+- [`../legacy_methodology/supply_zeroing.md`](../legacy_methodology/supply_zeroing.md) — legacy supply-zeroing path.
+- [`../legacy_methodology/transfer_tagging.md`](../legacy_methodology/transfer_tagging.md) — legacy transfer-tagging path.
+- [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md) — Peter's 4 asymmetries.
+- [`../cross_chain_anchor/drift_correlation.md`](../cross_chain_anchor/drift_correlation.md) — Joanna's empirical drift correlation.
+- [`../cross_chain_anchor/chain_inventory.md`](../cross_chain_anchor/chain_inventory.md) — 17-chain legacy dim inventory.
+- [`../synthesis/open_questions.md`](../synthesis/open_questions.md) — the bootstrap data-source question is appended here for cross-fleet synthesis.
 - Source: synthesis chat — Lumbergh ratify in response to Chris's ratify ("are treasury and premint the same thing?"); ratified for inclusion in this doc per ratified design.

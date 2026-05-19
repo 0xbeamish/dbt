@@ -127,7 +127,7 @@ Fork B resolves to **Option B1 (legacy dim as one-time seed input)** — fast bo
 **Ratified by:** Chris (ratify + ratify schema-near-data principle)
 **Lens(es):** Bolton Lens 2 + Peter Lens 1 + cross-VM consumer-predicate audit
 **Impact:** schema enum already supports the umbrella pattern; consumer-flag rename + 'premint' legacy-backward-compat note land in implementation PR.
-**Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork C; [`nextgen_architecture/treasury_premint_semantic_alignment.md`](nextgen_architecture/treasury_premint_semantic_alignment.md); [`nextgen_architecture/rename_history_audit_pending.md`](nextgen_architecture/rename_history_audit_pending.md); [`. /. /models/dimensions/protocol_contracts/README.md`](. /. /models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Peg-Stability-Mechanism Umbrella for Parity Logic" (this PR)
+**Reference docs:** [`synthesis/next_steps.md`](synthesis/next_steps.md) §1 Fork C; [`nextgen_architecture/treasury_premint_semantic_alignment.md`](nextgen_architecture/treasury_premint_semantic_alignment.md); [`nextgen_architecture/rename_history_audit_pending.md`](nextgen_architecture/rename_history_audit_pending.md); [`../../models/dimensions/protocol_contracts/README.md`](../../models/dimensions/protocol_contracts/README.md) §"Treasury/Bridge/Peg-Stability-Mechanism Umbrella for Parity Logic" (this PR)
 **Implementation status:** schema unchanged this PR; consumer-flag rename in follow-up parity-cube fold-in PR
 
 ### Decision
@@ -141,7 +141,7 @@ Fork C resolves to **Option C5 (refined two-tier umbrella ALREADY in schema)**:
 
 ### Rationale
 
-The schema already encodes the umbrella pattern via `contract_type` + `contract_subtype` — per [`. /. /models/dimensions/protocol_contracts/README.md`](. /. /models/dimensions/protocol_contracts/README.md) existing structure. No schema-enum change needed. The Peter A1 grep gate from `rename_history_audit_pending.md` is no longer blocking — Chris's ratify directly resolves the terminology question: keep `'premint'` for backward-compat, treat `'treasury'` + subtype as the canonical pattern.
+The schema already encodes the umbrella pattern via `contract_type` + `contract_subtype` — per [`../../models/dimensions/protocol_contracts/README.md`](../../models/dimensions/protocol_contracts/README.md) existing structure. No schema-enum change needed. The Peter A1 grep gate from `rename_history_audit_pending.md` is no longer blocking — Chris's ratify directly resolves the terminology question: keep `'premint'` for backward-compat, treat `'treasury'` + subtype as the canonical pattern.
 
 `is_circulating` (positive-case flag) reads more naturally in downstream consumer SQL than the negative `is_reserve_address`. Aligns with the typical filter shape `WHERE is_circulating = TRUE`.
 

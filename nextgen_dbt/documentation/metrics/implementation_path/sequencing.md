@@ -10,9 +10,9 @@
 
 Before opening the Phase 2 dbt PR(s):
 
-1. **Path M/F/H decision** (Peter Lens 1 Q1) — Chris ratify on whether parity cubes mirror legacy verbatim (Path M), fix at fold-in (Path F, current Lens 4 default), or hybrid sequenced (Path H). See [`. /synthesis/open_questions.md`](. /synthesis/open_questions.md).
+1. **Path M/F/H decision** (Peter Lens 1 Q1) — Chris ratify on whether parity cubes mirror legacy verbatim (Path M), fix at fold-in (Path F, current Lens 4 default), or hybrid sequenced (Path H). See [`../synthesis/open_questions.md`](../synthesis/open_questions.md).
 2. **Path A vs Option X scope** — which gets shipped first? My Lens 4 default: ship Option X Parts 1+2 first (Bolton-authored seed + predicate extension), then Lens 4 add-on case expression (parity-cube zero-out). See [`cross_fleet_sync.md`](cross_fleet_sync.md) §2 Option I/II.
-3. **Treasury → premint reclassification** — Ethena MintingV2 (`0x5d3a1Ff…`) is currently classified as `contract_type='treasury'` in the dim, with parent USDe. Option X Part 1 should reclassify to `contract_type='premint'` (semantically distinct per Bolton's [`. /nextgen_architecture/treasury_premint_semantic_alignment.md`](. /nextgen_architecture/treasury_premint_semantic_alignment.md)). Confirm reclassification (not duplication) is intent.
+3. **Treasury → premint reclassification** — Ethena MintingV2 (`0x5d3a1Ff…`) is currently classified as `contract_type='treasury'` in the dim, with parent USDe. Option X Part 1 should reclassify to `contract_type='premint'` (semantically distinct per Bolton's [`../nextgen_architecture/treasury_premint_semantic_alignment.md`](../nextgen_architecture/treasury_premint_semantic_alignment.md)). Confirm reclassification (not duplication) is intent.
 
 Without these ratifies, the PR shape risks re-roll. Surface to Lumbergh + Chris.
 
@@ -136,6 +136,6 @@ After Phase 2 PR(s) merge + Snowflake re-materializes the parity cube:
 - [`source_data_ingestion.md`](source_data_ingestion.md) — seed-CSV maintenance
 - [`cross_fleet_sync.md`](cross_fleet_sync.md) — PR sequencing + fleet scope
 - [`backwards_compat_rollout.md`](backwards_compat_rollout.md) — ETH-only Phase 1 mechanism
-- [`. /legacy_methodology/asymmetries_verified.md`](. /legacy_methodology/asymmetries_verified.md) — Path M/F/H ratify context
-- [`. /synthesis/open_questions.md`](. /synthesis/open_questions.md) — open ratify calls
-- [`. /nextgen_architecture/option_x_recommendation.md`](. /nextgen_architecture/option_x_recommendation.md) — Bolton's architecture path
+- [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md) — Path M/F/H ratify context
+- [`../synthesis/open_questions.md`](../synthesis/open_questions.md) — open ratify calls
+- [`../nextgen_architecture/option_x_recommendation.md`](../nextgen_architecture/option_x_recommendation.md) — Bolton's architecture path

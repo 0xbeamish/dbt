@@ -69,10 +69,10 @@ Reproduction script: prior empirical sweep (Joanna 2026-05-14).
 
 Legacy dim tables driving the correlation:
 
-- ETH premint: [`. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql`](. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql)
-- ETH bridge: [`. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql`](. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql)
+- ETH premint: [`../../../../models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql)
+- ETH bridge: [`../../../../models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql)
 
-Legacy macro that joins them and applies the mint/burn classification — [`. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 379-405 for the ETH branch:
+Legacy macro that joins them and applies the mint/burn classification — [`../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 379-405 for the ETH branch:
 
 ```sql
 from_address = '0x0000000000000000000000000000000000000000'
@@ -93,7 +93,7 @@ lower(to_address) in (select distinct (lower(premint_address))
  as is_bridge_burn,
 ```
 
-The is_mint/is_burn/is_bridge_mint/is_bridge_burn flags then drive the `transfer_volume` column to zero in the aggregate ([line 423-425](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql)):
+The is_mint/is_burn/is_bridge_mint/is_bridge_burn flags then drive the `transfer_volume` column to zero in the aggregate ([line 423-425](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql)):
 
 ```sql
 case
@@ -109,5 +109,5 @@ end as transfer_volume,
 - New finding (crvUSD/eth +76 % outlier): [`crvusd_finding.md`](crvusd_finding.md)
 - USDT outlier explanation: [`usdt_outlier_explanation.md`](usdt_outlier_explanation.md)
 - 17-chain inventory: [`chain_inventory.md`](chain_inventory.md)
-- Ethereum dim-table refs: [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md)
-- Nextgen architecture coverage gap: [`. /nextgen_architecture/data_coverage_gaps.md`](. /nextgen_architecture/data_coverage_gaps.md)
+- Ethereum dim-table refs: [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md)
+- Nextgen architecture coverage gap: [`../nextgen_architecture/data_coverage_gaps.md`](../nextgen_architecture/data_coverage_gaps.md)

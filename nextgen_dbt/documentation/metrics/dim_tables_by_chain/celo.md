@@ -33,7 +33,7 @@ GROUP BY 1
 ORDER BY n_addresses DESC;
 ```
 
-Last verified: 2026-05-14 by Lens 3 sweep (Joanna). Reproduction script: `~/farm-artemis-data/joanna/projects/dbt/cross_chain_premint_sweep.py`.
+Last verified: 2026-05-14 by Lens 3 sweep (Joanna)..
 
 ## Macro coverage status (Lens 1)
 
@@ -42,7 +42,7 @@ Last verified: 2026-05-14 by Lens 3 sweep (Joanna). Reproduction script: `~/farm
 
 Symmetric coverage; no asymmetry.
 
-Note: celo also has cUSD + cEUR native stablecoins but those do NOT have premint addresses registered. See celo dig at `~/farm-artemis-data/lumbergh/planning/2026-05-13-hub146-5query-trace-peter.md` for the 45% address-capture pattern driven by native cUSD/cEUR.
+Note: celo also has cUSD + cEUR native stablecoins but those do NOT have premint addresses registered. The ~45% address-capture pattern observed for celo is driven by native cUSD/cEUR holders — not by premint dim coverage gaps.
 
 ## Cross-references
 

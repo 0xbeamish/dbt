@@ -33,7 +33,7 @@ GROUP BY 1
 ORDER BY n_addresses DESC;
 ```
 
-Last verified: 2026-05-14 by Lens 3 sweep (Joanna). Reproduction script: `~/farm-artemis-data/joanna/projects/dbt/cross_chain_premint_sweep.py`.
+Last verified: 2026-05-14 by Lens 3 sweep (Joanna)..
 
 ## Macro coverage status (Lens 1) — ⚠ ASYMMETRY (biggest impact)
 

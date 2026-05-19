@@ -91,5 +91,5 @@ Should EVM, MoveVM, and SVM all converge on the same predicate (`treasury` + `br
 - Data coverage gap: [`data_coverage_gaps.md`](data_coverage_gaps.md)
 - Anchor-case fix (single-row remediation): [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md)
 - Recommended fix shape (3-part): [`option_x_recommendation.md`](option_x_recommendation.md)
-- File-of-record: [`../../models/core/evm/vw_evm_token_transfers_enriched.sql`](../../models/core/evm/vw_evm_token_transfers_enriched.sql)
-- Sibling files: [`../../models/core/movevm/vw_movevm_stablecoin_token_transfers_enriched.sql`](../../models/core/movevm/vw_movevm_stablecoin_token_transfers_enriched.sql), [`../../models/core/svm/vw_svm_stablecoin_token_transfers_enriched.sql`](../../models/core/svm/vw_svm_stablecoin_token_transfers_enriched.sql)
+- File-of-record: [`../../../models/core/evm/vw_evm_token_transfers_enriched.sql`](../../../models/core/evm/vw_evm_token_transfers_enriched.sql)
+- Sibling files: [`../../../models/core/movevm/vw_movevm_stablecoin_token_transfers_enriched.sql`](../../../models/core/movevm/vw_movevm_stablecoin_token_transfers_enriched.sql), [`../../../models/core/svm/vw_svm_stablecoin_token_transfers_enriched.sql`](../../../models/core/svm/vw_svm_stablecoin_token_transfers_enriched.sql)

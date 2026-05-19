@@ -1259,7 +1259,7 @@ This is also a Phase 5 pre-condition: the column drop in Phase 5 is contingent o
 
 ### Audit commands
 
-Run from the repo root (i.e., `/Users/artemis/farm-artemis-data/bolton/projects/dbt/`):
+Run from the repo root:
 
 ```bash
 # 1. All reads of protocol_contracts.parent_contract_address

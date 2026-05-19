@@ -4,7 +4,7 @@
 
 **Source attribution:** Lens 1 (Peter) — supply-zeroing archaeology.
 
-**File of record:** [`. /. /macros/stablecoins/stablecoin_metrics_automatic_labels.sql`](. /. /. /. /macros/stablecoins/stablecoin_metrics_automatic_labels.sql)
+**File of record:** [`../../macros/stablecoins/stablecoin_metrics_automatic_labels.sql`](../../../../macros/stablecoins/stablecoin_metrics_automatic_labels.sql)
 
 ---
 
@@ -89,7 +89,7 @@ models/metrics/stablecoins/breakdowns/agg_daily_stablecoin_breakdown_with_labels
  → materialized as PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS_SILVER (single table)
 ```
 
-Per the cross-chain union model [`agg_daily_stablecoin_breakdown_with_labels_silver.sql:34`](. /. /. /. /models/metrics/stablecoins/breakdowns/agg_daily_stablecoin_breakdown_with_labels_silver.sql):
+Per the cross-chain union model [`agg_daily_stablecoin_breakdown_with_labels_silver.sql:34`](../../../../models/metrics/stablecoins/breakdowns/agg_daily_stablecoin_breakdown_with_labels_silver.sql):
 
 ```jinja
 {% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near', 'monad', 'tempo'] %}
@@ -97,9 +97,9 @@ Per the cross-chain union model [`agg_daily_stablecoin_breakdown_with_labels_sil
 
 26 chains feed into the published legacy source.
 
-**Consumer of the legacy source (comparison-view side):** [`vw_comparison_stablecoin_supply.legacy CTE`](. /. /models/quality_hub/comparison/vw_comparison_stablecoin_supply.sql) (lines 47-58) reads `agg_daily_stablecoin_breakdown_with_labels_silver` and aggregates `sum(stablecoin_supply)` per `(date, chain, contract_address)`. Zeroed rows contribute 0 to this sum; effectively excluded from the supply metric.
+**Consumer of the legacy source (comparison-view side):** [`vw_comparison_stablecoin_supply.legacy CTE`](../../../models/quality_hub/comparison/vw_comparison_stablecoin_supply.sql) (lines 47-58) reads `agg_daily_stablecoin_breakdown_with_labels_silver` and aggregates `sum(stablecoin_supply)` per `(date, chain, contract_address)`. Zeroed rows contribute 0 to this sum; effectively excluded from the supply metric.
 
-[`vw_comparison_stablecoin_tokenholder_count.legacy`](. /. /models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql:46-57) reads the same source and does `count(distinct case when stablecoin_supply > 0 then address end)` — premint/bridge addresses with `stablecoin_supply = 0` are excluded from the COUNT DISTINCT entirely.
+[`vw_comparison_stablecoin_tokenholder_count.legacy`](../../../models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql:46-57) reads the same source and does `count(distinct case when stablecoin_supply > 0 then address end)` — premint/bridge addresses with `stablecoin_supply = 0` are excluded from the COUNT DISTINCT entirely.
 
 ---
 
@@ -125,4 +125,4 @@ The hardcoded BSC-USD1 exemption (`:24-27`) is the legacy-side acknowledgement t
 - Transfer-side path: [`transfer_tagging.md`](transfer_tagging.md)
 - Per-chain coverage matrix: [`per_chain_coverage_matrix.md`](per_chain_coverage_matrix.md) — which chains fall into which branch
 - Asymmetries: [`asymmetries_verified.md`](asymmetries_verified.md) — sei + arbitrum confirmed missing from this macro's elif
-- Bridge-supply decomposition (separate consumer): [`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql`](. /. /. /. /models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql) — REVERSES the zeroing to decompose native/not_issued/bridged
+- Bridge-supply decomposition (separate consumer): [`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql`](../../../../models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql) — REVERSES the zeroing to decompose native/not_issued/bridged

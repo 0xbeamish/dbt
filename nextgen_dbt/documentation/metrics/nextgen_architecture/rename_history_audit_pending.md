@@ -36,13 +36,13 @@ Either decision (reclassify-or-keep) is unblocked by the audit below.
 
 #### A1 — Grep legacy SQL for `'treasury'` usage
 
-Peter Lens 1 (per [`../legacy_methodology/overview.md`](../legacy_methodology/overview.md), PLACEHOLDER) identified `premint` + `bridge` as the active legacy dim classifications. We need to verify whether `'treasury'` also appears in legacy SQL — either as a distinct dim type, an alternative spelling in some chain's macros, or an unrelated semantic.
+Peter Lens 1 (per [`../legacy_methodology/overview.md`](../legacy_methodology/overview.md)) identified `premint` + `bridge` as the active legacy dim classifications. We need to verify whether `'treasury'` also appears in legacy SQL — either as a distinct dim type, an alternative spelling in some chain's macros, or an unrelated semantic.
 
 Concretely:
 
 - `grep -rn "treasury" projects/dbt/macros/stablecoins/` — check the labels macro + transfers macro for any `treasury` references.
 - `grep -rn "treasury" projects/dbt/models/staging/` per chain — check if any chain has a `fact_<chain>_stablecoin_treasury_addresses` analogue table.
-- Cross-reference against the canonical legacy dim catalog (Joanna Lens 3 §1 inventory at [`../cross_chain_anchor/chain_inventory.md`](../cross_chain_anchor/chain_inventory.md), PLACEHOLDER).
+- Cross-reference against the canonical legacy dim catalog (Joanna Lens 3 §1 inventory at [`../cross_chain_anchor/chain_inventory.md`](../cross_chain_anchor/chain_inventory.md)).
 
 Owner: Peter (Lens 1 fold-in extension) — Lumbergh routing per [`treasury_premint_semantic_alignment.md`](treasury_premint_semantic_alignment.md) §5 sequencing.
 
@@ -96,6 +96,6 @@ Option F's seed-PR scope therefore depends on the audit outcome. Recommend Lumbe
 - [`data_coverage_gaps.md`](data_coverage_gaps.md) — the 0-EVM-premint-rows empirical fact this rename history explains.
 - [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md) — single-row anchor; resolution depends on A2 outcome.
 - [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md) — the EVM vs MoveVM/SVM divergence this rename history explains.
-- [`../legacy_methodology/overview.md`](../legacy_methodology/overview.md) — Peter's Lens 1 (PLACEHOLDER) — A1 grep target.
+- [`../legacy_methodology/overview.md`](../legacy_methodology/overview.md) — Peter's Lens 1 — A1 grep target.
 - [`../synthesis/open_questions.md`](../synthesis/open_questions.md) — the audit item is also cross-linked there as a pending pre-implementation decision.
 - Source: Chris's ratify.

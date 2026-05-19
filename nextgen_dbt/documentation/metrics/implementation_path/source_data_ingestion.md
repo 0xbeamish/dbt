@@ -8,7 +8,7 @@
 
 ## §1 — Today's coverage gap
 
-Per Bolton's [`. /nextgen_architecture/data_coverage_gaps.md`](. /nextgen_architecture/data_coverage_gaps.md):
+Per Bolton's [`../nextgen_architecture/data_coverage_gaps.md`](../nextgen_architecture/data_coverage_gaps.md):
 
 - **0 `contract_type='premint'` rows on EVM today.** All 16 premint rows in `gold_protocol_contracts.is_current=TRUE` are on Solana.
 - **21 `contract_type='bridge'` rows across 5 chains.** Coverage is thin compared to legacy's per-chain leaf dim tables.
@@ -19,13 +19,13 @@ Meanwhile (verified via read-only Snowflake query on 2026-05-14):
 - Tether "Un-released Supply" `0x5754284f345afc66a98fbb0a0afe71e0f007b949` — same pattern, `contract_type='treasury'`, parent USDT.
 - crvUSD pegKeeper `0x9201da0D97CaAAff53f01B2fB56767C7072dE340` — `contract_type='treasury'`, subtype `peg_stability_mechanism`, parent crvUSD.
 
-**Three patterns mapped to legacy `fact_ethereum_stablecoin_premint_addresses` already exist in the nextgen dim** — just under `contract_type='treasury'` instead of the (more correct) `contract_type='premint'`. Per Bolton's [`. /nextgen_architecture/treasury_premint_semantic_alignment.md`](. /nextgen_architecture/treasury_premint_semantic_alignment.md), the two values are semantically distinct (treasury = entity-controlled wallet; premint = address that received initial supply or hosts a protocol mint-burn module). The reclassification from `treasury` → `premint` is part of Option X Part 1.
+**Three patterns mapped to legacy `fact_ethereum_stablecoin_premint_addresses` already exist in the nextgen dim** — just under `contract_type='treasury'` instead of the (more correct) `contract_type='premint'`. Per Bolton's [`../nextgen_architecture/treasury_premint_semantic_alignment.md`](../nextgen_architecture/treasury_premint_semantic_alignment.md), the two values are semantically distinct (treasury = entity-controlled wallet; premint = address that received initial supply or hosts a protocol mint-burn module). The reclassification from `treasury` → `premint` is part of Option X Part 1.
 
 ---
 
 ## §2 — Where the new rows come from — Option X Part 1
 
-Per [`. /nextgen_architecture/option_x_recommendation.md`](. /nextgen_architecture/option_x_recommendation.md) Part 1:
+Per [`../nextgen_architecture/option_x_recommendation.md`](../nextgen_architecture/option_x_recommendation.md) Part 1:
 
 **Source:** `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv` (hand-curated seed).
 
@@ -35,7 +35,7 @@ Per [`. /nextgen_architecture/option_x_recommendation.md`](. /nextgen_architectu
 
 ### Mirror source on the legacy side
 
-The authoritative ETH premint list lives at [`. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql`](. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql) — a hand-curated dbt staging model with hardcoded `VALUES (. .)` rows. Sample (verified on origin/main):
+The authoritative ETH premint list lives at [`../../../../models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_premint_addresses.sql) — a hand-curated dbt staging model with hardcoded `VALUES (. .)` rows. Sample (verified on origin/main):
 
 ```sql
 {{ config(materialized="table") }}
@@ -77,7 +77,7 @@ Legacy has hand-curated staging tables for 16 chains:
 | ton | ✅ | — |
 | tron | ✅ | ✅ |
 
-Phase 2 expansion mirrors each chain's legacy staging table into the nextgen seed. Per Joanna's [`. /cross_chain_anchor/chain_inventory.md`](. /cross_chain_anchor/chain_inventory.md) (PLACEHOLDER — Joanna fills), some chains may have additional premint patterns not yet in the legacy hand-curated set (Phase 2 surfacing).
+Phase 2 expansion mirrors each chain's legacy staging table into the nextgen seed. Per Joanna's [`../cross_chain_anchor/chain_inventory.md`](../cross_chain_anchor/chain_inventory.md), some chains may have additional premint patterns not yet in the legacy hand-curated set (Phase 2 surfacing).
 
 ---
 
@@ -128,7 +128,7 @@ New seed rows propagate through `dim_chains_metadata` + `silver_protocol_contrac
 
 ## §6 — Out-of-scope flags
 
-- **Bridge_addresses ingestion for non-ETH chains.** Legacy has 3 chains with bridge dim tables (`fact_<chain>_stablecoin_bridge_addresses.sql` for ethereum, arbitrum, tron). For ETH legacy parity, bridge_addresses is declared as a dep but UNUSED in the ETH branch of `agg_chain_stablecoin_transfers` ([`. /legacy_methodology/per_chain_coverage_matrix.md`](. /legacy_methodology/per_chain_coverage_matrix.md) PLACEHOLDER — Peter fills). For ETH Phase 1, bridge_addresses is not in scope. Phase 2 chain expansion may revisit.
+- **Bridge_addresses ingestion for non-ETH chains.** Legacy has 3 chains with bridge dim tables (`fact_<chain>_stablecoin_bridge_addresses.sql` for ethereum, arbitrum, tron). For ETH legacy parity, bridge_addresses is declared as a dep but UNUSED in the ETH branch of `agg_chain_stablecoin_transfers` ([`../legacy_methodology/per_chain_coverage_matrix.md`](../legacy_methodology/per_chain_coverage_matrix.md)). For ETH Phase 1, bridge_addresses is not in scope. Phase 2 chain expansion may revisit.
 - **Solana premint already in dim.** Per Bolton's data coverage doc, all 16 EVM-side premint rows = 0; all 16 = Solana. SVM premint coverage is unrelated to this EVM fold-in.
 - **Programmatic premint discovery.** Future engineering-fleet exploration, not in Phase 1 + 2 scope.
 
@@ -137,7 +137,7 @@ New seed rows propagate through `dim_chains_metadata` + `silver_protocol_contrac
 ## Cross-references
 
 - [`minimal_parity_cube_fix.md`](minimal_parity_cube_fix.md) — what the dim coverage enables on the parity cube side.
-- [`. /nextgen_architecture/option_x_recommendation.md`](. /nextgen_architecture/option_x_recommendation.md) Part 1 — seed-CSV mechanics.
-- [`. /nextgen_architecture/data_coverage_gaps.md`](. /nextgen_architecture/data_coverage_gaps.md) — empirical row counts.
-- [`. /legacy_methodology/per_chain_coverage_matrix.md`](. /legacy_methodology/per_chain_coverage_matrix.md) — legacy per-chain premint/bridge inventory (Peter PLACEHOLDER).
-- [`. /cross_chain_anchor/chain_inventory.md`](. /cross_chain_anchor/chain_inventory.md) — Joanna's cross-chain peg inventory (PLACEHOLDER).
+- [`../nextgen_architecture/option_x_recommendation.md`](../nextgen_architecture/option_x_recommendation.md) Part 1 — seed-CSV mechanics.
+- [`../nextgen_architecture/data_coverage_gaps.md`](../nextgen_architecture/data_coverage_gaps.md) — empirical row counts.
+- [`../legacy_methodology/per_chain_coverage_matrix.md`](../legacy_methodology/per_chain_coverage_matrix.md) — legacy per-chain premint/bridge inventory.
+- [`../cross_chain_anchor/chain_inventory.md`](../cross_chain_anchor/chain_inventory.md) — Joanna's cross-chain peg inventory.

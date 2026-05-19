@@ -18,7 +18,7 @@
 | Contract | Symbol | Issuer | n premint addresses | Drift contribution (30-day mean) | Notes |
 |---|---|---|---:|---:|---|
 | `0xf939e0a03fb07f59a73314e73794be0e57ac1b4e` | **crvUSD** | Curve | **15** | **+4.30 %** | LLAMMA controllers — each Curve lending market has its own crvUSD-minting controller. See [`../cross_chain_anchor/crvusd_finding.md`](../cross_chain_anchor/crvusd_finding.md). |
-| `0x4c9edd5852cd905f086c759e8383e09bff1e68b3` | **USDe** | Ethena | 1 (`0x5d3a1Ff…ef34`) | **+11.39 %** | Single-driver MintingV2 contract — anchor case. 100 % of USDe mint/redeem flows through this. See [USDe row-level trace](../../../../../../../farm-artemis-data/lumbergh/planning/2026-05-13-usde-rowlevel-trace-joanna.md). |
+| `0x4c9edd5852cd905f086c759e8383e09bff1e68b3` | **USDe** | Ethena | 1 (`0x5d3a1Ff…ef34`) | **+11.39 %** | Single-driver MintingV2 contract — anchor case. 100 % of USDe mint/redeem flows through this. See [`../nextgen_architecture/ethena_mintingv2_misclassification.md`](../nextgen_architecture/ethena_mintingv2_misclassification.md). |
 | `0xdac17f958d2ee523a2206206994597c13d831ec7` | **USDT** | Tether | 1 | (small share of drift; bridge dim is the bigger USDT driver) | Tether treasury/issuer address. |
 
 ## Per-contract breakdown — bridge addresses (2 contracts, 9 addresses)
@@ -59,7 +59,7 @@ GROUP BY 1
 ORDER BY n_addresses DESC;
 ```
 
-Last verified: 2026-05-14 by Lens 3 sweep (Joanna). Reproduction script: `~/farm-artemis-data/joanna/projects/dbt/cross_chain_premint_sweep.py`.
+Last verified: 2026-05-14 by Lens 3 sweep (Joanna)..
 
 ## Legacy classification rule that joins these dims
 
@@ -155,7 +155,7 @@ Symmetric coverage; no asymmetry. Use as the canonical template for parity-cube 
 
 - Cross-chain inventory: [`../cross_chain_anchor/chain_inventory.md`](../cross_chain_anchor/chain_inventory.md)
 - Drift correlation: [`../cross_chain_anchor/drift_correlation.md`](../cross_chain_anchor/drift_correlation.md)
-- USDe trace (anchor case): `~/farm-artemis-data/lumbergh/planning/2026-05-13-usde-rowlevel-trace-joanna.md`
+- USDe misclassification (anchor case): [`../nextgen_architecture/ethena_mintingv2_misclassification.md`](../nextgen_architecture/ethena_mintingv2_misclassification.md)
 - crvUSD finding: [`../cross_chain_anchor/crvusd_finding.md`](../cross_chain_anchor/crvusd_finding.md)
 - USDT outlier explanation: [`../cross_chain_anchor/usdt_outlier_explanation.md`](../cross_chain_anchor/usdt_outlier_explanation.md)
 - Methodology overview: [`../legacy_methodology/overview.md`](../legacy_methodology/overview.md)

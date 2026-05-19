@@ -85,5 +85,5 @@ Combining nextgen's current state with the legacy-side inventory:
 - Schema definition: [`schema.md`](schema.md)
 - Specific misclassification (Ethena MintingV2): [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md)
 - Recommended fix: [`option_x_recommendation.md`](option_x_recommendation.md)
-- Legacy dim-table file references per chain: [`. /dim_tables_by_chain/`](. /dim_tables_by_chain/)
-- Empirical drift correlation: [`. /cross_chain_anchor/drift_correlation.md`](. /cross_chain_anchor/drift_correlation.md) (PLACEHOLDER — Lens 3)
+- Legacy dim-table file references per chain: [`../dim_tables_by_chain/`](../dim_tables_by_chain/)
+- Empirical drift correlation: [`../cross_chain_anchor/drift_correlation.md`](../cross_chain_anchor/drift_correlation.md)

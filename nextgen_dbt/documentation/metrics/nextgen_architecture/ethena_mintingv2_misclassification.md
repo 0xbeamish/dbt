@@ -69,4 +69,4 @@ This single-row + consumer-update unlocks USDe parity for the comparison view's 
 - Data coverage gap (broader pattern): [`data_coverage_gaps.md`](data_coverage_gaps.md)
 - Cross-VM filter inconsistency (consumer-side fix): [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md)
 - Recommended fix shape: [`option_x_recommendation.md`](option_x_recommendation.md)
-- Legacy dim-table reference: [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md) (PLACEHOLDER — Lens 1)
+- Legacy dim-table reference: [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md)

@@ -20,10 +20,10 @@ nextgen_dbt/models/dimensions/protocol_contracts/
 
 File-of-record links:
 
-- Gold model: [`. /. /models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`](. /. /models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql)
-- Gold schema: [`. /. /models/dimensions/protocol_contracts/gold/schema.yml`](. /. /models/dimensions/protocol_contracts/gold/schema.yml)
-- Seed: [`. /. /models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`](. /. /models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv)
-- Silver SCD2: [`. /. /models/dimensions/protocol_contracts/silver/silver_protocol_contracts.sql`](. /. /models/dimensions/protocol_contracts/silver/silver_protocol_contracts.sql)
+- Gold model: [`../../../models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`](../../../models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql)
+- Gold schema: [`../../../models/dimensions/protocol_contracts/gold/schema.yml`](../../../models/dimensions/protocol_contracts/gold/schema.yml)
+- Seed: [`../../../models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`](../../../models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv)
+- Silver SCD2: [`../../../models/dimensions/protocol_contracts/silver/silver_protocol_contracts.sql`](../../../models/dimensions/protocol_contracts/silver/silver_protocol_contracts.sql)
 
 ## Materialization
 
@@ -78,5 +78,5 @@ Classification-relevant columns:
 - Anchor-case misclassification: [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md)
 - Cross-VM filter inconsistency: [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md)
 - Recommended fix: [`option_x_recommendation.md`](option_x_recommendation.md)
-- Legacy-side equivalents: [`. /legacy_methodology/overview.md`](. /legacy_methodology/overview.md) (PLACEHOLDER — Lens 1)
-- Per-chain dim-table refs: [`. /dim_tables_by_chain/`](. /dim_tables_by_chain/)
+- Legacy-side equivalents: [`../legacy_methodology/overview.md`](../legacy_methodology/overview.md)
+- Per-chain dim-table refs: [`../dim_tables_by_chain/`](../dim_tables_by_chain/)

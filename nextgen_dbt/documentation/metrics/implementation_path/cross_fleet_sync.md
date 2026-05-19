@@ -83,7 +83,7 @@ The hub backend (Gilfoyle's domain) reads from `CORE.QUALITY_HUB.agg_comparison_
 
 Gilfoyle PR #245 (recently merged) addresses the cache-bust mechanism — once the QH cubes update, the hub backend's cache layer re-fetches. **No hub backend PR needed for Phase 2.**
 
-Cache invalidation cadence is out of my read scope (different repo per `lumbergh/planning/2026-05-13-quality-hub-orchestration-review-samir.md` §6 R4). If the hub backend's cache TTL is long enough to mask the fix from end users, a Layer 4 cache-bust dispatch may be needed post-merge. Surface if observed.
+Cache invalidation cadence is out of my read scope (different repo — if the hub backend's cache TTL is long enough to mask the fix from end users, a Layer 4 cache-bust dispatch may be needed post-merge. Surface if observed).
 
 ---
 
@@ -105,4 +105,4 @@ Cache invalidation cadence is out of my read scope (different repo per `lumbergh
 - [`source_data_ingestion.md`](source_data_ingestion.md) — seed-CSV maintenance + no gokustats lane
 - [`backwards_compat_rollout.md`](backwards_compat_rollout.md) — ETH-only Phase 1 mechanism + Phase 2 expansion
 - [`sequencing.md`](sequencing.md) — timing with R1, R5, Peter's Step 5
-- [`. /legacy_methodology/asymmetries_verified.md`](. /legacy_methodology/asymmetries_verified.md) — path M/F/H decision context
+- [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md) — path M/F/H decision context

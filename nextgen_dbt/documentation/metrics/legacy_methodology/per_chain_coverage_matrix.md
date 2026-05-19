@@ -36,13 +36,13 @@
 3. **polygon premint in labels but not in transfers** — dormant (premint address holds dust, 0 transfers).
 4. **arbitrum bridge in neither labels nor transfers** — $3.75B fake supply + $6.52B/month inflated transfer volume on USDC. **Biggest impact.**
 
-Sui's "YES (custom transfers model)" notation reflects its [`models/staging/sui/fact_sui_stablecoin_transfers.sql`](. /. /. /. /models/staging/sui/fact_sui_stablecoin_transfers.sql) being a custom-authored model NOT a macro wrapper. Functionally equivalent coverage; no asymmetry.
+Sui's "YES (custom transfers model)" notation reflects its [`models/staging/sui/fact_sui_stablecoin_transfers.sql`](../../../../models/staging/sui/fact_sui_stablecoin_transfers.sql) being a custom-authored model NOT a macro wrapper. Functionally equivalent coverage; no asymmetry.
 
 ---
 
 ## §2 — Bridge-supply silver chain set definitions
 
-The bridge-supply decomposition silver model contains its own per-chain set definitions that serve as the most-authoritative "which chains participate in which mechanic" inventory. From [`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql:8-11`](. /. /. /. /models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql):
+The bridge-supply decomposition silver model contains its own per-chain set definitions that serve as the most-authoritative "which chains participate in which mechanic" inventory. From [`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql:8-11`](../../../../models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql):
 
 ```jinja
 {% set premint_chains = ['aptos', 'avalanche', 'celo', 'ethereum', 'kaia', 'polygon', 'solana', 'sui', 'ton', 'tron', 'katana', 'near'] %}
@@ -79,7 +79,7 @@ Note: arbitrum IS in `bridge_chains` (so the bridge-supply silver uses its bridg
 
 ## §4 — How the consumer set picks chains
 
-Cross-chain union (the published legacy comparison-view source) at [`agg_daily_stablecoin_breakdown_with_labels_silver.sql:34`](. /. /. /. /models/metrics/stablecoins/breakdowns/agg_daily_stablecoin_breakdown_with_labels_silver.sql):
+Cross-chain union (the published legacy comparison-view source) at [`agg_daily_stablecoin_breakdown_with_labels_silver.sql:34`](../../../../models/metrics/stablecoins/breakdowns/agg_daily_stablecoin_breakdown_with_labels_silver.sql):
 
 ```jinja
 {% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near', 'monad', 'tempo'] %}
@@ -97,6 +97,6 @@ The chain_list above is broader than the `premint_chains` set in §2 — meaning
 - Supply-side path: [`supply_zeroing.md`](supply_zeroing.md)
 - Transfer-side path: [`transfer_tagging.md`](transfer_tagging.md)
 - Asymmetries: [`asymmetries_verified.md`](asymmetries_verified.md)
-- Per-chain dim-table refs: [`. /dim_tables_by_chain/`](. /dim_tables_by_chain/)
-- Bridge-supply silver (chain-set source of truth): [`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql`](. /. /. /. /models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql)
-- Cross-chain inventory (Joanna): [`. /cross_chain_anchor/chain_inventory.md`](. /cross_chain_anchor/chain_inventory.md)
+- Per-chain dim-table refs: [`../dim_tables_by_chain/`](../dim_tables_by_chain/)
+- Bridge-supply silver (chain-set source of truth): [`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql`](../../../../models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql)
+- Cross-chain inventory (Joanna): [`../cross_chain_anchor/chain_inventory.md`](../cross_chain_anchor/chain_inventory.md)

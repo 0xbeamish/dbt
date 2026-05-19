@@ -23,29 +23,29 @@ Result (2026-05-14):
 
 | Chain | Premint addresses table | rows | Bridge addresses table | rows | Per-chain dim doc |
 |---|---|---:|---|---:|---|
-| **ethereum** | `FACT_ETHEREUM_STABLECOIN_PREMINT_ADDRESSES` | **17** | `FACT_ETHEREUM_STABLECOIN_BRIDGE_ADDRESSES` | **9** | [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md) |
-| solana | `FACT_SOLANA_STABLECOIN_PREMINT_ADDRESSES` | **18** | — | — | [`. /dim_tables_by_chain/solana.md`](. /dim_tables_by_chain/solana.md) |
-| katana | `FACT_KATANA_STABLECOIN_PREMINT_ADDRESSES` | 3 | — | — | [`. /dim_tables_by_chain/katana.md`](. /dim_tables_by_chain/katana.md) |
-| sui | `FACT_SUI_STABLECOIN_PREMINT_ADDRESSES` | 2 | — | — | [`. /dim_tables_by_chain/sui.md`](. /dim_tables_by_chain/sui.md) |
-| aptos | `FACT_APTOS_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`. /dim_tables_by_chain/aptos.md`](. /dim_tables_by_chain/aptos.md) |
-| avalanche | `FACT_AVALANCHE_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`. /dim_tables_by_chain/avalanche.md`](. /dim_tables_by_chain/avalanche.md) |
-| celo | `FACT_CELO_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`. /dim_tables_by_chain/celo.md`](. /dim_tables_by_chain/celo.md) |
-| kaia | `FACT_KAIA_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`. /dim_tables_by_chain/kaia.md`](. /dim_tables_by_chain/kaia.md) |
-| near | `FACT_NEAR_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`. /dim_tables_by_chain/near.md`](. /dim_tables_by_chain/near.md) |
-| polygon | `FACT_POLYGON_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`. /dim_tables_by_chain/polygon.md`](. /dim_tables_by_chain/polygon.md) |
-| sei | `FACT_SEI_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`. /dim_tables_by_chain/sei.md`](. /dim_tables_by_chain/sei.md) |
-| ton | `FACT_TON_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`. /dim_tables_by_chain/ton.md`](. /dim_tables_by_chain/ton.md) |
-| tron | `FACT_TRON_STABLECOIN_PREMINT_ADDRESSES` | 1 | `FACT_TRON_STABLECOIN_BRIDGE_ADDRESSES` | 1 | [`. /dim_tables_by_chain/tron.md`](. /dim_tables_by_chain/tron.md) |
-| arbitrum | — | — | `FACT_ARBITRUM_STABLECOIN_BRIDGE_ADDRESSES` | 1 | [`. /dim_tables_by_chain/arbitrum.md`](. /dim_tables_by_chain/arbitrum.md) |
-| provenance | (empty) | 0 | (empty) | 0 | [`. /dim_tables_by_chain/provenance.md`](. /dim_tables_by_chain/provenance.md) |
-| tempo | (empty) | 0 | — | — | [`. /dim_tables_by_chain/tempo.md`](. /dim_tables_by_chain/tempo.md) |
+| **ethereum** | `FACT_ETHEREUM_STABLECOIN_PREMINT_ADDRESSES` | **17** | `FACT_ETHEREUM_STABLECOIN_BRIDGE_ADDRESSES` | **9** | [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md) |
+| solana | `FACT_SOLANA_STABLECOIN_PREMINT_ADDRESSES` | **18** | — | — | [`../dim_tables_by_chain/solana.md`](../dim_tables_by_chain/solana.md) |
+| katana | `FACT_KATANA_STABLECOIN_PREMINT_ADDRESSES` | 3 | — | — | [`../dim_tables_by_chain/katana.md`](../dim_tables_by_chain/katana.md) |
+| sui | `FACT_SUI_STABLECOIN_PREMINT_ADDRESSES` | 2 | — | — | [`../dim_tables_by_chain/sui.md`](../dim_tables_by_chain/sui.md) |
+| aptos | `FACT_APTOS_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`../dim_tables_by_chain/aptos.md`](../dim_tables_by_chain/aptos.md) |
+| avalanche | `FACT_AVALANCHE_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`../dim_tables_by_chain/avalanche.md`](../dim_tables_by_chain/avalanche.md) |
+| celo | `FACT_CELO_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`../dim_tables_by_chain/celo.md`](../dim_tables_by_chain/celo.md) |
+| kaia | `FACT_KAIA_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`../dim_tables_by_chain/kaia.md`](../dim_tables_by_chain/kaia.md) |
+| near | `FACT_NEAR_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`../dim_tables_by_chain/near.md`](../dim_tables_by_chain/near.md) |
+| polygon | `FACT_POLYGON_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`../dim_tables_by_chain/polygon.md`](../dim_tables_by_chain/polygon.md) |
+| sei | `FACT_SEI_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`../dim_tables_by_chain/sei.md`](../dim_tables_by_chain/sei.md) |
+| ton | `FACT_TON_STABLECOIN_PREMINT_ADDRESSES` | 1 | — | — | [`../dim_tables_by_chain/ton.md`](../dim_tables_by_chain/ton.md) |
+| tron | `FACT_TRON_STABLECOIN_PREMINT_ADDRESSES` | 1 | `FACT_TRON_STABLECOIN_BRIDGE_ADDRESSES` | 1 | [`../dim_tables_by_chain/tron.md`](../dim_tables_by_chain/tron.md) |
+| arbitrum | — | — | `FACT_ARBITRUM_STABLECOIN_BRIDGE_ADDRESSES` | 1 | [`../dim_tables_by_chain/arbitrum.md`](../dim_tables_by_chain/arbitrum.md) |
+| provenance | (empty) | 0 | (empty) | 0 | [`../dim_tables_by_chain/provenance.md`](../dim_tables_by_chain/provenance.md) |
+| tempo | (empty) | 0 | — | — | [`../dim_tables_by_chain/tempo.md`](../dim_tables_by_chain/tempo.md) |
 
 **Totals: 19 (chain, table) entries across 17 chains. 17 active (non-empty) tables; 2 chains with empty tables (provenance, tempo) — schema present but no addresses registered yet.**
 
 ## Top concentrations
 
-- **ETH (17 premint + 9 bridge = 26 rows)** — densest surface. 3 contracts in premint (USDT 1, USDe 1, **crvUSD 15**); 2 contracts in bridge (USDT 8, USDS 1). See [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md).
-- **Solana (18 premint rows across 4 contracts)** — biggest non-ETH surface. Will exhibit similar drift to USDe/crvUSD when the SVM parity cube lands. See [`. /dim_tables_by_chain/solana.md`](. /dim_tables_by_chain/solana.md).
+- **ETH (17 premint + 9 bridge = 26 rows)** — densest surface. 3 contracts in premint (USDT 1, USDe 1, **crvUSD 15**); 2 contracts in bridge (USDT 8, USDS 1). See [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md).
+- **Solana (18 premint rows across 4 contracts)** — biggest non-ETH surface. Will exhibit similar drift to USDe/crvUSD when the SVM parity cube lands. See [`../dim_tables_by_chain/solana.md`](../dim_tables_by_chain/solana.md).
 - **Katana (3 premint rows, 1 contract — AUSD)** + **Sui (2 premint, 1 contract)** are next.
 - **All other chains: 1 premint each + occasionally 1 bridge.** Single-contract surfaces (typically the chain's USDT or USDC deployment with Tether-treasury-style premint).
 
@@ -73,12 +73,12 @@ Arbitrum is the special case: it uses canonical mint rule only (no premint), but
 
 ## File-of-record links
 
-- Legacy chain-dispatch macro: [`. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql)
-- Per-chain dim references: [`. /dim_tables_by_chain/`](. /dim_tables_by_chain/) (one file per chain in the inventory above)
+- Legacy chain-dispatch macro: [`../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql)
+- Per-chain dim references: [`../dim_tables_by_chain/`](../dim_tables_by_chain/) (one file per chain in the inventory above)
 
 ## Cross-references
 
 - Empirical drift correlation: [`drift_correlation.md`](drift_correlation.md)
 - crvUSD new finding (largest non-USDe drift on ETH): [`crvusd_finding.md`](crvusd_finding.md)
 - USDT outlier explanation (closes #4563): [`usdt_outlier_explanation.md`](usdt_outlier_explanation.md)
-- Nextgen architecture coverage gap: [`. /nextgen_architecture/data_coverage_gaps.md`](. /nextgen_architecture/data_coverage_gaps.md)
+- Nextgen architecture coverage gap: [`../nextgen_architecture/data_coverage_gaps.md`](../nextgen_architecture/data_coverage_gaps.md)

@@ -54,12 +54,12 @@ dbt#4563 ("investigate: USDT 3-outlier-day drift") flagged these days as a follo
 
 ## File-of-record links
 
-- Legacy bridge dim: [`. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql`](. /. /. /. /models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql) — USDT contract `0xdac17f958d2ee523a2206206994597c13d831ec7` row count: 8 bridge addresses.
-- Legacy macro that joins it: [`. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 397-405 (ETH branch — `is_bridge_mint` / `is_bridge_burn` flags).
+- Legacy bridge dim: [`../../../../models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql`](../../../../models/staging/ethereum/fact_ethereum_stablecoin_bridge_addresses.sql) — USDT contract `0xdac17f958d2ee523a2206206994597c13d831ec7` row count: 8 bridge addresses.
+- Legacy macro that joins it: [`../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql) lines 397-405 (ETH branch — `is_bridge_mint` / `is_bridge_burn` flags).
 
 ## Cross-references
 
 - Drift correlation overview: [`drift_correlation.md`](drift_correlation.md)
 - crvUSD sibling finding (premint variant): [`crvusd_finding.md`](crvusd_finding.md)
-- Ethereum dim-table refs: [`. /dim_tables_by_chain/ethereum.md`](. /dim_tables_by_chain/ethereum.md)
+- Ethereum dim-table refs: [`../dim_tables_by_chain/ethereum.md`](../dim_tables_by_chain/ethereum.md)
 - Closes: dbt#4563

@@ -21,7 +21,7 @@
 
 ## §1 — Asymmetry 1: sei premint not in labels-macro elif
 
-**Code-level claim:** sei has a populated premint dim (`FACT_SEI_STABLECOIN_PREMINT_ADDRESSES`, 1 row) and is correctly handled in the transfers macro (celo/kaia/aptos/sei/katana/near branch at [`agg_chain_stablecoin_transfers.sql:290-328`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql)). BUT sei is NOT in the labels macro elif at [`stablecoin_metrics_automatic_labels.sql:31`](. /. /. /. /macros/stablecoins/stablecoin_metrics_automatic_labels.sql):
+**Code-level claim:** sei has a populated premint dim (`FACT_SEI_STABLECOIN_PREMINT_ADDRESSES`, 1 row) and is correctly handled in the transfers macro (celo/kaia/aptos/sei/katana/near branch at [`agg_chain_stablecoin_transfers.sql:290-328`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql)). BUT sei is NOT in the labels macro elif at [`stablecoin_metrics_automatic_labels.sql:31`](../../../../macros/stablecoins/stablecoin_metrics_automatic_labels.sql):
 
 ```sql
 {% elif chain in ('solana', 'celo', 'ton', 'sui', 'polygon', 'avalanche', 'aptos', 'kaia', 'katana', 'near') %}
@@ -54,7 +54,7 @@ The elif body already references `fact_<chain>_stablecoin_premint_addresses` cor
 
 **Code-level claim:** avalanche IS in the labels-macro elif (so supply IS zeroed) but in the transfers macro it falls into the default-EVM branch with the `{% if chain in ("ethereum") %}` conditional gating premint reference — so avalanche transfers do NOT consume the premint dim despite the dim being populated.
 
-Default-EVM branch reference at [`agg_chain_stablecoin_transfers.sql:381-386`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql):
+Default-EVM branch reference at [`agg_chain_stablecoin_transfers.sql:381-386`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql):
 
 ```sql
 from_address = '0x0000000000000000000000000000000000000000'
@@ -93,7 +93,7 @@ as is_mint,
 
 **Suggested fix (covering avalanche + polygon, see #4568):**
 
-Move avalanche + polygon out of the default-EVM branch by extending the celo/kaia/aptos/sei/katana/near branch at [`agg_chain_stablecoin_transfers.sql:290`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql):
+Move avalanche + polygon out of the default-EVM branch by extending the celo/kaia/aptos/sei/katana/near branch at [`agg_chain_stablecoin_transfers.sql:290`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql):
 
 ```diff
 -{% elif chain in ("celo", "kaia", "aptos", 'sei', 'katana', 'near') %}
@@ -106,7 +106,7 @@ Move avalanche + polygon out of the default-EVM branch by extending the celo/kai
 
 ## §4 — Asymmetry 2 (sui correction)
 
-Sui has a **custom transfers model** at [`models/staging/sui/fact_sui_stablecoin_transfers.sql`](. /. /. /. /models/staging/sui/fact_sui_stablecoin_transfers.sql) — NOT a wrapper of `agg_chain_stablecoin_transfers`. The custom model inlines is_mint/is_burn detection using the sui premint dim:
+Sui has a **custom transfers model** at [`models/staging/sui/fact_sui_stablecoin_transfers.sql`](../../../../models/staging/sui/fact_sui_stablecoin_transfers.sql) — NOT a wrapper of `agg_chain_stablecoin_transfers`. The custom model inlines is_mint/is_burn detection using the sui premint dim:
 
 ```sql
 case
@@ -130,10 +130,10 @@ So sui transfers ARE correctly tagged from the premint dim despite NOT appearing
 
 **Code-level claim:** `FACT_ARBITRUM_STABLECOIN_BRIDGE_ADDRESSES` exists (1 row, Hypercore-bound USDC bridge), but:
 
-- **Labels macro at [`stablecoin_metrics_automatic_labels.sql:12-39`](. /. /. /. /macros/stablecoins/stablecoin_metrics_automatic_labels.sql):** arbitrum is not in either elif. Default pass-through branch — no zeroing.
-- **Transfers macro at [`agg_chain_stablecoin_transfers.sql:329-355`](. /. /. /. /macros/stablecoins/agg_chain_stablecoin_transfers.sql):** arbitrum is in the no-dim mantle/sonic/hyperevm/arbitrum/linea/plasma/monad/tempo branch — `is_mint = from_address in ('0x0000000000000000000000000000000000000000')` only. No bridge dim consumed.
+- **Labels macro at [`stablecoin_metrics_automatic_labels.sql:12-39`](../../../../macros/stablecoins/stablecoin_metrics_automatic_labels.sql):** arbitrum is not in either elif. Default pass-through branch — no zeroing.
+- **Transfers macro at [`agg_chain_stablecoin_transfers.sql:329-355`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql):** arbitrum is in the no-dim mantle/sonic/hyperevm/arbitrum/linea/plasma/monad/tempo branch — `is_mint = from_address in ('0x0000000000000000000000000000000000000000')` only. No bridge dim consumed.
 
-Only the **bridge-supply silver** ([`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql:8-9`](. /. /. /. /models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql)) consumes the arbitrum bridge dim — and that's a separate consumer that the comparison-view legacy source does NOT read.
+Only the **bridge-supply silver** ([`agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql:8-9`](../../../../models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18_silver.sql)) consumes the arbitrum bridge dim — and that's a separate consumer that the comparison-view legacy source does NOT read.
 
 **Empirical verification.** Contract `0xaf88d065e77c8cc2239327c5edb3a432268e5831` (USDC arbitrum), bridge address `0x2df1c51e09aecf9cacb7bc98cb1742757f163df7` (Hypercore-bound USDC bridge):
 
@@ -184,7 +184,7 @@ File bugs against legacy (already done: #4567, #4568, #4569). Mirror legacy verb
 Pros: clean separation of concerns; legacy-side fix follows legacy-side review; parity-side fold-in stays parity-verbatim.
 Cons: temporary period where both legacy AND parity carry the bug; ~$3.75B supply + $6.88B/month transfer-volume miscount in BOTH surfaces until legacy lands.
 
-Surfaced in [`. /synthesis/open_questions.md`](. /synthesis/open_questions.md) for the cross-fleet synthesis dispatch.
+Surfaced in [`../synthesis/open_questions.md`](../synthesis/open_questions.md) for the cross-fleet synthesis dispatch.
 
 ---
 
@@ -209,4 +209,4 @@ Surfaced in [`. /synthesis/open_questions.md`](. /synthesis/open_questions.md) f
  - [#4567 — arbitrum bridge dim missing from both macros](https://github.com/Artemis-xyz/dbt/issues/4567)
  - [#4568 — avalanche + polygon premint missing from transfers macro](https://github.com/Artemis-xyz/dbt/issues/4568)
  - [#4569 — sei premint missing from labels macro elif](https://github.com/Artemis-xyz/dbt/issues/4569)
-- Open questions for synthesis: [`. /synthesis/open_questions.md`](. /synthesis/open_questions.md)
+- Open questions for synthesis: [`../synthesis/open_questions.md`](../synthesis/open_questions.md)

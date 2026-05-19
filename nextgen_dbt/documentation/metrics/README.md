@@ -57,7 +57,7 @@ Every file in this directory must include:
 2. **Source attribution** — which lens / which dispatch / which BOTREPORT this content came from.
 3. **Code refs** in the form `path/to/file.sql:LINE_START-LINE_END` — clickable in editors.
 4. **Snippets pulled directly from source SQL** (5-15 lines each, with sufficient context for the reader to understand the surrounding code).
-5. **File-of-record links** — relative paths to the dbt source files this doc references (e.g., `. /. /models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`).
+5. **File-of-record links** — relative paths to the dbt source files this doc references (e.g., `../../models/dimensions/protocol_contracts/gold/gold_protocol_contracts.sql`).
 6. **Cross-references** to related sections (e.g., "see `legacy_methodology/asymmetries_verified.md` for verification status").
 
 When a teammate fills a `PLACEHOLDER.md` stub:
