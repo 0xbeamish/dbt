@@ -1,4 +1,9 @@
+{# Disabled until fact_tvm_address_balances is materialized in prod.
+   GOLD.TVM.ADDRESS_BALANCES never existed; CREATE VIEW fails on Snowflake
+   DDL validation. Re-enable when the Dagster TVM address-balances job ships.
+   Tracking: https://github.com/artemis-xyz/dbt/issues/4809 #}
 {{ config(
+    enabled=false,
     alias="vw_address_balances_enriched",
     materialized="view",
     database="GOLD",

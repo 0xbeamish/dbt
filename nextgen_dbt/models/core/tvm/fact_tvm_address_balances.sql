@@ -98,7 +98,12 @@
 {% endif %}
 
 {# --- Phase 1e: Config block --- #}
+{# Disabled: GOLD.TVM.ADDRESS_BALANCES never existed in prod; the Dagster job
+   never ran this model. Downstream views (enriched/labeled/current) are also
+   disabled. Re-enable when the upstream TVM address-balances job ships.
+   Tracking: https://github.com/artemis-xyz/dbt/issues/4809 #}
 {{ config(
+    enabled=false,
     alias="address_balances",
     materialized="incremental",
     unique_key=["artemis_chain_id", "block_date"],

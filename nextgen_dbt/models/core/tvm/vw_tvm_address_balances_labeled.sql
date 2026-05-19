@@ -1,4 +1,7 @@
+{# Disabled: depends on vw_tvm_address_balances_enriched which is disabled.
+   Re-enable together with the address-balances chain (issue #4809). #}
 {{ config(
+    enabled=false,
     alias="vw_address_balances_labeled",
     materialized="view",
     database="GOLD",
