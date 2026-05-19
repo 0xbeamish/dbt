@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: gold_quartr_transcripts
+    description: >
+      Quartr earnings call transcripts formatted for the unified RAG narratives schema.
+      Includes speaker attribution (EXECUTIVE, ANALYST, OPERATOR), context tags
+      (PRESENTATION, QA_SESSION) derived from speaker_role pivots, and audio timing metadata.
+      Drop-in compatible with gold_capiq_transcripts — same unified columns.
+    meta:
+      query_guidance: >
+        Quartr earnings call transcript chunks for RAG. Filter by CIK and event_date.
+        attribution_role (EXECUTIVE, ANALYST, OPERATOR) and context_tag (PRESENTATION,
+        QA_SESSION) enable targeted retrieval. transcript_type_id=22 indicates a Quartr
+        in-house transcript (higher-quality speaker labels); type_id=15 is auto-transcribed
+        from audio with LLM-enriched speaker mapping. For the unified view combining
+        Quartr + Capital IQ transcripts + SEC filings, use fact_equities_narratives.
+    config:
+      tags: ['production', 'earnings-transcripts']

@@ -78,10 +78,33 @@ filings as (
     from {{ ref('gold_cybersyn_sec_filings') }}
 ),
 
+quartr_transcripts as (
+    select
+        unique_id,
+        parent_source_id,
+        cik,
+        source_type,
+        fiscal_period,
+        event_date,
+        attribution_role,
+        attribution_name,
+        context_tag,
+        text_chunk,
+        chunk_sequence,
+        embedding_vector,
+        source_system,
+        ingested_at,
+        updated_at
+    from {{ ref('gold_quartr_transcripts') }}
+    where fiscal_period is not null
+),
+
 unified as (
     select * from transcripts
     union all
     select * from filings
+    union all
+    select * from quartr_transcripts
 ),
 
 -- Deduplicate rows with identical text chunks within the same company/period/source
@@ -92,6 +115,53 @@ deduped as (
         partition by source_system, cik, fiscal_period, context_tag, attribution_name, chunk_sequence, md5(coalesce(text_chunk, ''))
         order by ingested_at desc
     ) = 1
+),
+
+-- Cross-vendor transcript preference: when the same (cik, fiscal_period)
+-- earnings call exists in both Quartr (human-edited inhouse, typeId=22 only)
+-- and S&P Capital IQ, prefer Quartr because its speaker mapping is
+-- ground-truth from the vendor. Capital IQ remains the fallback for any
+-- (cik, fiscal_period) Quartr doesn't cover. Non-transcript rows (SEC
+-- filings) pass through untouched.
+preferred_source_per_event as (
+    select
+        cik,
+        fiscal_period,
+        source_system as chosen_source
+    from deduped
+    where source_type = 'TRANSCRIPT'
+      and fiscal_period is not null
+    qualify row_number() over (
+        partition by cik, fiscal_period
+        order by case source_system
+                   when 'quartr'         then 1
+                   when 'spglobal_capiq' then 2
+                   else 3
+                 end
+    ) = 1
+),
+
+preferred_transcripts as (
+    select d.*
+    from deduped d
+    inner join preferred_source_per_event p
+      on d.cik = p.cik
+     and d.fiscal_period = p.fiscal_period
+     and d.source_system = p.chosen_source
+    where d.source_type = 'TRANSCRIPT'
+),
+
+non_transcripts as (
+    select *
+    from deduped
+    where source_type != 'TRANSCRIPT'
+       or fiscal_period is null  -- transcripts without fiscal_period bypass dedup
+),
+
+final_unioned as (
+    select * from preferred_transcripts
+    union all
+    select * from non_transcripts
 )
 
 select
@@ -192,4 +262,4 @@ Text to analyze:
     ingested_at,
     updated_at
 
-from deduped
+from final_unioned

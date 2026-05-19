@@ -1,0 +1,41 @@
+version: 2
+models:
+  - name: silver_quartr_transcripts
+    description: |
+      Quartr earnings call transcripts chunked at paragraph grain. One row per
+      (transcript_id, chunk_sequence). Joins RAW_QUARTR_TRANSCRIPT_CHUNKS to the
+      Quartr share's EVENTS + TRANSCRIPTS and the dim_quartr_company bridge.
+      Filters: earnings-call event types only (see event_type_id whitelist) and
+      chunks with non-null/non-whitespace text.
+    columns:
+      - name: unique_id
+        description: md5(transcript_id || '|' || chunk_sequence) — paragraph-grain PK
+        tests:
+          - not_null
+          - unique
+      - name: parent_source_id
+        description: transcript_id as varchar
+        tests:
+          - not_null
+      - name: cik
+        tests:
+          - not_null
+      - name: ticker
+        tests:
+          - not_null
+      - name: chunk_sequence
+        tests:
+          - not_null
+      - name: source_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['TRANSCRIPT']
+      - name: attribution_role
+        tests:
+          - accepted_values:
+              values: ['EXECUTIVE', 'ANALYST', 'OPERATOR', 'OTHER']
+      - name: context_tag
+        tests:
+          - accepted_values:
+              values: ['PRESENTATION', 'QA_SESSION']

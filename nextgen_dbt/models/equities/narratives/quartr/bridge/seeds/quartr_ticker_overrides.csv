@@ -1,0 +1,7 @@
+artemis_ticker,quartr_company_id,note
+FIGM,20892,Our dim uses placeholder FIGM; Quartr has FIG (NYSE)
+LSEG.L,11352,Our dim appends .L suffix; Quartr stores plain LSEG
+ADYEY,3769,Our dim uses 5-char OTC ADR; Quartr stores ADYE.Y on OTCPK
+ENX,10086,Quartr lists Euronext only on non-US exchanges (ENXTPA primary)
+WISE,4245,Quartr lists Wise plc as WSE on NasdaqGS; our dim uses WISE (LSE-style)
+OTCM,12562,Quartr lists OTC Markets only on OTCPK; US-primary filter excludes it

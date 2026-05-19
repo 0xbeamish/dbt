@@ -1,0 +1,19 @@
+version: 2
+
+sources:
+  - name: QUARTR_LANDING
+    description: 'Quartr DLT landing tables (raw + chunked + speaker-enriched transcripts).'
+    database: DLT_LANDING
+    schema: RAW_QUARTR_PIPELINE
+    tables:
+      - name: RAW_QUARTR_COMPANIES
+      - name: RAW_QUARTR_TRANSCRIPT_CHUNKS
+      - name: RAW_QUARTR_TRANSCRIPT_SPEAKER_MAP
+
+  - name: QUARTR_SHARE
+    description: 'Quartr Snowflake direct share — primary source of events + transcripts. Direct share from Quartr (managed origin QUARTR_PROD_SNOWFLAKE_SHARE).'
+    database: QUARTR_TRIAL
+    schema: PUBLISHED
+    tables:
+      - name: EVENTS
+      - name: TRANSCRIPTS

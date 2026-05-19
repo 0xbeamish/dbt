@@ -1,0 +1,25 @@
+version: 2
+models:
+  - name: dim_quartr_company
+    description: |
+      Bridge from Quartr company_id to Artemis (ticker, cik) via ticker match
+      against dim_equity_companies. One row per (ticker, cik) — a single
+      quartr_company_id can appear under multiple rows when our dim splits
+      a company across share classes (e.g. BRK.A and BRK.B share a CIK but
+      have distinct ticker rows). Downstream silver_quartr_transcripts fans
+      transcripts out across share-class rows intentionally.
+    columns:
+      - name: quartr_company_id
+        tests:
+          - not_null
+      - name: cik
+        tests:
+          - not_null
+      - name: ticker
+        tests:
+          - not_null
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - ticker
+            - cik
