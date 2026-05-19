@@ -228,6 +228,9 @@ Three addresses, all related to USDC or DAI on Ethereum. The iteration #4 two-fi
 - Under `_scrubbed` two-filter: `contract_type='pegkeeper'` ∈ `_scrubbed.contract_type_filter` ✓ AND `relationship_type='token_issuer_held'` ∈ `_scrubbed.relationship_type_filter` ✓ → BOTH match → DAI excluded ✓
 
 **MakerDAO USDC PSM** — MakerDAO is NOT USDC's issuer; PSM holds USDC as collateral for DAI. **This is the load-bearing case where the two-filter design protects against false positives**:
+
+> **Status note (2026-05-19, Chris ratify tg 5100):** the MakerDAO USDC PSM address `0x37305b1cd40574e4c5ce33f8e8306be057fd7341` stays `is_current=TRUE` intentionally. The row was re-added to `protocol_contracts_seed.csv` under `contract_type='peg_stability_mechanism'` + `contract_subtype='maker_usdc_psm'` in the Phase 2 operator-step PR, and the per-pair USDC semantic is captured on the crosswalk as `token_collateral_circulating` (NOT `token_issuer_held`). The earlier "stale row — handle via Phase 3 fix-forward" framing was a misread; the row is canonical, not stale.
+
 - `protocol_contracts` row: `(ethereum, 0xMAKER_PSM, contract_type='pegkeeper', protocol_code='makerdao', ...)` — same `contract_type` as Sky DssLitePsm (both are pegkeeper-style contracts)
 - `protocol_contracts_token_relationships` rows (two — one per token):
   - `(ethereum, 0xMAKER_PSM, ethereum, DAI_contract, relationship_type='token_issuer_held')` — reads "DAI IS ISSUER-HELD at MakerDAO PSM" (MakerDAO IS DAI's issuer). MOOT in practice — the PSM holds USDC, not DAI — but schematically permitted.

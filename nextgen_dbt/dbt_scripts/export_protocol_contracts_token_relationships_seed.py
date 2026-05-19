@@ -41,7 +41,7 @@ Usage:
     --output: explicit output path (default: models/dimensions/protocol_contracts/seeds/protocol_contracts_token_relationships_seed.csv)
 
 This script is prod-read-only by design — Phase 2 reads existing
-`parent_contract_address` rows from `PC_DBT_DB.PROD.gold_protocol_contracts`
+`parent_contract_address` rows from `GOLD.PROTOCOLS_METADATA.protocol_contracts`
 and emits a CSV. There is no `--target` flag; the query is hardcoded to PROD.
 The output CSV is committed to the repo + loaded into dev/prod separately by
 dbt seed (which respects its own --target flag).
@@ -116,15 +116,13 @@ WITH source_rows AS (
         'migrated_from_parent_column'                            AS source_identifier,
         DATE '1970-01-01'                                        AS active_from,
         NULL::DATE                                               AS active_to,
-        CONCAT(
-            'Phase 2 migrated_from_parent_column; legacy contract_type=',
-            pc.contract_type,
-            CASE WHEN pc.notes IS NOT NULL AND pc.notes != ''
-                 THEN '; ' || pc.notes
-                 ELSE ''
-            END
-        )                                                        AS notes
-    FROM PC_DBT_DB.PROD.gold_protocol_contracts pc
+        -- notes: emit ONLY the durable description from the source dim.
+        -- No migration-phase prefix, no legacy contract_type echo — that
+        -- info lives on source_identifier and on the upstream gold row.
+        -- Notes should describe what the address-token relationship IS,
+        -- not the process by which the row landed here.
+        COALESCE(pc.description, '')                             AS notes
+    FROM GOLD.PROTOCOLS_METADATA.protocol_contracts pc
     WHERE pc.parent_contract_address IS NOT NULL
       AND pc.contract_type IN (
           'treasury',
@@ -170,7 +168,7 @@ def run_snow_query(sql: str) -> list[dict]:
     CSV on write.
 
     Prod-read-only: the source query (SOURCE_QUERY) hardcodes
-    `PC_DBT_DB.PROD.gold_protocol_contracts`. No target switching here —
+    `GOLD.PROTOCOLS_METADATA.protocol_contracts`. No target switching here —
     the script's job is to capture a one-time snapshot of the prod dim's
     parent_contract_address linkages for migration. The output CSV is
     target-agnostic; dbt seed handles dev/prod loading independently.
@@ -263,11 +261,32 @@ def main() -> int:
             print(f"  [{i}] {row}")
         return 0
 
+    # Zero-row guard: a header-only CSV would silently REPLACE the existing seed
+    # under `dbt seed --full-refresh`, dropping the Phase 1 starter rows + any
+    # analyst-curated additions. Refuse to write and exit non-zero so the
+    # operator can investigate (PROD connection lost? source filter wrong?
+    # parent_contract_address backfill rolled back?).
+    if not rows:
+        sys.stderr.write(
+            "ERROR: zero rows returned from gold_protocol_contracts. "
+            "Refusing to write an empty CSV — this would wipe the existing seed "
+            "under `dbt seed --full-refresh`. Investigate the source query / "
+            "PROD connection before re-running.\n"
+        )
+        return 1
+
     write_csv(rows, args.output)
-    print(f"# wrote {len(rows)} rows → {args.output.relative_to(REPO_ROOT)}")
+    # Display the path relative to REPO_ROOT when possible (canonical default).
+    # Fall back to the as-given path when the operator passed a relative or
+    # outside-repo path — cosmetic only, the file is already written.
+    try:
+        display_path = args.output.resolve().relative_to(REPO_ROOT)
+    except ValueError:
+        display_path = args.output
+    print(f"# wrote {len(rows)} rows → {display_path}")
     print()
     print("Next steps:")
-    print(f"  1. git diff {args.output.relative_to(REPO_ROOT)}")
+    print(f"  1. git diff {display_path}")
     print("  2. Optionally append the analyst-curated starter rows")
     print("     (multi-bridge + MakerDAO USDC PSM token_collateral_circulating).")
     print("  3. dbt seed --select protocol_contracts_token_relationships_seed --full-refresh")
