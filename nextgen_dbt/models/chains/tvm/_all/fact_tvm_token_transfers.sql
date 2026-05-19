@@ -34,7 +34,15 @@
    incremental. Read-cost parity with fact_evm_token_transfers.
 
    Note: TON has no generic "events" table in the source; jetton events
-   ARE the events. `fact_tvm_events` is intentionally not materialized. #}
+   ARE the events. `fact_tvm_events` is intentionally not materialized.
+
+   SUCCESS-FILTER CONTRACT (PR #4761): bronze_ton_token_transfers carries
+   `additional_chain_metadata:tx_aborted` through unchanged. The fact layer
+   filters out aborted-tx rows here so downstream consumers (address
+   balances, per-VM cubes, vw_tvm_*) see "successful transfers" semantics —
+   matches EVM convention (`fact_evm_token_transfers` only contains
+   successful txns via EVM log emission rule). The `coalesce(..., false)`
+   defaults future TVM chains without an aborted concept to "include." #}
 
 with unioned as (
     {{ build_tvm_union_all_sql('token_transfers') }}
@@ -42,3 +50,4 @@ with unioned as (
 
 select * from unioned
 where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+  and coalesce(additional_chain_metadata:tx_aborted::boolean, false) = false

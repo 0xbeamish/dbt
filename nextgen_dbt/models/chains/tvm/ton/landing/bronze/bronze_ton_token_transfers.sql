@@ -71,8 +71,13 @@
    svm-evm-parity plan). No lowering.
 
    FILTERS:
-     - tx_aborted = FALSE (exclude failed transactions).
      - Standard bronze lookback window on block_timestamp.
+     - NO tx_aborted filter at this layer (PR #4761). Carries `tx_aborted`
+       through `additional_chain_metadata` so downstream consumers can filter
+       at the layer where "successful semantics" matters. The aborted-row
+       filter is applied at `fact_tvm_token_transfers` (matches EVM convention:
+       bronze = thin transforms + full row pass-through; semantic filtering
+       happens at the fact / view layer).
      - No workchain filter — jettons only live on workchain=0 naturally,
        so any masterchain noise is zero-rows in practice. Validate in
        Phase H.
@@ -97,8 +102,7 @@ jetton_contracts as (
 
 raw_events as (
     select * from {{ ref("raw_ton_jetton_events") }}
-    where tx_aborted = false
-      and {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
+    where {{ build_date_cte_filter(date_column='block_timestamp', lookback_days=lookback_days) }}
 ),
 
 decimal_adjusted as (
@@ -120,7 +124,8 @@ decimal_adjusted as (
         e.forward_ton_amount_nano,
         e.comment,
         e.query_id,
-        e.trace_id
+        e.trace_id,
+        e.tx_aborted
     from raw_events e
     left join jetton_contracts jc
         on e.jetton_master = jc.contract_address
@@ -156,7 +161,8 @@ select
         'forward_ton_amount_nano',            d.forward_ton_amount_nano,
         'comment',                            d.comment,
         'query_id',                           d.query_id,
-        'trace_id',                           d.trace_id
+        'trace_id',                           d.trace_id,
+        'tx_aborted',                         d.tx_aborted
     )::variant                                      as additional_chain_metadata,
     md5(concat_ws('|',
         coalesce(d.from_address, ''),

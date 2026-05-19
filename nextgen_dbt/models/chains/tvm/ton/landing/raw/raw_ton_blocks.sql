@@ -2,7 +2,13 @@
 
 {{ config(
     alias="fact_blocks",
-    materialized="view",
+    materialized="incremental",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
+    snowflake_warehouse='NEXTGEN_TON_LARGE',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TON_LARGE', 'NEXTGEN_TON_2XL')],
+    full_refresh=var("allow_full_refresh_ton_raw", false),
     database="RAW",
     schema="TON",
     group="ton"
@@ -17,18 +23,20 @@
    transactions AVRO and aggregating tx_count/block_timestamp (MIN of
    `now`) per block. Bronze layer further enriches and materializes.
 
-   Materialized as view — the DISTINCT scan is deferred to whoever reads
-   the RAW model; Bronze's incremental window keeps each run cheap. If
-   this ever becomes hot-path we can promote to incremental there.
+   Materialized as **incremental delete+insert** (PR #4761) to match the
+   Ethereum raw pattern (`raw_ethereum_blocks` + others). Previously a view —
+   that worked but the GROUP BY blocked predicate pushdown, so every
+   downstream read scanned the full ~3.3B-row transactions AVRO. The
+   incremental table caches the DISTINCT result by date partition and
+   downstream models do cheap scans against a properly-clustered table.
 
-   PERF: the GROUP BY here is an outer aggregation, so a downstream
-   WHERE on block_timestamp cannot be pushed through it — Bronze's
-   lookback alone forced a full ~3.3B-row scan of the transactions AVRO
-   per incremental run. We bound the *inner* scan with the standard
-   build_date_cte_filter on tx_timestamp (avro_raw:now). Logical floor
-   `>= '2022-06-28'` is preserved as a hard data-availability boundary;
-   on --full-refresh, build_date_cte_filter returns 1=1 so all-history
-   is restored.
+   Concretely:
+   - `unique_key="block_timestamp::date"` — date-partitioned delete+insert
+   - `incremental_predicates=[build_date_pred_filter(...)]` — bound DELETE scope
+   - `build_date_cte_filter` on the source CTE — bound INSERT scan
+   - Logical floor `>= '2022-06-28'` preserved as hard data-availability bound
+   - On --full-refresh (`allow_full_refresh_ton_raw=true`), build_date_cte_filter
+     returns 1=1 so all-history is rebuilt. First deploy required full-refresh.
 
    KEY SHAPE: (workchain, shard, seqno) uniquely identifies a TON block.
    mc_block_seqno is the masterchain block that references this shard

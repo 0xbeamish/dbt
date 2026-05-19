@@ -42,27 +42,37 @@
 -- WAREHOUSE: COMMON (sub-second — anti-JOIN against ~60-row dim + a chain-level
 -- count from vw_evm_address_balances_enriched bounded to recent dates).
 
+-- JOIN-KEY NOTE: chains_seed legitimately carries multi-VM rows for the same
+-- chain slug (sei: evm + cosmos; tron: evm + tvm — see
+-- `nextgen_dbt/models/dimensions/chains/CLAUDE.md` Guardrail 2). Joining on
+-- `chain` alone fans out the dim and false-positives the partition whose VM
+-- does not carry stablecoin balances (e.g. sei-cosmos has NULL supply_start_date
+-- by design; only sei-evm carries the anchor). Join on `(chain, vm_type)` to
+-- scope each side to the same VM partition.
+
 with observed_stablecoin_chains as (
     -- A chain is "observed stablecoin-eligible" if it has any stablecoin
     -- balance row in the last 30 days. Bounded window keeps the test cheap
     -- + catches recent rollouts; longer-window catch-up is implicit because
     -- supply_start_date is set ONCE per chain.
-    select distinct chain
+    select distinct chain, vm_type
     from {{ ref('vw_evm_address_balances_enriched') }}
     where token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -30, current_date)
 ),
 
 dim_supply_anchors as (
-    select chain, supply_start_date
+    select chain, vm_type, supply_start_date
     from {{ ref('gold_chains_metadata') }}
     where is_current = true
 )
 
 select
     o.chain,
+    o.vm_type,
     'observed_stablecoin_data_without_supply_start_date_anchor' as failure_reason
 from observed_stablecoin_chains o
 left join dim_supply_anchors d
     on d.chain = o.chain
+   and d.vm_type = o.vm_type
 where d.supply_start_date is null

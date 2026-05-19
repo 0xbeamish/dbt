@@ -70,3 +70,22 @@ remapped as (
 select
     {{ gold_columns('movevm', 'token_transfers') }}
 from remapped
+-- Companion to the bronze_aptos_transfer_legs final-SELECT guard (#4692,
+-- mirrors #4682). A reconstructed transfer with NULL contract_address is
+-- unrouteable — no token it is a transfer of — and trips the bare
+-- (unscoped) not_null test on contract_address, then propagates into
+-- NULL-keyed fact_movevm_address_balances rows. contract_address here is
+-- token_address carried up through build_movevm_leg_pair_reconstruction;
+-- a NULL-token leg yields a NULL-contract pair.
+--
+-- SCOPED TO contract_address ONLY — deliberately NOT from_address /
+-- to_address: the leg-pair macro emits NULL from_address on lone mints
+-- and NULL to_address on lone burns BY DESIGN. Those NULLs are valid
+-- (transfer_category 'mint'/'burn' gates them downstream); filtering
+-- them would silently drop legitimate mint/burn supply rows.
+--
+-- NOT retroactive: incremental (delete+insert, lookback). Pre-existing
+-- NULL-contract rows on the historical dates persist until the same
+-- scoped backfill that clears the upstream bronze_aptos_transfer_legs
+-- legs (#4692 PR body) reprocesses these partitions.
+where contract_address is not null

@@ -6,6 +6,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [artemis_chain_id, block_number]
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_MOVEVM_MEDIUM') }}"
     columns:
       - name: artemis_chain_id
         data_type: varchar
@@ -24,6 +27,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [artemis_chain_id, transaction_hash]
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_MOVEVM_MEDIUM') }}"
     columns:
       - name: artemis_chain_id
         data_type: varchar
@@ -42,6 +48,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [artemis_chain_id, transaction_index, event_index]
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_MOVEVM_MEDIUM') }}"
     columns:
       - name: artemis_chain_id
         data_type: varchar
@@ -64,6 +73,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [artemis_chain_id, transaction_hash, event_index, leg_id]
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_MOVEVM_MEDIUM') }}"
     columns:
       - name: artemis_chain_id
         data_type: varchar

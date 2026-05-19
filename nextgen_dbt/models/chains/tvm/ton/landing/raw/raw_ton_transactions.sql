@@ -1,13 +1,23 @@
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
     alias="fact_transactions",
-    materialized="view",
+    materialized="incremental",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
+    snowflake_warehouse='NEXTGEN_TON_LARGE',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TON_LARGE', 'NEXTGEN_TON_2XL')],
+    full_refresh=var("allow_full_refresh_ton_raw", false),
     database="RAW",
     schema="TON",
     group="ton"
 ) }}
 
-{# RAW layer: 1:1 view over ton-index RAW_TON_TRANSACTIONS_AVRO source with
-   type casting only.
+{# RAW layer: 1:1 incremental table over ton-index RAW_TON_TRANSACTIONS_AVRO
+   source with type casting only. Materialized incremental (PR #4761) — was a
+   view; refactor matches Ethereum raw pattern so bronze-vs-raw parity tests
+   can succeed (view-based raw had no native partition pruning).
 
    SOURCE SHAPE: single VARIANT column AVRO_RAW with ~70 nested keys. This
    view surfaces the subset needed by Bronze transactions + derived blocks
@@ -71,3 +81,7 @@ select
     current_timestamp::timestamp_ntz               as updated_at
 from {{ source("TON_INDEX_LANDING", "raw_ton_transactions_avro") }}
 where avro_raw:now::timestamp_ntz >= '2022-06-28'
+  and {{ build_date_cte_filter(
+          date_column='avro_raw:now::timestamp_ntz',
+          lookback_days=lookback_days
+      ) }}

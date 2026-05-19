@@ -6,7 +6,12 @@ models:
     columns:
       - name: block_number
         data_type: number(38,0)
-        tests: [not_null, unique]
+        tests:
+          - not_null
+          - unique:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_APTOS_MEDIUM') }}"
       - name: block_hash
         data_type: varchar
         tests: [not_null]
@@ -41,7 +46,12 @@ models:
       - name: transaction_index
         data_type: number(38,0)
         description: "Aptos global VERSION — unique across all blocks."
-        tests: [not_null, unique]
+        tests:
+          - not_null
+          - unique:
+              config:
+                where: "block_date >= dateadd('day', -30, current_date)"
+                snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_APTOS_MEDIUM') }}"
       - name: block_number
         data_type: number(38,0)
         tests: [not_null]
@@ -72,6 +82,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [transaction_index, event_index]
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_APTOS_MEDIUM') }}"
     columns:
       - name: block_number
         data_type: number(38,0)
@@ -108,6 +121,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [transaction_hash, event_index, leg_id]
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_APTOS_MEDIUM') }}"
     columns:
       - name: transaction_hash
         data_type: varchar

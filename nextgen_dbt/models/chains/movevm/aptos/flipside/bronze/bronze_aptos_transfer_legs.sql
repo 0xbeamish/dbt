@@ -91,3 +91,21 @@ from raw_transfers rt
 left join dim_tokens dt
     on lower(rt.token_address) = lower(dt.token_address)
 cross join chain_assignment ca
+-- Defense-in-depth final-SELECT guard (mirrors the fact_movevm_address_balances
+-- fix in #4682). A leg with NULL account_address or NULL token_address is
+-- unrouteable — it has no owner to attribute the balance to and no token it
+-- is a leg of — and propagates downstream into NULL-keyed
+-- fact_movevm_token_transfers / fact_movevm_address_balances rows. The
+-- raw_transfers CTE already filters these for new data (#4661); this guard
+-- is redundant for the steady state on purpose: it survives any future
+-- refactor that restructures the source CTE, and makes the not_null
+-- invariant explicit at the model's output boundary.
+--
+-- NOT retroactive: this is an incremental (delete+insert, lookback) model.
+-- 88 pre-existing NULL legs on 6 historical dates (2025-11-28, 2025-12-01..04,
+-- 2026-05-12 — all NULL in the Flipside source itself, is_fungible=TRUE) sit
+-- outside every subsequent lookback window and are NOT cleared by a normal
+-- run. They require a scoped backfill of those 6 partitions (with this filter
+-- in place) to remove.
+where rt.account_address is not null
+  and rt.token_address is not null

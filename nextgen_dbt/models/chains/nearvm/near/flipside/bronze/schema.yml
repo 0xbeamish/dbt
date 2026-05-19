@@ -159,6 +159,23 @@ models:
         data_type: varchar
       - name: transfer_category
         data_type: varchar
+        description: >
+          Bronze-derived transfer category. Source: CASE over r.transfer_action
+          in bronze_near_token_transfers.sql:76-82. Four-value enum:
+            ft_mint / near_deposit                       → 'mint'
+            ft_burn / near_withdraw                      → 'burn'
+            ft_transfer / ft_transfer_call / Transfer    → 'transfer'
+            ELSE (NEAR DeFi long-tail: add_liquidity, order_added, etc.) → 'other'
+          The 'other' bucket is a legitimate terminal value — preserves the
+          original transfer_action in additional_chain_metadata.transfer_action
+          for analyst-side inspection.
+
+          NO accepted_values test on this column: the CASE has an exhaustive
+          ELSE → 'other' fallback, so the post-CASE value can ONLY be one of
+          {mint, burn, transfer, other} — a test here would be documentation-
+          only with no protective value (it can never fail). Real drift
+          protection lives upstream on `raw_near_ft_transfers.transfer_action`
+          (the CASE INPUT), which can pick up new Flipside action codes.
       - name: artemis_chain_id
         tests:
           - not_null:
@@ -176,11 +193,11 @@ models:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_NEAR_LARGE
     tests:
-      - date_bounded_rowcount:
-          compare_model: ref('raw_near_ft_transfers')
-          name: bronze_near_token_transfers_rowcount_matches_raw
-          config:
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      # NOTE: bronze_near_token_transfers_rowcount_matches_raw test removed —
+      # bronze applies documented success/non-zero-deposit filter (see
+      # bronze_near_token_transfers.sql header) that raw_near_ft_transfers
+      # legitimately omits. Parity assertion was structurally invalid; deleted
+      # per #4761 review. Use timestamp_range_match_recent for freshness signal.
       - timestamp_range_match_recent:
           upstream_model: ref('raw_near_ft_transfers')
           name: bronze_near_token_transfers_timestamp_range_matches_raw
@@ -251,11 +268,12 @@ models:
                 where: "block_date >= dateadd('day', -30, current_date)"
                 snowflake_warehouse: NEXTGEN_NEAR_LARGE
     tests:
-      - date_bounded_rowcount:
-          compare_model: ref('raw_near_native_transfers')
-          name: bronze_near_native_transfers_rowcount_matches_raw
-          config:
-            snowflake_warehouse: NEXTGEN_NEAR_LARGE
+      # NOTE: bronze_near_native_transfers_rowcount_matches_raw test removed —
+      # bronze applies documented `tx_succeeded AND receipt_succeeded AND
+      # ACTION_DATA:deposit IS NOT NULL` filter that raw_near_native_transfers
+      # legitimately omits ("RAW preserves everything in the Transfer
+      # action-space"). Parity assertion was structurally invalid; deleted
+      # per #4761 review. Use timestamp_range_match_recent for freshness signal.
       - timestamp_range_match_recent:
           upstream_model: ref('raw_near_native_transfers')
           name: bronze_near_native_transfers_timestamp_range_matches_raw

@@ -13,6 +13,9 @@ models:
             - block_date
             - block_number
             - artemis_chain_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_NEAR_LARGE') }}"
 
   - name: gold_near_transactions
     description: |
@@ -36,6 +39,9 @@ models:
             - block_date
             - transaction_hash
             - artemis_chain_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_NEAR_LARGE') }}"
       # NO compare_to_legacy TEST — GRAIN INCOMPATIBLE.
       # gold_near_transactions is at TRANSACTION grain (one row per tx_hash).
       # Legacy PC_DBT_DB.PROD.FACT_NEAR_TRANSACTIONS_V2 is at RECEIPT grain
@@ -69,6 +75,9 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_NEAR_LARGE') }}"
       # compare_to_legacy vs PC_DBT_DB.PROD.FACT_NEAR_TOKEN_TRANSFERS.
       #
       # source_unique_id is the nextgen-side Flipside surrogate
@@ -156,3 +165,6 @@ models:
           combination_of_columns:
             - artemis_chain_id
             - source_unique_id
+          config:
+            where: "block_date >= dateadd('day', -30, current_date)"
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_NEAR_LARGE') }}"

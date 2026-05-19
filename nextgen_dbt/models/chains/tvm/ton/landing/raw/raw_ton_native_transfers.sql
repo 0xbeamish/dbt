@@ -1,12 +1,22 @@
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
     alias="fact_native_transfers",
-    materialized="view",
+    materialized="incremental",
+    unique_key="block_timestamp::date",
+    incremental_strategy="delete+insert",
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_timestamp')],
+    snowflake_warehouse='NEXTGEN_TON_LARGE',
+    pre_hook=[dynamic_warehouse_prehook('NEXTGEN_TON_LARGE', 'NEXTGEN_TON_2XL')],
+    full_refresh=var("allow_full_refresh_ton_raw", false),
     database="RAW",
     schema="TON",
     group="ton"
 ) }}
 
-{# RAW layer: DERIVED native transfers view (scope: gas-fee flows).
+{# RAW layer: DERIVED native transfers incremental table (scope: gas-fee flows).
+   Materialized incremental (PR #4761) — was a view; refactor matches Ethereum
+   raw pattern.
 
    The ton-index source set exposed to this project has NO message-level
    feed (no `raw_ton_messages_avro`), which is where true peer-to-peer
@@ -45,3 +55,7 @@ from {{ source("TON_INDEX_LANDING", "raw_ton_transactions_avro") }}
 where avro_raw:now::timestamp_ntz >= '2022-06-28'
   and avro_raw:total_fees is not null
   and avro_raw:total_fees::number(38,0) > 0
+  and {{ build_date_cte_filter(
+          date_column='avro_raw:now::timestamp_ntz',
+          lookback_days=lookback_days
+      ) }}

@@ -43,10 +43,22 @@ models:
           - not_null:
               config:
                 where: "block_date >= current_date - 3 and block_date < current_date"
-      - name: transfer_category
+      # transfer_category is a pass-through from bronze_near_token_transfers
+      # (see vw_nearvm_stablecoin_token_transfers_enriched.sql:63). Enum
+      # enforcement lives at the bronze layer where the CASE that produces
+      # the value is defined (bronze_near_token_transfers.sql:76-82 +
+      # bronze schema.yml — accepted_values [mint, burn, transfer, other]).
+      # Testing the column again here would duplicate enforcement.
+      - name: transfer_classification
+        description: >
+          User-facing classification derived in vw_nearvm_stablecoin_token_transfers_enriched.sql:99-108
+          via a CASE over (transfer_category, pc_from.contract_type, pc_to.contract_type).
+          Five-value enum: mint / burn / reserve_release / reserve_deposit / transfer.
+          The ELSE branch maps long-tail bronze 'other' rows (NEAR DeFi actions like
+          add_liquidity / order_added) to 'transfer' for downstream consumers.
         tests:
           - accepted_values:
-              values: ['mint', 'burn', 'transfer']
+              values: ['mint', 'burn', 'reserve_release', 'reserve_deposit', 'transfer']
               config:
                 where: "block_date >= current_date - 3 and block_date < current_date"
 

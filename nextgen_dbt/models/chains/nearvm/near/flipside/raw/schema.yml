@@ -26,6 +26,53 @@ models:
       materialized: view
       database: RAW
       schema: NEAR
+    columns:
+      - name: transfer_action
+        description: >
+          Upstream Flipside action code — per-row classification of the FT event.
+          This is the CASE INPUT for the bronze transfer_category derivation
+          (bronze_near_token_transfers.sql:76-82). When Flipside introduces a new
+          action code, the bronze CASE silently folds it into 'other' — that's
+          the upstream drift signal the analyst team needs to react to (a new
+          code may warrant a mint/burn/transfer mapping in the bronze CASE, or
+          stay legitimately 'other' if it's a long-tail DeFi action).
+
+          The corresponding post-CASE column at bronze (transfer_category)
+          intentionally has NO accepted_values test — the CASE has an exhaustive
+          ELSE → 'other' fallback, so post-CASE values can only be one of the
+          four enum values; an accepted_values test there can never fail and
+          would provide no drift protection. The test belongs here at the
+          CASE input, where the actual upstream value space lives.
+
+          Append to the list ONLY after deciding how a new code should map in
+          the bronze CASE.
+        tests:
+          - accepted_values:
+              values:
+                # Canonical (mapped to a named transfer_category in bronze CASE)
+                - ft_mint
+                - near_deposit
+                - ft_burn
+                - near_withdraw
+                - ft_transfer
+                - ft_transfer_call
+                - Transfer
+                # 'other'-bucket actions observed in prod (DeFi long-tail —
+                # Ref Finance LPs, Orderly orderbook). Listed explicitly so a
+                # NEW Flipside code surfaces as a test failure rather than
+                # getting silently absorbed into 'other'.
+                - add_liquidity
+                - order_added
+                # 'Deposit' rows appear in upstream raw; bronze filters out
+                # transfer_type='native' AND transfer_action='Deposit' (internal
+                # rent-style credits) but keeps nep141 'Deposit' as 'other'.
+                # Included so the test doesn't false-positive on the filter
+                # input rows.
+                - Deposit
+              config:
+                where: "block_timestamp >= dateadd('day', -7, current_date)"
+                snowflake_warehouse: NEXTGEN_NEAR_LARGE
+                severity: warn
 
   - name: raw_near_native_transfers
     description: >
@@ -50,3 +97,5 @@ models:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:
             - contract_address
+          config:
+            snowflake_warehouse: "{{ var('override_warehouse', 'NEXTGEN_NEAR_LARGE') }}"
