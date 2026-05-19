@@ -98,6 +98,10 @@ models:
         description: "Protocol contract address (natural key part 2). LOWER-normalized in bronze for case-insensitive VMs (svm/xrpl/tvm/stellar/ton preserve case)."
         tests:
           - not_null
+      - name: contract_artemis_protocol_contract_id
+        description: "Denormalized composite FK to `gold_protocol_contracts.artemis_protocol_contract_id` on the address side. Derived in bronze as `concat(contract_artemis_chain_id, ':', lower(contract_address))` — byte-equal to the dim's own surrogate (unconditional `lower()` even on case-sensitive VMs, mirroring the dim's surrogate construction). Pass-through from bronze; carried for downstream composite-FK enforcement (gold `relationships` test) and downstream consumer JOIN ergonomics."
+        tests:
+          - not_null
       - name: linked_chain
         description: "Linked token's chain (natural key part 3). Same-chain default; cross-chain relationships supported."
         tests:
@@ -112,6 +116,10 @@ models:
           - not_null
       - name: linked_token_address
         description: "Linked token contract address (natural key part 4). LOWER-normalized in bronze."
+        tests:
+          - not_null
+      - name: linked_artemis_protocol_contract_id
+        description: "Denormalized composite FK to `gold_protocol_contracts.artemis_protocol_contract_id` on the linked-token side. Same construction shape as `contract_artemis_protocol_contract_id` — `concat(linked_artemis_chain_id, ':', lower(linked_token_address))`, unconditional `lower()` to byte-match the dim's surrogate. Pass-through from bronze."
         tests:
           - not_null
       - name: relationship_type

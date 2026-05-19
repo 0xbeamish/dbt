@@ -53,6 +53,13 @@ select
     linked_artemis_chain_id,
 
     -- ============================================================================
+    -- DENORMALIZED COMPOSITE FKs to gold_protocol_contracts.artemis_protocol_contract_id
+    -- (chain-aware composite over the (chain, contract_address) tuple — derived in bronze)
+    -- ============================================================================
+    contract_artemis_protocol_contract_id,
+    linked_artemis_protocol_contract_id,
+
+    -- ============================================================================
     -- SURROGATE KEY + AUDIT METADATA
     -- ============================================================================
     artemis_protocol_contracts_token_relationship_id,

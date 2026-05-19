@@ -57,11 +57,13 @@ select
     contract_vm_type,
     contract_artemis_chain_id,
     contract_address,
+    contract_artemis_protocol_contract_id,
 
     linked_chain,
     linked_vm_type,
     linked_artemis_chain_id,
     linked_token_address,
+    linked_artemis_protocol_contract_id,
 
     relationship_type,
 

@@ -367,6 +367,18 @@ models:
               to: ref('gold_chains_metadata')
               field: artemis_chain_id
               to_condition: "is_current = true"
+      - name: contract_artemis_protocol_contract_id
+        description: "Denormalized composite FK to `gold_protocol_contracts.artemis_protocol_contract_id` on the address side — `concat(contract_artemis_chain_id, ':', lower(contract_address))`, byte-equal to the dim's own surrogate (unconditional `lower()` even on case-sensitive VMs — mirrors the dim's surrogate's MERGE-stability discipline). Materialized in bronze; pass-through here. Anchors the chain-aware composite-FK enforcement (relationships test below) — single-column FK on `contract_address` alone is structurally false-positive-permissive for deterministic-deployment addresses hosted on multiple chains in the dim."
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_protocol_contracts')
+              field: artemis_protocol_contract_id
+              to_condition: "is_current = true"
+              config:
+                severity: warn
+              meta:
+                description: "Composite-FK enforcement on the address side. Ships at severity=warn for safe transit so the followup severity-flip is a uniform one-PR change across both composite-FK tests (the linked-token-side test ships at warn pending multi-VM dim coverage close). The single-column `relationships_where` test on `contract_address` directly above is retained pending review for the trace-continuity question raised in the PR body."
       - name: linked_vm_type
         description: "Denormalized vm_type for the linked token's chain."
         tests:
@@ -379,6 +391,18 @@ models:
               to: ref('gold_chains_metadata')
               field: artemis_chain_id
               to_condition: "is_current = true"
+      - name: linked_artemis_protocol_contract_id
+        description: "Denormalized composite FK to `gold_protocol_contracts.artemis_protocol_contract_id` on the linked-token side — `concat(linked_artemis_chain_id, ':', lower(linked_token_address))`, byte-equal to the dim's own surrogate. Materialized in bronze; pass-through here. Anchors composite-FK enforcement on the linked-token endpoint."
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_protocol_contracts')
+              field: artemis_protocol_contract_id
+              to_condition: "is_current = true"
+              config:
+                severity: warn
+              meta:
+                description: "Composite-FK enforcement on the linked-token side. Ships at severity=warn for safe transit — known token-side orphans exist whose `gold_protocol_contracts` rows are pending the Phase 4 multi-VM extension (16 SVM SPL mints + 1 TON IOU per the prescope's 2026-05-19 empirical scan). Severity=warn surfaces the gap as audit signal without firing a hard test failure during the multi-VM transit window; a followup PR flips both composite-FK tests from warn to error after multi-VM extension closes the orphans. Single-column `relationships_where` on `linked_token_address` directly above is retained pending the trace-continuity ratify raised in the PR body."
       - name: source_system
         description: "Source-system tag ('seed' for the Phase-1 seed-driven path; future ingestion sources can override)."
         tests:

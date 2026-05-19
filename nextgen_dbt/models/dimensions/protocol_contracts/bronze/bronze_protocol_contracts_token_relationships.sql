@@ -67,6 +67,46 @@ select
         else lower(nullif(pcr.linked_token_address, ''))
     end as linked_token_address,
 
+    -- ============================================================================
+    -- DENORMALIZED COMPOSITE FKs to gold_protocol_contracts
+    --
+    -- Materialized concat of <endpoint>_artemis_chain_id + lower(<endpoint
+    -- address>), mirroring the dim's own surrogate construction in
+    -- `bronze_protocol_contracts` (`concat(artemis_chain_id, ':',
+    -- lower(contract_address))`) byte-for-byte. Two roles:
+    --
+    --   1. Single-column composite-FK target. A `relationships` test in gold
+    --      keyed on `gold_protocol_contracts.artemis_protocol_contract_id`
+    --      (the dim's `is_current` composite surrogate) reaches the composite
+    --      `(chain, contract_address)` natural key without a custom singular
+    --      test. Single-column FK on `contract_address` alone is structurally
+    --      false-positive-permissive for deterministic-deployment addresses
+    --      hosted on multiple chains in the dim.
+    --
+    --   2. Downstream JOIN ergonomics. Consumers can compose
+    --      `crosswalk.contract_artemis_protocol_contract_id = dim.artemis_protocol_contract_id`
+    --      in one column rather than reconstructing the chain+address tuple.
+    --
+    -- Case-discipline note: the dim's surrogate keeps `lower()` unconditionally
+    -- (regardless of vm_type) for MERGE stability — see the comment block on
+    -- `bronze_protocol_contracts.contract_address`. The case-preserved
+    -- `contract_address` / `linked_token_address` visible columns above ARE
+    -- vm-aware, but the surrogate-targeting composite-FK columns below MUST
+    -- mirror the dim's unconditional `lower()` or they will silently mismatch
+    -- on every case-sensitive VM (SVM / XRPL / TVM / STELLAR / TON).
+    -- ============================================================================
+    concat(
+        cl.artemis_chain_id,
+        ':',
+        lower(nullif(pcr.contract_address, ''))
+    ) as contract_artemis_protocol_contract_id,
+
+    concat(
+        lcl.artemis_chain_id,
+        ':',
+        lower(nullif(pcr.linked_token_address, ''))
+    ) as linked_artemis_protocol_contract_id,
+
     pcr.relationship_type,
 
     -- ============================================================================

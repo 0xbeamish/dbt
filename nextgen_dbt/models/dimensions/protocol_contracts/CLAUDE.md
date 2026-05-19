@@ -136,6 +136,31 @@ Rationale for keeping the umbrella as a valid `contract_type`:
 
 ---
 
+---
+
+## Composite (chain, contract_address) FK on the crosswalk
+
+The crosswalk's two endpoints — `(chain, contract_address)` and `(linked_chain, linked_token_address)` — each carry a denormalized composite-FK column derived in bronze:
+
+| Endpoint | Derived column | Construction |
+|---|---|---|
+| Address side | `contract_artemis_protocol_contract_id` | `concat(contract_artemis_chain_id, ':', lower(contract_address))` |
+| Linked-token side | `linked_artemis_protocol_contract_id` | `concat(linked_artemis_chain_id, ':', lower(linked_token_address))` |
+
+Byte-equal to `gold_protocol_contracts.artemis_protocol_contract_id` (the dim's own composite surrogate, constructed identically in `bronze_protocol_contracts`). **Case discipline: unconditional `lower()` on the address — even on case-sensitive VMs (SVM / XRPL / TVM / STELLAR / TON).** The visible `contract_address` / `linked_token_address` columns on the crosswalk preserve case for those VMs (matching the dim's visible column behavior), but the surrogate-targeting composite-FK columns MUST mirror the dim's surrogate's unconditional `lower()` or they will silently mismatch on every case-sensitive VM — empirically caught during PR validation when SVM / TVM rows fired as composite-FK orphans purely from case drift. The dim's surrogate uses unconditional `lower()` deliberately for MERGE stability; the derived FK on the crosswalk must follow the same rule.
+
+### Why materialize the composite FK (vs a custom singular test)
+
+1. **Reuses the standard `relationships` test infrastructure** — gold `schema.yml` keys on `gold_protocol_contracts.artemis_protocol_contract_id` (single-column on the FK target side, even though the target's natural key is composite). No custom singular SQL needed.
+2. **Single-column FK on `contract_address` alone is structurally false-positive-permissive** for deterministic-deployment addresses present on multiple chains in the dim. The chain-aware composite FK closes that gap.
+3. **Downstream JOIN ergonomics** — consumers can JOIN crosswalk → dim composite in one column rather than reconstructing the chain+address tuple.
+
+### Surrogate-key hazard envelope
+
+The composite-FK columns share the same hazard envelope as the existing `*_artemis_chain_id` denormalizations on this crosswalk: an operator UPDATE on the parent dim's `artemis_chain_id` for a given chain would strand crosswalk rows on the stale chain hash until the next bronze refresh re-derives them. The bronze model re-derives every run from canonical chains_lookup state, so any stranding is one-run-deep. Crosswalk silver is `incremental + merge` keyed on the content-hash surrogate (not the chain hash), so the stranding doesn't propagate beyond bronze. See `models/dimensions/CLAUDE.md` "Surrogate-key derivation hazard" for the broader pattern.
+
+---
+
 ## Cross-references
 
 - `documentation/metrics/protocol_contracts_unified_design.md` — authoritative ratify source for governance debates + the full 5-phase rollout plan.

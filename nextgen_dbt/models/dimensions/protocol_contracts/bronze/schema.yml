@@ -58,6 +58,10 @@ models:
         description: "Protocol contract address (LOWER-normalized for case-insensitive VMs)."
         tests:
           - not_null
+      - name: contract_artemis_protocol_contract_id
+        description: "Denormalized composite FK — `concat(contract_artemis_chain_id, ':', lower(contract_address))`. Mirrors the dim's own surrogate construction in `bronze_protocol_contracts` byte-for-byte (unconditional `lower()` even on case-sensitive VMs, for MERGE-stability parity with the dim) so downstream `relationships` tests can key on `gold_protocol_contracts.artemis_protocol_contract_id` and reach the composite (chain, contract_address) tuple without a custom singular test."
+        tests:
+          - not_null
       - name: linked_chain
         description: "Linked token's chain (natural key)."
         tests:
@@ -72,6 +76,10 @@ models:
           - not_null
       - name: linked_token_address
         description: "Linked token contract address (LOWER-normalized for case-insensitive VMs)."
+        tests:
+          - not_null
+      - name: linked_artemis_protocol_contract_id
+        description: "Denormalized composite FK on the linked-token side — `concat(linked_artemis_chain_id, ':', lower(linked_token_address))`. Same construction as `contract_artemis_protocol_contract_id` (unconditional `lower()` to byte-match the dim's surrogate); targets the dim's `artemis_protocol_contract_id` from the linked-token endpoint."
         tests:
           - not_null
       - name: relationship_type
