@@ -34,7 +34,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
       - name: value
       - name: tolerance_relative
       - name: tolerance_absolute
@@ -73,7 +73,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
       - name: status
         tests:
           - accepted_values:
@@ -103,7 +103,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all', 'external']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw', 'external']
       - name: status
         tests:
           - accepted_values:
@@ -135,7 +135,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
       - name: status
         tests:
           - accepted_values:
@@ -177,7 +177,7 @@ models:
   - name: agg_comparison_chain_contract_date
     description: |
       Phase 1.5 contract-grain comparison cube. Wide-form: one row per (run_date,
-      block_date, chain, contract_address, metric) with legacy_value / nextgen_all_value /
+      block_date, chain, contract_address, metric) with legacy_value / nextgen_raw_value /
       external_value as columns + paired diff/status (lg-nx and nx-ext axes) + worst-of
       status_overall. Daily incremental; delete+insert over the unique key. ETH-only;
       Phase 2 multi-chain reshapes by widening the `chain` filter, no grain change.
@@ -210,29 +210,29 @@ models:
               values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
       - name: legacy_value
       - name: nextgen_scrubbed_value
-      - name: nextgen_all_value
+      - name: nextgen_raw_value
       - name: external_value
-      - name: abs_diff_lg_parity
-      - name: rel_diff_lg_parity
-      - name: status_lg_scrubbed
+      - name: abs_diff_legacy_vs_scrubbed
+      - name: rel_diff_legacy_vs_scrubbed
+      - name: status_legacy_vs_scrubbed
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
-      - name: abs_diff_lg_nx
-      - name: rel_diff_lg_nx
-      - name: status_lg_nx
+      - name: abs_diff_legacy_vs_raw
+      - name: rel_diff_legacy_vs_raw
+      - name: status_legacy_vs_raw
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
-      - name: abs_diff_parity_nx
-      - name: rel_diff_parity_nx
-      - name: status_parity_nx
+      - name: abs_diff_scrubbed_vs_raw
+      - name: rel_diff_scrubbed_vs_raw
+      - name: status_scrubbed_vs_raw
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
-      - name: abs_diff_nx_ext
-      - name: rel_diff_nx_ext
-      - name: status_nx_ext
+      - name: abs_diff_raw_vs_external
+      - name: rel_diff_raw_vs_external
+      - name: status_raw_vs_external
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
@@ -244,7 +244,7 @@ models:
   - name: agg_comparison_chain_date
     description: |
       Phase 1.5 chain-grain comparison cube. Wide-form: one row per (run_date,
-      block_date, chain, metric) with legacy_value / nextgen_scrubbed_value / nextgen_all_value /
+      block_date, chain, metric) with legacy_value / nextgen_scrubbed_value / nextgen_raw_value /
       external_value + paired diff/status. Sum-additive metrics
       (transfer_volume_{all,p2p}, transfer_count, supply) roll up from
       agg_comparison_chain_contract_date via SUM. Non-additive metrics (dau,
@@ -275,15 +275,15 @@ models:
         tests:
           - accepted_values:
               values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
-      - name: status_lg_scrubbed
+      - name: status_legacy_vs_scrubbed
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
-      - name: status_lg_nx
+      - name: status_legacy_vs_raw
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
-      - name: status_parity_nx
+      - name: status_scrubbed_vs_raw
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
@@ -331,7 +331,7 @@ models:
     description: |
       Phase 1.5 comparison homepage feed for the TT-7 strip. One row per (run_date,
       metric, chain) — 6 rows on ETH per snapshot. Carries latest_status,
-      latest_rel_diff_lg_parity / latest_rel_diff_lg_nx,
+      latest_rel_diff_legacy_vs_scrubbed / latest_rel_diff_legacy_vs_raw,
       latest_legacy/parity/nextgen/external_value at the most recent block_date,
       plus days_in_breach_30d (trailing 30d count of warn/fail rows).
       Reads from agg_comparison_chain_date. Daily incremental.

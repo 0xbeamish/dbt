@@ -113,7 +113,7 @@ Confirmed by the PR #4736 audit: supply-cube EOA joins are only needed for `p2p_
 
 - **Migration parity with legacy `_all` arm** — `_scrubbed` should equal legacy `_all` arm output within tolerance (empirically ~0.05% diff on USDe ETH transfer-volume; +1-4 per-day DAU gap absent the PR #4594 mint/burn filter).
 - **Default "reasonable" semantic** — consumers who want the legacy-default flavor without the extra `_artemis` arm opinions get `nextgen_scrubbed`.
-- **QH migration-validation** — `status_lg_scrubbed` (formerly `status_lg_parity`) is the SOLE migration axis post-cutover. The diff axis is `nextgen_scrubbed ↔ legacy`.
+- **QH migration-validation** — `status_legacy_vs_scrubbed` (formerly `status_lg_parity`) is the SOLE migration axis post-cutover. The diff axis is `nextgen_scrubbed ↔ legacy`.
 
 ## What this is NOT good for
 

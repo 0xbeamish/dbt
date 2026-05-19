@@ -14,7 +14,7 @@ Walk the standard upstream trace for a contract pair flagged with legacy/parity/
 
 **Standard triggers:**
 - Chris or Lumbergh flags a screenshot / dashboard / chart showing one arm (usually nextgen) dramatically higher or lower than another (usually legacy) for one or more stablecoin contracts.
-- QH `agg_comparison_chain_contract_date` shows non-trivial `rel_diff_lg_nx` outside threshold for a contract pair and an analyst asks "why?".
+- QH `agg_comparison_chain_contract_date` shows non-trivial `rel_diff_legacy_vs_raw` outside threshold for a contract pair and an analyst asks "why?".
 - A new contract is being added to the cube universe and someone wants to know if its nextgen vs legacy ratio is structurally normal or anomalous.
 - A `pass`-status row flips to `warn` or `fail` overnight on one specific contract.
 
@@ -67,7 +67,7 @@ Single query covering all 6 metrics + 5-day window (matches the §A "5+ days" tr
 ```sql
 SELECT block_date, contract_address, metric,
        legacy_value, parity_value, nextgen_value, external_value, status_overall,
-       rel_diff_lg_nx, rel_diff_lg_parity
+       rel_diff_legacy_vs_raw, rel_diff_legacy_vs_scrubbed
 FROM CORE.QUALITY_HUB.AGG_COMPARISON_CHAIN_CONTRACT_DATE
 WHERE block_date BETWEEN dateadd(day, -5, '<date>') AND '<date>'
   AND chain = '<chain>'

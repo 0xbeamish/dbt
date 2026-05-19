@@ -30,7 +30,7 @@ See [`migration_from_legacy.md`](migration_from_legacy.md) for the migration seq
 
 ## QH migration-validation surface
 
-Quality Hub diffs **one axis post-cutover:** nextgen `_scrubbed` ↔ legacy `_all`. Column rename: `status_lg_parity` → `status_lg_scrubbed` (or just `status_lg`).
+Quality Hub diffs **one axis post-cutover:** nextgen `_scrubbed` ↔ legacy `_all`. Column rename: `status_lg_parity` → `status_legacy_vs_scrubbed` (or just `status_lg`).
 
 Reason: `_scrubbed` is the explicit semantic recreation of legacy `_all`. Empirically validated against USDe ETH 2026-05-16 (parity cube $409.6M ≈ legacy `_all` $409.8M, ~0.05% diff). If they agree at scale, migration is clean.
 

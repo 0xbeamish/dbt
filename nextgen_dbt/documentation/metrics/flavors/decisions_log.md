@@ -89,7 +89,7 @@ Explicitly NOT in `_scrubbed`:
 - NO transfer-type subsetting (that's `_p2p`'s legacy job)
 - NO MEV / rank-1-collapse exclusion
 
-*Implications:* QH migration axis collapses to one signal (`status_lg_scrubbed`). `_artemis` + `_p2p` legacy facts retained on disk for historical reference, NOT queried by QH or production. `_raw` has no legacy counterpart by design.
+*Implications:* QH migration axis collapses to one signal (`status_legacy_vs_scrubbed`). `_artemis` + `_p2p` legacy facts retained on disk for historical reference, NOT queried by QH or production. `_raw` has no legacy counterpart by design.
 
 ### Docs request
 

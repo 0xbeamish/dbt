@@ -259,7 +259,7 @@ Per `_validation_thresholds.yml`:
 
 ```sql
 SELECT block_date, contract_address, metric, legacy_value, nextgen_value,
- (nextgen_value - legacy_value) / NULLIF(legacy_value, 0) AS rel_diff, status_lg_nx
+ (nextgen_value - legacy_value) / NULLIF(legacy_value, 0) AS rel_diff, status_legacy_vs_raw
 FROM CORE.QUALITY_HUB.AGG_COMPARISON_CHAIN_CONTRACT_DATE
 WHERE chain = '<chain>'
  AND block_date >= DATEADD('day', -30, current_date)

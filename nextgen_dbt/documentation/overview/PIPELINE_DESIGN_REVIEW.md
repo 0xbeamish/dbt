@@ -581,7 +581,7 @@ See `models/quality_hub/migration_validation/CLAUDE.md` for the dispatch.
 
 | Model | What it does |
 |---|---|
-| `vw_migration_validation_a_c_agreement` | Per (date, chain) `agreement_rate` on headline metric |
+| `vw_migration_validation_legacy_vs_raw_agreement` | Per (date, chain) `agreement_rate` on headline metric |
 | `vw_migration_validation_coverage_shape` | (date, chain) `b_only`, `c_only` counts — surfaces universe / coverage gaps |
 | `vw_migration_validation_three_way_token_transfer` | All three axes for token transfers (per contract) |
 | `vw_migration_validation_three_way_dau` | All three axes for DAU |

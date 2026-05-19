@@ -100,7 +100,7 @@ paired as (
         k.contract_address,
         l.value  as legacy_value,
         ns.value as nextgen_scrubbed_value,
-        na.value as nextgen_all_value
+        na.value as nextgen_raw_value
     from keys k
     left join legacy l
         on  k.block_date       = l.block_date
@@ -169,23 +169,23 @@ select
     chain,
     contract_address,
     'stablecoin_transfer_volume_all'::varchar  as metric,
-    'nextgen_all'::varchar                      as source,
-    nextgen_all_value                           as value,
+    'nextgen_raw'::varchar                      as source,
+    nextgen_raw_value                           as value,
     {{ warn_relative }}::float                  as tolerance_relative,
     {{ absolute_floor }}::float                 as tolerance_absolute,
-    abs(nextgen_all_value - legacy_value)::float as abs_diff_vs_lg,
-    (abs(nextgen_all_value - legacy_value)
-        / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
+    abs(nextgen_raw_value - legacy_value)::float as abs_diff_vs_lg,
+    (abs(nextgen_raw_value - legacy_value)
+        / nullif(greatest(abs(legacy_value), abs(nextgen_raw_value)), 0)
     )::float                                    as rel_diff_vs_lg,
     '{{ direction }}'::varchar                  as direction,
     case
-        when legacy_value is null or nextgen_all_value is null then 'info'
-        when abs(nextgen_all_value - legacy_value) < {{ absolute_floor }} then 'pass'
-        when abs(nextgen_all_value - legacy_value)
-             / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
+        when legacy_value is null or nextgen_raw_value is null then 'info'
+        when abs(nextgen_raw_value - legacy_value) < {{ absolute_floor }} then 'pass'
+        when abs(nextgen_raw_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(nextgen_raw_value)), 0)
              >= {{ fail_relative }} then 'fail'
-        when abs(nextgen_all_value - legacy_value)
-             / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
+        when abs(nextgen_raw_value - legacy_value)
+             / nullif(greatest(abs(legacy_value), abs(nextgen_raw_value)), 0)
              >= {{ warn_relative }} then 'warn'
         else 'pass'
     end::varchar                                as status,

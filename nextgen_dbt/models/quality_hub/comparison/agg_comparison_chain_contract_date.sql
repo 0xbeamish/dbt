@@ -14,7 +14,7 @@
 {#
     Phase 1.5 comparison cube — contract-grain. Daily incremental.
     Wide-form pivot: one row per (run_date, block_date, chain, contract_address, metric)
-    with legacy_value / nextgen_scrubbed_value / nextgen_all_value / external_value as columns
+    with legacy_value / nextgen_scrubbed_value / nextgen_raw_value / external_value as columns
     + paired diff/status.
 
     Source: UNION ALL of the 6 vw_comparison_<metric> views, then pivot by source to
@@ -74,7 +74,7 @@ pivoted as (
         max(direction)            as direction,
         max(case when source = 'legacy'           then value end) as legacy_value,
         max(case when source = 'nextgen_scrubbed' then value end) as nextgen_scrubbed_value,
-        max(case when source = 'nextgen_all'      then value end) as nextgen_all_value,
+        max(case when source = 'nextgen_raw'      then value end) as nextgen_raw_value,
         max(case when source = 'external'         then value end) as external_value
     from latest_window
     group by 1, 2, 3, 4
@@ -103,14 +103,14 @@ with_diffs as (
         direction,
         legacy_value,
         nextgen_scrubbed_value,
-        nextgen_all_value,
+        nextgen_raw_value,
         external_value,
 
         -- Primary A↔B axis: legacy vs parity. Only transfer-side metrics emit parity.
-        abs(nextgen_scrubbed_value - legacy_value)::float as abs_diff_lg_parity,
+        abs(nextgen_scrubbed_value - legacy_value)::float as abs_diff_legacy_vs_scrubbed,
         (abs(nextgen_scrubbed_value - legacy_value)
             / nullif(greatest(abs(legacy_value), abs(nextgen_scrubbed_value)), 0)
-        )::float as rel_diff_lg_parity,
+        )::float as rel_diff_legacy_vs_scrubbed,
         case
             when legacy_value is null or nextgen_scrubbed_value is null then 'info'
             when abs(nextgen_scrubbed_value - legacy_value) < abs_floor then 'pass'
@@ -121,62 +121,62 @@ with_diffs as (
                  / nullif(greatest(abs(legacy_value), abs(nextgen_scrubbed_value)), 0)
                  >= warn_relative then 'warn'
             else 'pass'
-        end::varchar as status_lg_scrubbed,
+        end::varchar as status_legacy_vs_scrubbed,
 
         -- Diagnostic A↔C axis: legacy vs raw nextgen
         -- NULL semantics: when either side is NULL, the arithmetic propagates
         -- NULL through abs() / `-` (verified JY 2026-05-11 SQL NULL-propagation
         -- trace). Status CASE below maps NULL → 'info' so downstream consumers
         -- see missing-side rows as info, not pass.
-        abs(nextgen_all_value - legacy_value)::float as abs_diff_lg_nx,
-        (abs(nextgen_all_value - legacy_value)
-            / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
-        )::float as rel_diff_lg_nx,
+        abs(nextgen_raw_value - legacy_value)::float as abs_diff_legacy_vs_raw,
+        (abs(nextgen_raw_value - legacy_value)
+            / nullif(greatest(abs(legacy_value), abs(nextgen_raw_value)), 0)
+        )::float as rel_diff_legacy_vs_raw,
         case
-            when legacy_value is null or nextgen_all_value is null then 'info'
-            when abs(nextgen_all_value - legacy_value) < abs_floor then 'pass'
-            when abs(nextgen_all_value - legacy_value)
-                 / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
+            when legacy_value is null or nextgen_raw_value is null then 'info'
+            when abs(nextgen_raw_value - legacy_value) < abs_floor then 'pass'
+            when abs(nextgen_raw_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(nextgen_raw_value)), 0)
                  >= fail_relative then 'fail'
-            when abs(nextgen_all_value - legacy_value)
-                 / nullif(greatest(abs(legacy_value), abs(nextgen_all_value)), 0)
+            when abs(nextgen_raw_value - legacy_value)
+                 / nullif(greatest(abs(legacy_value), abs(nextgen_raw_value)), 0)
                  >= warn_relative then 'warn'
             else 'pass'
-        end::varchar as status_lg_nx,
+        end::varchar as status_legacy_vs_raw,
 
         -- Diagnostic B↔C axis: parity vs raw nextgen
-        abs(nextgen_all_value - nextgen_scrubbed_value)::float as abs_diff_parity_nx,
-        (abs(nextgen_all_value - nextgen_scrubbed_value)
-            / nullif(greatest(abs(nextgen_scrubbed_value), abs(nextgen_all_value)), 0)
-        )::float as rel_diff_parity_nx,
+        abs(nextgen_raw_value - nextgen_scrubbed_value)::float as abs_diff_scrubbed_vs_raw,
+        (abs(nextgen_raw_value - nextgen_scrubbed_value)
+            / nullif(greatest(abs(nextgen_scrubbed_value), abs(nextgen_raw_value)), 0)
+        )::float as rel_diff_scrubbed_vs_raw,
         case
-            when nextgen_scrubbed_value is null or nextgen_all_value is null then 'info'
-            when abs(nextgen_all_value - nextgen_scrubbed_value) < abs_floor then 'pass'
-            when abs(nextgen_all_value - nextgen_scrubbed_value)
-                 / nullif(greatest(abs(nextgen_scrubbed_value), abs(nextgen_all_value)), 0)
+            when nextgen_scrubbed_value is null or nextgen_raw_value is null then 'info'
+            when abs(nextgen_raw_value - nextgen_scrubbed_value) < abs_floor then 'pass'
+            when abs(nextgen_raw_value - nextgen_scrubbed_value)
+                 / nullif(greatest(abs(nextgen_scrubbed_value), abs(nextgen_raw_value)), 0)
                  >= fail_relative then 'fail'
-            when abs(nextgen_all_value - nextgen_scrubbed_value)
-                 / nullif(greatest(abs(nextgen_scrubbed_value), abs(nextgen_all_value)), 0)
+            when abs(nextgen_raw_value - nextgen_scrubbed_value)
+                 / nullif(greatest(abs(nextgen_scrubbed_value), abs(nextgen_raw_value)), 0)
                  >= warn_relative then 'warn'
             else 'pass'
-        end::varchar as status_parity_nx,
+        end::varchar as status_scrubbed_vs_raw,
 
         -- Secondary axis: nextgen vs external (only fires when external_value populated)
-        abs(external_value - nextgen_all_value)::float as abs_diff_nx_ext,
-        (abs(external_value - nextgen_all_value)
-            / nullif(greatest(abs(external_value), abs(nextgen_all_value)), 0)
-        )::float as rel_diff_nx_ext,
+        abs(external_value - nextgen_raw_value)::float as abs_diff_raw_vs_external,
+        (abs(external_value - nextgen_raw_value)
+            / nullif(greatest(abs(external_value), abs(nextgen_raw_value)), 0)
+        )::float as rel_diff_raw_vs_external,
         case
-            when external_value is null or nextgen_all_value is null then 'info'
-            when abs(external_value - nextgen_all_value) < abs_floor then 'pass'
-            when abs(external_value - nextgen_all_value)
-                 / nullif(greatest(abs(external_value), abs(nextgen_all_value)), 0)
+            when external_value is null or nextgen_raw_value is null then 'info'
+            when abs(external_value - nextgen_raw_value) < abs_floor then 'pass'
+            when abs(external_value - nextgen_raw_value)
+                 / nullif(greatest(abs(external_value), abs(nextgen_raw_value)), 0)
                  >= fail_relative then 'fail'
-            when abs(external_value - nextgen_all_value)
-                 / nullif(greatest(abs(external_value), abs(nextgen_all_value)), 0)
+            when abs(external_value - nextgen_raw_value)
+                 / nullif(greatest(abs(external_value), abs(nextgen_raw_value)), 0)
                  >= warn_relative then 'warn'
             else 'pass'
-        end::varchar as status_nx_ext
+        end::varchar as status_raw_vs_external
     from with_thresholds
 )
 
@@ -192,20 +192,20 @@ select
     direction,
     legacy_value,
     nextgen_scrubbed_value,
-    nextgen_all_value,
+    nextgen_raw_value,
     external_value,
-    abs_diff_lg_parity,
-    rel_diff_lg_parity,
-    status_lg_scrubbed,
-    abs_diff_lg_nx,
-    rel_diff_lg_nx,
-    status_lg_nx,
-    abs_diff_parity_nx,
-    rel_diff_parity_nx,
-    status_parity_nx,
-    abs_diff_nx_ext,
-    rel_diff_nx_ext,
-    status_nx_ext,
+    abs_diff_legacy_vs_scrubbed,
+    rel_diff_legacy_vs_scrubbed,
+    status_legacy_vs_scrubbed,
+    abs_diff_legacy_vs_raw,
+    rel_diff_legacy_vs_raw,
+    status_legacy_vs_raw,
+    abs_diff_scrubbed_vs_raw,
+    rel_diff_scrubbed_vs_raw,
+    status_scrubbed_vs_raw,
+    abs_diff_raw_vs_external,
+    rel_diff_raw_vs_external,
+    status_raw_vs_external,
     -- Transfer-side metrics headline A↔B only; A↔C and B↔C are diagnostics.
     -- Keep this metric list in sync with agg_comparison_chain_date status_overall.
     -- Balance/external metrics have no parity arm and keep the old worst-of axes.
@@ -215,10 +215,10 @@ select
             'stablecoin_transfer_volume_p2p',
             'stablecoin_transfer_count',
             'stablecoin_dau'
-        ) then status_lg_scrubbed
-        when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'
-        when status_lg_nx = 'warn' or status_nx_ext = 'warn' then 'warn'
-        when status_lg_nx = 'pass' or status_nx_ext = 'pass' then 'pass'
+        ) then status_legacy_vs_scrubbed
+        when status_legacy_vs_raw = 'fail' or status_raw_vs_external = 'fail' then 'fail'
+        when status_legacy_vs_raw = 'warn' or status_raw_vs_external = 'warn' then 'warn'
+        when status_legacy_vs_raw = 'pass' or status_raw_vs_external = 'pass' then 'pass'
         else 'info'
     end::varchar as status_overall
 from with_diffs

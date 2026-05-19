@@ -17,8 +17,8 @@
 
     Columns:
       - latest_status                : status_overall at latest block_date
-      - latest_rel_diff_lg_parity    : primary A↔B rel diff at latest block_date
-      - latest_rel_diff_lg_nx        : diagnostic A↔C rel diff at latest block_date
+      - latest_rel_diff_legacy_vs_scrubbed    : primary A↔B rel diff at latest block_date
+      - latest_rel_diff_legacy_vs_raw        : diagnostic A↔C rel diff at latest block_date
       - days_in_breach_30d           : trailing 30d count of primary status ∈ {warn, fail}
       - trend                        : Lens V1 §6.7 — Phase 1.5 ships the raw 30d-breach
                                         count + the concrete day count; UX composes
@@ -39,14 +39,14 @@ with chain_grain as (
         parity_status,
         legacy_value,
         nextgen_scrubbed_value,
-        nextgen_all_value,
+        nextgen_raw_value,
         external_value,
-        abs_diff_lg_parity,
-        rel_diff_lg_parity,
-        status_lg_scrubbed,
-        abs_diff_lg_nx,
-        rel_diff_lg_nx,
-        status_lg_nx,
+        abs_diff_legacy_vs_scrubbed,
+        rel_diff_legacy_vs_scrubbed,
+        status_legacy_vs_scrubbed,
+        abs_diff_legacy_vs_raw,
+        rel_diff_legacy_vs_raw,
+        status_legacy_vs_raw,
         status_overall
     from {{ ref('agg_comparison_chain_date') }}
     where run_date = (select max(run_date) from {{ ref('agg_comparison_chain_date') }})
@@ -74,13 +74,13 @@ select
     chain,
     parity_status,
     status_overall::varchar         as latest_status,
-    rel_diff_lg_parity              as latest_rel_diff_lg_parity,
-    abs_diff_lg_parity              as latest_abs_diff_lg_parity,
-    rel_diff_lg_nx                  as latest_rel_diff_lg_nx,
-    abs_diff_lg_nx                  as latest_abs_diff_lg_nx,
+    rel_diff_legacy_vs_scrubbed              as latest_rel_diff_legacy_vs_scrubbed,
+    abs_diff_legacy_vs_scrubbed              as latest_abs_diff_legacy_vs_scrubbed,
+    rel_diff_legacy_vs_raw                  as latest_rel_diff_legacy_vs_raw,
+    abs_diff_legacy_vs_raw                  as latest_abs_diff_legacy_vs_raw,
     legacy_value                    as latest_legacy_value,
     nextgen_scrubbed_value                    as latest_nextgen_scrubbed_value,
-    nextgen_all_value                   as latest_nextgen_all_value,
+    nextgen_raw_value                   as latest_nextgen_raw_value,
     external_value                  as latest_external_value,
     block_date                      as latest_block_date,
     days_in_breach_30d,

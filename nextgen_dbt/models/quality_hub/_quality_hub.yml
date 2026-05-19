@@ -8,10 +8,10 @@ models:
 
   # ---------- Migration validation module ----------
 
-  - name: vw_migration_validation_a_c_agreement
+  - name: vw_migration_validation_legacy_vs_raw_agreement
     description: |
-      A↔C agreement per (date, universe, chain). One row per (block_date, universe,
-      chain) summarizing the legacy↔nextgen comparison surface from
+      Legacy ↔ raw agreement per (date, universe, chain). One row per (block_date,
+      universe, chain) summarizing the legacy↔nextgen comparison surface from
       `agg_comparison_chain_contract_date` (Phase 1.5 cube family) on the
       `stablecoin_transfer_volume_all` headline metric. agreement_rate is the
       fraction of contracts whose lg-nx comparison is within the warn band per

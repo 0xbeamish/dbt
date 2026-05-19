@@ -11,7 +11,7 @@
 |---|---|---|
 | Number of flavor cubes per metric | 3 (production raw + parity legacy-recreation + per-branch legacy facts) | 1 (single materialized cube with paired `_raw` + `_scrubbed` columns) |
 | Flavor names in nextgen | `_all`, `_p2p`, `_artemis` (via parity branches) | `_raw`, `_scrubbed` |
-| QH migration axes | 3 (`status_lg_all`, `status_lg_p2p`, `status_lg_artemis`) | 1 (`status_lg_scrubbed`, formerly `status_lg_parity`) |
+| QH migration axes | 3 (`status_lg_all`, `status_lg_p2p`, `status_lg_artemis`) | 1 (`status_legacy_vs_scrubbed`, formerly `status_lg_parity`) |
 | Parity cube role | Materialized `parity_agg_*` table, sibling to production | Retired post-soak; replaced by `_scrubbed` column |
 | Legacy `_p2p` flavor | Active source for parity tests + QH metric | **SUNSET ENTIRELY** in nextgen. NO methodology inheritance. Legacy fact retained on disk for historical reference. |
 | Legacy `_artemis` flavor | Active source for parity tests | **SUNSET ENTIRELY** in nextgen. `_artemis`'s distinguishing methodology (MEV exclusion, broader intra-CEX/MM same-sub-category, Ethena c2c removal) is **NOT inherited into `_scrubbed`** — `_scrubbed` is legacy `_all` filter set ONLY. Legacy fact retained on disk for historical reference. |
@@ -63,7 +63,7 @@
 
 1. Land `agg_daily_token_transfer_metrics` with paired `_raw` + `_scrubbed` columns. Preserve existing column names as aliases for `_raw` initially (avoids breaking current consumers).
 2. Validate empirically that `_scrubbed ≈ legacy_all` within tolerance for top-10 contracts per chain.
-3. Add `_scrubbed`-column reads to QH comparison cubes. Add `status_lg_scrubbed`. Keep `status_lg_parity` reading from parity cube as a redundant safety surface during cutover.
+3. Add `_scrubbed`-column reads to QH comparison cubes. Add `status_legacy_vs_scrubbed`. Keep `status_lg_parity` reading from parity cube as a redundant safety surface during cutover.
 
 **Phase 3 — Consumer migration (PENDING):**
 
@@ -71,7 +71,7 @@
 
 **Phase 4 — Parity cube retirement (PENDING):**
 
-5. After ~30-day soak with `status_lg_scrubbed` healthy, drop parity cube materialization. Drop `status_lg_parity` column from QH.
+5. After ~30-day soak with `status_legacy_vs_scrubbed` healthy, drop parity cube materialization. Drop `status_lg_parity` column from QH.
 
 **Phase 5 — Option C label-tier cleanup (PENDING):**
 
@@ -101,7 +101,7 @@
 | Forgot-to-update-`_scrubbed`-half-of-a-paired-measure silent bug | Schema test: assert all measure columns come in `_raw` + `_scrubbed` pairs; lint at PR-time |
 | `_p2p` consumers exist outside the dbt repo (Hex / Looker / ad-hoc analyst SQL) | Phase 5 cutover comms calls out deprecation; provide rewrite recipe (most `_p2p` queries can re-derive from `_raw` filtered on `labeled_transfer_type IN ('p2p', 'cex_deposit', 'cex_withdrawal')`) |
 | `_artemis` consumers ask why their values can't be reproduced from `_scrubbed` | Cutover comms explicitly state: `_artemis` methodology (MEV exclusion, Ethena c2c removal, broader intra-CEX/MM) is NOT preserved in `_scrubbed`. Consumers needing legacy `_artemis` values continue to query `fact_<chain>_stablecoin_metrics_artemis` on disk. No nextgen rebuild planned. |
-| QH `status_lg_parity` consumers exist on the Heroku frontend | Phase 2 keeps `status_lg_parity` populated during cutover; rename to `status_lg_scrubbed` happens after Erlich's frontend updates |
+| QH `status_lg_parity` consumers exist on the Heroku frontend | Phase 2 keeps `status_lg_parity` populated during cutover; rename to `status_legacy_vs_scrubbed` happens after Erlich's frontend updates |
 | A1 spine bug (Peter #4734) supply rows expand 34x — query plans may shift | Pre-merge validation of cube row count + post-merge monitor on query latency; warehouse-size adjustment if needed |
 | Bronze ethereum genesis hard-set 7/29 (bronze_ethereum_genesis_transactions:47-51) — INTENTIONAL (avoids CoinGecko 7/30 collision; visually identifiable) | Documented; no change planned |
 
