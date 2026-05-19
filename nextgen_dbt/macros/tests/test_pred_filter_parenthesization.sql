@@ -22,20 +22,20 @@
 
         {% set results = [] %}
 
-        {# Test each pred filter macro with OR-producing inputs #}
-        {% set test_event = [{'topic_zero': '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef', 'itc': 2}] %}
+        {# Test each pred filter macro with OR-producing inputs. Event backfills now
+           flow through bridge-table SQL, not inline event dict args. #}
         {% set test_cases = [
             {
                 'name': 'build_chain_date_pred_filter with backfill chains',
                 'result': build_chain_date_pred_filter(3, ['ethereum'], [])
             },
             {
-                'name': 'build_chain_event_date_pred_filter with backfill events',
-                'result': build_chain_event_date_pred_filter(3, [], test_event)
+                'name': 'build_chain_event_date_pred_filter with detected-events bridge',
+                'result': build_chain_event_date_pred_filter(3, [], [], detected_events_table='_unit_detected_events')
             },
             {
-                'name': 'build_chain_contract_date_pred_filter with backfill events',
-                'result': build_chain_contract_date_pred_filter(3, [], test_event, [], [])
+                'name': 'build_chain_contract_date_pred_filter with detected-events bridge',
+                'result': build_chain_contract_date_pred_filter(3, [], [], [], detected_events_table='_unit_detected_events')
             }
         ] %}
 

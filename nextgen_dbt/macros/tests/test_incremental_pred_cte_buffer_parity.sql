@@ -1,4 +1,4 @@
-{% macro test_incremental_pred_cte_buffer_parity(lookback_days=3, fully_backfill_chains=[], fully_backfill_events=[], only_run_chains=[]) %}
+{% macro test_incremental_pred_cte_buffer_parity(lookback_days=3, fully_backfill_chains=[], detected_events_table=none, only_run_chains=[]) %}
     {#-
         Test to verify SAFETY BUFFER pattern between PREDICATE and CTE filter macros.
 
@@ -20,8 +20,8 @@
             # With only_run_chains (partition pruning)
             dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "only_run_chains": ["ethereum", "kaia"]}'
 
-            # With backfill chains and events
-            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "fully_backfill_chains": ["ethereum"], "fully_backfill_events": [{"topic_zero": "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef", "itc": 2}]}'
+            # With detected-events bridge table
+            dbt run-operation test_incremental_pred_cte_buffer_parity --args '{"lookback_days": 3, "fully_backfill_chains": ["ethereum"], "detected_events_table": "_unit_detected_events"}'
     -#}
 
     {% if execute %}
@@ -34,7 +34,7 @@
         {{ log("  lookback_days: " ~ lookback_days, info=true) }}
         {{ log("  fully_backfill_chains: " ~ (fully_backfill_chains|tojson if fully_backfill_chains|length > 0 else "[]"), info=true) }}
         {{ log("  only_run_chains: " ~ (only_run_chains|tojson if only_run_chains|length > 0 else "[] (all enabled chains)"), info=true) }}
-        {{ log("  fully_backfill_events: " ~ (fully_backfill_events|tojson if fully_backfill_events|length > 0 else "[]"), info=true) }}
+        {{ log("  detected_events_table: " ~ (detected_events_table if detected_events_table is not none else "none"), info=true) }}
         {{ log("", info=true) }}
         {{ log("EXPECTED BUFFERS:", info=true) }}
         {{ log("  Predicate (target): -" ~ (lookback_days + 1) ~ " days (lookback + 1)", info=true) }}
@@ -66,8 +66,8 @@
         {% set cte_expected = "-" ~ lookback_days %}
         {% set pred_has_correct_buffer = pred_expected in pred_result %}
         {% set cte_has_correct_buffer = cte_expected in cte_result and pred_expected not in cte_result %}
-        {% set pred_has_backfill = "chain IN" in pred_result if fully_backfill_chains|length > 0 else true %}
-        {% set cte_has_backfill = "chain IN" in cte_result if fully_backfill_chains|length > 0 else true %}
+        {% set pred_has_backfill = fully_backfill_chains[0]|lower in pred_result|lower if fully_backfill_chains|length > 0 else true %}
+        {% set cte_has_backfill = fully_backfill_chains[0]|lower in cte_result|lower if fully_backfill_chains|length > 0 else true %}
         
         {{ log("SAFETY BUFFER VERIFICATION:", info=true) }}
         {{ log("  Predicate buffer (" ~ pred_expected ~ " days):", info=true) }}
@@ -100,9 +100,19 @@
         {{ log("=" * 80, info=true) }}
         {{ log("", info=true) }}
         
-        {# Call ACTUAL macros with events #}
-        {% set event_pred_result = build_chain_event_date_pred_filter(lookback_days, fully_backfill_chains, fully_backfill_events) %}
-        {% set event_cte_result = build_chain_event_date_cte_filter(lookback_days, fully_backfill_chains, fully_backfill_events) %}
+        {# Call ACTUAL macros with the current bridge-table event contract. #}
+        {% set event_pred_result = build_chain_event_date_pred_filter(
+            lookback_days,
+            fully_backfill_chains,
+            only_run_chains,
+            detected_events_table=detected_events_table
+        ) %}
+        {% set event_cte_result = build_chain_event_date_cte_filter(
+            lookback_days,
+            fully_backfill_chains,
+            only_run_chains=only_run_chains,
+            detected_events_table=detected_events_table
+        ) %}
         
         {{ log("PREDICATE (build_chain_event_date_pred_filter):", info=true) }}
         {{ log("  " ~ event_pred_result, info=true) }}
@@ -115,11 +125,10 @@
         {# Verify safety buffer pattern #}
         {% set event_pred_has_correct_buffer = pred_expected in event_pred_result %}
         {% set event_cte_has_correct_buffer = cte_expected in event_cte_result and pred_expected not in event_cte_result %}
-        {% set event_pred_has_chains = "chain IN" in event_pred_result if fully_backfill_chains|length > 0 else true %}
-        {% set event_cte_has_chains = "chain IN" in event_cte_result if fully_backfill_chains|length > 0 else true %}
-        {#- New dict format produces (topic_0, indexed_topic_count) IN tuples or artemis_event_id IN -#}
-        {% set event_pred_has_topics = ("topic_0" in event_pred_result or "artemis_event_id" in event_pred_result) if fully_backfill_events|length > 0 else true %}
-        {% set event_cte_has_topics = ("topic_0" in event_cte_result or "artemis_event_id" in event_cte_result) if fully_backfill_events|length > 0 else true %}
+        {% set event_pred_has_chains = fully_backfill_chains[0]|lower in event_pred_result|lower if fully_backfill_chains|length > 0 else true %}
+        {% set event_cte_has_chains = fully_backfill_chains[0]|lower in event_cte_result|lower if fully_backfill_chains|length > 0 else true %}
+        {% set event_pred_has_topics = (detected_events_table in event_pred_result and "topic_0" in event_pred_result and "indexed_topic_count" in event_pred_result) if detected_events_table is not none else true %}
+        {% set event_cte_has_topics = (detected_events_table in event_cte_result and "topic_0" in event_cte_result and "indexed_topic_count" in event_cte_result) if detected_events_table is not none else true %}
         
         {{ log("SAFETY BUFFER VERIFICATION:", info=true) }}
         {{ log("  Predicate buffer (" ~ pred_expected ~ " days):", info=true) }}
@@ -131,8 +140,8 @@
         {{ log("    PRED: " ~ ("✅" if event_pred_has_chains else "❌"), info=true) }}
         {{ log("    CTE:  " ~ ("✅" if event_cte_has_chains else "❌"), info=true) }}
         {% endif %}
-        {% if fully_backfill_events|length > 0 %}
-        {{ log("  Backfill event clause:", info=true) }}
+        {% if detected_events_table is not none %}
+        {{ log("  Detected-events bridge clause:", info=true) }}
         {{ log("    PRED: " ~ ("✅" if event_pred_has_topics else "❌"), info=true) }}
         {{ log("    CTE:  " ~ ("✅" if event_cte_has_topics else "❌"), info=true) }}
         {% endif %}
@@ -234,7 +243,7 @@
 
         {% if only_run_chains|length > 0 %}
             {# Verify predicate contains AND chain IN (...) for partition pruning #}
-            {% set has_chain_in_clause = "chain IN" in pred_result %}
+            {% set has_chain_in_clause = "chain" in pred_result|lower and " in " in pred_result|lower %}
             {% set all_only_chains_found = true %}
             {% for chain in only_run_chains %}
                 {% if chain|lower not in pred_result|lower %}
@@ -298,6 +307,10 @@
             {{ log("🎉 ALL TESTS PASSED (" ~ passed_count ~ "/" ~ total_count ~ ")", info=true) }}
         {% else %}
             {{ log("⚠️  SOME TESTS FAILED (" ~ passed_count ~ "/" ~ total_count ~ " passed)", info=true) }}
+            {{ exceptions.raise_compiler_error(
+                "test_incremental_pred_cte_buffer_parity: " ~ (total_count - passed_count) ~ " of "
+                ~ total_count ~ " test case(s) failed — see log above"
+            ) }}
         {% endif %}
         {{ log("", info=true) }}
         
@@ -355,8 +368,8 @@
         {{ log("# With only_run_chains (partition pruning)", info=true) }}
         {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"only_run_chains\": [\"ethereum\", \"kaia\"]}'", info=true) }}
         {{ log("", info=true) }}
-        {{ log("# With backfill events (Transfer topic)", info=true) }}
-        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"fully_backfill_events\": [\"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef\"]}'", info=true) }}
+        {{ log("# With detected-events bridge table", info=true) }}
+        {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"detected_events_table\": \"_unit_detected_events\"}'", info=true) }}
         {{ log("", info=true) }}
         {{ log("# Combo: only_run_chains + backfill", info=true) }}
         {{ log("dbt run-operation test_incremental_pred_cte_buffer_parity --args '{\"lookback_days\": 3, \"only_run_chains\": [\"ethereum\", \"kaia\"], \"fully_backfill_chains\": [\"ethereum\"]}'", info=true) }}
