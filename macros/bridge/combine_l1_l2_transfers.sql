@@ -1,7 +1,46 @@
 
 {% macro combine_l1_l2_transfers(chain) %}
-WITH 
+WITH
 price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
+, token_volume_and_mcap as (
+    select date, contract_address, max(market_cap) as market_cap, max(h24_volume) as h24_volume
+    from (
+        select
+            g.date,
+            m.contract_address,
+            g.shifted_token_market_cap as market_cap,
+            g.shifted_token_h24_volume_usd as h24_volume
+        from {{ ref("fact_coingecko_token_date_adjusted_gold") }} g
+        inner join {{ ref('dim_coingecko_token_map') }} m
+            on g.coingecko_id = m.coingecko_token_id
+        where m.chain = 'ethereum'
+
+        union all
+
+        select
+            dateadd('day', -1, to_date(sysdate())) as date,
+            m.contract_address,
+            r.token_market_cap as market_cap,
+            r.token_total_volume as h24_volume
+        from {{ ref("fact_coingecko_token_realtime_data") }} r
+        inner join {{ ref('dim_coingecko_token_map') }} m
+            on r.token_id = m.coingecko_token_id
+        where m.chain = 'ethereum'
+
+        union all
+
+        select
+            to_date(sysdate()) as date,
+            m.contract_address,
+            r.token_market_cap as market_cap,
+            r.token_total_volume as h24_volume
+        from {{ ref("fact_coingecko_token_realtime_data") }} r
+        inner join {{ ref('dim_coingecko_token_map') }} m
+            on r.token_id = m.coingecko_token_id
+        where m.chain = 'ethereum'
+    )
+    group by date, contract_address
+)
 , l2_withdrawals AS (
     SELECT 
         contract_address as dst_messaging_contract_address,
@@ -188,7 +227,17 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         , recipient
         , amount_native
         , coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) as amount_adjusted
-        , coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) * prices.price as amount_usd
+        {# DQ guard: null out amount_usd for suspected price errors.
+           25x volume cap: Jan-May 2026 backtest shows 12 false positives, all <$500K (micro-cap tokens with <$300/day volume). Zero false positives above $500K. #}
+        , case
+            when tvmc.h24_volume > 0
+                and coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) * prices.price > 25 * tvmc.h24_volume
+            then null
+            when tvmc.market_cap > 0
+                and coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) * prices.price > tvmc.market_cap
+            then null
+            else coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) * prices.price
+        end as amount_usd
         , null as fee
         , l1_token_address as origin_token
         , l2_token_address as destination_token
@@ -201,6 +250,7 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
         , decimals
     FROM bridge_deposit_mapping
     left join price as prices on bridge_deposit_mapping.l1_token_address = prices.contract_address and to_date(bridge_deposit_mapping.l1_block_timestamp) = prices.date
+    left join token_volume_and_mcap as tvmc on bridge_deposit_mapping.l1_token_address = tvmc.contract_address and to_date(bridge_deposit_mapping.l1_block_timestamp) = tvmc.date
     WHERE mapping_rank = 1  -- Only keep the best match per L1 transaction
 )
 , withdrawals as (
@@ -220,12 +270,21 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
     , recipient
     , amount_native
     , coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) as amount_adjusted
-    , coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals))  * prices.price as amount_usd
+    {# DQ guard: same filter as deposits CTE above #}
+    , case
+        when tvmc.h24_volume > 0
+            and coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) * prices.price > 25 * tvmc.h24_volume
+        then null
+        when tvmc.market_cap > 0
+            and coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) * prices.price > tvmc.market_cap
+        then null
+        else coalesce(artemis_amount_adjusted, amount_native / POW(10, decimals)) * prices.price
+    end as amount_usd
     , null as fee
     , l2_token_address as origin_token
     , l1_token_address as destination_token
     , l1_token_address as token_address
-    , '{{ chain }}' as source_chain 
+    , '{{ chain }}' as source_chain
     , 'ethereum' as destination_chain
     , coalesce(prices.price, 0) as price_usd
     , symbol as source_token_symbol
@@ -233,6 +292,7 @@ price as ({{ get_multiple_coingecko_price_with_latest('ethereum') }})
     , decimals
 FROM bridge_withdrawal_mapping
 left join price as prices on bridge_withdrawal_mapping.l1_token_address = prices.contract_address and to_date(bridge_withdrawal_mapping.l1_block_timestamp) = prices.date
+left join token_volume_and_mcap as tvmc on bridge_withdrawal_mapping.l1_token_address = tvmc.contract_address and to_date(bridge_withdrawal_mapping.l1_block_timestamp) = tvmc.date
 WHERE mapping_rank = 1  -- Only keep the best match per L1 transaction
 ),
 all_transfers AS (
