@@ -191,8 +191,13 @@ SELECT
     d.date,
     a.condition_id,
     a.category,
-    a.event_id,
-    a.event_title,
+    -- Mirror fact_polymarket_oi_by_market: event_id/event_title must never be NULL.
+    -- Downstream rollups (fact_pm_treemap) group by event_id; without this fallback
+    -- every gamma-unmatched market collapses into a single nameless NULL bucket per
+    -- (date, category), and incremental MERGE on unique_key=...event_id... mis-handles
+    -- NULL=NULL → duplicates inside the 3-day lookback window.
+    COALESCE(a.event_id, a.condition_id) AS event_id,
+    COALESCE(a.event_title, a.question, a.condition_id) AS event_title,
     a.question,
     a.spot_volume,
     a.num_trades

@@ -23,7 +23,9 @@ WITH metrics as (
         dau,
         volume,
         txns,
-        open_interest
+        active_markets,
+        open_interest,
+        pct_of_polygon_txns
      FROM {{ ref("fact_polymarket_metrics") }}
 ),
 metrics_without_sports as (
@@ -87,6 +89,8 @@ SELECT
     , coalesce(metrics.txns, 0) + coalesce(us_data.us_txns, 0) as spot_txns
     , coalesce(metrics.open_interest, 0) + coalesce(us_data.us_open_interest, 0) as open_interest
     , oi_data.tvl
+    , metrics.active_markets
+    , metrics.pct_of_polygon_txns
 
     -- Bespoke Metrics
     , metrics_without_sports.spot_volume_without_sports as spot_volume_without_sports
