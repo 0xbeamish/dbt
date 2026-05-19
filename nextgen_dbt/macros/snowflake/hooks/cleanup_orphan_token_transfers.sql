@@ -102,7 +102,7 @@ BEGIN
           AND prev.effective_end_ts < '9999-12-31'::TIMESTAMP_NTZ
     )
     {%- if processed_chains | length > 0 %}
-      AND chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
+      AND {{ build_chain_in_clause(processed_chains) }}
     {%- endif %};
 END;
 $$

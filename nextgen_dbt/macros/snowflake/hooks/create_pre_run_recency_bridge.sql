@@ -49,7 +49,7 @@
               AND consumer_model = '{{ consumer_model }}'
               AND synced_through_ts > '1970-01-01'::TIMESTAMP_NTZ
               {%- if processed_chains | length > 0 %}
-              AND chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
+              AND {{ build_chain_in_clause(processed_chains) }}
               {%- endif %}
         {%- endset -%}
         {% do run_query(query) %}

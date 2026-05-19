@@ -98,7 +98,7 @@ BEGIN
         WHERE dimension_name = '{{ dimension_name }}'
           AND consumer_model = '{{ consumer_model }}'
           {%- if processed_chains | length > 0 %}
-          AND chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
+          AND {{ build_chain_in_clause(processed_chains) }}
           {%- endif %}
           AND (
             synced_through_ts = '1970-01-01'::TIMESTAMP_NTZ  {# Always advance new/epoch chains #}

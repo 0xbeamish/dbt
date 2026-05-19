@@ -136,7 +136,7 @@
                 SELECT COUNT(*) FROM CORE.REGISTRY.metadata_recency
                 WHERE dimension_name = 'events_metadata'
                   AND consumer_model = 'decoded_events'
-                  AND chain IN ({{ "'" ~ (only_run_chains | join("', '")) ~ "'" }})
+                  AND {{ build_chain_in_clause(only_run_chains) }}
             {%- endset -%}
             {%- set found_count = run_query(missing_check_query).columns[0].values()[0] -%}
             {%- if found_count | int < only_run_chains | length -%}
@@ -157,7 +157,7 @@
               AND consumer_model = 'decoded_events'
               AND synced_through_ts > '1970-01-01'::TIMESTAMP_NTZ
               {%- if only_run_chains | length > 0 %}
-              AND chain IN ({{ "'" ~ (only_run_chains | join("', '")) ~ "'" }})
+              AND {{ build_chain_in_clause(only_run_chains) }}
               {%- endif %}
         {%- endset -%}
         {%- set recency_result = run_query(recency_query) -%}

@@ -71,7 +71,7 @@ BEGIN
       AND consumer_model = '{{ consumer_model }}'
       AND synced_through_ts > '1970-01-01'::TIMESTAMP_NTZ
       {%- if processed_chains | length > 0 %}
-      AND chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
+      AND {{ build_chain_in_clause(processed_chains) }}
       {%- endif %};
 
     -- Epoch guard: if no chain in scope has ever synced, there's no meaningful baseline
@@ -103,11 +103,11 @@ BEGIN
           AND prev.effective_end_ts > :recency_ts
           AND prev.effective_end_ts < '9999-12-31'::TIMESTAMP_NTZ
           {%- if processed_chains | length > 0 %}
-          AND prev.chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
+          AND {{ build_chain_in_clause(processed_chains, table_alias='prev') }}
           {%- endif %}
     )
     {%- if target_has_chain_column and processed_chains | length > 0 %}
-      AND chain IN ({{ "'" ~ (processed_chains | join("', '")) ~ "'" }})
+      AND {{ build_chain_in_clause(processed_chains) }}
     {%- endif %};
 END;
 $$
