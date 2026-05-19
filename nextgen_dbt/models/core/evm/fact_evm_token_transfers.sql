@@ -154,7 +154,7 @@
             WHERE curr.is_current = TRUE
               AND curr.event_category = 'token_transfer'
               AND curr.effective_start_ts > '{{ synced_through }}'
-              {{ tt_output_hash_not_exists(synced_through) }}
+              {{ event_metadata_output_hash_not_exists(synced_through, ['event_name', 'event_subtype'], event_category='token_transfer') }}
         {%- endset -%}
         {%- set check_result = run_query(detection_check_query) -%}
         {%- set detected_count = check_result.columns[0].values()[0] | int -%}
@@ -174,7 +174,7 @@
                 WHERE curr.is_current = TRUE
                   AND curr.event_category = 'token_transfer'
                   AND curr.effective_start_ts > '{{ synced_through }}'
-                  {{ tt_output_hash_not_exists(synced_through) }}
+                  {{ event_metadata_output_hash_not_exists(synced_through, ['event_name', 'event_subtype'], event_category='token_transfer') }}
             {%- endset -%}
             {%- set new_events_result = run_query(new_events_query) -%}
             {%- if new_events_result | length > 0 -%}

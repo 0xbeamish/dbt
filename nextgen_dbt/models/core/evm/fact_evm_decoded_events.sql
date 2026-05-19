@@ -187,7 +187,7 @@
             FROM {{ ref('gold_events_metadata') }} curr
             WHERE curr.is_current = TRUE
               AND curr.effective_start_ts > '{{ synced_through }}'
-              {{ de_output_hash_not_exists(synced_through) }}
+              {{ event_metadata_output_hash_not_exists(synced_through, ['event_name', 'event_info::varchar']) }}
         {%- endset -%}
         {%- set check_result = run_query(detection_check_query) -%}
         {%- set detected_count = check_result.columns[0].values()[0] | int -%}
@@ -213,7 +213,7 @@
                 FROM {{ ref('gold_events_metadata') }} curr
                 WHERE curr.is_current = TRUE
                   AND curr.effective_start_ts > '{{ synced_through }}'
-                  {{ de_output_hash_not_exists(synced_through) }}
+                  {{ event_metadata_output_hash_not_exists(synced_through, ['event_name', 'event_info::varchar']) }}
             {%- endset -%}
             {%- set new_events_result = run_query(new_events_query) -%}
             {%- if new_events_result | length > 0 -%}
