@@ -73,7 +73,7 @@ select
     -- to case-preserved for case-sensitive VMs so downstream joins work.
     -- ============================================================================
     case
-        when cl.vm_type in ('svm', 'xrpl', 'tvm', 'stellar', 'ton')
+        when cl.vm_type in ('svm', 'xrpl', 'tvm', 'stellar')
             then nullif(pc.contract_address, '')
         else lower(nullif(pc.contract_address, ''))
     end as contract_address,
@@ -99,7 +99,7 @@ select
     -- (Same address-case rule as contract_address above.)
     -- ============================================================================
     case
-        when cl.vm_type in ('svm', 'xrpl', 'tvm', 'stellar', 'ton')
+        when cl.vm_type in ('svm', 'xrpl', 'tvm', 'stellar')
             then nullif(pc.parent_contract_address, '')
         else lower(nullif(pc.parent_contract_address, ''))
     end as parent_contract_address,
