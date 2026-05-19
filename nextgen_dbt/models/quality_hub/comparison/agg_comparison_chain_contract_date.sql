@@ -121,7 +121,7 @@ with_diffs as (
                  / nullif(greatest(abs(legacy_value), abs(nextgen_scrubbed_value)), 0)
                  >= warn_relative then 'warn'
             else 'pass'
-        end::varchar as status_lg_parity,
+        end::varchar as status_lg_scrubbed,
 
         -- Diagnostic A↔C axis: legacy vs raw nextgen
         -- NULL semantics: when either side is NULL, the arithmetic propagates
@@ -196,7 +196,7 @@ select
     external_value,
     abs_diff_lg_parity,
     rel_diff_lg_parity,
-    status_lg_parity,
+    status_lg_scrubbed,
     abs_diff_lg_nx,
     rel_diff_lg_nx,
     status_lg_nx,
@@ -215,7 +215,7 @@ select
             'stablecoin_transfer_volume_p2p',
             'stablecoin_transfer_count',
             'stablecoin_dau'
-        ) then status_lg_parity
+        ) then status_lg_scrubbed
         when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'
         when status_lg_nx = 'warn' or status_nx_ext = 'warn' then 'warn'
         when status_lg_nx = 'pass' or status_nx_ext = 'pass' then 'pass'

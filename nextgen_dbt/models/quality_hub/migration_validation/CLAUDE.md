@@ -34,7 +34,7 @@ Aggregate comparison cubes pivot those rows into:
 
 `status_overall` is intentionally asymmetric:
 
-- transfer-side metrics use `status_lg_parity` as the headline verdict.
+- transfer-side metrics use `status_lg_scrubbed` as the headline verdict.
 - `status_lg_nx` and `status_parity_nx` are diagnostic only.
 - balance/external metrics with no parity arm keep the legacy-vs-nextgen/external
   status behavior.

@@ -214,7 +214,7 @@ models:
       - name: external_value
       - name: abs_diff_lg_parity
       - name: rel_diff_lg_parity
-      - name: status_lg_parity
+      - name: status_lg_scrubbed
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
@@ -275,7 +275,7 @@ models:
         tests:
           - accepted_values:
               values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
-      - name: status_lg_parity
+      - name: status_lg_scrubbed
         tests:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']

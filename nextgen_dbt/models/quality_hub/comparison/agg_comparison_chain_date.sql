@@ -135,7 +135,7 @@ sum_additive_resolved as (
                  / nullif(greatest(abs(legacy_value), abs(nextgen_scrubbed_value)), 0)
                  >= warn_relative then 'warn'
             else 'pass'
-        end::varchar as status_lg_parity,
+        end::varchar as status_lg_scrubbed,
         -- Diagnostic A↔C axis: legacy vs raw nextgen. NULL semantics propagate
         -- through abs() / `-`; status maps missing-side rows to info.
         abs(nextgen_all_value - legacy_value)::float as abs_diff_lg_nx,
@@ -317,7 +317,7 @@ dau_paired as (
                  / nullif(greatest(abs(l.value), abs(p.value)), 0)
                  >= {{ warn_dau }} then 'warn'
             else 'pass'
-        end::varchar                           as status_lg_parity,
+        end::varchar                           as status_lg_scrubbed,
         -- Diagnostic A↔C axis: legacy vs raw nextgen.
         abs(n.value - l.value)::float          as abs_diff_lg_nx,
         (abs(n.value - l.value)
@@ -441,7 +441,7 @@ holders_paired as (
                  / nullif(greatest(abs(l.value), abs(ns.value)), 0)
                  >= {{ warn_holders }} then 'warn'
             else 'pass'
-        end::varchar                                           as status_lg_parity,
+        end::varchar                                           as status_lg_scrubbed,
         -- Diagnostic A↔C axis: legacy vs nextgen_all.
         abs(na.value - l.value)::float                         as abs_diff_lg_nx,
         (abs(na.value - l.value)
@@ -493,7 +493,7 @@ select
     external_value,
     abs_diff_lg_parity,
     rel_diff_lg_parity,
-    status_lg_parity,
+    status_lg_scrubbed,
     abs_diff_lg_nx,
     rel_diff_lg_nx,
     status_lg_nx,
@@ -511,7 +511,7 @@ select
             'stablecoin_transfer_volume_p2p',
             'stablecoin_transfer_count',
             'stablecoin_dau'
-        ) then status_lg_parity
+        ) then status_lg_scrubbed
         when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'
         when status_lg_nx = 'warn' or status_nx_ext = 'warn' then 'warn'
         when status_lg_nx = 'pass' or status_nx_ext = 'pass' then 'pass'
@@ -525,7 +525,7 @@ select
     current_date::date  as run_date,
     block_date, chain, metric, parity_status, tolerance_relative, tolerance_absolute,
     direction, legacy_value, nextgen_scrubbed_value, nextgen_all_value, external_value,
-    abs_diff_lg_parity, rel_diff_lg_parity, status_lg_parity,
+    abs_diff_lg_parity, rel_diff_lg_parity, status_lg_scrubbed,
     abs_diff_lg_nx, rel_diff_lg_nx, status_lg_nx,
     abs_diff_parity_nx, rel_diff_parity_nx, status_parity_nx,
     abs_diff_nx_ext, rel_diff_nx_ext, status_nx_ext,
@@ -537,7 +537,7 @@ select
             'stablecoin_transfer_volume_p2p',
             'stablecoin_transfer_count',
             'stablecoin_dau'
-        ) then status_lg_parity
+        ) then status_lg_scrubbed
         when status_lg_nx = 'fail' or status_nx_ext = 'fail' then 'fail'
         when status_lg_nx = 'warn' or status_nx_ext = 'warn' then 'warn'
         when status_lg_nx = 'pass' or status_nx_ext = 'pass' then 'pass'
@@ -551,7 +551,7 @@ select
     current_date::date  as run_date,
     block_date, chain, metric, parity_status, tolerance_relative, tolerance_absolute,
     direction, legacy_value, nextgen_scrubbed_value, nextgen_all_value, external_value,
-    abs_diff_lg_parity, rel_diff_lg_parity, status_lg_parity,
+    abs_diff_lg_parity, rel_diff_lg_parity, status_lg_scrubbed,
     abs_diff_lg_nx, rel_diff_lg_nx, status_lg_nx,
     abs_diff_parity_nx, rel_diff_parity_nx, status_parity_nx,
     abs_diff_nx_ext, rel_diff_nx_ext, status_nx_ext,

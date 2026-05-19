@@ -43,7 +43,7 @@ with chain_grain as (
         external_value,
         abs_diff_lg_parity,
         rel_diff_lg_parity,
-        status_lg_parity,
+        status_lg_scrubbed,
         abs_diff_lg_nx,
         rel_diff_lg_nx,
         status_lg_nx,
