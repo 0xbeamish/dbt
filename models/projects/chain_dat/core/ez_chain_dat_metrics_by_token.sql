@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="chain_dat",
-        database="chain_dat",
-        schema="core",
-        alias="ez_metrics_by_token",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         incremental_strategy="merge",
         unique_key=["date", "token"],
         on_schema_change="append_new_columns",

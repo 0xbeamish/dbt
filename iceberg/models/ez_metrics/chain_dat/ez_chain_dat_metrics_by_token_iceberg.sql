@@ -17,4 +17,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from chain_dat.prod_core.ez_metrics_by_token
+from RESULTS.EZ_METRICS_BY_DIMENSION.EZ_CHAIN_DAT_METRICS_BY_TOKEN
