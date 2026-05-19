@@ -17,8 +17,13 @@
 --   3. vw_coingecko_daily_token_observations_by_chain → amount_usd, price_usd, token_symbol (#4200; was daily_token_prices_by_chain pre-#4200)
 --   4. gold_events_metadata (via artemis_event_id) → event_type, event_category
 --   5. gold_protocol_contracts on contract_address → token identity (USDC, stablecoin, etc.)
---   6. gold_protocol_contracts on from_address → reserve detection (treasury/bridge sender)
---   7. gold_protocol_contracts on to_address → reserve detection (treasury/bridge receiver)
+--   6. gold_protocol_contracts on from_address → reserve detection (treasury/bridge sender) + transfer_classification label
+--   7. gold_protocol_contracts on to_address → reserve detection (treasury/bridge receiver) + transfer_classification label
+--   8. gold_protocol_contracts_token_relationships — crosswalk-based per-pair anti-join
+--      driving the Phase 3 circulation + supply-impact derivations
+--      (see documentation/metrics/protocol_contracts_unified_design.md §4.B / §7.3).
+--      `transfer_classification` continues using the legacy single-parent
+--      `parent_contract_address` predicate; migration deferred to Phase 5.
 --
 -- The base table contains only on-chain extraction facts (amount_raw). All scaling
 -- (amount_native), pricing (amount_usd), and dim enrichment are computed here so
@@ -86,30 +91,63 @@ select
     -- FROM ADDRESS CLASSIFICATION (protocol_contracts on from_address)
     pc_from.contract_type as from_address_type,
     pc_from.contract_subtype as from_address_subtype,
-    -- is_from_address_circulating — TRUE when from_address is NOT a reserve-style
-    -- address (treasury / bridge / peg_stability_mechanism / premint per Fork C5 umbrella). Default
-    -- TRUE for user wallets (pc_from.contract_address IS NULL → NOT FALSE → TRUE).
+    -- is_from_address_circulating — TRUE when from_address is NOT an
+    -- exclusion-flavored reserve for tt.contract_address under `_scrubbed`.
+    -- Phase 3: derives from the Option B two-filter NOT EXISTS anti-join
+    -- against `gold_protocol_contracts_token_relationships` (see
+    -- documentation/metrics/protocol_contracts_unified_design.md §4.B).
+    -- Default TRUE for ordinary EOAs (no crosswalk row → NOT EXISTS = TRUE).
     -- Parity cube filters on this to mirror legacy mint/burn zeroing per
     -- macros/stablecoins/agg_chain_stablecoin_transfers.sql:379-425 + the
     -- supply-zeroing path in stablecoin_metrics_automatic_labels.sql:12-39.
-    -- See nextgen_dbt/documentation/metrics/rollout_playbook.md §F.
-    NOT (
-        pc_from.contract_address is not null
-        and pc_from.parent_contract_address = tt.contract_address
-        and pc_from.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
+    -- Transfer-grain cubes do NOT apply Fork F per design §5; this flag stays
+    -- single-column (no `__scrubbed` / `__all` flavor split here).
+    NOT EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = tt.from_address
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = tt.contract_address
+            and pc.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
     ) as is_from_address_circulating,
 
     -- TO ADDRESS CLASSIFICATION (protocol_contracts on to_address)
     pc_to.contract_type as to_address_type,
     pc_to.contract_subtype as to_address_subtype,
-    -- is_to_address_circulating — symmetric to is_from_address_circulating on the to_address.
-    NOT (
-        pc_to.contract_address is not null
-        and pc_to.parent_contract_address = tt.contract_address
-        and pc_to.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
+    -- is_to_address_circulating — symmetric to is_from_address_circulating
+    -- on the to_address (Phase 3 anti-join derivation).
+    NOT EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = tt.to_address
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = tt.contract_address
+            and pc.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
     ) as is_to_address_circulating,
 
-    -- TRANSFER CLASSIFICATION (derived from protocol_contracts + transfer_category)
+    -- TRANSFER CLASSIFICATION (derived from protocol_contracts + transfer_category).
+    -- Continues using the legacy single-parent `parent_contract_address` predicate
+    -- for the 'reserve_release' / 'bridge_inflow' / 'reserve_deposit' /
+    -- 'bridge_outflow' labels — this multi-valued classification migrates to the
+    -- crosswalk in Phase 5 alongside `parent_contract_address` retirement. The
+    -- boolean circulation + supply-impact flags above/below already use the
+    -- Phase 3 anti-join.
     case
         when tt.transfer_category = 'mint' then 'mint'
         when pc_from.contract_address is not null
@@ -128,18 +166,41 @@ select
         else 'transfer'
     end as transfer_classification,
 
-    -- SUPPLY IMPACT FLAGS
+    -- SUPPLY IMPACT FLAGS — Phase 3 anti-join derivation (logical inverse of
+    -- is_from_address_circulating / is_to_address_circulating respectively).
     tt.transfer_category = 'mint' as is_supply_increase_mint,
-    (
-        pc_from.contract_address is not null
-        and pc_from.parent_contract_address = tt.contract_address
-        and pc_from.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = tt.from_address
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = tt.contract_address
+            and pc.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
     ) as is_supply_increase_release,
     tt.transfer_category = 'burn' as is_supply_decrease_burn,
-    (
-        pc_to.contract_address is not null
-        and pc_to.parent_contract_address = tt.contract_address
-        and pc_to.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = tt.to_address
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = tt.contract_address
+            and pc.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
     ) as is_supply_decrease_deposit
 
 from {{ ref("fact_evm_token_transfers") }} tt

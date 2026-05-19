@@ -56,12 +56,28 @@ select
     pc_token.asset_class as token_asset_class,
 
     -- ADDRESS DIM FLAG (is this address a reserve for this specific token?)
-    -- Materialized as a dim flag — consumers decide how to use it.
-    -- e.g., exclude from circulating supply, filter for treasury analysis
-    (
-        pc_addr.contract_address is not null
-        and pc_addr.parent_contract_address = ab.contract_address
-        and pc_addr.contract_type in ('treasury', 'bridge')
+    -- Phase 3: derives from the Option B two-filter EXISTS anti-join against
+    -- `gold_protocol_contracts_token_relationships` (see
+    -- documentation/metrics/protocol_contracts_unified_design.md §4.B / §7.3).
+    -- MoveVM legacy IN-list (`treasury`, `bridge`) is preserved verbatim —
+    -- relationship_type list mirrors the per-type mapping (treasury →
+    -- token_issuer_held, bridge → token_bridge_lock). No flavoring (no MoveVM
+    -- supply cube downstream); single column.
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = ab.artemis_chain_id
+            and pctr.contract_address = lower(ab.address)
+            and pctr.linked_artemis_chain_id = ab.artemis_chain_id
+            and pctr.linked_token_address = lower(ab.contract_address)
+            and pc.contract_type in ('treasury', 'bridge')
+            and pctr.relationship_type in ('token_issuer_held', 'token_bridge_lock')
+            and (pctr.active_to is null or pctr.active_to > ab.block_date)
+            and pctr.active_from <= ab.block_date
     ) as is_reserve_for_this_token
 
 from {{ ref("fact_movevm_address_balances") }} ab
@@ -79,7 +95,3 @@ left join {{ ref("gold_protocol_contracts") }} pc_token
     on ab.contract_address = pc_token.contract_address
     and ab.artemis_chain_id = pc_token.artemis_chain_id
     and pc_token.is_current = true
-left join {{ ref("gold_protocol_contracts") }} pc_addr
-    on ab.address = pc_addr.contract_address
-    and ab.artemis_chain_id = pc_addr.artemis_chain_id
-    and pc_addr.is_current = true

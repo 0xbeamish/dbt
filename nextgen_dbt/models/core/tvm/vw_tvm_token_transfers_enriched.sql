@@ -73,26 +73,51 @@ select
     p.price_usd as price_usd,
     coalesce(p.token_symbol, pc.token_symbol) as token_symbol,
 
-    -- Reserve detection (from protocol_contracts dim on from/to addresses).
+    -- Reserve detection — Phase 3 anti-join derivation against
+    -- `gold_protocol_contracts_token_relationships` (Option B two-filter,
+    -- TVM-scoped IN-lists). See design doc §4.B / §7.3.
     -- Mirrors fact_evm_token_transfers_enriched: address must be a reserve
-    -- FOR THE SPECIFIC TOKEN being transferred (parent_contract_address match)
-    -- — without this guard, a treasury for token A would be flagged as a
-    -- reserve when transferring token B. Contract types include 'bridge'
+    -- FOR THE SPECIFIC TOKEN being transferred (`pctr.linked_token_address`
+    -- match) — without this guard, a treasury for token A would be flagged as
+    -- a reserve when transferring token B. Contract types include 'bridge'
     -- (EVM parity) and 'premint' (TVM-specific reserve concept from the
-    -- original PR — TON jetton master premints).
+    -- original PR — TON jetton master premints). TVM is case-PRESERVED
+    -- across fact + dim + crosswalk (vm_type gate at bronze).
     pc_from.contract_type as from_address_type,
     pc_from.contract_subtype as from_address_subtype,
     pc_to.contract_type as to_address_type,
     pc_to.contract_subtype as to_address_subtype,
-    (
-        pc_from.contract_address is not null
-        and pc_from.parent_contract_address = tt.contract_address
-        and pc_from.contract_type in ('treasury', 'bridge', 'premint')
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = tt.from_address
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = tt.contract_address
+            and pc.contract_type in ('treasury', 'bridge', 'premint')
+            and pctr.relationship_type in ('token_issuer_held', 'token_bridge_lock')
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
     ) as is_from_reserve_address,
-    (
-        pc_to.contract_address is not null
-        and pc_to.parent_contract_address = tt.contract_address
-        and pc_to.contract_type in ('treasury', 'bridge', 'premint')
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = tt.to_address
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = tt.contract_address
+            and pc.contract_type in ('treasury', 'bridge', 'premint')
+            and pctr.relationship_type in ('token_issuer_held', 'token_bridge_lock')
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
     ) as is_to_reserve_address,
 
     -- Transfer classification (mirrors fact_evm_token_transfers_enriched 7-way
@@ -121,18 +146,41 @@ select
         else 'transfer'
     end as transfer_classification,
 
-    -- Supply impact flags (same parent_contract_address guard as reserve flags).
+    -- Supply impact flags — Phase 3 anti-join derivation (logical inverse of
+    -- is_from_reserve_address / is_to_reserve_address).
     tt.transfer_category = 'mint' as is_supply_increase_mint,
-    (
-        pc_from.contract_address is not null
-        and pc_from.parent_contract_address = tt.contract_address
-        and pc_from.contract_type in ('treasury', 'bridge', 'premint')
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = tt.from_address
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = tt.contract_address
+            and pc.contract_type in ('treasury', 'bridge', 'premint')
+            and pctr.relationship_type in ('token_issuer_held', 'token_bridge_lock')
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
     ) as is_supply_increase_release,
     tt.transfer_category = 'burn' as is_supply_decrease_burn,
-    (
-        pc_to.contract_address is not null
-        and pc_to.parent_contract_address = tt.contract_address
-        and pc_to.contract_type in ('treasury', 'bridge', 'premint')
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = tt.to_address
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = tt.contract_address
+            and pc.contract_type in ('treasury', 'bridge', 'premint')
+            and pctr.relationship_type in ('token_issuer_held', 'token_bridge_lock')
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
     ) as is_supply_decrease_deposit
 
 from {{ ref("fact_tvm_token_transfers") }} tt

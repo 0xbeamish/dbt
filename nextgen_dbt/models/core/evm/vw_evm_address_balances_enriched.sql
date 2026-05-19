@@ -16,7 +16,10 @@
 --      routes through, so balance_native and balance_usd derive from a consistent CG row.
 --   3. vw_coingecko_daily_token_observations_by_chain → price_usd, token_symbol (#4200; was daily_token_prices_by_chain pre-#4200)
 --   4. gold_protocol_contracts on contract_address → token identity (stablecoin, wrapped, etc.)
---   5. gold_protocol_contracts on address → address dim flag (is_circulating_for_this_token)
+--   5. gold_protocol_contracts on address → address dim flag (legacy single-parent + parallel _legacy column for soak)
+--   6. gold_protocol_contracts_token_relationships — crosswalk-based per-pair anti-join
+--      driving the Phase 3 `is_circulating_for_this_token__<flavor>` derivation
+--      (see documentation/metrics/protocol_contracts_unified_design.md §4.B / §7.3).
 --
 -- This is an address:date:token:amount dataset with dim flags materialized on the view.
 -- The view encodes what we KNOW (this address is a reserve for this token) — consumers
@@ -64,17 +67,55 @@ select
     pc_token.asset_class as token_asset_class,
 
     -- ADDRESS DIM FLAG — circulating vs reserve for this specific token.
-    -- Predicate covers the treasury / bridge / peg_stability_mechanism / premint umbrella per
-    -- Fork C5 (see metrics/decisions_log.md). Parity logic filters
-    -- on is_circulating_for_this_token = TRUE to mirror legacy supply zeroing
-    -- (macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39).
-    -- Single-column flag — no from/to ambiguity at the balance grain, so the
-    -- `_address_` infix used on the token-transfer-side flags is omitted here.
+    -- Phase 3 emits per-flavor flags via Option B two-filter NOT EXISTS anti-join
+    -- against `gold_protocol_contracts_token_relationships` (see
+    -- documentation/metrics/protocol_contracts_unified_design.md §4.B / §7.3).
+    --
+    -- The anti-join JOINs the crosswalk row to its dim row (`is_current = TRUE`)
+    -- and applies BOTH IN-list filters (defense-in-depth):
+    --   - dim `contract_type` ∈ `_scrubbed.contract_type_filter`
+    --   - crosswalk `relationship_type` ∈ `_scrubbed.relationship_type_filter`
+    -- Chain match enforced on both the dim JOIN and the crosswalk outer WHERE
+    -- — protects against deterministic-deployment hex collisions across chains
+    -- (§4.E primary use case).
+    --
+    -- Single-column-per-flavor — no from/to ambiguity at the balance grain, so
+    -- the `_address_` infix used on the token-transfer-side flags is omitted.
+    NOT EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = ab.artemis_chain_id
+            and pctr.contract_address = ab.address
+            and pctr.linked_artemis_chain_id = ab.artemis_chain_id
+            and pctr.linked_token_address = ab.contract_address
+            and pc.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > ab.block_date)
+            and pctr.active_from <= ab.block_date
+    ) as is_circulating_for_this_token__scrubbed,
+
+    -- `_all` flavor: empty exclusion-set → every balance row is circulating.
+    -- Anti-join short-circuits to TRUE; emit a constant rather than NOT EXISTS
+    -- over an empty IN-list (which would compile but be wasteful).
+    true as is_circulating_for_this_token__all,
+
+    -- Backwards-compat bare-column alias = `_scrubbed` (design §5.A).
+    -- Drops in Phase 5 alongside `parent_contract_address` retirement.
+    is_circulating_for_this_token__scrubbed as is_circulating_for_this_token,
+
+    -- TEMPORARY parallel `_legacy` column — old single-parent CASE-WHEN
+    -- derivation; preserved for the Phase 3 soak-window row-level identity
+    -- check (§7.3 success criteria). Drops in Phase 5 alongside
+    -- `parent_contract_address`.
     NOT (
         pc_addr.contract_address is not null
         and pc_addr.parent_contract_address = ab.contract_address
         and pc_addr.contract_type in ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')
-    ) as is_circulating_for_this_token
+    ) as is_circulating_for_this_token_legacy
 
 from {{ ref("fact_evm_address_balances") }} ab
 left join {{ ref("gold_chains_metadata") }} c
