@@ -210,7 +210,15 @@ models:
       - name: destination_chain_id
         description: "For bridges only: Foreign key to chains.artemis_chain_id of destination chain. NULL for non-bridges."
       - name: destination_chain
-        description: "For bridges only: Destination chain name (natural key). NULL for non-bridges."
+        description: >
+          For bridges only: Destination chain name (natural key). NULL for non-bridges.
+          Sentinel value 'unknown' is the convention for multi-source bridges where a
+          single peer chain cannot be named (e.g., Wormhole, Axelar, NEAR Omni Bridge
+          omft.near — wraps tokens from Ethereum / Solana / Tron / BNB / Base / etc.).
+          'unknown' is a bridge-specific sentinel only, NOT a real chain slug — the
+          bronze LEFT JOIN to gold_chains_metadata produces destination_chain_id=NULL
+          for sentinel rows. No downstream consumer treats 'unknown' as a valid
+          chain identifier.
       - name: destination_vm_type
         description: "For bridges only: Destination chain VM type. NULL for non-bridges."
       - name: bridge_direction

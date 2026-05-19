@@ -24,8 +24,13 @@ models:
       symbol/decimals/asset_class and vw_coingecko_daily_token_observations_by_chain
       for pricing (#4387; was daily_token_prices_by_chain pre-#4387).
       Computes amount_native (passthrough — NEARVM amount is pre-decimal-adjusted),
-      amount_usd, price_usd. Adds reserve detection on from/to addresses via
-      pc_from / pc_to joins to gold_protocol_contracts.
+      amount_usd, price_usd. Phase 4 (per documentation/metrics/protocol_contracts_unified_design.md
+      §7.4): is_from_address_circulating / is_to_address_circulating and the
+      is_supply_increase_release / is_supply_decrease_deposit supply-impact
+      flags derive from the Option B two-filter NOT EXISTS / EXISTS anti-join
+      against gold_protocol_contracts_token_relationships, mirroring the EVM
+      Phase 3 rewrite. transfer_classification continues using the legacy
+      contract_type predicate; migration deferred to Phase 5.
     columns:
       - name: transaction_hash
         tests:
@@ -43,19 +48,71 @@ models:
           - not_null:
               config:
                 where: "block_date >= current_date - 3 and block_date < current_date"
-      # transfer_category is a pass-through from bronze_near_token_transfers
-      # (see vw_nearvm_stablecoin_token_transfers_enriched.sql:63). Enum
-      # enforcement lives at the bronze layer where the CASE that produces
-      # the value is defined (bronze_near_token_transfers.sql:76-82 +
-      # bronze schema.yml — accepted_values [mint, burn, transfer, other]).
+      # transfer_category is a pass-through from bronze_near_token_transfers.
+      # Enum enforcement lives at the bronze layer where the CASE that produces
+      # the value is defined (bronze_near_token_transfers.sql + bronze
+      # schema.yml — accepted_values [mint, burn, transfer, other]).
       # Testing the column again here would duplicate enforcement.
+      - name: is_from_address_circulating
+        description: >
+          Boolean — TRUE when from_address is NOT an exclusion-flavored reserve
+          for tt.contract_address under `_scrubbed`. Phase 4 NEARVM derivation:
+          NOT EXISTS anti-join against gold_protocol_contracts_token_relationships
+          with both filters (contract_type IN scrubbed_exclusion_contract_types()
+          AND relationship_type IN scrubbed_exclusion_relationship_types()) and
+          temporal window (active_from <= block_date AND (active_to IS NULL OR
+          active_to > block_date)). Default TRUE for ordinary user accounts
+          (no crosswalk row → NOT EXISTS = TRUE). Mirrors the EVM Phase 3 rewrite.
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: is_to_address_circulating
+        description: >
+          Boolean — TRUE when to_address is NOT an exclusion-flavored reserve
+          for tt.contract_address under `_scrubbed`. Symmetric to
+          is_from_address_circulating on the to_address (Phase 4 anti-join).
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: is_supply_increase_release
+        description: >
+          Boolean — TRUE when from_address is a crosswalk-tagged reserve releasing
+          supply into circulation for tt.contract_address. Phase 4 NEARVM
+          derivation: EXISTS form of the same anti-join driving
+          is_from_address_circulating (logical inverse). Default FALSE for ordinary
+          user accounts. Deterministic over crosswalk state — same row count
+          + null-safety as is_from_address_circulating.
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: is_supply_decrease_deposit
+        description: >
+          Boolean — TRUE when to_address is a crosswalk-tagged reserve absorbing
+          supply out of circulation for tt.contract_address. Phase 4 NEARVM
+          derivation: EXISTS form of the same anti-join driving
+          is_to_address_circulating (logical inverse). Default FALSE for ordinary
+          user accounts. Deterministic over crosswalk state — same row count
+          + null-safety as is_to_address_circulating.
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
       - name: transfer_classification
         description: >
-          User-facing classification derived in vw_nearvm_stablecoin_token_transfers_enriched.sql:99-108
-          via a CASE over (transfer_category, pc_from.contract_type, pc_to.contract_type).
-          Five-value enum: mint / burn / reserve_release / reserve_deposit / transfer.
-          The ELSE branch maps long-tail bronze 'other' rows (NEAR DeFi actions like
-          add_liquidity / order_added) to 'transfer' for downstream consumers.
+          User-facing classification derived via a CASE over (transfer_category,
+          pc_from.contract_type, pc_to.contract_type). Five-value enum: mint /
+          burn / reserve_release / reserve_deposit / transfer. Continues using
+          the legacy contract_type predicate; bridge custody transfers fall
+          through to 'transfer' under this enum (the Phase 4 crosswalk-derived
+          is_*_address_circulating flags still correctly exclude bridge custody
+          from circulating supply). The ELSE branch maps long-tail bronze
+          'other' rows (NEAR DeFi actions like add_liquidity / order_added) to
+          'transfer' for downstream consumers. Multi-valued classification
+          migrates to the crosswalk in Phase 5 alongside the EVM Phase 5
+          transfer_classification rewrite.
         tests:
           - accepted_values:
               values: ['mint', 'burn', 'reserve_release', 'reserve_deposit', 'transfer']

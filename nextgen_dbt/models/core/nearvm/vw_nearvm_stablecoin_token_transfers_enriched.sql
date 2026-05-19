@@ -15,8 +15,15 @@
         (nextgen_dbt/models/dimensions/coingecko_token_prices/gold/) ->
         price_usd / token_symbol per (price_date, chain, contract).
         (#4387; was daily_token_prices_by_chain pre-#4387)
-     3. gold_protocol_contracts (pc_from, pc_to) -> reserve detection on
-        from/to addresses
+     3. gold_protocol_contracts (pc_from, pc_to) -> contract_type/subtype
+        descriptive enrichment on from/to addresses
+     4. gold_protocol_contracts_token_relationships -- Phase 4 crosswalk-based
+        per-pair anti-join driving the circulation + supply-impact derivations
+        for NEARVM, mirroring the EVM Phase 3 rewrite (see
+        documentation/metrics/protocol_contracts_unified_design.md §4.B / §7.3
+        / §7.4). `transfer_classification` continues using the legacy
+        single-parent `parent_contract_address` predicate; migration deferred
+        to Phase 5 alongside the EVM transfer_classification rewrite.
 
    ADDRESS CASE: NEAR uses lowercase canonical addresses per data-hive-mind
    (NearVM is lowercaseable). gold_protocol_contracts lowercases at Bronze,
@@ -30,7 +37,9 @@
    column shape (amount_raw -> amount_native -> amount_usd).
 
    NAMING NOTE vs vw_evm_token_transfers_enriched:
-     Aligned columns: transaction_hash, event_index, transfer_category.
+     Aligned columns: transaction_hash, event_index, transfer_category,
+     is_from_address_circulating, is_to_address_circulating,
+     is_supply_increase_release, is_supply_decrease_deposit.
      Accepted divergences (mirrors SVM):
        NEARVM column     EVM equivalent      Reason
        --------------    ----------------    -----------------------
@@ -87,15 +96,73 @@ select
     -- and matches MoveVM/TVM/XRPL/Stellar enriched views.
     coalesce(p.token_symbol, pc.token_symbol) as token_symbol,
 
-    -- Reserve detection (from protocol_contracts dim on from/to addresses)
+    -- FROM ADDRESS CLASSIFICATION (protocol_contracts on from_address)
     pc_from.contract_type as from_address_type,
     pc_from.contract_subtype as from_address_subtype,
+    -- is_from_address_circulating — TRUE when from_address is NOT an
+    -- exclusion-flavored reserve for tt.contract_address under `_scrubbed`.
+    -- Phase 4 (NEARVM): derives from the Option B two-filter NOT EXISTS
+    -- anti-join against `gold_protocol_contracts_token_relationships`,
+    -- matching the EVM Phase 3 rewrite. Default TRUE for ordinary user
+    -- accounts (no crosswalk row -> NOT EXISTS = TRUE). lower() on the
+    -- fact-side addresses preserves the case-insensitive join semantic
+    -- already established by the descriptive pc_from / pc_to joins below.
+    NOT EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc_ex
+            on pc_ex.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc_ex.contract_address = pctr.contract_address
+            and pc_ex.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = lower(tt.from_address)
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = lower(tt.contract_address)
+            and pc_ex.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
+    ) as is_from_address_circulating,
+
+    -- TO ADDRESS CLASSIFICATION (protocol_contracts on to_address)
     pc_to.contract_type as to_address_type,
     pc_to.contract_subtype as to_address_subtype,
+    -- is_to_address_circulating — symmetric to is_from_address_circulating
+    -- on the to_address (Phase 4 NEARVM anti-join derivation).
+    NOT EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc_ex
+            on pc_ex.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc_ex.contract_address = pctr.contract_address
+            and pc_ex.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = lower(tt.to_address)
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = lower(tt.contract_address)
+            and pc_ex.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
+    ) as is_to_address_circulating,
+
+    -- LEGACY DESCRIPTIVE RESERVE FLAGS — derive from descriptive contract_type
+    -- on the from/to pc joins. Retained for downstream compatibility with the
+    -- pre-Phase-4 transfer-classification consumers. The crosswalk-derived
+    -- is_from_address_circulating / is_to_address_circulating flags above are
+    -- the canonical Phase 4 boolean for per-flavor exclusion logic.
     (pc_from.contract_type in ('treasury', 'premint')) as is_from_reserve_address,
     (pc_to.contract_type in ('treasury', 'premint')) as is_to_reserve_address,
 
-    -- Transfer classification (matches EVM/SVM enriched view pattern)
+    -- TRANSFER CLASSIFICATION (descriptive label for analyst use).
+    -- Continues using the legacy `contract_type IN ('treasury', 'premint')`
+    -- predicate — matches the existing NEAR enum (mint / burn / reserve_release
+    -- / reserve_deposit / transfer) and the schema.yml accepted_values test.
+    -- Bridge custody transfers fall through to 'transfer' under this enum;
+    -- the crosswalk-derived is_*_address_circulating flags above still
+    -- correctly exclude bridge custody from circulating supply.
+    -- Multi-valued classification migrates to the crosswalk in Phase 5
+    -- alongside the EVM Phase 5 transfer_classification rewrite.
     case
         when tt.transfer_category = 'mint' then 'mint'
         when pc_from.contract_address is not null
@@ -108,13 +175,45 @@ select
         else 'transfer'
     end as transfer_classification,
 
-    -- Supply impact flags
+    -- SUPPLY IMPACT FLAGS — Phase 4 anti-join derivation (logical inverse of
+    -- is_from_address_circulating / is_to_address_circulating respectively).
+    -- Matches the EVM Phase 3 rewrite shape: mint/burn flags pass through the
+    -- bronze transfer_category; release/deposit flags use the EXISTS form of
+    -- the same crosswalk anti-join used by the circulation flags above.
     tt.transfer_category = 'mint' as is_supply_increase_mint,
-    (pc_from.contract_address is not null
-     and pc_from.contract_type in ('treasury', 'premint')) as is_supply_increase_release,
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc_ex
+            on pc_ex.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc_ex.contract_address = pctr.contract_address
+            and pc_ex.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = lower(tt.from_address)
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = lower(tt.contract_address)
+            and pc_ex.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
+    ) as is_supply_increase_release,
     tt.transfer_category = 'burn' as is_supply_decrease_burn,
-    (pc_to.contract_address is not null
-     and pc_to.contract_type in ('treasury', 'premint')) as is_supply_decrease_deposit
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc_ex
+            on pc_ex.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc_ex.contract_address = pctr.contract_address
+            and pc_ex.is_current = true
+        where pctr.contract_artemis_chain_id = tt.artemis_chain_id
+            and pctr.contract_address = lower(tt.to_address)
+            and pctr.linked_artemis_chain_id = tt.artemis_chain_id
+            and pctr.linked_token_address = lower(tt.contract_address)
+            and pc_ex.contract_type in {{ scrubbed_exclusion_contract_types() }}
+            and pctr.relationship_type in {{ scrubbed_exclusion_relationship_types() }}
+            and (pctr.active_to is null or pctr.active_to > tt.block_date)
+            and pctr.active_from <= tt.block_date
+    ) as is_supply_decrease_deposit
 
 from {{ ref("fact_nearvm_stablecoin_token_transfers") }} tt
 left join {{ ref("gold_protocol_contracts") }} pc
