@@ -59,7 +59,7 @@ c_path as (
         block_date,
         chain,
         contract_address,
-        sum(transfer_count)     as row_count
+        sum(transfer_count_raw) as row_count
     from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where block_date >= dateadd('day', -30, current_date)
       and token_asset_class = 'stablecoin'
