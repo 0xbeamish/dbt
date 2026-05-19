@@ -1,6 +1,6 @@
 # Metrics Flavors — `_raw` + `_scrubbed` (Canonical Reference)
 
-**Status:** ratified canonical design as of 2026-05-18. Self-contained per Chris tg 4625 durable-source-of-truth rule — all decisions explained inline; no external planning doc references.
+**Status:** ratified canonical design. Self-contained — all decisions explained inline; no external planning doc references.
 **Supersedes:** the historical `_all` / `_p2p` / `_artemis` flavor convention for nextgen consumption.
 **Scope:** all nextgen stablecoin transfer metrics + the QH migration-validation surface.
 
@@ -13,7 +13,7 @@ Nextgen ships **two flavors** of every transfer metric:
 | **`_raw`** | Truly raw — no filters, every labeled transfer counted | The honest-flow metric; consumer-facing analytics that need to see everything |
 | **`_scrubbed`** | Legacy `_all` methodology recreation: NULL/zero filter + self-transfer exclusion + intra-CEX tx-level same-app exclusion + COALESCE-to-1 for missing prices | Migration-validation parity with legacy `_all`; consumer-facing default "reasonable" semantic |
 
-**Architecturally:** the two flavors live as **paired columns in a single materialized cube** (single-cube architecture per Chris tg 4564 + tg 4569 ratify). Separate `parity_*` cube materialization is being retired. See [`raw.md`](raw.md) + [`scrubbed.md`](scrubbed.md) for precise definitions.
+**Architecturally:** the two flavors live as **paired columns in a single materialized cube** (single-cube architecture, ratified). Separate `parity_*` cube materialization is being retired. See [`raw.md`](raw.md) + [`scrubbed.md`](scrubbed.md) for precise definitions.
 
 **Implementation status:** this is the target flavor design. While rollout is in progress, `main` can still contain transitional parity cubes, `_p2p` / `_artemis` catalog entries, and QH comparison views. Those surfaces are migration scaffolding, not active product direction.
 
@@ -23,8 +23,8 @@ Legacy had three flavor facts per chain: `fact_<chain>_stablecoin_metrics_all`, 
 
 - `_raw` is a **new shape** with no legacy counterpart (no legacy fact applied zero filters).
 - `_scrubbed` is the **direct nextgen equivalent of legacy `_all`** — same filter set, expected within tolerance.
-- `_p2p` is **SUNSET ENTIRELY in nextgen consumption** (Chris tg 4543/4631). Legacy fact retained on disk for historical reference; metric-tier consumers (vw_comparison_*_p2p, vw_evm_p2p_transfer_metrics, p2p catalog entries) are slated for cleanup as part of the migration.
-- `_artemis` is **SUNSET ENTIRELY in nextgen consumption** (Chris tg 4543/4569). Legacy `_artemis`'s distinguishing methodology — MEV exclusion, Ethena `contract_to_contract` removal, broader intra-CEX/MM same-sub-category exclusion — is **NOT inherited into `_scrubbed`**. Per Chris tg 4569 explicit ratify: `_scrubbed` is legacy `_all`'s filter set ONLY (NULL/zero + self-transfer + intra-CEX tx-level + COALESCE-to-1), "no more and no less." The intra-CEX tx-level filter that IS in `_scrubbed` comes from legacy `_all`'s basic filter set, NOT from `_artemis`'s broader scope. Legacy `_artemis` fact retained on disk for historical reference.
+- `_p2p` is **SUNSET ENTIRELY in nextgen consumption**. Legacy fact retained on disk for historical reference; metric-tier consumers (vw_comparison_*_p2p, vw_evm_p2p_transfer_metrics, p2p catalog entries) are slated for cleanup as part of the migration.
+- `_artemis` is **SUNSET ENTIRELY in nextgen consumption**. Legacy `_artemis`'s distinguishing methodology — MEV exclusion, Ethena `contract_to_contract` removal, broader intra-CEX/MM same-sub-category exclusion — is **NOT inherited into `_scrubbed`**. `_scrubbed` is legacy `_all`'s filter set ONLY (NULL/zero + self-transfer + intra-CEX tx-level + COALESCE-to-1), "no more and no less." The intra-CEX tx-level filter that IS in `_scrubbed` comes from legacy `_all`'s basic filter set, NOT from `_artemis`'s broader scope. Legacy `_artemis` fact retained on disk for historical reference.
 
 See [`migration_from_legacy.md`](migration_from_legacy.md) for the migration sequencing + per-PR breakdown.
 
@@ -75,9 +75,9 @@ USDT ETH 2026-05-16: legacy `_all` $7.81B; nextgen production $8.03B (+2.78%) �
 | [`raw.md`](raw.md) | `_raw` flavor definition + use cases |
 | [`scrubbed.md`](scrubbed.md) | `_scrubbed` flavor definition + filter set + use cases |
 | [`migration_from_legacy.md`](migration_from_legacy.md) | What changes, what stays, sequencing + per-PR breakdown |
-| [`decisions_log.md`](decisions_log.md) | Chronological canonical decision log with tg msg IDs + PR refs |
+| [`decisions_log.md`](decisions_log.md) | Chronological canonical decision log with PR refs |
 
-## In-repo cross-references (NO external planning docs per Chris tg 4625)
+## In-repo cross-references
 
 - [`../INDEX.md`](../INDEX.md) — engineering team nav-pointer for the broader `metrics/` directory
 - [`../sunset_decisions_log.md`](../sunset_decisions_log.md) — historical sunset decisions log (this PR's `decisions_log.md` is the canonical replacement)

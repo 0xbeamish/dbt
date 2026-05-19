@@ -1,7 +1,7 @@
 # Migration from Legacy Flavors → `_raw` + `_scrubbed`
 
-**Status:** Ratified design 2026-05-18. PRs in flight per the sequencing below.
-**Self-contained** per Chris tg 4625 durable-source-of-truth rule. All decisions explained inline; no external planning doc references.
+**Status:** Ratified. PRs in flight per the sequencing below.
+**Self-contained** — all decisions explained inline; no external planning doc references.
 
 **Read this as the route forward.** Some retired surfaces may still exist on `main` until the cleanup phases land. Their presence does not change the ratified direction: `_p2p` and `_artemis` sunset from QH / production metric consumption, while their legacy facts and methodology docs remain available for historical reference.
 
@@ -13,16 +13,16 @@
 | Flavor names in nextgen | `_all`, `_p2p`, `_artemis` (via parity branches) | `_raw`, `_scrubbed` |
 | QH migration axes | 3 (`status_lg_all`, `status_lg_p2p`, `status_lg_artemis`) | 1 (`status_lg_scrubbed`, formerly `status_lg_parity`) |
 | Parity cube role | Materialized `parity_agg_*` table, sibling to production | Retired post-soak; replaced by `_scrubbed` column |
-| Legacy `_p2p` flavor | Active source for parity tests + QH metric | **SUNSET ENTIRELY** in nextgen (Chris tg 4543/4631). NO methodology inheritance. Legacy fact retained on disk for historical reference. |
-| Legacy `_artemis` flavor | Active source for parity tests | **SUNSET ENTIRELY** in nextgen (Chris tg 4543/4569). `_artemis`'s distinguishing methodology (MEV exclusion, broader intra-CEX/MM same-sub-category, Ethena c2c removal) is **NOT inherited into `_scrubbed`** — per Chris tg 4569 explicit ratify, `_scrubbed` is legacy `_all` filter set ONLY. Legacy fact retained on disk for historical reference. |
-| Wallet-dependent labels (8 of 14 in `classify_labeled_transfer_type`) | Emitted + consumed by metric layer | EMIT preserved; metric-tier consumers removed during Option C cleanup (Chris tg 4631) |
+| Legacy `_p2p` flavor | Active source for parity tests + QH metric | **SUNSET ENTIRELY** in nextgen. NO methodology inheritance. Legacy fact retained on disk for historical reference. |
+| Legacy `_artemis` flavor | Active source for parity tests | **SUNSET ENTIRELY** in nextgen. `_artemis`'s distinguishing methodology (MEV exclusion, broader intra-CEX/MM same-sub-category, Ethena c2c removal) is **NOT inherited into `_scrubbed`** — `_scrubbed` is legacy `_all` filter set ONLY. Legacy fact retained on disk for historical reference. |
+| Wallet-dependent labels (8 of 14 in `classify_labeled_transfer_type`) | Emitted + consumed by metric layer | EMIT preserved; metric-tier consumers removed during Option C cleanup |
 | `eoa_addresses` join in supply cubes | LEFT JOIN with `is_wallet` flag for `p2p_supply_*` columns | Removed by the cleanup path when `p2p_supply_*` columns retire |
 | `eoa_addresses` join in 4 labeled views | LEFT JOIN with `is_wallet` flag for `labeled_transfer_type` classification | KEPT (PR #4736); load-bearing for ~100 downstream consumers |
 
 ## What stays the same
 
 - All 26 chain `ez_<chain>_stablecoin_metrics_by_address_with_labels` models continue to exist and are production-tagged. They get re-pointed to read `_raw` / `_scrubbed` columns instead of `_all` / `_p2p` / `_artemis` legacy facts in a future migration pass.
-- The 6 stablecoin metrics surfaced in QH (transfer_volume_all, dau, transfer_count, supply, tokenholder_count) continue to exist with `_scrubbed` semantic. `_p2p` metric is dropped from QH (Option C per Chris tg 4631).
+- The 6 stablecoin metrics surfaced in QH (transfer_volume_all, dau, transfer_count, supply, tokenholder_count) continue to exist with `_scrubbed` semantic. `_p2p` metric is dropped from QH (Option C ratified).
 - The labeled view `vw_evm_token_transfers_labeled` is the source-of-truth and unchanged.
 - The pricing layer (B-path / C-path / waterfall) is unchanged.
 - All 8 wallet-dependent `labeled_transfer_type` values continue to emit (Option C — keep labels, drop metric-tier consumers).
@@ -121,7 +121,7 @@ USDT ETH 2026-05-16: legacy `_all` $7.81B; nextgen production $8.03B (+2.78%). S
 - [`README.md`](README.md) — overview
 - [`raw.md`](raw.md) — `_raw` flavor definition
 - [`scrubbed.md`](scrubbed.md) — `_scrubbed` flavor definition
-- [`decisions_log.md`](decisions_log.md) — chronological canonical decisions log with tg msg IDs
+- [`decisions_log.md`](decisions_log.md) — chronological canonical decisions log
 - [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" — canonical EOA-join verdict (PR #4736)
 - [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md) — Option C ratify audit for the 8 wallet-dependent labels
 - [`../sunset_decisions_log.md`](../sunset_decisions_log.md) — historical sunset log (this PR's `decisions_log.md` is the canonical replacement)

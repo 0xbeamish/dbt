@@ -1,6 +1,6 @@
 # `_raw` Flavor
 
-**Status:** Ratified 2026-05-18 (Chris tg 4564 + tg 4569).
+**Status:** Ratified.
 **One-line definition:** every labeled transfer counted, no methodology filters applied. The honest-flow metric.
 
 ## Filter set
@@ -37,7 +37,7 @@ No edge case is silently dropped. Self-transfers (from=to), NULL-amount rows, ze
 
 ## Materialization
 
-`_raw` is a **column in the single materialized cube `agg_daily_token_transfer_metrics`**, paired with `_scrubbed`. Per the ratified single-cube architecture (Chris tg 4564 + tg 4569): NOT a separate base table, NOT a separate parity-cube sibling. Both flavors emit from one SELECT-GROUP-BY pass over the labeled view via paired CASE-WHEN aggregations.
+`_raw` is a **column in the single materialized cube `agg_daily_token_transfer_metrics`**, paired with `_scrubbed`. Per the ratified single-cube architecture: NOT a separate base table, NOT a separate parity-cube sibling. Both flavors emit from one SELECT-GROUP-BY pass over the labeled view via paired CASE-WHEN aggregations.
 
 The cube preserves `labeled_transfer_type` in the grain so downstream consumers can derive any sub-flavor via CASE-WHEN at query time on the cube's columns directly.
 
