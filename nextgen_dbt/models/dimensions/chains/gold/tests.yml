@@ -83,11 +83,9 @@ models:
         description: "Native token decimals (e.g., 18 for most EVM chains, 24 for NEAR)"
         tests:
           - not_null
-          - relationships:
-              to: ref('gold_chains_metadata')
-              field: native_token_decimals
-              config:
-                where: "native_token_decimals between 0 and 24"
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "between 0 and 24"
 
       - name: chain_category
         description: "Chain capability category: 'smart-contracts' for chains with full contract support, 'non-programmable' for pure-payment chains (BTC/LTC/BCH/DOGE/DASH/ZEC/XRP/XMR)."
@@ -122,7 +120,7 @@ models:
           - not_null
       
       - name: is_active
-        description: "Whether the chain is currently active"
+        description: "Whether the chain is marked active in the seed. Interim semantics: carried as chain metadata and included in SCD2 change detection, but not yet used as the is_current gate until the chains Phase 2 retire-flag flow lands."
         tests:
           - not_null
       
@@ -164,4 +162,3 @@ models:
             warn_if: ">= 1"
           meta:
             description: "Ensures only one current version exists per (chain, vm_type). Critical for SCD Type 2 integrity."
-

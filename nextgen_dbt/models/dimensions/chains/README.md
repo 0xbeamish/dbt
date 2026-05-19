@@ -74,7 +74,7 @@ Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical cha
 | `is_bam_supported` | BOOLEAN | Whether BAM is supported | `TRUE` |
 | `is_expensive` | BOOLEAN | Whether chain has expensive costs | `FALSE` |
 | `is_testnet` | BOOLEAN | Whether this is a testnet | `FALSE` |
-| `is_active` | BOOLEAN | Whether chain is active | `TRUE` |
+| `is_active` | BOOLEAN | Whether chain is marked active in the seed. Currently metadata only; Phase 2 will make it part of the SCD2 retire predicate. | `TRUE` |
 | `added_by` | VARCHAR | User/system that added the chain | `chrisrogers` |
 
 ### Gold Dimension (`dim_chains`)
@@ -215,6 +215,7 @@ The dimension table maintains a complete historical record of all changes to cha
      - Current version: `9999-12-31` (never expires)
      - Historical version: `next_change_ts - 0.001 seconds` (closes when next version starts)
    - `is_current`: Boolean flag (`true` when `effective_end_ts = '9999-12-31'`)
+   - `is_active`: Seed-carried status flag. Until the Phase 2 retire-flag flow lands, this is metadata only and does not by itself remove a row from the current chain assignment surface.
 
 4. **Version Lifecycle**:
    - When attributes change, silver layer creates new row with new `change_id`
@@ -352,4 +353,3 @@ dbt run --select "core.*+" --exclude "tag:protect_from_full_refresh" --full-refr
 - **Additional Metadata**: Add columns for null addresses, system addresses, etc. as needed
 - **Chain Status Tracking**: Enhance `is_active` with status history (maintenance, deprecated, etc.)
 - **API Sources**: Add automated chain metadata updates from external APIs
-

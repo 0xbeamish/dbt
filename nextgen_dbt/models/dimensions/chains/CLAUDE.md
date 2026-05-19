@@ -31,6 +31,11 @@ Samir's mechanism trace documents the exact code path + Snowflake `query_id` evi
 
 **DO NOT rename NK column values (`vm_type`, `chain`) in `chains_seed.csv`.**
 
+`is_active` is currently metadata only for chains. It is carried through
+bronze/silver/gold and included in the SCD2 attribute hash, but it is not yet an
+`is_current` gate and `chain_assignment` does not filter on it. Do not treat
+`is_active=FALSE` as an operational kill switch until Phase 2 lands.
+
 If you must rename:
 
 1. **File a blocking GitHub issue** describing the rename intent + the chain(s) + column(s) + the downstream caller files that would need to flip.
