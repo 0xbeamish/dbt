@@ -2,11 +2,18 @@
 
 Operator guidance for `nextgen_dbt/models/metrics/`. Read alongside the parent `nextgen_dbt/CLAUDE.md` (FQN convention, per-VM schema layout, chain-scope vars) and the sibling `nextgen_dbt/models/metrics/evm/cubes/CLAUDE.md` (cube-authoring conventions, pricing-view exclusion).
 
-The dispatch this file codifies: **local catch-up runbook for the EVM metrics surface.** When Dagster's image is stale (compile.yml regression, sensor pause, missed cron cycle), or when a metrics-touching PR merges and operators want to force-rebuild without waiting for the next scheduled tick, the procedure below produces a clean, full-refresh EVM metrics surface on demand.
+**Two runbooks live here.** Pick the right one for the scope of your fix:
+
+| Runbook | Scope | Wall clock | Cost | Use when |
+|---|---|---|---|---|
+| **Chain-wide catch-up** (Phase 1 + Phase 2 below) | All cubes, all dates, chain-wide | 2–5h | $40–$80 (~600–1200 credits) | Post-merge rebuild after a metrics-touching PR; Dagster staleness recovery; on-demand fresh surface |
+| **Slim slice** (further down) | Single contract × single chain, end-to-end (dim → core/evm → cubes → QH) | 15–20 min | ~10–20 credits | Per-token investigation iteration (dim fix → re-verify in QH); single-contract upstream data correction |
+
+The slim-slice runbook is **~10–30× cheaper and faster** than the chain-wide catch-up. Reach for it whenever the fix is scoped to one contract; reach for the chain-wide catch-up only when the fix actually changes every chain row.
 
 ---
 
-## When to run
+## When to run (chain-wide catch-up)
 
 Three triggers — all share the same shape:
 
@@ -16,12 +23,14 @@ Three triggers — all share the same shape:
 
 For non-EVM metrics (svm / movevm / nearvm / tvm / xrpl), the same shape applies but with the per-VM group selectors + per-VM lock-switch vars. The EVM runbook below is the canonical reference.
 
+For **per-contract iteration** (e.g. an analyst surfaces a single-token issue), skip Phase 1 + Phase 2 entirely and use the slim-slice runbook further down.
+
 ---
 
 ## Phase 1 — EVM metrics full-refresh
 
 ```bash
-cd ~/farm-artemis-data/peter/projects/dbt/nextgen_dbt
+cd ~/dbt/nextgen_dbt
 source ../syncenv
 
 dbt run \
@@ -142,7 +151,136 @@ If Phase 1 errors out (PASS < expected count, ERROR > 0), DO NOT fire Phase 2 �
 
 ---
 
-## Operational tips
+## Slim-slice runbook — single contract × single chain
+
+Per-contract iteration loop for analyst-driven investigations. Refreshes the dim, the core/evm fact layer, the metric cubes, and the QH SSOT for one contract end-to-end. Avoids the chain-wide `--full-refresh` cost.
+
+### When to use
+
+Reach for slim slice when ALL of these hold:
+
+- The fix is scoped to **one contract** (per-token investigation where the dim, the address-balance trail, the metric cubes, and the QH comparison surface all need to reflect a single contract's change).
+- The fix is **recent or current-day** (the chain-grain rollup cubes catch dates within the 7-day lookback automatically; older dates require Mode C bounded backfill or `--full-refresh`).
+- You want to **iterate quickly** — edit the dim seed, re-run the slice, re-verify in QH, repeat.
+
+Reach for the chain-wide catch-up (Phase 1 + Phase 2 above) when the fix spans many contracts, or when the affected date range exceeds the 7-day lookback on chain-grain cubes.
+
+### How it works (one paragraph)
+
+Of the 11 daily EVM cubes under `models/metrics/evm/cubes/`, **6 are contract-grain** (`agg_daily_evm_token_transfer_metrics`, `agg_daily_evm_token_supply`, `agg_daily_evm_token_address_metrics`, `agg_daily_evm_token_metrics_chain_token`, `agg_daily_evm_token_metrics_symbol`, `agg_daily_evm_token_metrics_symbol_transfer_type`) — they consume the `fully_backfill_contracts` var via `run_stablecoin_detection` into the `_sc_detected_contracts` session bridge, which widens both the source CTE OR-clause and the DELETE predicate's OR-clause via `build_stablecoin_contract_date_pred_filter`. The other **5 cubes are chain-grain or entity-grain rollups** (`agg_daily_evm_token_metrics_chain`, `agg_daily_evm_token_supply_chain`, `agg_daily_evm_token_metrics_chain_transfer_type`, `agg_daily_evm_token_metrics_by_entity`, `agg_daily_evm_token_fees`) — they intentionally omit the bridge because the target table has no `contract_address` column, so the bridge DELETE predicate would parse-fail. They recover via the standard 7-day incremental lookback, which re-aggregates every (chain, date) tuple in the window — any upstream contract-level change auto-propagates. The core/evm fact layer (`fact_evm_token_transfers`, `fact_evm_address_balances`) consumes `fully_backfill_contracts` directly. The QH SSOT (`agg_comparison_chain_contract_date`) has a `pre_hook` that wipes today's `run_date` snapshot on every incremental run, so re-running it regenerates today's comparison output atomically over the freshly-rebuilt cubes.
+
+### Worked example — M/eth
+
+```bash
+cd ~/dbt/nextgen_dbt
+source ../syncenv
+
+# 1. Edit the dim seed (manual)
+#    Open nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv
+#    Add or fix M's row:
+#      chain=ethereum, contract_address=0x866A2BF4E572CbcF37D5071A7a58503Bfb36be1b,
+#      asset_class=stablecoin, protocol_code=m0, contract_type=token, ...
+#    Follow the canonical retire-flag pattern per nextgen_dbt/models/dimensions/CLAUDE.md.
+
+# 2. Rebuild the dim (seed → bronze → silver → gold)
+dbt run --select +gold_protocol_contracts --target prod
+
+# 3. Backfill the contract through the core/evm fact layer (transfers + balances)
+dbt run \
+  --select fact_evm_token_transfers fact_evm_address_balances \
+  --target prod \
+  --vars '{
+    "only_run_chains": ["ethereum"],
+    "fully_backfill_contracts": ["0x866A2BF4E572CbcF37D5071A7a58503Bfb36be1b"]
+  }'
+
+# 4. Refresh the metric cubes upstream of the QH comparison surface.
+#    Selection rationale: 4 contract-grain bridge users (transfer_metrics, supply,
+#    address_metrics, metrics_chain_token) cover the per-contract QH cubes;
+#    2 chain-grain rollups (metrics_chain, supply_chain) cover chain-aggregate
+#    QH signals. The other 5 EVM cubes (metrics_symbol[_transfer_type],
+#    metrics_chain_transfer_type, metrics_by_entity, fees) are not load-bearing
+#    for a per-contract slim slice — add them only if their breakdowns matter
+#    to your investigation.
+dbt run \
+  --select agg_daily_evm_token_transfer_metrics agg_daily_evm_token_supply \
+           agg_daily_evm_token_address_metrics agg_daily_evm_token_metrics_chain \
+           agg_daily_evm_token_metrics_chain_token agg_daily_evm_token_supply_chain \
+  --target prod \
+  --vars '{
+    "only_run_chains": ["ethereum"],
+    "fully_backfill_contracts": ["0x866A2BF4E572CbcF37D5071A7a58503Bfb36be1b"]
+  }'
+
+# 5. Refresh the QH SSOT + rollups (no contract var — pre_hook wipes today's snapshot and
+#    re-emits over the freshly-rebuilt cubes via the auto-fresh comparison views)
+dbt run \
+  --select agg_comparison_chain_contract_date agg_comparison_chain_date \
+           agg_comparison_homepage agg_quality_hub_summary \
+  --target prod
+
+# 6. Verify in QH (the migration-validation + comparison views auto-fresh on query)
+dbt show --inline "select block_date, contract_address, legacy_value, nextgen_raw_value,
+                          status_legacy_vs_raw
+                   from {{ ref('agg_comparison_chain_contract_date') }}
+                   where contract_address = '0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b'
+                     and metric = 'stablecoin_transfer_volume_all'
+                     and run_date = (select max(run_date)
+                                     from {{ ref('agg_comparison_chain_contract_date') }})
+                   order by block_date desc" \
+  --target prod --limit 30
+```
+
+### Runtime + cost (per-step breakdown)
+
+Per-step transparency; totals + the chain-wide comparison live in the decision table at the top of this file (source of truth — update there if these step estimates shift, not in two places).
+
+| Step | Wall clock | Warehouse | Credits |
+|---|---|---|---|
+| 2. Dim rebuild | ~2–3 min | `NEXT_GEN_XL` | <1 |
+| 3. Core/evm (transfers + balances) | ~3–5 min | `NEXTGEN_EVM_LARGE` | 2–5 |
+| 4. Metric cubes (6 cubes) | ~5–8 min | `NEXTGEN_EVM_LARGE` (no `--full-refresh`, no 4XL bump) | 5–10 |
+| 5. QH SSOT + rollups | ~3–5 min | `NEXTGEN_EVM_XL` | 1–2 |
+
+### Gotchas — read before running
+
+1. **Chain-grain and entity-grain cubes cannot be contract-scoped.** The 5 cubes listed in "How it works" above (`agg_daily_evm_token_metrics_chain`, `agg_daily_evm_token_supply_chain`, `agg_daily_evm_token_metrics_chain_transfer_type`, `agg_daily_evm_token_metrics_by_entity`, `agg_daily_evm_token_fees`) aggregate across contracts at GROUP BY time; the target table has no `contract_address` column, so the bridge DELETE predicate would parse-fail. They recover via the 7-day lookback for recent issues. For dates older than 7 days, either use `backfill_start_date` + `backfill_end_date` + `fully_backfill_chains` (Mode C, still chain-scope), or escalate to the chain-wide catch-up.
+
+2. **`only_run_chains` is load-bearing.** Without it, every chain in `metrics_enabled_chains()` participates. Today that's `['ethereum']` only, so omitting is benign — but as the gate macro expands (see `nextgen_dbt/CLAUDE.md` "gate-macro lifecycle"), unscoped runs widen. Always pass `only_run_chains` for slim-slice iteration.
+
+3. **Bridge OR-clause is not chain-scoped at the predicate layer** (`build_stablecoin_contract_date_pred_filter.sql:97-105`). SQL precedence parses the predicate as `((date_range AND chain_filter) OR bridge)`, so a contract in the bridge gets DELETE-and-reinserted on every chain it appears in. For single-chain tokens (M, ANGLE_USD, etc.) this is benign — the contract only exists on Ethereum, so no rows match on other chains. For multi-chain contracts (USDC, USDT, …) the DELETE widens beyond `only_run_chains`. Re-insert is safe (the CTE filter + labeled view cover all chains), but watch the DELETE row-count delta if the contract's chain footprint matters. To keep the bridge tight for a slim-slice run, add `"enable_stablecoin_detection": false` to the Step 4 `--vars` block — `run_stablecoin_detection` short-circuits and the bridge gets populated from `fully_backfill_contracts` only, so no sibling dim change can sneak into the DELETE scope:
+
+    ```bash
+    # Step 4 variant — auto-detection off, manual list is the only contributor to the bridge
+    dbt run \
+      --select agg_daily_evm_token_transfer_metrics agg_daily_evm_token_supply ... \
+      --target prod \
+      --vars '{
+        "only_run_chains": ["ethereum"],
+        "enable_stablecoin_detection": false,
+        "fully_backfill_contracts": ["0x..."]
+      }'
+    ```
+
+4. **Stablecoin detection is dim-driven by default.** `run_stablecoin_detection` reads `gold_protocol_contracts WHERE asset_class='stablecoin' AND is_current=TRUE` to auto-detect candidates. If the contract isn't classified as stablecoin in the dim, auto-detection won't pick it up — but the manual `fully_backfill_contracts` var forces the bridge regardless. Step 1 (dim edit) is therefore optional if you're iterating on cube logic against a known contract; mandatory if you're correcting a missing dim classification that's the actual root cause.
+
+5. **Watermarks advance after each cube run.** `metadata_recency.synced_through_ts` updates via the post-hook on each successful cube run. The bridge re-detects only NEW dim changes since the last sync. To force another iteration on the same contract, pass `fully_backfill_contracts` again on the next run — the manual var is independent of the watermark.
+
+6. **The QH SSOT regenerates today's snapshot only.** `agg_comparison_chain_contract_date.pre_hook` wipes only `run_date = current_date`. Historical comparison snapshots are untouched. For "right now" investigations this is the correct shape. To backfill historical comparison snapshots, fall through to the daily Dagster schedule.
+
+7. **Pre-auth Snowflake.** The 15–20 min run can brush against the external-browser auth window during a long iteration loop. Run `snowsql -c artemis -q "SELECT 1;"` before kickoff. Safe to retry on auth expiry — CTAS staging is the first step every model does; if auth dies mid-staging, the target table is untouched.
+
+### Load-bearing implementation references
+
+If anything below is renamed or removed, the slim-slice claim has to be re-validated:
+
+- **Cube path:** `run_stablecoin_detection.sql:35` (`fully_backfill_contracts` var read), `create_stablecoin_detection_bridge.sql` (bridge populated from manual + auto-detected), `build_stablecoin_contract_date_pred_filter.sql:125` (bridge OR-clause emit). Default `enable_stablecoin_detection: true` in `nextgen_dbt/dbt_project.yml:1548`.
+- **Core/evm path:** `build_chain_contract_date_{cte,pred}_filter.sql` (direct Jinja-list path on `fact_evm_token_transfers`), `build_ab_{cte,pred}_filter.sql` + `create_backfill_targets_bridge.sql` (bridge path on `fact_evm_address_balances`).
+- **Chain-grain bridge-omission rationale:** `agg_daily_evm_token_supply_chain.sql:40-45` (in-source comment explaining why the bridge is intentionally absent at chain-grain).
+
+---
+
+## Operational tips (chain-wide catch-up)
 
 - **Pre-auth Snowflake** for long runs. Phase 1's 2-5h wall time can exceed the external-browser auth window — run `snowsql -c artemis -q "SELECT 1;"` immediately before kickoff to refresh the session.
 - **Safe to retry on auth expiry.** dbt's CTAS staging is the first thing every cube does; if auth dies mid-staging, the target table is untouched. Re-run the same command — dbt picks up cleanly.
@@ -157,6 +295,8 @@ If Phase 1 errors out (PASS < expected count, ERROR > 0), DO NOT fire Phase 2 �
 
 - Parent: `nextgen_dbt/CLAUDE.md` (FQN convention, metrics-mart cubes overview, gate-macro lifecycle, chain-scope conventions)
 - Sibling: `nextgen_dbt/models/metrics/evm/cubes/CLAUDE.md` (cube-authoring + pricing-view exclusion patterns)
+- Detection bridge invariants: `nextgen_dbt/models/core/evm/CLAUDE.md` "Detection Bridge Pattern" + "Parse-Time vs Execute-Time"
+- Dim editing (Step 1 of slim slice): `nextgen_dbt/models/dimensions/CLAUDE.md` (SCD2 retire-flag pattern) + `nextgen_dbt/models/dimensions/protocol_contracts/CLAUDE.md` (`relationship_type` vocabulary)
 - Project plan: `documentation/plans/2026-04-22-metrics-mart-v1.md` (DIRECT-EVERYWHERE architecture; Phase 1.1/1.2/1.3/1.10/2.2/2.3 cube definitions; cheat-filter framing)
 - Add-var skill: `/add-nextgen-variable` (5-touchpoint contract for adding a new dbt var with Dagster companion)
 - Warehouse pre-hook: `nextgen_dbt/macros/snowflake/hooks/dynamic_warehouse_prehook.sql` (the LARGE→4XL elevation logic)
