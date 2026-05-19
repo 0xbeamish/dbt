@@ -15,11 +15,11 @@ avalanche,evm,eip155,43114,eip155:43114,AVAX,18,layer-1,smart-contracts,avalanch
 arbitrum,evm,eip155,42161,eip155:42161,ETH,18,layer-2,smart-contracts,ethereum,23,ETH,18,ethereum,1,arbitrum-nitro,ethereum,Arbitrum One,https://arbiscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2021-05-28
 berachain,evm,eip155,80094,eip155:80094,BERA,18,layer-1,smart-contracts,berachain-bera,,BERA,18,berachain-bera,,,,Berachain,https://berascan.com,TRUE,TRUE,FALSE,FALSE,TRUE,zhengjie,,2025-01-20
 optimism,evm,eip155,10,eip155:10,ETH,18,layer-2,smart-contracts,ethereum,24,ETH,18,ethereum,1,op-stack,ethereum,Optimism,https://optimistic.etherscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2021-11-11
-story,evm,eip155,1514,eip155:1514,IP,18,layer-1,smart-contracts,story,,IP,18,story,,,,Story,https://www.storyscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
+story,evm,eip155,1514,eip155:1514,IP,18,layer-1,smart-contracts,story,,IP,18,story,,,,Story,https://www.storyscan.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,2025-02-13
 unichain,evm,eip155,130,eip155:130,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Unichain,https://uniscan.xyz,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2024-11-04
 ink,evm,eip155,57073,eip155:57073,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Ink,https://explorer.inkonchain.com,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2024-12-06
 codex,evm,eip155,81224,eip155:81224,ETH,18,layer-2,smart-contracts,codex,,ETH,18,ethereum,1,op-stack,ethereum,Codex,https://codexscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2024-10-14
-gnosis,evm,eip155,100,eip155:100,XDAI,18,layer-1,smart-contracts,xdai,25,XDAI,18,xdai,,,,Gnosis Chain,https://gnosisscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,
+gnosis,evm,eip155,100,eip155:100,XDAI,18,layer-1,smart-contracts,xdai,25,XDAI,18,xdai,,,,Gnosis Chain,https://gnosisscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2018-10-09
 celo,evm,eip155,42220,eip155:42220,CELO,18,layer-2,smart-contracts,celo,14,CELO,18,celo,1,op-stack,eigenda,Celo,https://celoscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2020-04-22
 monad,evm,eip155,143,eip155:143,MON,18,layer-1,smart-contracts,monad,,MON,18,monad,,,,Monad,https://monadvision.com,TRUE,TRUE,FALSE,FALSE,TRUE,akhilvajjhala,,2025-05-14
 plume,evm,eip155,98866,eip155:98866,PLUME,18,layer-2,smart-contracts,plume,,PLUME,18,plume,1,arbitrum-nitro,dac,Plume,https://explorer.plume.org,TRUE,TRUE,FALSE,FALSE,TRUE,claude_migration,,2025-02-20
@@ -52,7 +52,7 @@ filecoin,filecoin,fil,f,fil:f,FIL,18,layer-1,smart-contracts,filecoin,,FIL,18,fi
 ton,tvm,,,,TON,9,layer-1,smart-contracts,the-open-network,,TON,9,the-open-network,,,,Toncoin,https://tonviewer.com,TRUE,FALSE,FALSE,FALSE,TRUE,akhilvajjhala,,2026-05-11
 internet-computer,icp,,,,ICP,8,layer-1,smart-contracts,internet-computer,,ICP,8,internet-computer,,,,Internet Computer,https://dashboard.internetcomputer.org,FALSE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 katana,evm,eip155,747474,eip155:747474,ETH,18,layer-2,smart-contracts,ethereum,,ETH,18,ethereum,1,op-stack,ethereum,Katana,https://katanascan.com,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,2025-05-08
-blast,evm,eip155,81457,eip155:81457,ETH,18,layer-2,smart-contracts,blast,36,ETH,18,ethereum,1,op-stack,ethereum,Blast,https://blastscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,
+blast,evm,eip155,81457,eip155:81457,ETH,18,layer-2,smart-contracts,blast,36,ETH,18,ethereum,1,op-stack,ethereum,Blast,https://blastscan.io,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,2024-02-29
 near,nearvm,near,mainnet,near:mainnet,NEAR,24,layer-1,smart-contracts,near,15,NEAR,24,near,,,,NEAR,https://nearblocks.io,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,2020-07-21
 sei,cosmos,cosmos,pacific-1,cosmos:pacific-1,SEI,6,layer-1,smart-contracts,sei-network,32,SEI,6,sei-network,,cosmos-sdk,,Sei,https://www.seiscan.app,TRUE,FALSE,FALSE,FALSE,TRUE,chrisrogers,,
 tron,tvm,eip155,728126428,eip155:728126428,TRX,6,layer-1,smart-contracts,tron,,TRX,6,tron,,,,Tron,https://tronscan.org,TRUE,TRUE,FALSE,FALSE,TRUE,chrisrogers,,
