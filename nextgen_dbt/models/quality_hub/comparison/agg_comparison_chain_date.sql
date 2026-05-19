@@ -267,11 +267,11 @@ dau_nextgen_scrubbed as (
 ),
 
 dau_nextgen_all as (
-    -- THIN: SELECT unique_senders_all from the same wide cube (raw flow, no filters).
+    -- THIN: SELECT unique_senders_raw from the same wide cube (raw flow, no filters).
     select
         block_date,
         chain,
-        unique_senders_all::float as value
+        unique_senders_raw::float as value
     from {{ ref('agg_daily_evm_token_metrics_chain') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -403,7 +403,7 @@ holders_nextgen_all as (
     select
         block_date,
         chain,
-        holder_count_all::float as value
+        holder_count_raw::float as value
     from {{ ref('agg_daily_evm_token_supply_chain') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'

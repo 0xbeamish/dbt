@@ -62,12 +62,12 @@ legacy as (
 
 nextgen_all as (
     -- 3-WAY axis (legacy | nextgen_scrubbed | nextgen_all): the `_all` arm reads
-    -- supply_usd_all from the wide supply cube (raw flow, no Fork C5 zeroing).
+    -- supply_usd_raw from the wide supply cube (raw flow, no Fork C5 zeroing).
     select
         block_date,
         chain,
         lower(contract_address)         as contract_address,
-        supply_usd_all::float           as value
+        supply_usd_raw::float           as value
     from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'

@@ -134,40 +134,40 @@ models:
                 severity: warn
       # _all flavor — raw new-flow (no filters applied at the aggregate). Mint/burn rows
       # pass through as their own grain rows (labeled_transfer_type column distinguishes).
-      - name: transfer_volume_usd_all
+      - name: transfer_volume_usd_raw
         description: "USD-denominated sum of transfer amounts at this grain. Raw — no NULL/zero filter, no Fork F. Mirrors the prior `transfer_volume_usd` column; renamed for the paired `_all`/`_scrubbed` wide-cube design (cutover replaces production+parity siblings with one cube + paired columns)."
         data_type: float
-      - name: transfer_volume_native_all
-        description: "Token-denominated transfer volume — `_all` flavor. See description on the production cube's `_native` column for the denomination caveat."
+      - name: transfer_volume_native_raw
+        description: "Token-denominated transfer volume — `_raw` flavor. See description on the production cube's `_native` column for the denomination caveat."
         data_type: float
-      - name: transfer_count_all
+      - name: transfer_count_raw
         data_type: number(38,0)
-      - name: unique_transactions_all
+      - name: unique_transactions_raw
         data_type: number(38,0)
-      - name: unique_senders_all
+      - name: unique_senders_raw
         description: "Count of distinct from_address values at this grain — raw. SUMming across transfer_types at chain-level still double-counts senders; for chain-grain DAU use agg_daily_evm_token_metrics_chain."
         data_type: number(38,0)
-      - name: unique_receivers_all
+      - name: unique_receivers_raw
         data_type: number(38,0)
-      - name: mint_volume_usd_all
+      - name: mint_volume_usd_raw
         description: '{{ doc("mint_volume_doc") }}'
         data_type: float
-      - name: mint_volume_native_all
+      - name: mint_volume_native_raw
         data_type: float
-      - name: burn_volume_usd_all
+      - name: burn_volume_usd_raw
         description: '{{ doc("burn_volume_doc") }}'
         data_type: float
-      - name: burn_volume_native_all
+      - name: burn_volume_native_raw
         data_type: float
-      - name: release_volume_usd_all
+      - name: release_volume_usd_raw
         description: '{{ doc("release_volume_doc") }}'
         data_type: float
-      - name: release_volume_native_all
+      - name: release_volume_native_raw
         data_type: float
-      - name: deposit_volume_usd_all
+      - name: deposit_volume_usd_raw
         description: '{{ doc("deposit_volume_doc") }}'
         data_type: float
-      - name: deposit_volume_native_all
+      - name: deposit_volume_native_raw
         data_type: float
       # _scrubbed flavor — legacy `_all` arm methodology recreation: amount_usd_legacy > 0
       # (COALESCE-to-1 pricing + NULL/zero filter). Mirrors legacy fact_<chain>_stablecoin_metrics_all.
@@ -709,27 +709,27 @@ models:
           - accepted_values:
               values: ['stablecoin']
       # _all flavor — chain-grain raw flow. Mint/burn rows INCLUDED.
-      - name: transfer_volume_usd_all
+      - name: transfer_volume_usd_raw
         data_type: float
-      - name: transfer_count_all
+      - name: transfer_count_raw
         data_type: number(38,0)
-      - name: unique_transactions_all
+      - name: unique_transactions_raw
         data_type: number(38,0)
-      - name: unique_senders_all
+      - name: unique_senders_raw
         description: "Chain-level stablecoin DAU — raw count including 0x0 mint-origin + burn-side EOAs."
         data_type: number(38,0)
-      - name: unique_receivers_all
+      - name: unique_receivers_raw
         data_type: number(38,0)
-      - name: mint_volume_usd_all
+      - name: mint_volume_usd_raw
         description: '{{ doc("mint_volume_doc") }}'
         data_type: float
-      - name: burn_volume_usd_all
+      - name: burn_volume_usd_raw
         description: '{{ doc("burn_volume_doc") }}'
         data_type: float
-      - name: release_volume_usd_all
+      - name: release_volume_usd_raw
         description: '{{ doc("release_volume_doc") }}'
         data_type: float
-      - name: deposit_volume_usd_all
+      - name: deposit_volume_usd_raw
         description: '{{ doc("deposit_volume_doc") }}'
         data_type: float
       # _scrubbed flavor — chain-grain legacy `_all` arm parity + chain-grain-specific
@@ -3320,15 +3320,15 @@ models:
           config:
             severity: warn
       - dbt_utils.expression_is_true:
-          expression: "supply_native_all is null or supply_native_all >= 0"
+          expression: "supply_native_raw is null or supply_native_raw >= 0"
           config:
             severity: warn
       - dbt_utils.expression_is_true:
-          expression: "holder_count_all >= 0 and holder_count_scrubbed >= 0"
+          expression: "holder_count_raw >= 0 and holder_count_scrubbed >= 0"
       # _scrubbed is a strict subset of _all by construction (Fork C5 zeroes contributions
       # rather than adding them) — scrubbed ≤ all is the load-bearing invariant.
       - dbt_utils.expression_is_true:
-          expression: "holder_count_scrubbed <= holder_count_all"
+          expression: "holder_count_scrubbed <= holder_count_raw"
       # Per-row invariant: no future-dated rows. Plan §1.6 spec.
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
@@ -3381,17 +3381,17 @@ models:
           - accepted_values:
               values: ['stablecoin']
       # _all flavor — total supply, every holder counted (treasury+bridge+peg_stability_mechanism+premint INCLUDED).
-      - name: supply_usd_all
+      - name: supply_usd_raw
         description: "USD-denominated total supply summed across ALL holder addresses (raw flow). NULL signals an upstream pricing gap (nextgen-honest). Compare to `supply_usd_scrubbed` for the legacy-mirror value."
         data_type: float
-      - name: supply_native_all
+      - name: supply_native_raw
         description: "Token-denominated total supply — raw flow. Same denomination caveat as the production cube's `_native` column."
         data_type: float
         tests:
           - not_null:
               config:
                 severity: warn
-      - name: holder_count_all
+      - name: holder_count_raw
         description: "Count of distinct holder addresses with balance_native > 0 — raw. Matches the prior `holder_count` column (renamed)."
         data_type: number(38,0)
         tests:
@@ -3510,9 +3510,9 @@ models:
           config:
             severity: warn
       - dbt_utils.expression_is_true:
-          expression: "holder_count_all >= 0 and holder_count_scrubbed >= 0"
+          expression: "holder_count_raw >= 0 and holder_count_scrubbed >= 0"
       - dbt_utils.expression_is_true:
-          expression: "holder_count_scrubbed <= holder_count_all"
+          expression: "holder_count_scrubbed <= holder_count_raw"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -3551,10 +3551,10 @@ models:
           - accepted_values:
               values: ['stablecoin']
       # _all flavor — chain-grain raw flow.
-      - name: supply_usd_all
+      - name: supply_usd_raw
         description: "USD chain-grain supply summed across all stablecoin contracts (raw — treasury+bridge+peg_stability_mechanism+premint INCLUDED). NULL signals upstream pricing gap."
         data_type: float
-      - name: holder_count_all
+      - name: holder_count_raw
         description: "COUNT(DISTINCT address) at chain-grain — raw. Deduplicated across contracts (cross-token wallets count once). NOT derivable via SUM of contract-grain holder_count."
         data_type: number(38,0)
         tests:

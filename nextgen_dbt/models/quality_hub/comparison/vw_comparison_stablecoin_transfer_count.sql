@@ -68,7 +68,7 @@ nextgen_all as (
         block_date,
         chain,
         lower(contract_address)         as contract_address,
-        sum(transfer_count_all)::float  as value
+        sum(transfer_count_raw)::float  as value
     from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'

@@ -69,12 +69,12 @@ nextgen_scrubbed as (
 ),
 
 nextgen_all as (
-    -- holder_count_all: raw — every distinct holder address with positive balance.
+    -- holder_count_raw: raw — every distinct holder address with positive balance.
     select
         block_date,
         chain,
         lower(contract_address)         as contract_address,
-        holder_count_all::float         as value
+        holder_count_raw::float         as value
     from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'

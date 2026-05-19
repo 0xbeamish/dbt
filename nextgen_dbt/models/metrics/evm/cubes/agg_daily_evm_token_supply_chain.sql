@@ -178,8 +178,8 @@ daily_supply as (
 
         -- _all flavor: full universe; chain-grain COUNT(DISTINCT address) deduplicates
         -- cross-token holders. Load-bearing reason the cube exists.
-        sum(balance_usd)                                                                  as supply_usd_all,
-        count(distinct address)                                                           as holder_count_all,
+        sum(balance_usd)                                                                  as supply_usd_raw,
+        count(distinct address)                                                           as holder_count_raw,
 
         -- _scrubbed flavor: Fork C5 umbrella applied — treasury/bridge/peg_stability_mechanism/premint
         -- zeroed via is_circulating_for_this_token. USD uses balance_usd_legacy
@@ -196,8 +196,8 @@ select
     chain,
     token_asset_class,
 
-    supply_usd_all,
-    holder_count_all,
+    supply_usd_raw,
+    holder_count_raw,
     supply_usd_scrubbed,
     holder_count_scrubbed,
 
@@ -208,8 +208,8 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(supply_usd_all::varchar, '0'),
-        coalesce(holder_count_all::varchar, '0'),
+        coalesce(supply_usd_raw::varchar, '0'),
+        coalesce(holder_count_raw::varchar, '0'),
         coalesce(supply_usd_scrubbed::varchar, '0'),
         coalesce(holder_count_scrubbed::varchar, '0')
     )) as value_hash,

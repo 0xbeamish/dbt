@@ -71,12 +71,12 @@ nextgen_scrubbed as (
 ),
 
 nextgen_all as (
-    -- 3-WAY axis: raw flow — reads transfer_volume_usd_all from the wide cube.
+    -- 3-WAY axis: raw flow — reads transfer_volume_usd_raw from the wide cube.
     select
         block_date,
         chain,
         lower(contract_address)             as contract_address,
-        sum(transfer_volume_usd_all)::float as value
+        sum(transfer_volume_usd_raw)::float as value
     from {{ ref('agg_daily_evm_token_transfer_metrics') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
