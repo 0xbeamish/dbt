@@ -1375,19 +1375,52 @@ models:
       Stores ONLY raw on-chain state (balance_raw). All enrichment — decimals, pricing,
       token identity, reserve classification, address labels — is computed in downstream
       views (vw_evm_address_balances_enriched, vw_evm_address_balances_labeled).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - artemis_chain_id
+            - block_date
+            - address
+            - contract_address
+          config:
+            where: "block_date >= current_date - 7 and block_date < current_date"
+            snowflake_warehouse: NEXTGEN_EVM_LARGE
+            severity: warn
     columns:
       - name: artemis_chain_id
         description: Immutable Artemis chain identifier (partition key)
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 30"
+                snowflake_warehouse: NEXTGEN_EVM_LARGE
       - name: chain
         description: Human-readable chain name
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 30"
+                snowflake_warehouse: NEXTGEN_EVM_LARGE
       - name: vm_type
         description: Virtual machine type (evm, movevm, etc.)
       - name: block_date
         description: Date of balance change activity (partition key)
+        tests:
+          - not_null
       - name: address
         description: Account address holding the balance (lowercase)
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 30"
+                snowflake_warehouse: NEXTGEN_EVM_LARGE
       - name: contract_address
         description: Token contract address (lowercase)
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 30"
+                snowflake_warehouse: NEXTGEN_EVM_LARGE
       - name: daily_credits_raw
         data_type: float
         description: |
@@ -1400,6 +1433,11 @@ models:
         data_type: float
         description: |
           Net change in balance on this date (daily_credits_raw + daily_debits_raw). FLOAT — see balance_raw for typing rationale.
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 30"
+                snowflake_warehouse: NEXTGEN_EVM_LARGE
       - name: balance_raw
         data_type: float
         description: |
@@ -1408,8 +1446,18 @@ models:
           Exact to ~15-17 sig figs — bit-exact for every legitimate token (totalSupply ≤ 10^33) and
           graceful for adversarial values. Upstream amount_raw in fact_evm_token_transfers remains
           NUMBER(38,0); the FLOAT cast happens at the transfer_flows CTE in this model.
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 30"
+                snowflake_warehouse: NEXTGEN_EVM_LARGE
       - name: transfer_count
         description: Number of transfers involving this address on this date
+        tests:
+          - not_null:
+              config:
+                where: "block_date >= current_date - 30"
+                snowflake_warehouse: NEXTGEN_EVM_LARGE
 
   - name: vw_evm_address_balances_enriched
     description: |
