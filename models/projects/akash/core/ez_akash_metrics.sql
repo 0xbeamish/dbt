@@ -85,8 +85,22 @@ WITH
     , market_data AS ({{ get_coingecko_metrics("akash-network") }})
 
     , premine_unlocks AS (
-        SELECT * 
+        SELECT *
         FROM {{ ref("fact_akash_premine_unlocks") }}
+    )
+
+    , supply_data AS (
+        SELECT
+            d.date,
+            SUM(
+                (COALESCE(m.mints, 0) - COALESCE(b.total_burned_native, 0))
+                + COALESCE(p.pre_mine_unlocks, 0)
+            ) OVER (ORDER BY d.date) AS circulating_supply_native
+        FROM {{ ref("dim_date_spine") }} d
+        LEFT JOIN {{ ref("fact_akash_mints_silver") }} m ON d.date = m.date
+        LEFT JOIN {{ ref("fact_akash_burns_native_silver") }} b ON d.date = b.date
+        LEFT JOIN {{ ref("fact_akash_premine_unlocks") }} p ON d.date = p.date
+        WHERE d.date >= '2020-09-25' AND d.date < to_date(sysdate())
     )
 
 SELECT
@@ -119,7 +133,7 @@ SELECT
     , COALESCE(mints.mints, 0) AS gross_emissions_native
     , COALESCE(premine_unlocks.pre_mine_unlocks, 0) AS premine_unlocks_native
     , COALESCE(burns.total_burned_native, 0) AS burns_native
-    , SUM((COALESCE(mints.mints, 0) - COALESCE(burns.total_burned_native, 0)) + COALESCE(premine_unlocks.pre_mine_unlocks, 0)) OVER (ORDER BY mints.date) AS circulating_supply_native
+    , supply_data.circulating_supply_native
     
     -- Turnover Metrics
     , market_data.token_turnover_circulating
@@ -148,6 +162,7 @@ LEFT JOIN burns USING (date)
 LEFT JOIN active_leases USING (date)
 LEFT JOIN market_data USING (date)
 LEFT JOIN premine_unlocks USING (date)
+LEFT JOIN supply_data USING (date)
 WHERE true
 {{ ez_metrics_incremental("date_spine.date", backfill_date) }}
 AND date_spine.date < to_date(sysdate())
