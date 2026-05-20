@@ -52,7 +52,7 @@ These principles compose with the conservative pause-point discipline (see Pause
 
 - The gap is at Layer 1 (external source — chain RPC, third-party API, exchange feed). Escalate to the upstream source owner instead — this skill cannot fix data that's wrong before it lands in the warehouse.
 - The gap is a Layer 2 ingestion pipeline issue (Dagster job failure, Bronze extractor regression). Use `/fix-data-alerts` instead.
-- The gap is a known semantic-difference that has been ratified (e.g. `_scrubbed` flavor intentionally excludes the Fork C5 umbrella that legacy doesn't zero on non-ETH chains). Documented in `documentation/metrics/flavors/scrubbed.md`.
+- The gap is a known semantic-difference that has been ratified (e.g. `_scrubbed` flavor intentionally excludes the `reserve_address_exclusion` umbrella — treasury / bridge / peg_stability_mechanism / premint — that legacy doesn't zero on non-ETH chains). Documented in `documentation/metrics/flavors/scrubbed.md`.
 
 ---
 

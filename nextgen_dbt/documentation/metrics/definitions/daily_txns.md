@@ -44,7 +44,7 @@ Chain-grain pair: `transfer_count_raw` + `transfer_count_scrubbed` on `agg_daily
 ## Drift expectation
 
 - **Production vs legacy (lg ↔ nx)**: cent-perfect on the universe of stablecoin transfers — both count every transfer row with positive volume. Any drift would point to upstream extraction differences (token-transfer extraction completeness, dedup discipline) rather than methodology delta.
-- **Parity vs legacy (lg ↔ parity)**: cent-perfect when Fork F mint/burn-zeroing aligns with legacy's premint/bridge address universe. The two diverge on rows where Fork C5's broader umbrella (`peg_stability_mechanism`, `premint`) catches addresses that legacy's narrower premint-only zeroing misses.
+- **Parity vs legacy (lg ↔ parity)**: cent-perfect when `reserve_balance_zeroing` mint/burn-zeroing aligns with legacy's premint/bridge address universe. The two diverge on rows where `reserve_address_exclusion`'s broader umbrella (`peg_stability_mechanism`, `premint`) catches addresses that legacy's narrower premint-only zeroing misses.
 
 ## Status
 

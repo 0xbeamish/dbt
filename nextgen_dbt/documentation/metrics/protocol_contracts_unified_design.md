@@ -59,7 +59,7 @@
 The current `gold_protocol_contracts.parent_contract_address` column is a single VARCHAR. Each row represents one (chain, contract_address) AND one parent linkage. For addresses with N parent linkages (e.g., a bridge holding N stablecoins):
 
 - **Option A — duplicate the address under N rows.** Today's implementation. Each row gets a different `artemis_protocol_contract_id` (the surrogate key is composite or version-suffixed). Address-uniqueness invariant on the dim is BROKEN at the natural-key level even if the surrogate key stays unique. Downstream queries that GROUP BY address get the wrong cardinality.
-- **Option B — emit only ONE parent and drop the others.** Today's other workaround. The dim row carries a single parent; the un-represented linkages are simply absent. Fork F-style exclusions on those un-represented tokens silently leak through (the bridge's USDT balance contributes to USDT supply because the bridge isn't linked to USDT in the dim).
+- **Option B — emit only ONE parent and drop the others.** Today's other workaround. The dim row carries a single parent; the un-represented linkages are simply absent. `reserve_balance_zeroing`-style exclusions on those un-represented tokens silently leak through (the bridge's USDT balance contributes to USDT supply because the bridge isn't linked to USDT in the dim).
 
 Empirical example: the **DAI Polygon bridge** holds DAI plus several other stablecoins. The current dim has the bridge linked to only one parent (whichever was seeded first); the un-linked stablecoins' supply over-counts the bridge's holdings as circulating.
 
@@ -72,11 +72,11 @@ The current `is_circulating_for_this_token` flag derivation (inside `vw_evm_addr
 
 This pattern is:
 - **Single-parent-bound**: relies on the parent column carrying exactly one linkage. Multi-token bridges break it.
-- **Type+linkage entangled**: the CASE-WHEN conflates "is this address a Fork C5 type" with "is this address linked to THIS token." Two distinct concerns merged into one branch; harder to reason about + extend.
+- **Type+linkage entangled**: the CASE-WHEN conflates "is this address a `reserve_address_exclusion` type" with "is this address linked to THIS token." Two distinct concerns merged into one branch; harder to reason about + extend.
 
 ### §1.C — Future filter additions are painful
 
-If we want to extend Fork C5 (e.g., add `restricted` or `lock_box` contract_types) OR add a new linkage concept (e.g., "this CEX address holds X stablecoin" for `_cex_held`-flavor exclusions), each addition requires editing both the dim seed AND the CASE-WHEN. Crosswalk-based design lets us add new linkages (or new types) without touching the derivation SQL.
+If we want to extend `reserve_address_exclusion` (e.g., add `restricted` or `lock_box` contract_types) OR add a new linkage concept (e.g., "this CEX address holds X stablecoin" for `_cex_held`-flavor exclusions), each addition requires editing both the dim seed AND the CASE-WHEN. Crosswalk-based design lets us add new linkages (or new types) without touching the derivation SQL.
 
 ## §2. Target schema
 
@@ -148,7 +148,7 @@ The vocabulary follows a strict convention: every value is prefixed `token_*` an
 
 | Value | Directionality | Semantic | Circulation-status (suffix-encoded) | In `_scrubbed` exclusion-set? |
 |---|---|---|---|---|
-| `token_issuer_held` | token → held-by → address | Token's issuer/protocol holds this address (treasuries, reserves, premint vaults, pegkeepers, lockboxes). Covers ALL the legacy Fork C5 "issuer-controlled" semantics. | Excluded (`_held`) | **Yes** |
+| `token_issuer_held` | token → held-by → address | Token's issuer/protocol holds this address (treasuries, reserves, premint vaults, pegkeepers, lockboxes). Covers ALL the legacy `reserve_address_exclusion` "issuer-controlled" semantics. | Excluded (`_held`) | **Yes** |
 | `token_bridge_lock` | address → holds-bridge-locked → token | Token is bridge-locked at this address (cross-chain bridge custody, L2 canonical bridge custody, CCTP-style transmitter lockup). | Excluded (`_lock`) | **Yes** |
 | `token_wrap_mint` | address → wraps/mints → token | Token is wrapped/minted via this address (wstETH wrap of stETH, wrapped-stablecoin per-chain mint contracts). | Excluded (`_mint`) | **Yes** |
 | `token_collateral_circulating` | address → holds-as-collateral → token | Token is held as collateral for another protocol's logic (USDC at MakerDAO USDC PSM as DAI collateral; USDC at Aave as supplied collateral). Captured for analytics provenance. | Circulating (`_circulating`) | **No** |
@@ -297,7 +297,7 @@ Two SVM-side modeling choices for the crosswalk:
 - **(a) Crosswalk at program-grain**: `contract_address` = bridge program ID. Crosswalk emits one row per `(program, linked_mint)` pair. The program "links" to multiple mints conceptually, even though on-chain it routes through per-mint ATAs. Matches the EVM bridge semantic — one entity, many tokens.
 - **(b) Crosswalk at ATA-grain**: `contract_address` = each ATA address. Crosswalk has 1:1 rows. The bridge's multi-token-holding nature is captured by the protocol_contracts entries for each ATA listing the same `protocol_code='wormhole_bridge'` + `contract_type='bridge'`.
 
-**Lean: (a) program-grain** for the analyst-facing semantic (Fork F asks "is this BRIDGE excluded from circulating?" — yes, regardless of which ATA holds which mint). Backstop: ATAs are addresses too; can co-exist as their own `protocol_contracts` entries if downstream consumers need ATA-level granularity. Per-VM ratify pre Phase 4.
+**Lean: (a) program-grain** for the analyst-facing semantic (`reserve_balance_zeroing` asks "is this BRIDGE excluded from circulating?" — yes, regardless of which ATA holds which mint). Backstop: ATAs are addresses too; can co-exist as their own `protocol_contracts` entries if downstream consumers need ATA-level granularity. Per-VM ratify pre Phase 4.
 
 #### Cross-chain `linked_token_address`
 
@@ -440,7 +440,7 @@ CASE
 END AS is_circulating_for_this_token
 ```
 
-Two concerns conflated: (a) is this address a Fork C5 type, AND (b) does its parent match this token. Single-parent constraint hard-coded. Single-valued `is_circulating_for_this_token` flag with NO per-flavor flexibility.
+Two concerns conflated: (a) is this address a `reserve_address_exclusion` type, AND (b) does its parent match this token. Single-parent constraint hard-coded. Single-valued `is_circulating_for_this_token` flag with NO per-flavor flexibility.
 
 ### §4.B — Target derivation: per-flavor anti-join against the crosswalk
 
@@ -479,7 +479,7 @@ Both filter lists are supplied at derivation time. v1 flavors and their two-list
 | Flavor | `contract_type` IN-list | `relationship_type` IN-list | Semantic |
 |---|---|---|---|
 | `_all` (raw) | `∅` (empty — anti-join short-circuits) | `∅` | No exclusions. Every balance row is circulating. The honest-flow flavor. |
-| `_scrubbed` (strict-match-legacy) | `('treasury', 'bridge', 'pegkeeper', 'premint', 'psm', 'wrapper')` | `('token_issuer_held', 'token_bridge_lock', 'token_wrap_mint')` | Mirrors legacy Fork C5 umbrella; both filters together require a known-protocol-contract address WITH an exclusion-flavored relationship. |
+| `_scrubbed` (strict-match-legacy) | `('treasury', 'bridge', 'pegkeeper', 'premint', 'psm', 'wrapper')` | `('token_issuer_held', 'token_bridge_lock', 'token_wrap_mint')` | Mirrors legacy `reserve_address_exclusion` umbrella; both filters together require a known-protocol-contract address WITH an exclusion-flavored relationship. |
 | `_minimal` (hypothetical, not v1) | `('treasury', 'pegkeeper', 'premint')` | `('token_issuer_held')` | Issuer-controlled supply ONLY. Bridges and wrappers stay circulating. |
 | `_strict` (hypothetical, not v1) | `('treasury', 'bridge', 'pegkeeper', 'premint', 'psm', 'wrapper')` | `('token_issuer_held', 'token_bridge_lock', 'token_wrap_mint', 'token_collateral_circulating')` | Maximum filtering — adds `'token_collateral_circulating'` to relationship_type list (PSM-locked USDC would be excluded). |
 
@@ -571,8 +571,8 @@ SUM(CASE WHEN is_circulating_for_this_token__strict THEN balance_usd ELSE 0 END)
 
 **Per-cube impact**: 
 - `agg_daily_evm_token_supply` + `_chain` — `supply_scrubbed_usd`, `supply_scrubbed_native`, `holder_count_scrubbed` columns: cube SQL reads `is_circulating_for_this_token__scrubbed` (suffix added). Adding a new flavor = adding new columns; no schema breakage on existing columns.
-- `agg_daily_evm_token_transfer_metrics` + `_chain` — `_scrubbed` columns continue to inherit the mint/burn exclusion + legacy `_all` thin row filter (per `flavors/scrubbed.md`). Fork F (via `is_circulating_for_this_token`) does NOT apply to transfer-grain columns. No change.
-- `nextgen_all` columns — unaffected (they don't apply Fork F; the `_all` flavor skips the anti-join entirely).
+- `agg_daily_evm_token_transfer_metrics` + `_chain` — `_scrubbed` columns continue to inherit the mint/burn exclusion + legacy `_all` thin row filter (per `flavors/scrubbed.md`). `reserve_balance_zeroing` (via `is_circulating_for_this_token`) does NOT apply to transfer-grain columns. No change.
+- `nextgen_all` columns — unaffected (they don't apply `reserve_balance_zeroing`; the `_all` flavor skips the anti-join entirely).
 
 **Macro consolidation**: each flavor ships TWO macros (one per filter dimension):
 - `scrubbed_exclusion_contract_types()` → `('treasury', 'bridge', 'pegkeeper', 'premint', 'psm', 'wrapper')`
@@ -653,7 +653,7 @@ The v1 `_scrubbed` flavor locks TWO IN-lists at this design ratify:
 - **`relationship_type` IN-list**: `('token_issuer_held', 'token_bridge_lock', 'token_wrap_mint')`
 
 Rationale per `contract_type` value:
-- `'treasury'`, `'premint'`, `'pegkeeper'` — issuer-controlled contract kinds (Fork C5 umbrella legacy semantic preserved at the address-level descriptive layer).
+- `'treasury'`, `'premint'`, `'pegkeeper'` — issuer-controlled contract kinds (`reserve_address_exclusion` umbrella legacy semantic preserved at the address-level descriptive layer).
 - `'bridge'` — bridge custody contract kind.
 - `'psm'` — peg-stability-module contract kind (e.g., MakerDAO USDC PSM, GUSD PSM). Eligible for exclusion ONLY if the per-pair `relationship_type` also matches (e.g., Sky DssLitePsm holding DAI as `'token_issuer_held'` → both filters match → excluded). The PSM example is the load-bearing case where two-filter beats single-filter (MakerDAO USDC PSM: `contract_type='pegkeeper'` matches, `relationship_type='token_collateral_circulating'` doesn't → not excluded).
 - `'wrapper'` — wrap-mint authority contract kind.
@@ -819,8 +819,8 @@ Phase 2 is NOT a SQL `MERGE` / `INSERT` migration. It is a **seed update** — i
 - Pegkeeper-PSM audit list reviewed; rows flagged as `'token_issuer_held'`-correct vs `'token_collateral_circulating'`-recategorize identified
 
 **Success criteria**:
-- Post-backfill crosswalk row count >= (count of non-NULL `parent_contract_address` rows in dim where `contract_type IN Fork C5`) — equality holds for the migration set; multi-bridge backfill + third-party collateral ADD rows beyond
-- Empirical row-level identity check: for every (chain, contract_address) in the dim with `parent_contract_address != NULL` AND `contract_type IN Fork C5` AND not flagged for recategorize-to-collateral, a crosswalk row exists for `(chain, contract_address, chain, parent_contract_address)` with the correctly-mapped `relationship_type` (per the table above).
+- Post-backfill crosswalk row count >= (count of non-NULL `parent_contract_address` rows in dim where `contract_type IN ('treasury','bridge','peg_stability_mechanism','premint')` — the `reserve_address_exclusion` umbrella) — equality holds for the migration set; multi-bridge backfill + third-party collateral ADD rows beyond
+- Empirical row-level identity check: for every (chain, contract_address) in the dim with `parent_contract_address != NULL` AND `contract_type IN ('treasury','bridge','peg_stability_mechanism','premint')` (the `reserve_address_exclusion` umbrella) AND not flagged for recategorize-to-collateral, a crosswalk row exists for `(chain, contract_address, chain, parent_contract_address)` with the correctly-mapped `relationship_type` (per the table above).
 - Per-`relationship_type` count check: post-backfill counts roughly match the Phase-1 captured per-`contract_type` breakdown after applying the mapping
 - Multi-bridge spot-check: query the crosswalk for `0xBRIDGE` (Polygon PoS bridge address) and confirm DAI + USDC + USDT linkages all present with `relationship_type='token_bridge_lock'`
 - MakerDAO USDC PSM spot-check: confirm a crosswalk row EXISTS for `(ethereum, 0xMAKER_USDC_PSM, ethereum, USDC_contract)` with `relationship_type='token_collateral_circulating'` (NOT `'token_issuer_held'`). Verify legacy `_scrubbed` flavor's IN-list does NOT include `'token_collateral_circulating'` so this row is correctly treated as circulating under `_scrubbed`.
@@ -845,11 +845,11 @@ Phase 2 is NOT a SQL `MERGE` / `INSERT` migration. It is a **seed update** — i
 
 **Scope**:
 - Update `vw_evm_address_balances_enriched` (and any other view that derives `is_circulating_for_this_token`) to use the §4.B NOT EXISTS pattern parameterized by flavor.
-- Replace the existing CASE-WHEN on `(contract_type IN Fork C5 AND parent_contract_address = balance.contract_address)` with **per-flavor anti-join subqueries** — one per supply flavor. v1 emits two columns:
+- Replace the existing CASE-WHEN on `(contract_type IN ('treasury','bridge','peg_stability_mechanism','premint') AND parent_contract_address = balance.contract_address)` (the `reserve_address_exclusion` umbrella) with **per-flavor anti-join subqueries** — one per supply flavor. v1 emits two columns:
   - `is_circulating_for_this_token__scrubbed` — anti-join with `relationship_type IN {{ scrubbed_exclusion_relationship_types() }}` (i.e., `('token_issuer_held', 'token_bridge_lock', 'token_wrap_mint')`)
   - `is_circulating_for_this_token__all` — always TRUE (no anti-join; `_all` flavor has empty exclusion-set)
 - Create supporting macros: `scrubbed_exclusion_relationship_types()`, `all_exclusion_relationship_types()`. Co-locate under `macros/comparison/` next to existing `legacy_all_filter.sql`.
-- Add a temporary `is_circulating_for_this_token_legacy` column (parallel derivation using OLD `contract_type IN Fork C5 AND parent_contract_address` logic) for the soak window; drop in §7.5.
+- Add a temporary `is_circulating_for_this_token_legacy` column (parallel derivation using OLD `contract_type IN ('treasury','bridge','peg_stability_mechanism','premint') AND parent_contract_address` logic — the `reserve_address_exclusion` umbrella) for the soak window; drop in §7.5.
 - Add a backwards-compat bare-column alias `is_circulating_for_this_token` = `is_circulating_for_this_token__scrubbed` per §5.A; bare column drops in §7.5.
 
 **Pre-condition checks**:
@@ -864,7 +864,7 @@ Phase 2 is NOT a SQL `MERGE` / `INSERT` migration. It is a **seed update** — i
 
 **Observability**:
 - Add a debug query: `SELECT chain, contract_address, COUNT(*) FROM <enriched_view> WHERE is_circulating_for_this_token != is_circulating_for_this_token_legacy GROUP BY 1, 2` — counts divergent rows post-rewrite. Should match the audit expectation (multi-bridge rows + new categories).
-- Wide cube `_scrubbed_supply` columns: per-chain pre/post snapshots; document expected drift direction (down — fewer addresses circulating after Fork F applies symmetrically across multi-bridge cases).
+- Wide cube `_scrubbed_supply` columns: per-chain pre/post snapshots; document expected drift direction (down — fewer addresses circulating after `reserve_balance_zeroing` applies symmetrically across multi-bridge cases).
 - QH comparison views: `nextgen_scrubbed_value` shifts; document the expected closure of legacy parity on affected chains.
 
 **NEW Phase 3 invariant test (Porter ratify, iteration #5 — moved earlier from Phase 5)**: ship the address-uniqueness test on `gold_protocol_contracts` AT Phase 3 (not Phase 5 as previously planned). Rationale: Phase 3 is when the derivation switches off `parent_contract_address` for the exclusion decision — at that point, the iteration #2/#3 address-duplicate workaround (one address row per parent linkage) is no longer load-bearing for correctness. The invariant test:
@@ -908,7 +908,7 @@ This test was previously parked at Phase 5 as part of column-retire ceremony. Ea
 
 **Success criteria**:
 - Per-chain `_scrubbed` parity vs legacy CLOSES residual gaps on the backfilled chains (e.g., Polygon DAI bridge: pre-Phase-4 residual ~XXM; post-Phase-4 within parity-warn band)
-- Solana SPL bridge programs (if landed) show consistent Fork F flag behavior — `_scrubbed` supply on Solana drops by the bridge-program-owned ATA balances; verify via spot-check
+- Solana SPL bridge programs (if landed) show consistent `reserve_balance_zeroing` flag behavior — `_scrubbed` supply on Solana drops by the bridge-program-owned ATA balances; verify via spot-check
 - No regression on already-correct rows: row-level identity check on non-affected (chain, contract_address) tuples shows zero divergence
 
 **Observability**:
@@ -1008,7 +1008,7 @@ Phase 4 (multi-bridge + SVM)  ┤  ─────────► parallel with 
 
 5. **Address vs `(address, chain)` composite uniqueness on the crosswalk**: crosswalk natural key is `(chain, contract_address, linked_token_address)` — chain is always present. But the `contract_address` field references the dim's address column; whether dim address-uniqueness is `(chain, contract_address)` or `(artemis_chain_id, contract_address)` affects the FK shape. Lean: use `(artemis_chain_id, contract_address)` for both since `artemis_chain_id` is the immutable surrogate; document the FK explicitly.
 
-6. **Crosswalk scope — supply zeroing only or broader?** The dispatch asked whether the crosswalk also captures DAU / transfer relationships. Current design: crosswalk is scoped to **address-to-token holdings** (balance-grain Fork F). DAU + transfer relationships (e.g., "this CEX address routes X stablecoin transfers") would be a DIFFERENT crosswalk concept — different filter set, different semantic. Recommendation: **keep crosswalk scoped to balance-grain Fork F** for v1; if a transfer-grain analog is needed, design a separate `protocol_contracts_transfer_routings` (or similar) crosswalk with its own derivation pattern. Don't conflate the two.
+6. **Crosswalk scope — supply zeroing only or broader?** The dispatch asked whether the crosswalk also captures DAU / transfer relationships. Current design: crosswalk is scoped to **address-to-token holdings** (balance-grain `reserve_balance_zeroing`). DAU + transfer relationships (e.g., "this CEX address routes X stablecoin transfers") would be a DIFFERENT crosswalk concept — different filter set, different semantic. Recommendation: **keep crosswalk scoped to balance-grain `reserve_balance_zeroing`** for v1; if a transfer-grain analog is needed, design a separate `protocol_contracts_transfer_routings` (or similar) crosswalk with its own derivation pattern. Don't conflate the two.
 
 7. **Crosswalk migration tooling**: do we provide a one-shot migration script (`run_migration.sql` or `dbt seed --select protocol_contracts_token_relationships_seed --full-refresh`) to populate the crosswalk from current `parent_contract_address` values? Lean: **yes** — a SQL script or seed file shipped in Phase 2 that captures the migration logic. Reproducible + auditable.
 
@@ -1016,7 +1016,7 @@ Phase 4 (multi-bridge + SVM)  ┤  ─────────► parallel with 
 
 9. **Crosswalk scoping — shared global vs per-VM** (per §2.E): single `gold_protocol_contracts_token_relationships` table covering ALL VMs vs per-VM sharding (`gold_evm_*`, `gold_svm_*`, etc.). Lean: **shared global** for v1 — the crosswalk is a thin two-column linkage table and the existing `protocol_contracts` dim is also unified. If per-VM sharding ever lands on the dim, the crosswalk can shard symmetrically. Revisit at Phase 2 schema lock.
 
-10. **SVM grain choice — program vs ATA** (per §2.E): SPL bridge programs own per-mint Associated Token Accounts (ATAs); pick the program as the crosswalk-row `contract_address` (analyst-facing semantic) vs each ATA individually (on-chain literalism). Lean: **program-grain** mirrors EVM bridge semantic. ATAs can co-exist as their own `protocol_contracts` entries if downstream consumers need ATA-level Fork F. Per-VM ratify pre Phase 4 SVM rollout.
+10. **SVM grain choice — program vs ATA** (per §2.E): SPL bridge programs own per-mint Associated Token Accounts (ATAs); pick the program as the crosswalk-row `contract_address` (analyst-facing semantic) vs each ATA individually (on-chain literalism). Lean: **program-grain** mirrors EVM bridge semantic. ATAs can co-exist as their own `protocol_contracts` entries if downstream consumers need ATA-level `reserve_balance_zeroing`. Per-VM ratify pre Phase 4 SVM rollout.
 
 11. **Anti-join performance under the two-filter pattern — PRE-Phase-3 EXPLAIN audit (Slydell, iteration #5 concrete test plan)**: the two-filter derivation does TWO table reads per balance row (`protocol_contracts` JOIN + crosswalk EXISTS). v1 scale is small (thousands of rows on both tables) so per-row evaluation should remain cheap, but EXPLAIN-confirm before Phase 3 ships — a post-Phase-3 discovery of regression would require rolling back Phase 3 itself.
 
@@ -1088,7 +1088,7 @@ Phase 4 (multi-bridge + SVM)  ┤  ─────────► parallel with 
     Lean: codify as a PR-checklist + schema.yml column doc. Reject seeds adding rows with undocumented `relationship_type` values. Per-VM ratify for VM-specific extensions (e.g., a `token_svm_ata_authority` value SVM-only).
 
 17. **Initial `relationship_type` enum completeness audit**: are the four v1 values (`token_issuer_held`, `token_bridge_lock`, `token_wrap_mint`, `token_collateral_circulating`) sufficient for v1 stablecoin scope? Known gaps:
-    - **CEX custody addresses**: legacy treats them as `_artemis` arm exclusion only, not Fork C5. Under iteration #4 they would be `'token_cex_custody_circulating'` (reserved placeholder in §2.A.iii) — present in crosswalk for analytics but not exclusion-relevant under `_scrubbed`. v1 scope: defer; not load-bearing for current parity.
+    - **CEX custody addresses**: legacy treats them as `_artemis` arm exclusion only, not `reserve_address_exclusion`. Under iteration #4 they would be `'token_cex_custody_circulating'` (reserved placeholder in §2.A.iii) — present in crosswalk for analytics but not exclusion-relevant under `_scrubbed`. v1 scope: defer; not load-bearing for current parity.
     - **DEX LP positions**: USDC half of Uniswap V3 USDC/ETH pool. Analytically distinct from issuer-held / bridge / wrap / collateral. Defer for v1; add as `'token_lp_circulating'` (reserved placeholder) if a flavor needs it.
     - **Staking lockups**: stETH staked in Lido withdrawal queue, etc. Defer for v1; reserved as `'token_staked_for_governance_held'`.
     
@@ -1181,7 +1181,7 @@ Before Phase 1 PR opens, confirm:
 ### §9.E — Cancellation / pause criteria
 
 If during any phase:
-- Phase 3 row-level identity check shows MORE than the expected multi-bridge-correction divergences (e.g., unexplained Fork F flag flips on contracts not in the Phase 2/4 backfill list) → PAUSE Phase 3; audit the divergences; only proceed once each divergence is explicable + correct.
+- Phase 3 row-level identity check shows MORE than the expected multi-bridge-correction divergences (e.g., unexplained `reserve_balance_zeroing` flag flips on contracts not in the Phase 2/4 backfill list) → PAUSE Phase 3; audit the divergences; only proceed once each divergence is explicable + correct.
 - Phase 4 backfill row triggers a `_scrubbed` value REGRESSION (parity vs legacy WORSENS instead of improving) → INVESTIGATE the specific multi-bridge row; verify the linkage is correct; possibly revert the row.
 - Phase 5 consumer migration grep surfaces an unforeseen high-volume consumer (e.g., a Notion query suite reading `parent_contract_address` that takes >2 weeks to migrate) → PAUSE Phase 5; extend the deprecation window; complete consumer migration first.
 
@@ -1330,10 +1330,10 @@ The Phase 3 PR reviewer (Bolton + Slydell per §9.A) confirms the audit output i
 ## §13. Cross-references
 
 - Wide-cube cutover PR #4785 — single-cube architecture that this design's `is_circulating_for_this_token` flag feeds. No conflict.
-- `flavors/scrubbed.md` — canonical `_scrubbed` filter set; Fork F / Fork C5 umbrella subsection. Documents the consumer side of this design.
+- `flavors/scrubbed.md` — canonical `_scrubbed` filter set; `reserve_balance_zeroing` / `reserve_address_exclusion` umbrella subsection. Documents the consumer side of this design.
 - `flavors/decisions_log.md` — chronological decisions log; this design's ratify entry will append once Phase 1 ratifies.
 - `definitions/supply.md` — supply metric definition with the "legacy chain-asymmetric vs nextgen symmetric" framing. Will need a "Drift expectation" amendment after Phase 4 backfill lands.
-- `definitions/tokenholder_count.md` — tokenholder metric; same Fork F mechanism via the wide-cube column.
+- `definitions/tokenholder_count.md` — tokenholder metric; same `reserve_balance_zeroing` mechanism via the wide-cube column.
 - `models/dimensions/protocol_contracts/` SCD2 stack — the current dim that evolves under Phase 2.
 - `models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv` — current seed; loses `parent_contract_address` column in Phase 5.
 - `models/dimensions/protocol_contracts/gold/schema.yml` — current schema; gains the address-uniqueness test in Phase 3 (per iteration #5 Porter ratify; moved earlier from Phase 5).
