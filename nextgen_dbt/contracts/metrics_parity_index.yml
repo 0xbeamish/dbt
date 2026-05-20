@@ -4,10 +4,7 @@
 # any consumer-side runner the side-by-side legacy + nextgen SQL pair for each canonical
 # v1 stablecoin metric, plus the per-metric tolerance that gates pass / fail.
 #
-# Source provenance: lifted from
-#   joanna/planning/2026-04-27-eth-only-rollout-validation.md §F
-# per the synthesis doc §C1 (Phase 0 #2 sequencing). See
-# `nextgen_dbt/documentation/contracts/metrics_parity_index.md` for usage docs,
+# See `nextgen_dbt/documentation/contracts/metrics_parity_index.md` for usage docs,
 # schema_caveat semantics, and the parity_status enum.
 #
 # Tolerances trace to:
@@ -59,7 +56,7 @@ metric_pairs:
         Per compare_stablecoin_volume_for_branch.sql:51 (vol_rel_tol=0.001 for 'all' branch).
         Add abs_diff_usd $1B floor for ETH headline-volume scale (USDT-Ethereum routinely
         $50–100B/day during peak weeks).
-    owner_on_failure: peter (extraction + pricing chain)
+    owner_on_failure: extraction + pricing chain
 
   - metric_name: stablecoin_transfer_volume_p2p
     description: USD stablecoin transfer volume restricted to peer-to-peer (EOA-to-EOA, no contract intermediate).
@@ -94,7 +91,7 @@ metric_pairs:
       direction: bidirectional
       notes: |
         Same rel tolerance as 'all' branch; tighter abs_usd floor since p2p volumes are smaller.
-    owner_on_failure: peter
+    owner_on_failure: extraction + label resolution
 
   - metric_name: stablecoin_transfer_volume_artemis
     description: USD stablecoin transfer volume filtered to organic-economic-activity — excludes MEV and intra-CEX/intra-MM, mint/burn excluded by labeled_transfer_type filter.
@@ -139,7 +136,7 @@ metric_pairs:
         Per compare_stablecoin_volume_for_branch.sql:60-63 (artemis branch, 30% rel, directional only).
         Nextgen > legacy is EXPECTED on ETH (non-max-collapse delta + MEV exclusion semantics differ).
         Test only fires when nextgen < legacy by >30% — surprising direction.
-    owner_on_failure: peter (extraction + label resolution)
+    owner_on_failure: extraction + label resolution
 
   - metric_name: stablecoin_daily_txns
     description: Count of distinct transactions containing at least one stablecoin transfer (excl. mint/burn).
@@ -178,7 +175,7 @@ metric_pairs:
         ±1 row to absorb the legitimate midnight-cutoff drift between the two pipelines.
         The macro's 0-absolute remains correct for its daily-fired context; this entry's
         ±1 absolute is correct for the consumer-tool / skill context.
-    owner_on_failure: peter
+    owner_on_failure: extraction + transfer-count alignment
 
   - metric_name: stablecoin_dau
     description: |
@@ -217,7 +214,7 @@ metric_pairs:
         macro level. Day-boundary dedup-timing across pipelines justifies the ±1 floor.
         Two-knob (relative + absolute) pattern matches the macro contract; consuming tools
         treat outside-rel-AND-outside-abs as a fail.
-    owner_on_failure: peter
+    owner_on_failure: extraction + distinct-count grain
 
   - metric_name: stablecoin_unique_receivers
     description: Distinct to_address recipients of stablecoin transfers per chain per day.
@@ -256,7 +253,7 @@ metric_pairs:
         fact_*_stablecoin_transfers via the join shown in the legacy query). Promoted to
         parity_warn because the entry ships a full legacy.query — the comparison is real, just
         derived rather than pre-aggregated.
-    owner_on_failure: peter
+    owner_on_failure: extraction + distinct-count grain
 
   - metric_name: stablecoin_unique_active_addresses
     description: Distinct addresses (union of from + to) participating in stablecoin transfers per chain per day.
@@ -313,7 +310,7 @@ metric_pairs:
         Lower priority for the gate — informational metric, not in the canonical compare suite.
         Two-knob tolerance (relative + absolute) matches the consuming tool's _classify
         contract — outside-rel-AND-outside-abs is a fail.
-    owner_on_failure: peter
+    owner_on_failure: extraction + distinct-count grain
 
   - metric_name: stablecoin_supply
     description: Total USD-denominated supply of stablecoins per chain per day (sum of forward-filled per-address balances × stablecoin price).
@@ -324,7 +321,7 @@ metric_pairs:
       source_table: PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
       source_macro: dbt/macros/stablecoins/stablecoin_balances.sql + stablecoin_breakdown.sql
       query: |
-        # Aggregate path consumers actually use today (Akhil's catalog, Stablecoin Breakdown view):
+        # Aggregate path consumers actually use today (admin metric catalog, Stablecoin Breakdown view):
         SELECT date AS block_date,
                SUM(stablecoin_supply) AS stablecoin_supply
         FROM PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
@@ -351,12 +348,12 @@ metric_pairs:
         same balances source (labeled balance view), so divergence is mostly pricing-waterfall
         noise + forward-fill alignment. Supply is point-in-time, not cumulative — small drift
         is hard to absorb visually on a chart.
-    owner_on_failure: peter (pricing) + bolton (balance source alignment)
+    owner_on_failure: pricing + balance source alignment
 
   # p2p_stablecoin_supply parity entry retired alongside the cube's p2p_supply_*
-  # columns (Chris ratify, _p2p flavor sunset). Wallet-only stablecoin supply
-  # comparisons are no longer materialized on the nextgen side; consumers needing
-  # the wallet-filtered path query the labeled balances view directly.
+  # columns (the _p2p flavor was sunset). Wallet-only stablecoin supply comparisons
+  # are no longer materialized on the nextgen side; consumers needing the
+  # wallet-filtered path query the labeled balances view directly.
 
   - metric_name: stablecoin_tokenholder_count
     description: Count of distinct addresses holding non-zero stablecoin balance per chain per date.
@@ -397,7 +394,7 @@ metric_pairs:
       notes: |
         Discrete count — small drift is dust-balance threshold disagreement. ETH USDT has
         ~5M holders; 0.1% = 5000 holders, with absolute 100 floor for low-cap stablecoins.
-    owner_on_failure: peter (balance threshold semantics) + bolton (label alignment)
+    owner_on_failure: balance threshold semantics + label alignment
 
   - metric_name: p2p_stablecoin_tokenholder_count
     description: Count of distinct wallet (is_wallet=TRUE) addresses holding non-zero stablecoin balance.
@@ -435,7 +432,7 @@ metric_pairs:
       absolute: 100
       direction: bidirectional
       notes: Same as stablecoin_tokenholder_count.
-    owner_on_failure: peter + bolton
+    owner_on_failure: balance threshold semantics + label alignment
 
   - metric_name: mint_volume_usd
     description: USD volume of supply minted into circulation (is_supply_increase_mint=TRUE at transfer grain). Nextgen-only metric — no legacy compare.
@@ -469,7 +466,7 @@ metric_pairs:
           (3) The macro fires mint/burn parity rows ONLY when legacy_value > 0
               (compare_stablecoin_volume_for_branch.sql:302). If a row fires, legacy schema
               changed — block until macro updated.
-    owner_on_failure: peter
+    owner_on_failure: extraction + mint/burn label semantics
 
   - metric_name: burn_volume_usd
     description: USD volume of supply burned out of circulation (is_supply_decrease_burn=TRUE). Nextgen-only.
@@ -491,7 +488,7 @@ metric_pairs:
     tolerance:
       type: sanity_only
       notes: Mirror of mint_volume_usd.
-    owner_on_failure: peter
+    owner_on_failure: extraction + mint/burn label semantics
 
   - metric_name: cex_deposit_volume_usd
     description: USD volume of stablecoin transfers from a wallet to a CEX (deposits into CEX custody). Nextgen-only — legacy lumps CEX deposit flow into stablecoin_transfer_volume without a per-type split.
@@ -525,17 +522,17 @@ metric_pairs:
           (1) NULL/non-negative: cex_deposit_volume_usd IS NOT NULL AND cex_deposit_volume_usd >= 0.
           (2) Post-PR-#4125 (CEX CASE branches now read artemis_sub_category_id, not
               artemis_category_id), this column should populate with non-zero values on
-              ETH — pre-fix it was 0 rows on a day with billions in CEX flow (Bolton
-              empirical verification 2026-01-01).
+              ETH — pre-fix it was 0 rows on a day with billions in CEX flow
+              (empirical verification on a 2026-01-01 sample).
           (3) Magnitude bound: cex_deposit_volume_usd ≤ stablecoin_transfer_volume_all
               (cex_deposit is a subset of all non-mint/burn transfers).
           (4) After cube rebuild with the fixed macro, the cex_* breakdown should account
-              for the +20.65% nextgen-over-legacy p2p drift Joanna's first-pass observed
-              (validation/2026-04-28-eth-parity-validation-firstpass.md).
-    owner_on_failure: peter (label resolution + classify_labeled_transfer_type macro)
+              for the +20.65% nextgen-over-legacy p2p drift observed in first-pass
+              ETH parity validation (see PR #4125 for the cube-side fix).
+    owner_on_failure: label resolution + classify_labeled_transfer_type macro
 
   - metric_name: cex_internal_volume_usd
-    description: USD volume of stablecoin transfers between two CEXes (intra-CEX rebalancing). Nextgen-only — was misclassified as p2p in the cube prior to PR #4125 (Bolton's p2p parity deep-dive root cause).
+    description: USD volume of stablecoin transfers between two CEXes (intra-CEX rebalancing). Nextgen-only — was misclassified as p2p in the cube prior to PR #4125 (p2p parity deep-dive root cause).
     grain: chain_date
     branch: all
     parity_status: nextgen_only
@@ -566,14 +563,14 @@ metric_pairs:
           (1) NULL/non-negative: cex_internal_volume_usd IS NOT NULL AND cex_internal_volume_usd >= 0.
           (2) Post-PR-#4125 only. Pre-fix: 0 rows. Post-fix: expected to be the largest of
               the cex_* breakdown on ETH (intra-CEX rebalancing dominates external CEX
-              traffic — Bolton measured $15.14B on a single USDT-Ethereum day, ~90% of
-              cube p2p volume on that day).
+              traffic — empirical measurement showed ~$15.14B on a single USDT-Ethereum
+              day, ~90% of cube p2p volume on that day).
           (3) After cube rebuild with the fixed macro, this column + cex_deposit +
-              cex_withdrawal should account for the ~$2T excess that Joanna's first-pass
-              p2p observed (+20.65% nextgen-over-legacy across 848 days). If they don't,
-              residual misclassification remains (likely market_maker traffic — see follow-up
-              note in PR #4125).
-    owner_on_failure: peter (label resolution + classify_labeled_transfer_type macro)
+              cex_withdrawal should account for the ~$2T excess that first-pass ETH
+              parity validation observed (+20.65% nextgen-over-legacy across 848 days).
+              If they don't, residual misclassification remains (likely market_maker
+              traffic — see follow-up note in PR #4125).
+    owner_on_failure: label resolution + classify_labeled_transfer_type macro
 
   - metric_name: stablecoin_fees_usd
     description: Total USD gas fees paid on transactions containing at least one stablecoin transfer.
@@ -606,7 +603,7 @@ metric_pairs:
       notes: |
         Both pipelines join stablecoin txs to transactions tables → similar pricing/extraction
         dependencies. Diff is mostly pricing-waterfall noise on gas_usd computation.
-    owner_on_failure: peter (gas pricing)
+    owner_on_failure: gas pricing
 
   - metric_name: avg_stablecoin_fees_usd
     description: Mean USD gas fee per stablecoin-transferring transaction.
@@ -639,7 +636,7 @@ metric_pairs:
       notes: |
         Tolerance same as fees_usd. AVG is sensitive to zero-count edge dates — exclude or
         annotate dates where SUM(transfer_count)=0 on either side.
-    owner_on_failure: peter
+    owner_on_failure: gas pricing
 
   - metric_name: median_stablecoin_fees_usd
     description: Median USD gas fee per stablecoin-transferring transaction (PERCENTILE_CONT(0.5)).
@@ -674,7 +671,7 @@ metric_pairs:
       notes: |
         Looser tolerance (0.5% rel) — median is sensitive to single-tx noise; pricing-waterfall
         on the marginal transaction can flip the median by a small amount.
-    owner_on_failure: peter (median grain semantics)
+    owner_on_failure: median grain semantics
 
   - metric_name: artemis_stablecoin_dau
     description: Distinct senders matching the artemis filter (MEV-excluded, intra-CEX-excluded, mint/burn-excluded).
@@ -727,7 +724,7 @@ metric_pairs:
         required (no APPROX_COUNT_DISTINCT) per query comment — HLL's ~2% relative error
         at high NDV would be the same magnitude as the macro tolerance and produce
         non-deterministic gate verdicts.
-    owner_on_failure: peter (label resolution + filter alignment)
+    owner_on_failure: label resolution + filter alignment
 
   # ---- Top-10 EZ entity-grain anchors (Phase 1.10 entity cube). ----
   # The §2.5 EZ generator is NOT YET BUILT. Under ETH-only, these cover only the ETH portion
@@ -737,8 +734,8 @@ metric_pairs:
   #
   # Pattern is uniform: swap the legacy contract_address filter and the artemis_protocol_id
   # filter for each (entity, chain) anchor. Skipped here for the remaining 8 entities to keep
-  # the seed focused — confirmation needed from Bolton on the canonical artemis_protocol_id
-  # set in dim_entity / gold_protocol_contracts before extending.
+  # the seed focused — confirm the canonical artemis_protocol_id set in dim_entity /
+  # gold_protocol_contracts before extending.
 
   - metric_name: tether_eth_transfer_volume_all
     description: Tether (USDT) USD transfer volume on Ethereum, all-branch — sanity check for entity-grain cube under ETH-only.
@@ -776,7 +773,7 @@ metric_pairs:
         entity-grain rollup logic (§A5 DIRECT path on distinct counts) under ETH-only.
         parity_status=parity_warn is scoped to ETH-only — multi-chain entity totals are
         incomplete until full chain coverage.
-    owner_on_failure: peter (entity rollup logic) + bolton (artemis_protocol_id alignment)
+    owner_on_failure: entity rollup logic + artemis_protocol_id alignment
 
   - metric_name: circle_eth_transfer_volume_all
     description: Circle (USDC) USD transfer volume on Ethereum, all-branch.
@@ -811,7 +808,7 @@ metric_pairs:
       notes: |
         Same as tether_eth_transfer_volume_all. USDC-Ethereum is #2 by volume.
         parity_status scoped to ETH-only as for tether.
-    owner_on_failure: peter + bolton
+    owner_on_failure: entity rollup logic + artemis_protocol_id alignment
 
 # Per-contract accepted-divergence registry.
 #
@@ -837,7 +834,8 @@ metric_pairs:
 #                        bridge, etc.) so the rationale can be cross-referenced empirically.
 #   - magnitude:         optional human-readable summary of the divergence size for triage
 #                        ("~$X under-exclusion, ~Y% rel_diff on $Z legacy base").
-#   - owner:             worker accountable if the rationale ever needs revisiting.
+#   - owner_on_failure:  durable domain-area label (e.g. "extraction + crosswalk semantics")
+#                        to consult if the rationale ever needs revisiting. No personal names.
 #
 # Consumer dispatch:
 #   - look up (metric_name, chain, contract_address); if present and status='accepted_divergence',
@@ -875,5 +873,4 @@ accepted_divergences:
       ~$402.95M under-exclusion on the legacy side at a representative observation
       date. Yields a ~16.6% rel_diff (legacy - nextgen_scrubbed) / GREATEST(abs(legacy),
       abs(nextgen_scrubbed)) against an ~$3.84B legacy base.
-    owner: peter (extraction + crosswalk semantics) + bolton (token-relationship dim
-      alignment)
+    owner_on_failure: extraction + crosswalk semantics + token-relationship dim alignment
