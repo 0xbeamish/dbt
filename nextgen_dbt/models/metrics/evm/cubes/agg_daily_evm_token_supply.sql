@@ -124,6 +124,12 @@
 -- symbol values for the same (date, chain, contract). Excluding token_symbol from the
 -- GROUP BY and resolving via MAX(token_symbol) keeps metric_hash deterministic across
 -- churn. (See Bolton I6 / claude[bot] correctness item #1.)
+--
+-- Intraday-mat hazard: CG daily price observation finalizes T+1. LEFT JOIN
+-- to vw_coingecko_daily_token_observations_by_chain returns NULL when the
+-- daily row is absent so sum(balance_usd) under-states supply_usd_* on the
+-- current date. lookback_days=7 self-heals on next standard cron pass. See
+-- ../../../documentation/metrics/definitions/supply.md for full mechanics.
 
 with enriched_intervals as (
     -- Inline forward-fill interval construction (replaces the retired

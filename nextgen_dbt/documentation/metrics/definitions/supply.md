@@ -97,6 +97,18 @@ The QH three-arm comparison surface (`legacy | nextgen_scrubbed | nextgen_all`) 
 - **Parity vs legacy (lg ↔ parity)**: cent-perfect on ratified contracts.
 - **Production vs parity (nx ↔ parity)**: deliberate delta — parity zeros `('treasury', 'bridge', 'peg_stability_mechanism', 'premint')` addresses; production includes them. The gap is the supply held by Fork C5 umbrella addresses.
 
+## Pricing snapshot lifecycle
+
+`supply_usd_*` derives from `supply_native × token_price`. The price half comes from CoinGecko via [`vw_coingecko_daily_token_observations_by_chain`](../../models/dimensions/coingecko/token_prices/gold/vw_coingecko_daily_token_observations_by_chain.sql), whose daily-grain row for date D finalizes at T+1 (vendor-side rollup over intraday observations).
+
+The supply cube `LEFT JOIN`s the pricing view. When the daily row is absent or partial, `balance_usd` is NULL and `sum(balance_usd) AS supply_usd_raw` skips NULLs from the aggregate — under-stating `supply_usd_*` on the current date. `supply_native_*` and `holder_count_*` are unaffected (no pricing dependency).
+
+**Self-heal:** the cube's `lookback_days = 7` causes every standard daily Dagster run to re-materialize the prior 7 days via `delete+insert` on `metric_hash`. The next cron pass after date D closes overwrites D's row with finalized prices — intraday-snapshot artifacts resolve one cron cycle later.
+
+**Off-cron caveat:** the race only surfaces under intraday rebuilds — slim-slice runs (per [`../../models/metrics/CLAUDE.md`](../../models/metrics/CLAUDE.md) §"Slim-slice runbook"), ad-hoc backfills, or post-merge regens dispatched while the current date is still open. Analysts inspecting `supply_usd_*` for the current date during such windows should rely on native-denominated columns instead.
+
+**See also**: the operator-facing docstring at the top of [`../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql).
+
 ## Status
 
 **Phase 1 covered** (parity cube cent-perfect on ETH post-Phase-2 + Phase 1 ops sequence). **Phase 2 covered** for the comparison signal. **Phase 2 cube refactor PENDING** (paired `_raw` + `_scrubbed` columns + parity-cube retirement per [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md)).
