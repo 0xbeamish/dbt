@@ -1,4 +1,4 @@
-{{config(materialized="table",snowflake_warehouse="MYX")}}
+{{config(enabled=false,materialized="table",snowflake_warehouse="MYX")}}
 
 with
     max_volume_extraction AS (

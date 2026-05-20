@@ -1,5 +1,7 @@
+{# MYX Finance sunset 2026-05-19. See ez_myx_metrics.sql for context. #}
 {{
     config(
+        enabled=false,
         materialized="table",
         snowflake_warehouse="MYX",
         database='RESULTS',

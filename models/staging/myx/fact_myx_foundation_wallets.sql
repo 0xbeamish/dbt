@@ -1,4 +1,4 @@
-{{config(materialized="table",snowflake_warehouse="MYX")}}
+{{config(enabled=false,materialized="table",snowflake_warehouse="MYX")}}
 
 with reserve_contract as (
     select address

@@ -1,5 +1,9 @@
+{# MYX Finance sunset 2026-05-19. Token assessed as fraudulent;
+   coverage retired from S&P index universe.
+   Reversible: flip to enabled=true if reassessed. #}
 {{
     config(
+        enabled=false,
         materialized="incremental",
         snowflake_warehouse="MYX",
         database='RESULTS',
