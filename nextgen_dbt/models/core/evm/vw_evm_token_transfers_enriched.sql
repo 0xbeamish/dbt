@@ -65,7 +65,7 @@ select
     -- view — the same (chain, contract_address)-unique row that the pricing view
     -- (vw_coingecko_daily_token_observations_by_chain) joins through. This ensures
     -- amount_native uses decimals from the same cg_id as the price_usd in amount_usd.
-    tt.amount_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as amount_native,
+    tt.amount_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals, pc_token.decimals))::number(38,0) as amount_native,
     amount_native * p.price_usd as amount_usd,
     p.price_usd as price_usd,
     -- token_symbol: coingecko primary (lowercased per upstream convention), fall back to
