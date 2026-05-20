@@ -37,7 +37,9 @@ No edge case is silently dropped. Self-transfers (from=to), NULL-amount rows, ze
 
 ## Materialization
 
-`_raw` is a **column in the single materialized cube `agg_daily_token_transfer_metrics`**, paired with `_scrubbed`. Per the ratified single-cube architecture: NOT a separate base table, NOT a separate parity-cube sibling. Both flavors emit from one SELECT-GROUP-BY pass over the labeled view via paired CASE-WHEN aggregations.
+`_raw` is a **column in the single materialized cube `agg_daily_evm_token_transfer_metrics`** (and its weekly/monthly + chain/symbol rollups), paired with `_scrubbed`. Per the ratified single-cube architecture: NOT a separate base table, NOT a separate parity-cube sibling. Both flavors emit from one SELECT-GROUP-BY pass over the labeled view via paired CASE-WHEN aggregations.
+
+**Actual column naming convention:** `<measure>_<unit>_<flavor>` (e.g., `transfer_volume_usd_raw`, `transfer_volume_native_raw`, `transfer_count_raw`, `supply_usd_raw`, `holder_count_raw`). Documented historical drafts used `<measure>_<flavor>_<unit>` (e.g., `volume_raw_usd`); code shipped with the former order.
 
 The cube preserves `labeled_transfer_type` in the grain so downstream consumers can derive any sub-flavor via CASE-WHEN at query time on the cube's columns directly.
 

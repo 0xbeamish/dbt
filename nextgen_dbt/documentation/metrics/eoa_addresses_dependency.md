@@ -43,7 +43,7 @@ Conclusion: supply cubes lose the EOA join (PR #4736); labeled views retain it (
 
 ## Migration steps
 
-1. **In flight (PR #4736):** drop `eoa_addresses` LEFT JOIN + `is_wallet` derivation + 3 (production) / 2 (chain-grain) `p2p_supply_*` / `p2p_holder_count` columns from `agg_daily_evm_token_supply` and `agg_daily_evm_token_supply_chain`. Drop the `-- depends_on: eoa_addresses` line on both. Drop the `p2p_stablecoin_supply` and `p2p_stablecoin_tokenholder_count` parity entries from `nextgen_dbt/contracts/metrics_parity_index.yml`.
+1. **LANDED (PR #4736):** `eoa_addresses` LEFT JOIN + `is_wallet` derivation + 3 (production) / 2 (chain-grain) `p2p_supply_*` / `p2p_holder_count` columns dropped from `agg_daily_evm_token_supply` and `agg_daily_evm_token_supply_chain`. `-- depends_on: eoa_addresses` line removed. `p2p_stablecoin_supply` parity entry retired in `nextgen_dbt/contracts/metrics_parity_index.yml`. **Note:** `p2p_stablecoin_tokenholder_count` parity entry is STILL PRESENT in `metrics_parity_index.yml` (lines 402–425); slated for removal alongside the rest of the Option C cleanup.
 2. **No further migration.** The 4 labeled views' joins remain load-bearing. `labeled_transfer_type` is the single connection point and is consumed broadly.
 3. **No `dim_address_labels` or `eoa_addresses` source-side change.** Both dims stay in production unchanged.
 

@@ -8,10 +8,12 @@
 
 ## Tables
 
-| Table | rows | Source file (file-of-record link) |
-|---|---:|---|
-| `PC_DBT_DB.PROD.FACT_PROVENANCE_STABLECOIN_PREMINT_ADDRESSES` | 0 | [`../../../../models/staging/provenance/fact_provenance_stablecoin_premint_addresses.sql`](../../../../models/staging/provenance/fact_provenance_stablecoin_premint_addresses.sql) |
-| `PC_DBT_DB.PROD.FACT_PROVENANCE_STABLECOIN_BRIDGE_ADDRESSES` | 0 | [`../../../../models/staging/provenance/fact_provenance_stablecoin_bridge_addresses.sql`](../../../../models/staging/provenance/fact_provenance_stablecoin_bridge_addresses.sql) |
+**No legacy premint/bridge dim SQL files exist for provenance** in `models/staging/provenance/`. Provenance is included in the legacy chain set (`agg_daily_stablecoin_breakdown_with_labels_silver.sql:35` chain_list) but has no per-chain dim infrastructure committed.
+
+| Table | Status |
+|---|---|
+| `fact_provenance_stablecoin_premint_addresses` | NOT COMMITTED — no SQL file in `models/staging/provenance/` |
+| `fact_provenance_stablecoin_bridge_addresses` | NOT COMMITTED — no SQL file in `models/staging/provenance/` |
 
 ## Per-contract breakdown
 
@@ -19,20 +21,9 @@ _No contracts registered._
 
 ## Notes
 
-Provenance dim tables exist but are empty (0 rows). Schema present for future activation but no stablecoin contracts registered yet.
+Provenance is in scope for the legacy chain list but has no legacy stablecoin dim SQL files. The chain falls into the default no-dim branches in both `stablecoin_metrics_automatic_labels.sql:37-39` (pass-through) and `agg_chain_stablecoin_transfers.sql:329-355` (no-dim).
 
-## Snowflake source-of-truth query
-
-```sql
-SELECT LOWER(contract_address) AS contract_address,
-       COUNT(*) AS n_addresses,
-       ANY_VALUE(LOWER(premint_address)) AS sample_address
-FROM PC_DBT_DB.PROD.FACT_PROVENANCE_STABLECOIN_PREMINT_ADDRESSES
-GROUP BY 1
-ORDER BY n_addresses DESC;
-```
-
-Last verified: 2026-05-14 by Lens 3 sweep (Joanna)..
+Forward path: the nextgen replacement is `gold_protocol_contracts` (see [`../nextgen_architecture/schema.md`](../nextgen_architecture/schema.md)) — no per-chain seeding has been done for provenance there yet either.
 
 ## Macro coverage status (Lens 1)
 

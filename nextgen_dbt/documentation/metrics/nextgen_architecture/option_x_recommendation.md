@@ -1,8 +1,14 @@
-> **📍 Scope note:** This document is part of the legacy→parity audit (Phase 2 context). The **current ratified production-flavor design** lives at [`../flavors/`](../flavors/) — start there for the canonical view. Navigation: [`../INDEX.md`](../INDEX.md). Summary: parity ≡ legacy `_all` filter recreation; nextgen `_raw` is a new unfiltered cut; **we ship both `_raw` + `_scrubbed`**. `_artemis` and `_p2p` are marked for retirement from QH/production consumption (legacy facts retained for historical reference). Related PRs: #4724 (D1), #4727 (bootstrap), #4733 (flavor docs), #4731 (skill). See [`../sunset_decisions_log.md`](../sunset_decisions_log.md) for chronological ratifications.
+> **⛔ SUPERSEDED:** This document captures the original Lens 2 "Option X" 3-part recommendation. It has been **replaced by Phase 3 Option B two-filter anti-join** (PR #4804 + ratification chronology at [`../decisions/2026-05-19-phase3-option-b-two-filter-antijoin.md`](../decisions/2026-05-19-phase3-option-b-two-filter-antijoin.md)). The actual implementation went beyond Option X in three ways:
+>
+> 1. **5-value exclusion list, not 3.** `scrubbed_exclusion_contract_types()` macro at `nextgen_dbt/macros/comparison/scrubbed_exclusion_contract_types.sql` resolves to `('treasury', 'bridge', 'peg_stability_mechanism', 'premint', 'wrapper')`.
+> 2. **Two-filter anti-join, not single predicate.** Paired with `scrubbed_exclusion_relationship_types()` against the new `gold_protocol_contracts_token_relationships` junction crosswalk.
+> 3. **`_scrubbed` flavor at the labeled-view layer.** The parity-cube approach was retired; row-level `is_*_circulating` flags on `vw_evm_token_transfers_enriched.sql` drive both the production cube's `_scrubbed` aggregations and downstream QH parity.
+>
+> Read this doc only for Phase 2 historical context. For the canonical design, start at [`../flavors/`](../flavors/) and [`../decisions/`](../decisions/).
 
 ---
 
-# Option X — recommended nextgen fix shape
+# Option X — recommended nextgen fix shape (HISTORICAL — superseded by Phase 3 Option B)
 
 **Purpose:** the 3-part fix recommendation from Lens 2. Schema is NOT the gap; the fix is data + consumer-predicate alignment, not a column add.
 

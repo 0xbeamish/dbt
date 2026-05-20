@@ -18,9 +18,9 @@ Solana stablecoin metrics run entirely through the legacy `dbt/models/` path:
 
 The legacy breakdown table feeds all frontend-facing aggregations: daily/weekly/monthly breakdowns by chain, symbol, category, and application. Solana stablecoin data on the frontend today comes entirely from this path.
 
-### Nextgen pipeline (infrastructure only — no data flow)
+### Nextgen pipeline (cube established, QH wiring pending)
 
-`GOLD.SVM` contains 10 entities, all views, with **0 physical data rows**. The enriched view chain exists but terminates without a downstream metrics cube:
+The enriched view chain feeds a per-VM metrics cube that mirrors the EVM shape, but without QH comparison wiring or a frontend consumer yet:
 
 ```
 fact_svm_stablecoin_token_transfers (view)
@@ -29,12 +29,16 @@ vw_svm_stablecoin_token_transfers_enriched (view, 37 columns)
     ↓
 vw_svm_stablecoin_token_transfers_labeled (view)
     ↓
-[dead end — no metrics cube, no QH wiring, no frontend consumer]
+agg_daily_svm_token_transfer_metrics (cube, METRICS.SVM.daily_token_transfer_metrics)
+    ↓
+[no QH comparison rows, no frontend consumer yet]
 ```
 
-There is no `agg_daily_svm_token_transfer_metrics` or equivalent cube in `CORE.METRICS`. No QH comparison rows exist for Solana on the nextgen side.
+`models/metrics/svm/cubes/agg_daily_svm_token_transfer_metrics.sql` mirrors the column shape of `agg_daily_evm_token_transfer_metrics`. Per its header comment, release/deposit volume columns are emitted as 0 because SVM has no treasury/bridge `protocol_contracts` classification populated yet — schema parity is preserved but the supply-impact semantics are stub-zero.
 
-The SVM warehouses are provisioned and ready (`NEXTGEN_SOLANA_SMALL` through `NEXTGEN_SOLANA_2XL`, provisioned 2026-04-15 per `nextgen_dbt/CLAUDE.md`). The blocker is modeling, not infrastructure.
+No QH comparison view exists for Solana on the nextgen side (no `vw_comparison_*` row references the SVM cube). The legacy `SOLANA.PROD_CORE.EZ_STABLECOIN_*` tables remain the authoritative production source.
+
+The SVM warehouses are provisioned and ready (`NEXTGEN_SOLANA_SMALL` through `NEXTGEN_SOLANA_2XL`, provisioned 2026-04-15 per `nextgen_dbt/CLAUDE.md`).
 
 ### Partial Phase 3/4 semantics already built
 
@@ -121,9 +125,13 @@ For SVM, the equivalent entries cover at minimum:
 
 Without this gate, `is_from_address_circulating` / `is_to_address_circulating` will silently overstate circulating supply by the bridge-minted amount — an incorrect semantic from day 1 that propagates once the metrics cube is established.
 
-### 2. SVM metrics cube establishment (strongly recommended)
+### 2. SVM metrics cube establishment (DONE — QH wiring still pending)
 
-Phase 4 flags added to a view with zero downstream consumers provide no quality assurance. The recommended path is to establish `agg_daily_svm_token_transfer_metrics` concurrently with Phase 4 so the flags flow into QH comparison immediately and any predicate error in the NOT EXISTS join is caught by the parity test.
+`agg_daily_svm_token_transfer_metrics` exists at `models/metrics/svm/cubes/` and mirrors the EVM cube shape. The cube emits the supply-impact volume columns as `0` because SVM lacks the populated treasury/bridge protocol_contracts classification needed to compute them — this is the stub-zero semantic until prerequisite #1 (bridge crosswalk) lands.
+
+**Still missing for parity wiring:**
+- No `vw_comparison_*` view sources the SVM cube → no QH parity test exists.
+- No frontend consumer is wired to the cube output yet.
 
 Warehouse sizing for first full-refresh: the Solana Flipside source has ~16.4B stablecoin transfer rows. Full-refresh at `NEXTGEN_SOLANA_XL` (the dynamic_warehouse_prehook upper bound) is the starting point; escalate to `NEXTGEN_SOLANA_2XL` if spill exceeds ~100 GB local.
 
@@ -145,9 +153,9 @@ The recommended migration sequence for SVM stablecoin metrics:
 - Add `is_from_address_circulating` / `is_to_address_circulating` via NOT EXISTS to `vw_svm_stablecoin_token_transfers_enriched`, mirroring EVM Phase 3 / NEARVM Phase 4 pattern
 - Requires Phase A complete
 
-**Phase C — Metrics cube**:
-- Establish `agg_daily_svm_token_transfer_metrics` at the same grain as the EVM cubes
-- Wire SVM into QH comparison
+**Phase C — Metrics cube** (cube DONE, wiring PENDING):
+- ✅ `agg_daily_svm_token_transfer_metrics` established at the same grain as the EVM cubes
+- 📋 Wire SVM into QH comparison (no `vw_comparison_*` view sources the SVM cube yet)
 - Warehouse: `NEXTGEN_SOLANA_SMALL` incremental, `NEXTGEN_SOLANA_XL` full-refresh (dynamic_warehouse_prehook, same pattern as EVM)
 
 **Phase D — Legacy sunset gate**:
@@ -177,5 +185,5 @@ The recommended migration sequence for SVM stablecoin metrics:
 - `nextgen_dbt/models/dimensions/protocol_contracts/CLAUDE.md` — composite FK discipline, crosswalk conventions, surrogate-key hazard envelope
 - `nextgen_dbt/models/core/svm/` — SVM fact model implementations
 - `nextgen_dbt/CLAUDE.md` — SVM warehouse tier table (`NEXTGEN_SOLANA_*`)
-- `nextgen_dbt/macros/stablecoin/scrubbed_exclusion_contract_types.sql` — exclusion type IN-list definition
-- `nextgen_dbt/macros/stablecoin/scrubbed_exclusion_relationship_types.sql` — exclusion relationship IN-list definition
+- `nextgen_dbt/macros/comparison/scrubbed_exclusion_contract_types.sql` — exclusion type IN-list definition
+- `nextgen_dbt/macros/comparison/scrubbed_exclusion_relationship_types.sql` — exclusion relationship IN-list definition

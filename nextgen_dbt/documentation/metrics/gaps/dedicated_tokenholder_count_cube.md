@@ -1,20 +1,16 @@
 # No dedicated tokenholder_count cube
 
-`stablecoin_tokenholder_count` is currently surfaced as the `holder_count` column on `agg_daily_evm_token_supply` (and the chain-grain sibling `agg_daily_evm_token_supply_chain`) rather than as a dedicated cube. Adequate for Phase 1 access patterns; promotion to a dedicated cube is on the table if cardinality or query patterns shift.
+`stablecoin_tokenholder_count` is currently surfaced as the paired `holder_count_raw` / `holder_count_scrubbed` / `holder_count_dust_filtered` columns on `agg_daily_evm_token_supply` (and the chain-grain sibling `agg_daily_evm_token_supply_chain`) rather than as a dedicated cube. Adequate for Phase 1 access patterns; promotion to a dedicated cube is on the table if cardinality or query patterns shift.
 
 ## Why not yet
 
-The holder count is computed *inside* the supply cube's `daily_supply` aggregate against the same forward-filled snapshot used for `supply_usd`:
+The holder count is computed *inside* the supply cube's `daily_supply` aggregate against the same forward-filled snapshot used for `supply_usd_*`. The shape is the three-flavor `_raw` / `_scrubbed` / `_dust_filtered` ladder (PR #4736 retired the `_p2p` mirror columns + the `eoa_addresses` join that backed them):
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql:228-235
-sum(case when is_wallet then balance_usd else 0 end) as p2p_supply_usd,
-sum(case when is_wallet then balance_native else 0 end)::float as p2p_supply_native,
--- Distinct-count discipline: holder counts are recomputed fresh at this grain
--- against the per-address forward-filled source. balance_native > 0 is already
--- filtered above, so `count(distinct address) suffices.
-count(distinct address) as holder_count,
-count(distinct case when is_wallet then address end) as p2p_holder_count
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql (paired-column shape)
+count(distinct address) as holder_count_raw,
+count(distinct case when is_circulating_for_this_token then address end) as holder_count_scrubbed,
+count(distinct case when balance_native > 0.01 then address end) as holder_count_dust_filtered,
 ```
 
 Materializing the holder count alongside supply on the same grain is cheap (shares the CTAS staging step), preserves alignment between the two metrics (they're computed against the same row set), and avoids duplicating the forward-fill infrastructure. The chain-grain sibling does the same.

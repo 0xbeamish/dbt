@@ -78,11 +78,11 @@ Chris: "Design-wise, can we produce `_raw` and `_scrubbed` versions of the metri
 
 Chris: "`_scrubbed` in nextgen should include ALL filter approaches used in legacy 'all', but no more or no less (nothing from `_artemis` or `_p2p`)."
 
-**Authoritative `_scrubbed` filter set:**
-1. `coalesce(amount_usd, amount_native) IS NOT NULL AND > 0` (NULL/zero filter)
-2. `from_address != to_address` (self-transfer exclusion)
-3. Intra-CEX tx-level same-app exclusion
-4. COALESCE-to-1 for missing prices (legacy `_all` behavior)
+**Authoritative `_scrubbed` filter set** (as shipped in `legacy_all_filter.sql`):
+1. `coalesce(amount_usd, amount_native) IS NOT NULL AND > 0` (NULL/zero filter — mirrors legacy `stablecoin_metrics_all.sql:16` `transfer_volume > 0`)
+2. COALESCE-to-1 for missing prices (legacy `_all` behavior — mirrors `waterfall_stablecoin_prices.sql` `else 1` fallback)
+
+**Self-transfer + intra-CEX exclusion** are NOT inline filters in the `_scrubbed` cube; they enter through the upstream labeled-view `is_*_circulating` flags (Phase 3 Option B two-filter anti-join via `scrubbed_exclusion_contract_types()` + `scrubbed_exclusion_relationship_types()`). The pre-ratify draft of this section listed self-transfer + intra-CEX as cube-level filters; the actual implementation lifted them to the labeled-view layer to centralize them across all consumers (transfer + supply + DAU + tokenholder).
 
 Explicitly NOT in `_scrubbed`:
 - NO Ethena `contract_to_contract` removal (that's `_artemis`'s legacy job)

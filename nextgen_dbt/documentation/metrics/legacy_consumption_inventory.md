@@ -14,24 +14,24 @@
 |---|---|---|
 | Separate materialized cubes for `_p2p` | None | ✓ no cubes |
 | Separate materialized cubes for `_artemis` | None | ✓ no cubes |
-| Production cube (`agg_daily_token_transfer_metrics`) | preserves all `labeled_transfer_type` values in grain | ✓ branch-agnostic |
-| Parity cube (`parity_agg_daily_token_transfer_metrics`) | preserves all `labeled_transfer_type` values; applies legacy `_all` arm methodology (= functionally `_scrubbed`-recreation per the ratified design) | ✓ functionally legacy-`_all` arm recreation |
-| Test-tier branch dispatch | `nextgen_dbt/macros/tests/compare_stablecoin_volume_for_branch.sql` (lines 76-97 + 170-176) — dispatches on `branch='all'|'p2p'|'artemis'` | exists |
-| Per-chain test files | `nextgen_dbt/tests/metrics/compare_<chain>_stablecoin_volume.sql` × 27 chains; each invokes macro 3 times | exists |
-| Metric catalog entries | `nextgen_dbt/models/metrics/seeds/metric_catalog_seed.csv` — 12 `p2p_stablecoin_*` + 3 `artemis_stablecoin_*` metric definitions | exists (catalog only — routes p2p to production cube via filter; routes artemis to labeled view directly) |
-| Documentation | `nextgen_dbt/models/metrics/evm/cubes/__stablecoin_metric_branches.md` (lines 17-35) — defines semantic branches | exists |
+| Production cube (`agg_daily_evm_token_transfer_metrics`) | paired `_raw` + `_scrubbed` columns; preserves all `labeled_transfer_type` values in grain | ✓ branch-agnostic |
+| Parity cube source files | RETIRED — `_scrubbed` lives as a column on the production cubes | ✓ retired |
+| Test-tier branch dispatch | `nextgen_dbt/macros/comparison/compare_stablecoin_volume_for_branch.sql` — dispatches on `branch='all'|'p2p'|'artemis'` (still extant; slated for `p2p`/`artemis` branch removal in Option C cleanup) | exists |
+| Per-chain test files | `nextgen_dbt/tests/metrics/compare_<chain>_stablecoin_volume.sql`; each currently invokes the macro per branch | exists |
+| Metric catalog entries | `nextgen_dbt/models/metrics/seeds/metric_catalog_seed.csv` — **6 `p2p_stablecoin_*` + 4 `artemis_stablecoin_*`** metric definitions still present (Option C cleanup pending) | exists |
+| Documentation | `nextgen_dbt/models/metrics/evm/cubes/__stablecoin_metric_branches.md` — defines semantic branches | exists |
 
 ## Inventory 2 — Does quality_hub query legacy `_p2p` / `_artemis`?
 
-**Verdict:** YES for `_p2p` (legacy fact `_p2p` referenced in 2 QH comparison views + 1 migration-validation view). NO direct queries for `_artemis` legacy fact — artemis branch in compare-macro reads from `fact_*_metrics_all` (not `_artemis`) per a 2026-04-30 redirect.
+**Verdict (updated 2026-05-20):** `_p2p` consumption has partially shed during cleanup. `_artemis` was never directly queried by QH (artemis branch in compare-macro reads from `fact_*_metrics_all` per a 2026-04-30 redirect).
 
 | Surface | Reference | Reads `_p2p`? | Reads `_artemis`? |
 |---|---|---|---|
-| `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_p2p.sql` line 46 | three-way legacy/parity/nextgen for p2p metric | YES (`LEGACY_PROD.fact_ethereum_stablecoin_metrics_p2p`) | no |
-| `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_all.sql` line 50 | three-way for all metric | no | no |
-| `nextgen_dbt/models/quality_hub/migration_validation/vw_migration_validation_three_way_token_transfer.sql` lines 41 + 101 | drilldown for transfer + DAU | YES (`fact_*_metrics_p2p` line 101) | no |
-| `nextgen_dbt/macros/tests/compare_stablecoin_volume_for_branch.sql` lines 186-204 | branch dispatch: 'all'→`_all`, 'p2p'→`_p2p`, 'artemis'→`_all` (per the 2026-04-30 redirect) | YES (line 202-204) | NO (artemis branch routes to `_all`) |
-| Per-chain test files (27 files) | each calls macro 3 times | YES (via macro p2p branch) | NO (artemis branch routes to `_all`) |
+| `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_p2p.sql` | three-way legacy/parity/nextgen for p2p metric | DELETED (no longer in repo) | n/a |
+| `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_all.sql` | three-way for all metric | no | no |
+| `nextgen_dbt/models/quality_hub/migration_validation/vw_migration_validation_three_way_token_transfer.sql` | drilldown for transfer + DAU | DELETED (no longer in repo; the migration_validation directory now contains `audit_findings`, `coverage_shape`, `legacy_vs_raw_agreement`, `null_rates`, and `watermarks` views only) | n/a |
+| `nextgen_dbt/macros/comparison/compare_stablecoin_volume_for_branch.sql` | branch dispatch: 'all'→`_all`, 'p2p'→`_p2p`, 'artemis'→`_all` (per the 2026-04-30 redirect) | YES — still extant pending Option C cleanup | NO (artemis branch routes to `_all`) |
+| Per-chain test files | each calls macro per branch | YES (via macro p2p branch) — pending Option C cleanup | NO (artemis branch routes to `_all`) |
 
 **Empirical QH cube metric distinct values today** (queried directly):
 - `AGG_COMPARISON_CHAIN_CONTRACT_DATE`: 6 metrics — `stablecoin_dau`, `stablecoin_supply`, `stablecoin_tokenholder_count`, `stablecoin_transfer_count`, `stablecoin_transfer_volume_all`, `stablecoin_transfer_volume_p2p`. **No `_artemis` metric.**
@@ -42,22 +42,23 @@
 
 For removing `_p2p` and `_artemis` from QH + nextgen consumption:
 
-| Task | File count | PR count | Risk |
-|---|---|---|---|
-| Remove `_p2p` branch from compare-macro + per-chain tests | 1 macro + 27 test files | 1 PR | LOW |
-| Remove `_artemis` branch from compare-macro + per-chain tests | 1 macro + 27 test files (same PR as above) | included | LOW |
-| Drop `vw_comparison_stablecoin_transfer_volume_p2p.sql` | 1 file delete | 1 PR | LOW |
-| Refactor `vw_migration_validation_three_way_token_transfer.sql` to drop p2p CTE | 1 file refactor | included | LOW |
-| Drop `LEGACY_PROD.fact_*_metrics_p2p` source references in `legacy_sources.yml` (24 chains) | 1 file refactor | included | LOW |
-| Re-point `stablecoin_metrics_automatic_labels` macro to drop `_p2p` + `_artemis` from per-chain `ez_*` models (26 chains) | 1 macro refactor — cascades through 26 production models | 1 PR (with per-chain validation pass) | MEDIUM (touches production consumer surface) |
-| Update QH wide-form materializer to stop emitting `stablecoin_transfer_volume_p2p` metric rows | Unknown location — see `flavors/migration_from_legacy.md` §"Surprising gap" — wide-form cube source not in this dbt repo | 1 PR (after locator dispatch) | MEDIUM |
-| Documentation cleanup (per-metric defs + gaps refs) | ~5 doc files | 1 PR | LOW |
+Status as of 2026-05-20:
 
-**Totals:**
-- **DELETE:** 2 files (`vw_comparison_stablecoin_transfer_volume_p2p.sql` + 24 entries in `legacy_sources.yml` for `_p2p` facts — `_artemis` legacy facts never registered as sources)
-- **REFACTOR:** 5 model/macro files + 27 test files + ~5 doc files
-- **Total PR count estimate:** 4 PRs across 2-3 weeks
-- **Risk overall:** LOW for QH-scope cleanup; MEDIUM for the 26 `ez_*` model cascade (requires per-chain validation) and the QH wide-form materializer (location TBD)
+| Task | Status |
+|---|---|
+| Drop `vw_comparison_stablecoin_transfer_volume_p2p.sql` | ✅ DONE — file no longer in repo |
+| Refactor `vw_migration_validation_three_way_token_transfer.sql` (drop the p2p CTE) | ✅ DONE — view no longer in repo; replaced by `audit_findings`, `coverage_shape`, `legacy_vs_raw_agreement`, `null_rates`, `watermarks` views |
+| Drop `p2p_supply_*` + `eoa_addresses` join from supply cubes | ✅ DONE (PR #4736) |
+| Wide-cube refactor (paired `_raw` + `_scrubbed` columns) | ✅ DONE — production cubes ship paired columns; parity cube source files retired |
+| QH vocabulary rename to `status_legacy_vs_*` | ✅ DONE (PRs #4827 + #4830) |
+| Remove `_p2p` branch from `macros/comparison/compare_stablecoin_volume_for_branch.sql` + per-chain tests | 📋 PENDING |
+| Remove `_artemis` branch from same macro + per-chain tests | 📋 PENDING |
+| Delete `vw_evm_p2p_transfer_metrics.sql` + `legacy_p2p_filter.sql` | 📋 PENDING |
+| Remove 6 `p2p_stablecoin_*` + 4 `artemis_stablecoin_*` rows from `metric_catalog_seed.csv` | 📋 PENDING |
+| Drop `LEGACY_PROD.fact_*_metrics_p2p` source references in `legacy_sources.yml` | 📋 PENDING |
+| Re-point `stablecoin_metrics_automatic_labels` macro consumers to read nextgen cubes instead of legacy facts | 📋 PENDING (per-chain Path A regen sequencing — see `decisions/2026-05-19-path-a-regen-sequencing.md`) |
+
+**Risk:** LOW for the remaining Option C macro/seed cleanup. MEDIUM for the per-chain `ez_*` cascade once the cutover begins (requires per-chain validation pass).
 - **Sequencing dependency:** must complete the QH wide-form materializer locator FIRST (per `flavors/migration_from_legacy.md` §"Surprising gap"), THEN proceed with the 4-PR sequence
 
 ## Recommended sequencing

@@ -1,8 +1,10 @@
 # Treasury vs Premint Semantic Alignment
 
-**Purpose:** distinct in schema, functionally equivalent for parity logic, implementation pattern (refined Option X).
+> **⚠️ Status (2026-05-20):** The semantic claim ("treasury and premint are distinct in schema but functionally equivalent for parity logic") is preserved by the Phase 3 Option B implementation: `scrubbed_exclusion_contract_types()` includes BOTH `'treasury'` and `'premint'` (plus `'bridge'`, `'peg_stability_mechanism'`, `'wrapper'`). The original "Option X Part 2" 5-site predicate-extension recommendation has been **superseded** by the macro-driven Phase 3 anti-join (PR #4804). The originally-flagged Ethena MintingV2 anchor row has been partially corrected — see [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md). For the canonical implementation, see [`../decisions/2026-05-19-phase3-option-b-two-filter-antijoin.md`](../decisions/2026-05-19-phase3-option-b-two-filter-antijoin.md).
 
-**Source:** synthesis chat — Lumbergh ratify in response to Chris's ratify ("are treasury and premint the same thing?"); ratified for inclusion in this doc per ratified design ("this is a huge learning. please add this into our discovery validation doc"). Cross-links: [`option_x_recommendation.md`](option_x_recommendation.md), [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md), [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md).
+**Purpose:** distinct in schema, functionally equivalent for parity logic, implementation pattern (refined Option X — historical; superseded by Phase 3 Option B).
+
+**Source:** synthesis chat — Lumbergh ratify in response to Chris's ratify ("are treasury and premint the same thing?"). Cross-links: [`option_x_recommendation.md`](option_x_recommendation.md), [`ethena_mintingv2_misclassification.md`](ethena_mintingv2_misclassification.md), [`cross_vm_filter_inconsistency.md`](cross_vm_filter_inconsistency.md).
 
 ---
 

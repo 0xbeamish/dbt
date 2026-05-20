@@ -209,18 +209,21 @@ Each PR description should cite the Fork F + Fork B1 entries in [`decisions_log.
 
 Implementation pattern per Bolton Option X Part 2 + Samir Lens 4.
 
-### Files changed
+### Files changed (historical record — Phase 3 Option B shipped via PR #4804)
 
-- [`../../models/core/evm/vw_evm_token_transfers_enriched.sql`](../../models/core/evm/vw_evm_token_transfers_enriched.sql) — extend predicate at 4 sites.
-- [`../../models/core/evm/vw_evm_address_balances_enriched.sql`](../../models/core/evm/vw_evm_address_balances_enriched.sql) — extend predicate at 1 site.
-- [`../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) — filter on `is_circulating`.
-- Sibling parity cubes — same pattern.
+> **Status:** This section captured the originally-proposed Option X Part 2 diff. The actual implementation (Phase 3 Option B two-filter anti-join) replaced the parity-cube path with row-level circulation flags + a junction crosswalk. The current artifacts are listed below for reference; see [`decisions/2026-05-19-phase3-option-b-two-filter-antijoin.md`](decisions/2026-05-19-phase3-option-b-two-filter-antijoin.md) for the ratified design.
 
-### Implementation steps
+- [`../../models/core/evm/vw_evm_token_transfers_enriched.sql`](../../models/core/evm/vw_evm_token_transfers_enriched.sql) — now uses `scrubbed_exclusion_contract_types()` macro at lines 119, 141, 186, 203 (5-value list) paired with `scrubbed_exclusion_relationship_types()` against `gold_protocol_contracts_token_relationships`.
+- [`../../models/core/evm/vw_evm_address_balances_enriched.sql`](../../models/core/evm/vw_evm_address_balances_enriched.sql) — same macro-driven predicate.
+- [`../../macros/comparison/scrubbed_exclusion_contract_types.sql`](../../macros/comparison/scrubbed_exclusion_contract_types.sql) — IN-list of exclusion contract types (`treasury`, `bridge`, `peg_stability_mechanism`, `premint`, `wrapper`).
+- [`../../macros/comparison/scrubbed_exclusion_relationship_types.sql`](../../macros/comparison/scrubbed_exclusion_relationship_types.sql) — IN-list of exclusion relationship types.
+- Production cubes under [`../../models/metrics/evm/cubes/`](../../models/metrics/evm/cubes/) — emit paired `_raw` + `_scrubbed` columns directly; no separate parity cube exists.
 
-1. **Extend EVM enriched view predicate.** At the 5 sites: `IN ('treasury', 'bridge')` → `IN ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')`.
-2. **Rename consumer flag** `is_reserve_address` → `is_circulating` with case flipped to positive (TRUE = normal circulating supply).
-3. **Update parity cube SQL** to filter on `is_circulating` for supply / transfer_volume computations. Mirrors legacy's CASE-WHEN supply zeroing + transfer mint/burn tagging. Apply the BSC-USD1 hardcoded exemption.
+### Implementation steps (historical — replaced by Option B)
+
+1. ~~Extend EVM enriched view predicate at 5 sites.~~ Replaced by `scrubbed_exclusion_contract_types()` macro emitting a 5-value IN-list.
+2. ~~Rename consumer flag `is_reserve_address` → `is_circulating`.~~ Replaced by `is_from_address_circulating` / `is_to_address_circulating` derived flags (Phase 3 Option B).
+3. ~~Update parity cube SQL.~~ Parity cubes retired; paired `_raw` + `_scrubbed` columns landed on the production cubes via the wide-cube refactor.
 
 ### Estimated diff
 
@@ -245,7 +248,7 @@ Post-rollout, query `agg_comparison_chain_contract_date` for the chain. Confirm 
 
 ### Tolerance per metric
 
-Per `_validation_thresholds.yml`:
+Per `validation_thresholds.yml`:
 
 | Metric | Tolerance band |
 |---|---|

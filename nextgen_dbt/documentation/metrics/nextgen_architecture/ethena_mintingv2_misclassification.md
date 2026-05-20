@@ -1,5 +1,12 @@
 # Ethena MintingV2 misclassification — anchor case
 
+> **⚠️ Status (2026-05-20):** Partially resolved. Two of three flagged misclassifications have been corrected in `protocol_contracts_seed.csv`:
+> - ✅ `protocol_code` updated from `'unknown'` to `'ethena'`.
+> - ✅ `contract_subtype` updated from `'treasury'` to `'minter'`.
+> - 📌 `contract_type` deliberately stayed as `'treasury'` per Chris's ratify (terminology: keep `'premint'` for backward-compat; treat `'treasury'` + subtype as canonical EVM pattern). The address IS picked up by the Phase 3 Option B anti-join because `'treasury'` is in `scrubbed_exclusion_contract_types()`.
+>
+> The +29.64% USDe drift unblock is now delivered via the Phase 3 Option B two-filter anti-join (`is_from_address_circulating` + `is_to_address_circulating` on `vw_evm_token_transfers_enriched.sql`), not via the original "single-row remediation" path proposed below. See [`../decisions/2026-05-19-phase3-option-b-two-filter-antijoin.md`](../decisions/2026-05-19-phase3-option-b-two-filter-antijoin.md).
+
 **Purpose:** the row-level gap that drives +29.64% USDe drift. Single contract; specific row in `gold_protocol_contracts`; misclassified protocol attribution + contract type.
 
 **Source:** Bolton Lens 2 — anchor-case row-level audit.

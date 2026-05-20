@@ -194,11 +194,13 @@ These don't fit the per-token, seed-or-filter fix flavor pattern. They share the
 
 **Meta-dimension note.** A2 only exists because `legacy_source = vendor_pass_through` for the affected ETH stablecoins — the storage-precision artifact is the vendor's storage, not ours. If legacy_source were our-compute, the dust threshold would be a deliberate filter we wrote and could trivially change. The vendor-pass-through framing is what makes "adopt nextgen as canonical" the right answer rather than "fix legacy."
 
-### A3 — DAU cube source mismatch
+### A3 — DAU cube source mismatch (RESOLVED)
 
-**Shape:** The Quality Hub DAU comparison view derives from `vw_evm_token_transfers_labeled` (the labeled view) rather than from the supported `agg_daily_evm_token_address_metrics` cube. The cube is the ratified nextgen source-of-truth for DAU; the labeled-view-derived comparison drifts because the cube applies the `_scrubbed` filter set (NULL/zero filter, COALESCE-to-1 pricing, mint/burn exclusion for the DAU metric class) that the labeled view does not.
+**Status:** RESOLVED. `vw_comparison_stablecoin_dau.sql` now reads from the `agg_daily_evm_token_address_metrics` cube directly (verified at lines 93 and 108 of the current view).
 
-**Fix shape.** Re-point the comparison view at the address_metrics cube. No cube logic changes; pure view migration. Single-PR cleanup.
+**Original shape:** The Quality Hub DAU comparison view used to derive from `vw_evm_token_transfers_labeled` (the labeled view) rather than from the supported `agg_daily_evm_token_address_metrics` cube. The cube is the ratified nextgen source-of-truth for DAU; the labeled-view-derived comparison drifted because the cube applies the `_scrubbed` filter set (NULL/zero filter, COALESCE-to-1 pricing, mint/burn exclusion for the DAU metric class) that the labeled view does not.
+
+**Fix shipped.** Comparison view re-pointed at the address_metrics cube — pure view migration, no cube logic changes.
 
 **Distinct from F1-F3** because:
 - The fix is a comparison-view re-point, not a seed-add or filter-tighten.

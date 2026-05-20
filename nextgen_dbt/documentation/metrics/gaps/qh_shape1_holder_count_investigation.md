@@ -1,5 +1,7 @@
 # Legacy vs Nextgen Holder Count Investigation — EURT / IDRT / USDX
 
+> **⚠️ Status (2026-05-20):** EURT portion **RESOLVED** — the two crosswalk seed entries proposed at line 14 below have landed in `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_token_relationships_seed.csv` (lines 65–66, tagged `eurt_crosswalk_seed`): Tether treasury `0x5754284f...` → EURT `0xc581b735...` (`token_issuer_held`) and `0x40ec5b33...` → EURT (`token_bridge_lock`). IDRT portion remains an open methodology / tolerance-tuning note (no code fix proposed; ~198 nextgen-exclusive micro-holders ≈ 1.77% diff is below `_dust_filtered` tolerance discipline). USDX passes both metrics.
+
 **Core question**: If legacy shows a NON-ZERO holder count for EURT/USDX/IDRT, what subset is it tracking, and why does nextgen show a different number?
 
 ---

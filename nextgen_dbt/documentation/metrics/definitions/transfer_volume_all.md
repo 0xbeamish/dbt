@@ -1,4 +1,4 @@
-> **📍 Pipeline arm:** `_all` arm. See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** `_scrubbed` column on the single production cube `agg_daily_token_transfer_metrics` (paired with `_raw`), per the ratified single-cube architecture (Chris's ratify + ratify). The standalone parity cube `parity_agg_daily_evm_token_transfer_metrics` is the current materialization but is being retired post-soak in favor of the `_scrubbed` column. See [`../flavors/scrubbed.md`](../flavors/scrubbed.md) for the canonical `_scrubbed` definition.
+> **📍 Pipeline arm:** `_all` arm. See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** `_scrubbed` column on the single production cube `agg_daily_evm_token_transfer_metrics` (paired with `_raw`), per the ratified single-cube architecture. The wide-cube refactor has landed and the standalone parity cube source files have been retired. See [`../flavors/scrubbed.md`](../flavors/scrubbed.md) for the canonical `_scrubbed` definition.
 
 ---
 
@@ -28,17 +28,21 @@ per ratified design, the nextgen `_scrubbed` column on `agg_daily_token_transfer
 
 Materialized as a paired CASE-WHEN column alongside `_raw` in the single production cube (single-cube architecture per ratified design). See [`../flavors/scrubbed.md`](../flavors/scrubbed.md) for the full filter set + open audit items.
 
-**Current state (pre-Phase-2 cutover):** the `_scrubbed` semantic is materialized via the standalone parity cube [`nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql). Post-cutover, this gets folded into the production cube as the `transfer_volume_scrubbed_*` paired columns + the standalone parity cube retires.
+**Current state:** the `_scrubbed` semantic is shipped as the `transfer_volume_usd_scrubbed`, `transfer_volume_native_scrubbed`, and `transfer_count_scrubbed` columns on [`nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql). The standalone parity cube source files have been retired.
 
 ## Nextgen — `_raw` column (new design, no legacy counterpart)
 
-per ratified design, the nextgen `_raw` column on `agg_daily_token_transfer_metrics` applies NO filters (just the universe filter `token_asset_class = 'stablecoin'` for v1 scope):
+per ratified design, the nextgen `_raw` column on `agg_daily_evm_token_transfer_metrics` applies NO filters (just the universe filter `token_asset_class = 'stablecoin'` for v1 scope):
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql:150-152 (current production cube; will be paired with _scrubbed post-cutover)
-sum(amount_usd) as transfer_volume_usd,
-sum(amount_native)::float as transfer_volume_native,
-count(*) as transfer_count,
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql (paired columns)
+sum(amount_usd) as transfer_volume_usd_raw,
+sum(amount_native)::float as transfer_volume_native_raw,
+count(*) as transfer_count_raw,
+-- ...paired _scrubbed columns via legacy_all_filter() macro:
+sum(amount_usd_legacy) as transfer_volume_usd_scrubbed,
+sum(amount_native_legacy)::float as transfer_volume_native_scrubbed,
+count_if(amount_usd_legacy > 0 or amount_native_legacy > 0) as transfer_count_scrubbed,
 ```
 
 `_raw` has NO legacy counterpart — no legacy pipeline arm applied zero filters. It's the honest-flow metric for consumers who want to see all transfer activity. See [`../flavors/raw.md`](../flavors/raw.md) for the full definition.
@@ -60,12 +64,12 @@ Cross-reference: [`../flavors/scrubbed.md`](../flavors/scrubbed.md) "Mint/burn e
 
 ## Drift expectation
 
-- **`_scrubbed` vs legacy `_all`**: empirically ~0.05% diff on USDe ETH 2026-05-16. Within parity-warn band per `_validation_thresholds.yml`. Open audit item: reconcile parity cube SQL vs `legacy_all_filter.sql` macro filter scope (parity cube may apply MORE inline filters than the thin macro — needs Peter audit pre-cutover).
+- **`_scrubbed` vs legacy `_all`**: empirically ~0.05% diff on USDe ETH 2026-05-16. Within parity-warn band per `validation_thresholds.yml`. The parity-cube-vs-macro reconciliation concern is resolved by parity cube retirement — `_scrubbed` consumes `legacy_all_filter()` directly inside the production cube's paired aggregation, with self-transfer / intra-CEX semantics lifted to the upstream labeled-view `is_*_circulating` flags (Phase 3 Option B).
 - **`_raw` vs legacy `_all`**: structural +41% on c2c-heavy contracts (USDe), +2-3% on p2p-dominant (USDT). Intentional methodology delta — `_raw` is the honest flow.
 
 ## Status
 
-**Phase 1 covered** — parity cube cent-perfect against legacy on ratified chains/contracts. Single-cube refactor (paired `_raw` + `_scrubbed` columns) is Phase 2 work per [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md).
+**Wide-cube refactor LANDED** — paired `_raw` + `_scrubbed` columns ship on `agg_daily_evm_token_transfer_metrics` and its rollup/breakdown siblings. Parity cube source files retired. See [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md) for the full status of each phase.
 
 ## Cross-refs
 
@@ -74,7 +78,7 @@ Cross-reference: [`../flavors/scrubbed.md`](../flavors/scrubbed.md) "Mint/burn e
 - Canonical `_raw` definition: [`../flavors/raw.md`](../flavors/raw.md)
 - Migration sequencing: [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md)
 - Decisions log: [`../flavors/decisions_log.md`](../flavors/decisions_log.md)
-- Parity cube (current): `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`
+- Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql`
 - Filter macro: `nextgen_dbt/macros/comparison/legacy_all_filter.sql`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_all.sql`
 - Chain-grain rollup: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`

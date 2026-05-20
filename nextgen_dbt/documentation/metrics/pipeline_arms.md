@@ -22,7 +22,7 @@ Nextgen ships **TWO FLAVORS** as paired columns in a single materialized cube:
 ## Legacy `_all` arm
 
 **Macro:** `macros/stablecoins/stablecoin_metrics_all.sql`
-**Output:** `fact_<chain>_stablecoin_metrics_all` table per chain (26 chains across legacy stack)
+**Output:** `fact_<chain>_stablecoin_metrics_all` table per chain (27 chains across legacy stack — see `agg_daily_stablecoin_breakdown_with_labels_silver.sql:35` `chain_list`)
 **Upstream:** `fact_<chain>_stablecoin_transfers` (the chain-specific base transfers fact)
 
 ### Filter set (verified empirically)
@@ -171,9 +171,12 @@ For each stablecoin metric, the legacy pipeline arm + nextgen equivalent:
 
 per ratified design:
 
-1. **`_p2p` arm sunsets from QH/production:** the legacy `fact_<chain>_stablecoin_metrics_p2p` table remains on disk. No nextgen cube or column mirrors `_p2p`. Metric-tier consumers (`vw_comparison_stablecoin_transfer_volume_p2p.sql`, `vw_evm_p2p_transfer_metrics.sql`, `p2p_stablecoin_*` catalog entries, and `p2p_supply_*` columns) are migration scaffolding slated for cleanup, not active product direction.
+1. **`_p2p` arm sunsets from QH/production:** the legacy `fact_<chain>_stablecoin_metrics_p2p` table remains on disk. No nextgen cube or column mirrors `_p2p`. Cleanup status of metric-tier consumers as of 2026-05-20:
+   - ✅ `vw_comparison_stablecoin_transfer_volume_p2p.sql` — already deleted from `models/quality_hub/comparison/`.
+   - ✅ `p2p_supply_*` columns + `eoa_addresses` join — already removed from supply cubes (PR #4736).
+   - 📋 `vw_evm_p2p_transfer_metrics.sql`, `macros/comparison/legacy_p2p_filter.sql`, the `p2p` branch in `compare_stablecoin_volume_for_branch.sql`, and 6 `p2p_stablecoin_*` rows in `metric_catalog_seed.csv` are STILL PRESENT pending Option C cleanup.
 
-2. **`_artemis` arm retired from QH/production:** the legacy `fact_<chain>_stablecoin_metrics_artemis` table remains on disk. No nextgen cube or column mirrors `_artemis`. The three distinguishing `_artemis` filters (MEV exclusion, intra-CEX same-app, rank-1 collapse) are NOT inherited anywhere in nextgen.
+2. **`_artemis` arm retired from QH/production:** the legacy `fact_<chain>_stablecoin_metrics_artemis` table remains on disk. No nextgen cube or column mirrors `_artemis`. The three distinguishing `_artemis` filters (MEV exclusion, intra-CEX same-app, rank-1 collapse) are NOT inherited anywhere in nextgen. Cleanup pending: the `artemis` branch in `compare_stablecoin_volume_for_branch.sql` and 4 `artemis_stablecoin_*` rows in `metric_catalog_seed.csv`.
 
 3. **Consumer rebuild path:** when nextgen needs `_p2p` or `_artemis` semantic in the future, a separate ratify pass is required. Wallet tagging (`eoa_addresses`) trust concerns drove the sunset; rebuild trigger is when `eoa_addresses` is regenerated from a higher-trust source (per [`wallet_label_utilization_audit.md`](wallet_label_utilization_audit.md)).
 

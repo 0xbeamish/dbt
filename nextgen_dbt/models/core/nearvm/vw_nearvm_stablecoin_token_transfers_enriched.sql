@@ -106,7 +106,8 @@ select
     -- matching the EVM Phase 3 rewrite. Default TRUE for ordinary user
     -- accounts (no crosswalk row -> NOT EXISTS = TRUE). lower() on the
     -- fact-side addresses preserves the case-insensitive join semantic
-    -- already established by the descriptive pc_from / pc_to joins below.
+    -- already established by the descriptive pc_from / pc_to joins
+    -- in the FROM clause.
     NOT EXISTS (
         select 1
         from {{ ref('gold_protocol_contracts_token_relationships') }} pctr

@@ -1,4 +1,4 @@
-> **📍 Pipeline arm:** DAU is sourced from the `_all` arm. See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** `unique_senders` column on the transfer-volume cube; will be paired with a `_scrubbed`-flavored variant post-Phase-2 cutover.
+> **📍 Pipeline arm:** DAU is sourced from the `_all` arm. See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** paired `unique_senders_raw` + `unique_senders_scrubbed` columns on the chain-grain cube (wide-cube refactor has landed).
 
 ---
 
@@ -22,27 +22,23 @@ Aligned to the `_all` arm (not `_p2p` or `_artemis`) — the per-chain `_all` ma
 
 ## Nextgen
 
-Production chain-grain DAU: column [`unique_senders` on `agg_daily_evm_token_metrics_chain.sql:122`](../../models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql) — `COUNT(DISTINCT from_address)` at chain×date grain over the labeled view filtered to `token_asset_class = 'stablecoin'`:
+Production chain-grain DAU: paired columns [`unique_senders_raw` + `unique_senders_scrubbed` on `agg_daily_evm_token_metrics_chain.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql) — `COUNT(DISTINCT from_address)` at chain×date grain over the labeled view filtered to `token_asset_class = 'stablecoin'`:
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql:119-123
-sum(amount_usd) as transfer_volume_usd,
-count(*) as transfer_count,
-count(distinct transaction_hash) as unique_transactions,
-count(distinct from_address) as unique_senders,
-count(distinct to_address) as unique_receivers,
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql (paired-column shape)
+count(distinct from_address) as unique_senders_raw,
+-- _scrubbed variant applies legacy_all_filter + transfer_category NOT IN ('mint','burn')
+count(distinct case when amount_usd_legacy > 0 and transfer_category not in ('mint','burn') then from_address end) as unique_senders_scrubbed,
 ```
 
-Production does **not** apply the legacy `_all` filter chain (NULL/zero amount + COALESCE-to-1); it counts every transfer row including price-gap-NULL contributions. This is the `_raw`-flavor semantic.
+`_raw` keeps every distinct sender; `_scrubbed` mirrors legacy `_all`'s effective semantics by applying the NULL/zero filter and excluding mint/burn rows (the latter mirrors legacy's upstream zeroing chain — see "Mint/burn handling" below).
 
-Parity sibling (current, pre-cutover): [`parity_agg_daily_evm_token_metrics_chain.unique_senders`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain.sql) — chain-grain parity DAU cube created on PR #4559. Applies `legacy_all_filter` macro inside the cube so methodology drift is contained at the cube layer. This is the `_scrubbed`-flavor semantic for DAU.
+The parity-cube sibling for DAU has been retired in favor of this paired-column shape.
 
-Post-Phase-2 cutover (per [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md)), the production cube will gain paired `unique_senders_raw` + `unique_senders_scrubbed` columns; the parity sibling retires.
-
-The quality_hub comparison view `agg_comparison_chain_date` has three DAU arms:
+The quality_hub comparison view `agg_comparison_chain_date` reads both arms:
 - `dau_legacy` — reads `fact_ethereum_stablecoin_metrics_all` (per-address legacy grain rolled up).
-- `dau_nextgen` — SELECT `unique_senders` from `agg_daily_evm_token_metrics_chain` (= `_raw`-flavor).
-- `dau_parity` — SELECT `unique_senders` from `parity_agg_daily_evm_token_metrics_chain` (= `_scrubbed`-flavor, current pre-cutover materialization).
+- `dau_nextgen_raw` — SELECT `unique_senders_raw` from `agg_daily_evm_token_metrics_chain`.
+- `dau_nextgen_scrubbed` — SELECT `unique_senders_scrubbed` from `agg_daily_evm_token_metrics_chain`.
 
 The contract-grain DAU view (`vw_comparison_stablecoin_dau.sql`) retains an inline `legacy_all_filter` parity arm because `COUNT(DISTINCT from_address)` at contract-grain is non-additive across `labeled_transfer_type` rows — no cube can serve. Intentionally documented at the view's header.
 
@@ -77,7 +73,6 @@ Cross-reference: [`../flavors/scrubbed.md`](../flavors/scrubbed.md) "Mint/burn e
 - Canonical `_scrubbed` definition: [`../flavors/scrubbed.md`](../flavors/scrubbed.md)
 - Canonical `_raw` definition: [`../flavors/raw.md`](../flavors/raw.md)
 - Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`
-- Parity cube (chain-grain, pre-cutover): `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain.sql`
 - Filter macro: `nextgen_dbt/macros/comparison/legacy_all_filter.sql`
 - Chain-grain comparison: `nextgen_dbt/models/quality_hub/comparison/agg_comparison_chain_date.sql` (dau_legacy + dau_parity + dau_nextgen arms)
 - Contract-grain comparison (intentional inline): `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_dau.sql`

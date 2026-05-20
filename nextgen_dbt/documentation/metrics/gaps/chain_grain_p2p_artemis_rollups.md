@@ -46,6 +46,5 @@ No active implementation tracking. Rebuild depends on a future ratify that rever
 
 - Definition: [`../definitions/transfer_volume_p2p.md`](../definitions/transfer_volume_p2p.md), [`../definitions/transfer_volume_artemis.md`](../definitions/transfer_volume_artemis.md), [`../definitions/dau.md`](../definitions/dau.md)
 - Upstream gaps: [`nextgen_p2p_cube.md`](nextgen_p2p_cube.md), [`nextgen_artemis_cube.md`](nextgen_artemis_cube.md)
-- Existing chain-grain pattern (all): `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`, `agg_daily_evm_token_supply_chain.sql`
-- Existing parity chain-grain (all): `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_metrics_chain.sql`
+- Existing chain-grain pattern (all): `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`, `agg_daily_evm_token_supply_chain.sql` — these now carry paired `_raw` + `_scrubbed` columns directly (parity-cube siblings retired)
 - Comparison cube: `nextgen_dbt/models/quality_hub/comparison/agg_comparison_chain_date.sql`

@@ -63,7 +63,7 @@ No active implementation tracking. Rebuild requires a new ratify pass after wall
 
 - Definition: [`../definitions/transfer_volume_p2p.md`](../definitions/transfer_volume_p2p.md)
 - Legacy macro: `macros/stablecoins/stablecoin_metrics_p2p.sql`
-- Historical nextgen helper: `nextgen_dbt/macros/comparison/legacy_p2p_filter.sql`
-- Transitional comparison view slated for cleanup: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_p2p.sql`
+- Historical nextgen helper: `nextgen_dbt/macros/comparison/legacy_p2p_filter.sql` (still extant, pending Option C cleanup)
+- ~~Transitional comparison view~~ `vw_comparison_stablecoin_transfer_volume_p2p.sql` — ALREADY DELETED (the file is no longer in `models/quality_hub/comparison/`).
 - Related gap: [`chain_grain_p2p_artemis_rollups.md`](chain_grain_p2p_artemis_rollups.md)
-- Phase 2 reference pattern: `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_supply.sql` (cube-internal architecture).
+- ~~Phase 2 reference pattern~~ `parity_agg_daily_evm_token_supply.sql` — source file retired (parity cube replaced by paired `_raw` + `_scrubbed` columns on the production cube).

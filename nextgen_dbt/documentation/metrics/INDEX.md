@@ -1,7 +1,7 @@
 # Metrics Documentation — Index
 
 **Audience:** Engineering team rescoping the QH UI, new analysts, anyone navigating this directory.
-**Last updated:** 2026-05-18
+**Last updated:** 2026-05-20 (post wide-cube refactor + Phase 4 protocol_contracts unified design)
 
 ---
 
@@ -26,7 +26,21 @@ Nextgen ships **two flavors** per metric: **`_raw`** (truly raw, no filters) and
 
 ## Implementation status on `main`
 
-This directory documents the **ratified route forward**, not a claim that every cleanup step has already landed on `main`. Transitional objects may still exist while the rollout is in progress: parity cubes, `status_lg_parity`, `_p2p` comparison views, `_p2p` / `_artemis` metric catalog rows, and p2p supply columns. Treat those as migration scaffolding unless a current doc in `flavors/` says otherwise.
+The ratified design has substantially landed. Key state as of 2026-05-20:
+
+**LANDED:**
+- Wide-cube refactor: production cubes (`agg_daily_evm_token_transfer_metrics`, `agg_daily_evm_token_supply`, `agg_daily_evm_token_supply_chain`, `agg_daily_evm_token_metrics_chain`, weekly + monthly rollups) emit paired `_raw` + `_scrubbed` columns.
+- Parity cube source files retired.
+- EOA-join cleanup from supply cubes (PR #4736).
+- Phase 4 protocol_contracts unified design (`peg_stability_mechanism` umbrella, junction crosswalk dim, two-filter anti-join via `scrubbed_exclusion_*()` macros, QH `vs` vocabulary) — see `decisions/2026-05-19-*.md`.
+- QH comparison axes: `status_legacy_vs_scrubbed`, `status_legacy_vs_raw`, `status_scrubbed_vs_raw` (PR #4830).
+
+**STILL TRANSITIONAL ON `main`:**
+- `vw_evm_p2p_transfer_metrics.sql` + `macros/comparison/legacy_p2p_filter.sql` still exist (cleanup pending).
+- `p2p`/`artemis` branches in `macros/comparison/compare_stablecoin_volume_for_branch.sql` still present.
+- 6 `p2p_stablecoin_*` + 4 `artemis_stablecoin_*` rows in `metric_catalog_seed.csv` still present.
+- SVM metrics cube (`agg_daily_svm_token_transfer_metrics`) exists but lacks QH wiring + bridge crosswalk entries.
+- MoveVM/SVM enriched views still use inline `('treasury', 'bridge')` literals (have not converged to the `scrubbed_exclusion_contract_types()` macro path).
 
 The unambiguous destination is:
 
@@ -60,11 +74,11 @@ Full arm-by-arm filter inventory + per-metric mapping table at [`pipeline_arms.m
 | `legacy_methodology/` | Historical SQL archaeology for legacy arm filter sets | 8th — per-arm deep dive |
 | `nextgen_architecture/` | Nextgen `gold_protocol_contracts` schema + Bolton Option X | 9th — implementation context |
 | `cross_chain_anchor/` | Joanna's empirical drift findings (USDe, USDT, crvUSD) | 10th — empirical anchor |
-| `dim_tables_by_chain/` | Per-chain dim refs (17 chains) | 11th — operational ref |
-| `implementation_path/` | Parity-audit backwards-compat plan (Phase 2 sequencing) | 12th — historical implementation context |
+| `dim_tables_by_chain/` | Per-chain legacy dim refs (15 chains with premint/bridge dims + provenance schema-prospective) | 11th — operational ref |
+| `decisions/` | Per-decision dated docs (2026-05-19 protocol_contracts unified-design ratifications, PRs #4796/#4797/#4801/#4804/#4813/#4814/#4827/#4830) | 12th — Phase 4 chronology |
 | `gaps/` | Active gaps plus superseded `_p2p` / `_artemis` gap investigations retained for history | 13th — punch list / historical context |
-| `synthesis/` | Cross-lens synthesis + open questions (Phase 2 audit) | 14th — historical synthesis |
-| `rollout_playbook.md` | Per-chain parity-rollout playbook (Phase 2) | reference |
+| `archive/` | Fully-superseded docs (Phase 2 `implementation_path/`, `synthesis/`, `rename_history_audit_pending.md`) | 14th — historical reference only |
+| `rollout_playbook.md` | Per-chain parity-rollout playbook (Phase 2 sections marked historical) | reference |
 | `decisions_log.md` | Append-only ratified-decisions log (broader scope, parity-audit framing) | reference |
 | `sunset_decisions_log.md` | Sunset-specific chronological log | reference |
 
@@ -80,6 +94,14 @@ Full arm-by-arm filter inventory + per-metric mapping table at [`pipeline_arms.m
 - **#4735** — drift-fix: banners + INDEX + inventory + sunset_decisions_log + `pipeline_arms.md` + wallet_label_utilization_audit
 - **#4736** — EOA partial drop: supply cubes drop join (p2p_supply_* were `_p2p` mirrors); labeled views keep + `legacy_consumption_inventory.md` §"eoa_addresses assessment"
 - **#4737** — closed (no surviving artifact)
+- **#4796** — Phase 1: junction crosswalk dim schema + `peg_stability_mechanism` umbrella rename
+- **#4797** — Phase 2: crosswalk export script + initial 61+6 seed rows
+- **#4801** — Phase 2 followup: MakerDAO USDC PSM re-added with NULL parent + `token_collateral_circulating` crosswalk row
+- **#4804** — Phase 3: Option B two-filter anti-join via `scrubbed_exclusion_*()` macros
+- **#4813** — Phase 4 NEARVM extension (Rainbow + Omni Bridge wrap-mint)
+- **#4814** — Phase 4 composite `(chain, contract_address)` FK on crosswalk, warn-severity at landing
+- **#4827** — `status_lg_parity` → `status_legacy_vs_scrubbed` rename
+- **#4830** — QH vocabulary full-word `vs` pattern (5 identifier renames)
 
 ## Engineering team handoff brief
 

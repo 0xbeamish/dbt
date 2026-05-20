@@ -111,9 +111,9 @@ Build out per-metric + per-pipeline definitions across all of `documentation/met
 ## Open items still pending Chris ratify
 
 1. `_scrubbed` USD treatment when pricing missing — defaulting to RETAIN per ratified design (legacy COALESCE-to-1)
-2. Intra-CEX filter scope alignment — Peter audit pre-cutover (parity cube vs `legacy_all_filter.sql` macro)
-3. `status_lg_parity` rename timing in QH — atomic vs alias approach (cross-fleet w/ Erlich)
-4. Should the 6 wallet-dependent labels be sunset as a group? (Per Option C: NO for now; revisit if wallet tagging rebuilt)
+2. ~~Intra-CEX filter scope alignment — Peter audit pre-cutover (parity cube vs `legacy_all_filter.sql` macro)~~ RESOLVED by parity cube retirement — `_scrubbed` consumes `legacy_all_filter()` directly; self-transfer / intra-CEX semantics lifted to the upstream labeled-view `is_*_circulating` flags (Phase 3 Option B).
+3. ~~`status_lg_parity` rename timing in QH — atomic vs alias approach~~ SHIPPED via PR #4827 (`status_lg_parity` → `status_lg_scrubbed`) and PR #4830 (full-word `vs` pattern → `status_legacy_vs_scrubbed`, `status_legacy_vs_raw`, `status_scrubbed_vs_raw`).
+4. Should the 8 wallet-dependent labels be sunset as a group? (Per Option C: NO for now; revisit if wallet tagging rebuilt)
 5. Wallet-tagging rebuild trigger criterion
 
 ## Cross-references

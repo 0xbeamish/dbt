@@ -1,4 +1,4 @@
-> **📍 Pipeline arm:** daily_txns derives from the `_all` arm (same per-row filter universe as `transfer_volume_all`). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** `transfer_count` column on the production cube (will be paired with a `_scrubbed`-flavored variant post-Phase-2 cutover).
+> **📍 Pipeline arm:** daily_txns derives from the `_all` arm (same per-row filter universe as `transfer_volume_all`). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** paired `transfer_count_raw` + `transfer_count_scrubbed` columns on the production cube (wide-cube refactor has landed).
 
 ---
 
@@ -26,23 +26,20 @@ The defensive `from_address IS NOT NULL` check is a no-op in practice (mint even
 
 ## Nextgen
 
-Production: column [`transfer_count` on `agg_daily_evm_token_transfer_metrics.sql:152`](../../models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql):
+Production cube [`agg_daily_evm_token_transfer_metrics.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql) emits paired columns:
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql:150-155
-sum(amount_usd) as transfer_volume_usd,
-sum(amount_native)::float as transfer_volume_native,
-count(*) as transfer_count,
-count(distinct transaction_hash) as unique_transactions,
-count(distinct from_address) as unique_senders,
-count(distinct to_address) as unique_receivers,
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql (paired-column shape)
+sum(amount_usd) as transfer_volume_usd_raw,
+sum(amount_native)::float as transfer_volume_native_raw,
+count(*) as transfer_count_raw,
+-- paired _scrubbed columns via legacy_all_filter() macro
+sum(amount_usd_legacy) as transfer_volume_usd_scrubbed,
+sum(amount_native_legacy)::float as transfer_volume_native_scrubbed,
+count_if(amount_usd_legacy > 0 or amount_native_legacy > 0) as transfer_count_scrubbed,
 ```
 
-Chain-grain `transfer_count`: column on `agg_daily_evm_token_metrics_chain.sql:120`.
-
-Parity sibling (current, pre-cutover): `transfer_count` column on [`parity_agg_daily_evm_token_transfer_metrics`](../../models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql) — applies Fork F CASE-WHEN to zero rows where either side is a reserve address (`is_from_address_circulating AND is_to_address_circulating`).
-
-Post-Phase-2 cutover (per [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md)), the production cube will gain paired `transfer_count_raw` + `transfer_count_scrubbed` columns mirroring the transfer-volume pattern.
+Chain-grain pair: `transfer_count_raw` + `transfer_count_scrubbed` on `agg_daily_evm_token_metrics_chain.sql` (the `_scrubbed` variant additionally excludes `transfer_category IN ('mint','burn')` per PR #4594). The parity-cube sibling has been retired in favor of this paired-column shape.
 
 ## Drift expectation
 
@@ -58,7 +55,6 @@ Post-Phase-2 cutover (per [`../flavors/migration_from_legacy.md`](../flavors/mig
 - Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
 - Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql`
 - Chain-grain: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`
-- Parity cube: `nextgen_dbt/models/metrics/evm/parity/parity_agg_daily_evm_token_transfer_metrics.sql`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count.sql`
 - Related: [`transfer_volume_all.md`](transfer_volume_all.md) (shares the same filter universe)
 - Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F

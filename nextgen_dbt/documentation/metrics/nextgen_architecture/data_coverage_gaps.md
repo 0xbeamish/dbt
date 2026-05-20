@@ -34,12 +34,14 @@ Result:
 
 | Total bridge rows | Distinct chains |
 |---:|---:|
-| 21 | 5 |
+| 26 | 6 |
+
+(Updated 2026-05-20: ethereum 16, arbitrum 3, avalanche 3, near 2, hyperevm 1, tron 1. Original 21/5 figures were a snapshot from earlier in the Phase 2 audit.)
 
 ## Headline
 
-- **0 `contract_type='premint'` rows on EVM today.** All 16 premint rows in the entire dim are on Solana.
-- **21 bridge rows across 5 chains.** Coverage is similarly thin compared to legacy's per-chain leaf dim tables.
+- **0 `contract_type='premint'` rows on EVM today.** All 16 premint rows in the entire dim are on Solana. (Note: the Phase 3 Option B anti-join treats `'treasury'` + the relationship crosswalk equivalently for EVM purposes — the 0 EVM premint count does not mean EVM has no exclusion coverage.)
+- **26 bridge rows across 6 chains.** Coverage has expanded through Phase 2 and Phase 4 PRs but is still thinner than legacy's per-chain leaf dim tables.
 
 ## Why this matters
 

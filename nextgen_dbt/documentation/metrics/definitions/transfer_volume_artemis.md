@@ -54,10 +54,10 @@ Per ratified design ratify: the `_artemis` arm is sunset entirely from nextgen c
 
 **Why sunset:** combination of (a) wallet-tagging trust concern (the `_artemis` filter chain depends on the same `is_wallet` derivation that underlies the `_p2p` sunset — see [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md)), and (b) labels-dim integration complexity (the `dim_all_addresses_labeled_gold` legacy dim isn't directly available in nextgen).
 
-**What gets retired** (per PR #4735 Phase 5):
-- `_artemis` branch in `compare_stablecoin_volume_for_branch.sql` macro — eliminated
-- 3 `artemis_stablecoin_*` entries in `metric_catalog_seed.csv` — removed
-- Per-chain `compare_*_stablecoin_volume.sql` test files — simplified to drop `_artemis` branch invocation
+**Sunset cleanup status** (as of 2026-05-20):
+- 📋 `_artemis` branch in `macros/comparison/compare_stablecoin_volume_for_branch.sql` macro — STILL PRESENT
+- 📋 4 `artemis_stablecoin_*` entries in `nextgen_dbt/models/metrics/seeds/metric_catalog_seed.csv` — STILL PRESENT
+- 📋 Per-chain `compare_*_stablecoin_volume.sql` test files — still carry `_artemis` branch invocation in many cases (Phase 5 Option C cleanup pending)
 
 **What stays:** legacy `fact_<chain>_stablecoin_metrics_artemis` table remains on disk for historical reference.
 

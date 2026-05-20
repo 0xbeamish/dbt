@@ -11,8 +11,8 @@
 |---|---|---|
 | Number of flavor cubes per metric | 3 (production raw + parity legacy-recreation + per-branch legacy facts) | 1 (single materialized cube with paired `_raw` + `_scrubbed` columns) |
 | Flavor names in nextgen | `_all`, `_p2p`, `_artemis` (via parity branches) | `_raw`, `_scrubbed` |
-| QH migration axes | 3 (`status_lg_all`, `status_lg_p2p`, `status_lg_artemis`) | 1 (`status_legacy_vs_scrubbed`, formerly `status_lg_parity`) |
-| Parity cube role | Materialized `parity_agg_*` table, sibling to production | Retired post-soak; replaced by `_scrubbed` column |
+| QH migration axes | 3 (`status_lg_all`, `status_lg_p2p`, `status_lg_artemis`) | 3 derived from 2 flavors (`status_legacy_vs_scrubbed`, `status_legacy_vs_raw`, `status_scrubbed_vs_raw`) — full-word `vs` pattern ratified PR #4830 |
+| Parity cube role | Materialized `parity_agg_*` table, sibling to production | RETIRED — source files removed; paired columns landed on production cubes |
 | Legacy `_p2p` flavor | Active source for parity tests + QH metric | **SUNSET ENTIRELY** in nextgen. NO methodology inheritance. Legacy fact retained on disk for historical reference. |
 | Legacy `_artemis` flavor | Active source for parity tests | **SUNSET ENTIRELY** in nextgen. `_artemis`'s distinguishing methodology (MEV exclusion, broader intra-CEX/MM same-sub-category, Ethena c2c removal) is **NOT inherited into `_scrubbed`** — `_scrubbed` is legacy `_all` filter set ONLY. Legacy fact retained on disk for historical reference. |
 | Wallet-dependent labels (8 of 14 in `classify_labeled_transfer_type`) | Emitted + consumed by metric layer | EMIT preserved; metric-tier consumers removed during Option C cleanup |
@@ -21,7 +21,7 @@
 
 ## What stays the same
 
-- All 26 chain `ez_<chain>_stablecoin_metrics_by_address_with_labels` models continue to exist and are production-tagged. They get re-pointed to read `_raw` / `_scrubbed` columns instead of `_all` / `_p2p` / `_artemis` legacy facts in a future migration pass.
+- All 27 chain `ez_<chain>_stablecoin_metrics_by_address_with_labels` models (Phase 1a covers 27 chains; chain count rose from 26 → 27 when provenance was added to the breakdown silver `chain_list`) continue to exist and are production-tagged. They get re-pointed to read `_raw` / `_scrubbed` columns instead of `_all` / `_p2p` / `_artemis` legacy facts in a future migration pass.
 - The 6 stablecoin metrics surfaced in QH (transfer_volume_all, dau, transfer_count, supply, tokenholder_count) continue to exist with `_scrubbed` semantic. `_p2p` metric is dropped from QH (Option C ratified).
 - The labeled view `vw_evm_token_transfers_labeled` is the source-of-truth and unchanged.
 - The pricing layer (B-path / C-path / waterfall) is unchanged.
@@ -29,16 +29,17 @@
 
 ## What Gets Retired By The Rollout
 
-- `parity_agg_daily_token_transfer_metrics` (and sibling parity cubes) — materialization drops post-soak; `_scrubbed` column replaces it.
-- `_p2p` flavor as a QH parity test axis — dropped; no `status_lg_p2p` going forward.
-- `_artemis` flavor as a QH parity test axis — dropped; no `status_lg_artemis` going forward.
-- The `_p2p` branch in `compare_stablecoin_volume_for_branch.sql` macro — eliminated.
-- The `_artemis` branch in `compare_stablecoin_volume_for_branch.sql` macro — eliminated.
-- `vw_comparison_stablecoin_transfer_volume_p2p.sql` — deleted (Option C cleanup).
-- `vw_evm_p2p_transfer_metrics.sql` — deleted (Option C cleanup).
-- `p2p_stablecoin_*` + `artemis_stablecoin_*` entries in `metric_catalog_seed.csv` — removed (Option C cleanup).
-- `p2p_supply_usd`, `p2p_supply_native`, `p2p_holder_count` columns from `agg_daily_evm_token_supply` + `agg_daily_evm_token_supply_chain` — removed with the `_p2p` sunset.
-- `eoa_addresses` LEFT JOIN from the supply cubes — removed once `p2p_supply_*` columns are gone.
+Status as of 2026-05-20 (✅ done, 📋 still pending on `main`):
+
+- ✅ `parity_agg_daily_evm_token_*` (and sibling parity cubes) — source files removed; production cubes emit paired `_raw` + `_scrubbed` columns directly.
+- ✅ `vw_comparison_stablecoin_transfer_volume_p2p.sql` — deleted from `models/quality_hub/comparison/`.
+- ✅ `p2p_supply_usd`, `p2p_supply_native`, `p2p_holder_count` columns from `agg_daily_evm_token_supply` + `agg_daily_evm_token_supply_chain` — removed.
+- ✅ `eoa_addresses` LEFT JOIN from the supply cubes — removed (PR #4736).
+- 📋 `vw_evm_p2p_transfer_metrics.sql` — STILL EXISTS at `nextgen_dbt/models/metrics/evm/`. Slated for Option C cleanup.
+- 📋 `macros/comparison/legacy_p2p_filter.sql` — STILL EXISTS. Slated for cleanup once Option C lands.
+- 📋 `p2p`/`artemis` branches in `macros/comparison/compare_stablecoin_volume_for_branch.sql` — STILL PRESENT. Slated for elimination.
+- 📋 `p2p_stablecoin_*` (6 rows) + `artemis_stablecoin_*` (4 rows) entries in `nextgen_dbt/models/metrics/seeds/metric_catalog_seed.csv` — STILL PRESENT. Slated for removal.
+- 📋 `_p2p`/`_artemis` flavor as a QH parity test axis — already dropped from labels (`status_legacy_vs_*` only, no `status_lg_p2p`/`_artemis`).
 
 **NOT retired:**
 - Legacy `fact_<chain>_stablecoin_metrics_p2p` / `_artemis` fact tables remain on disk. Historical record. Queries against them are not blocked, but no QH / production code path consumes them.
@@ -59,23 +60,27 @@
 - **#4736** (DONE) — EOA partial drop: supply-cube joins drop (`p2p_supply_*` were `_p2p` flavor mirrors); labeled-view joins stay. Also side-effect-resolved A2 4XL parallelism bug.
 - **#4737** — closed (no surviving artifact).
 
-**Phase 2 — Single-cube materialization (PENDING):**
+**Phase 2 — Single-cube materialization (DONE):**
 
-1. Land `agg_daily_token_transfer_metrics` with paired `_raw` + `_scrubbed` columns. Preserve existing column names as aliases for `_raw` initially (avoids breaking current consumers).
-2. Validate empirically that `_scrubbed ≈ legacy_all` within tolerance for top-10 contracts per chain.
-3. Add `_scrubbed`-column reads to QH comparison cubes. Add `status_legacy_vs_scrubbed`. Keep `status_lg_parity` reading from parity cube as a redundant safety surface during cutover.
+1. ✅ `agg_daily_evm_token_transfer_metrics` (and supply/chain/symbol siblings, weekly + monthly rollups) ship with paired `_raw` + `_scrubbed` columns. Production-tagged.
+2. ✅ Empirical validation against `_scrubbed ≈ legacy_all` within tolerance (USDe ETH 2026-05-16: parity $409.6M vs legacy `_all` $409.8M, ~0.05% diff).
+3. ✅ `_scrubbed`-column reads added to QH comparison cubes. `status_legacy_vs_scrubbed` + `status_legacy_vs_raw` + `status_scrubbed_vs_raw` ship via PR #4830.
 
-**Phase 3 — Consumer migration (PENDING):**
+**Phase 3 — Consumer migration (PARTIAL):**
 
-4. Re-point `stablecoin_metrics_automatic_labels` macro to read `_raw` + `_scrubbed` from the new cube instead of `_all` + `_p2p` + `_artemis` from legacy facts. Cascades through all 26 chain `ez_*_stablecoin_metrics_by_address_with_labels` models. Per-chain validation pass.
+4. Re-point legacy consumers to read `_raw` + `_scrubbed` columns from the new cubes. Status: nextgen cubes are production-tagged but legacy `ez_<chain>_stablecoin_metrics_by_address_with_labels` models still read the legacy `_all` / `_p2p` / `_artemis` facts. Per-chain cutover sequencing is captured in `../decisions/2026-05-19-path-a-regen-sequencing.md`.
 
-**Phase 4 — Parity cube retirement (PENDING):**
+**Phase 4 — Parity cube retirement (DONE):**
 
-5. After ~30-day soak with `status_legacy_vs_scrubbed` healthy, drop parity cube materialization. Drop `status_lg_parity` column from QH.
+5. ✅ Parity cube source files removed; `_scrubbed` lives as a column on the production cubes.
 
-**Phase 5 — Option C label-tier cleanup (PENDING):**
+**Phase 5 — Option C label-tier cleanup (PARTIAL):**
 
-6. Delete `vw_comparison_stablecoin_transfer_volume_p2p.sql` + `vw_evm_p2p_transfer_metrics.sql`. Drop `_p2p`/`_artemis` branches from `compare_stablecoin_volume_for_branch.sql` macro. Remove `p2p_stablecoin_*` + `artemis_stablecoin_*` entries from `metric_catalog_seed.csv`.
+6. Cleanup of transitional surfaces. Status: `vw_comparison_stablecoin_transfer_volume_p2p.sql` deleted; `p2p_supply_*` columns + EOA join removed. Still pending: `vw_evm_p2p_transfer_metrics.sql`, `macros/comparison/legacy_p2p_filter.sql`, `p2p`/`artemis` branches in `compare_stablecoin_volume_for_branch.sql`, and the `p2p_stablecoin_*`/`artemis_stablecoin_*` rows (6+4) in `metric_catalog_seed.csv`.
+
+**Phase 6 — Protocol-contracts unified design (DONE via PRs #4796/#4797/#4801/#4804/#4813/#4814/#4827/#4830):**
+
+7. ✅ `peg_stability_mechanism` umbrella, junction crosswalk dim, two-filter anti-join via `scrubbed_exclusion_*()` macros, QH vocabulary rename. See `../decisions/2026-05-19-*.md` for the per-PR ratification chronology.
 
 **Phase 6 — View-tier refactor (FOLLOW-UP, queued):**
 

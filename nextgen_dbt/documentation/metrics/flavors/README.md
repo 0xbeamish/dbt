@@ -11,11 +11,11 @@ Nextgen ships **two flavors** of every transfer metric:
 | Flavor | What it is | Use case |
 |---|---|---|
 | **`_raw`** | Truly raw — no filters, every labeled transfer counted | The honest-flow metric; consumer-facing analytics that need to see everything |
-| **`_scrubbed`** | Legacy `_all` methodology recreation: NULL/zero filter + self-transfer exclusion + intra-CEX tx-level same-app exclusion + COALESCE-to-1 for missing prices | Migration-validation parity with legacy `_all`; consumer-facing default "reasonable" semantic |
+| **`_scrubbed`** | Legacy `_all` methodology recreation: NULL/zero filter (`coalesce(amount_usd, amount_native) > 0`) + COALESCE-to-1 for missing prices, applied through `legacy_all_filter()`. Self-transfer / intra-CEX exclusion are achieved upstream via the labeled-view `is_*_circulating` flags (Phase 3 Option B), not as separate cube-level filters. | Migration-validation parity with legacy `_all`; consumer-facing default "reasonable" semantic |
 
-**Architecturally:** the two flavors live as **paired columns in a single materialized cube** (single-cube architecture, ratified). Separate `parity_*` cube materialization is being retired. See [`raw.md`](raw.md) + [`scrubbed.md`](scrubbed.md) for precise definitions.
+**Architecturally:** the two flavors live as **paired columns in a single materialized cube** (single-cube architecture, ratified). Separate `parity_*` cube materialization has been retired. See [`raw.md`](raw.md) + [`scrubbed.md`](scrubbed.md) for precise definitions.
 
-**Implementation status:** this is the target flavor design. While rollout is in progress, `main` can still contain transitional parity cubes, `_p2p` / `_artemis` catalog entries, and QH comparison views. Those surfaces are migration scaffolding, not active product direction.
+**Implementation status (2026-05-20):** wide-cube refactor has landed — production cubes (`agg_daily_evm_token_transfer_metrics`, `agg_daily_evm_token_supply`, `agg_daily_evm_token_supply_chain`, `agg_daily_evm_token_metrics_chain`, weekly + monthly rollups) emit paired `_raw` + `_scrubbed` columns directly. `parity_*.sql` source files have been removed. EOA-join cleanup from supply cubes shipped via PR #4736. Cleanup still pending on `main`: `vw_evm_p2p_transfer_metrics.sql`, `macros/comparison/legacy_p2p_filter.sql`, the `p2p`/`artemis` branches inside `compare_stablecoin_volume_for_branch.sql`, and the `p2p_stablecoin_*`/`artemis_stablecoin_*` rows in `metric_catalog_seed.csv` are still in repo as transitional surfaces.
 
 ## What this replaces
 
@@ -24,22 +24,20 @@ Legacy had three flavor facts per chain: `fact_<chain>_stablecoin_metrics_all`, 
 - `_raw` is a **new shape** with no legacy counterpart (no legacy fact applied zero filters).
 - `_scrubbed` is the **direct nextgen equivalent of legacy `_all`** — same filter set, expected within tolerance.
 - `_p2p` is **SUNSET ENTIRELY in nextgen consumption**. Legacy fact retained on disk for historical reference; metric-tier consumers (vw_comparison_*_p2p, vw_evm_p2p_transfer_metrics, p2p catalog entries) are slated for cleanup as part of the migration.
-- `_artemis` is **SUNSET ENTIRELY in nextgen consumption**. Legacy `_artemis`'s distinguishing methodology — MEV exclusion, Ethena `contract_to_contract` removal, broader intra-CEX/MM same-sub-category exclusion — is **NOT inherited into `_scrubbed`**. `_scrubbed` is legacy `_all`'s filter set ONLY (NULL/zero + self-transfer + intra-CEX tx-level + COALESCE-to-1), "no more and no less." The intra-CEX tx-level filter that IS in `_scrubbed` comes from legacy `_all`'s basic filter set, NOT from `_artemis`'s broader scope. Legacy `_artemis` fact retained on disk for historical reference.
+- `_artemis` is **SUNSET ENTIRELY in nextgen consumption**. Legacy `_artemis`'s distinguishing methodology — MEV exclusion, Ethena `contract_to_contract` removal, broader intra-CEX/MM same-sub-category exclusion — is **NOT inherited into `_scrubbed`**. `_scrubbed` mirrors legacy `_all`'s thin filter set (NULL/zero + COALESCE-to-1) only. Self-transfer / intra-CEX semantics enter through the upstream labeled-view `is_*_circulating` flags (Phase 3 Option B), not as cube-level filters. Legacy `_artemis` fact retained on disk for historical reference.
 
 See [`migration_from_legacy.md`](migration_from_legacy.md) for the migration sequencing + per-PR breakdown.
 
 ## QH migration-validation surface
 
-Quality Hub diffs **one axis post-cutover:** nextgen `_scrubbed` ↔ legacy `_all`. Column rename: `status_lg_parity` → `status_legacy_vs_scrubbed` (or just `status_lg`).
+Quality Hub diffs **two axes post-cutover:** `status_legacy_vs_scrubbed` (legacy `_all` ↔ nextgen `_scrubbed`) and `status_legacy_vs_raw` (legacy `_all` ↔ nextgen `_raw`), plus `status_scrubbed_vs_raw` for internal consistency. The rename from the historical `status_lg_parity` shipped via PR #4827; further rename to the full-word `vs` pattern shipped via PR #4830 (see [`../decisions/2026-05-19-qh-vocabulary-full-word-vs-pattern.md`](../decisions/2026-05-19-qh-vocabulary-full-word-vs-pattern.md)).
 
-Reason: `_scrubbed` is the explicit semantic recreation of legacy `_all`. Empirically validated against USDe ETH 2026-05-16 (parity cube $409.6M ≈ legacy `_all` $409.8M, ~0.05% diff). If they agree at scale, migration is clean.
-
-`_raw` does NOT have a QH parity counterpart — by design. `_raw` is a new product, not a legacy mirror.
+Reason: `_scrubbed` is the explicit semantic recreation of legacy `_all`. Empirically validated against USDe ETH 2026-05-16 (parity cube $409.6M ≈ legacy `_all` $409.8M, ~0.05% diff). `_raw` is the no-filter cut — diff against legacy `_all` measures the cumulative effect of the legacy filters as data, not as a regression.
 
 ## Why this design
 
 The legacy three-flavor convention embedded multiple opinions in the cube layer:
-- `_all` = legacy-default filter set (NULL/zero + self-transfer + intra-CEX tx-level + COALESCE-to-1)
+- `_all` = legacy-default filter set (NULL/zero + COALESCE-to-1, plus upstream `fact_<chain>_stablecoin_transfers` filters)
 - `_p2p` = transfer-type subset (wallet-to-wallet + cex_deposit/withdrawal minus intra-CEX)
 - `_artemis` = `_all` + additional MEV-style removals (Ethena `contract_to_contract`, broader intra-CEX/MM same-sub-category)
 
@@ -49,7 +47,7 @@ The ratified design collapses this to:
 - **One materialized cube per metric grain.**
 - **Two paired columns per measure (`_raw` + `_scrubbed`).** Both emitted in a single SELECT-GROUP-BY pass over the labeled view via paired CASE-WHEN aggregations.
 - **Parity cube materialization retired.** The legacy-`_all` recreation lives as the `_scrubbed` column inside the production cube.
-- **`_p2p` and `_artemis` BOTH sunset from production / QH surfaces.** Neither flavor's distinguishing methodology is inherited anywhere in nextgen. Legacy facts are retained on disk for historical reference only, and transitional consumers are removed through the migration cleanup.
+- **`_p2p` and `_artemis` BOTH sunset from production / QH surfaces.** Neither flavor's distinguishing methodology is inherited anywhere in nextgen. Legacy facts are retained on disk for historical reference only, and transitional consumers are slated for cleanup (see `migration_from_legacy.md` for what's still extant in repo).
 
 Net outcome: ~50% reduction in cube materialization compute (parity cube eliminated), single migration-validation axis in QH, simpler consumer mental model.
 
@@ -60,10 +58,10 @@ USDe (`0x4c9edd5852cd905f086c759e8383e09bff1e68b3`) on Ethereum 2026-05-16:
 | Source | Volume native | Note |
 |---|---:|---|
 | `fact_ethereum_stablecoin_metrics_all` (legacy `_all`) | 409,803,950 | Baseline — `_scrubbed` mirrors this |
-| `parity_agg_daily_token_transfer_metrics` (current parity cube ≈ future `_scrubbed` column) | 409,605,435 | ~0.05% off legacy — successful recreation |
+| `agg_daily_evm_token_transfer_metrics.transfer_volume_native_scrubbed` (production `_scrubbed` column, validated via parity cube proxy at the time of ratify) | 409,605,435 | ~0.05% off legacy — successful recreation |
 | `fact_ethereum_stablecoin_metrics_artemis` (legacy `_artemis`) | 294,510,385 | -28% smaller than `_all`. **NOT inherited into `_scrubbed`** — the `_artemis` methodology (Ethena c2c removed + broader intra-CEX/MM) is sunset entirely |
 | `fact_ethereum_stablecoin_metrics_p2p` (legacy `_p2p`) | 16,609,245 | Transfer-type subset — sunset entirely |
-| `agg_daily_token_transfer_metrics` (current production cube ≈ future `_raw` column) | 578,948,233 | +41% larger than `_all` (no filters at all; validates `_raw` is a distinct product) |
+| `agg_daily_evm_token_transfer_metrics.transfer_volume_native_raw` (production `_raw` column) | 578,948,233 | +41% larger than `_all` (no filters at all; validates `_raw` is a distinct product) |
 
 USDT ETH 2026-05-16: legacy `_all` $7.81B; nextgen production $8.03B (+2.78%) — smaller delta because USDT is p2p-dominant, less c2c flow than USDe.
 

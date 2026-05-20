@@ -31,8 +31,8 @@ Grep of `nextgen_dbt/` (models + macros + tests + schema.yml + seeds):
 
 | Label | Total refs | Direct cube/view consumers | Test consumers | Documentation refs |
 |---|---:|---|---|---|
-| `p2p` | 27 | `vw_comparison_stablecoin_transfer_volume_p2p.sql` (lines 61, 75); `vw_migration_validation_three_way_token_transfer.sql` (lines 117, 131); `vw_evm_p2p_transfer_metrics.sql`; `metrics_parity_index.yml` (line 89) | `test_classify_labeled_transfer_type.sql`; per-chain `compare_*_stablecoin_volume.sql` (27 files) | schema.yml accepted_values |
-| `cex_deposit` + `cex_withdrawal` + `cex_internal` | 22 combined | `metric_catalog_seed.csv` (12 `p2p_stablecoin_*` + 3 `artemis_stablecoin_*` route via filter); `metrics_parity_index.yml` (lines 519, 560 — nextgen-only metrics) | `test_classify_labeled_transfer_type.sql` (lines 45-97) | schema.yml accepted_values |
+| `p2p` | varies | `vw_evm_p2p_transfer_metrics.sql` (still present, pending cleanup); `metrics_parity_index.yml`. Historical: `vw_comparison_stablecoin_transfer_volume_p2p.sql` + `vw_migration_validation_three_way_token_transfer.sql` were referenced before they were deleted. | `test_classify_labeled_transfer_type.sql`; per-chain `compare_*_stablecoin_volume.sql` | schema.yml accepted_values |
+| `cex_deposit` + `cex_withdrawal` + `cex_internal` | combined | `metric_catalog_seed.csv` (6 `p2p_stablecoin_*` + 4 `artemis_stablecoin_*` route via filter — pending Option C cleanup); `metrics_parity_index.yml` (nextgen-only metrics) | `test_classify_labeled_transfer_type.sql` | schema.yml accepted_values |
 | `defi_deposit` + `defi_withdrawal` | 12 combined | none direct (catalog routes only) | `test_classify_labeled_transfer_type.sql` (lines 117-146) | schema.yml accepted_values |
 | `wallet_to_contract` + `contract_to_wallet` | 28 combined | none direct (preserved in labeled_transfer_type grain via production cube) | `test_classify_labeled_transfer_type.sql` validation | schema.yml accepted_values (lines 130-131, 379-380, 848-849, 1018-1019) |
 
@@ -43,10 +43,10 @@ Grep of `nextgen_dbt/` (models + macros + tests + schema.yml + seeds):
 | `classify_labeled_transfer_type` macro itself | **Critical** | Emission point; refactoring impacts all 7 labeled views across all VMs |
 | `agg_daily_evm_token_metrics_chain_transfer_type` cube | **Critical** | Grain includes `labeled_transfer_type`; all 14 values materialized; downstream consumers query specific labels |
 | `agg_daily_evm_token_transfer_metrics` (production cube / `_raw` flavor) | **Critical** | Grain includes `labeled_transfer_type`; `_raw` semantic preserves all 14 enum values |
-| `vw_comparison_stablecoin_transfer_volume_p2p.sql` + migration_validation views | **Convenience** — retire with `_p2p` flavor sunset | Loses meaning post `_p2p` retirement |
-| `vw_evm_p2p_transfer_metrics.sql` | **Convenience** — retire with `_p2p` flavor sunset | Filters on `labeled_transfer_type='p2p'` |
-| `metric_catalog_seed.csv` p2p/artemis entries | **Dead-code post-sunset** | 12 `p2p_stablecoin_*` + 3 `artemis_stablecoin_*` entries become orphaned |
-| Per-chain `compare_*_stablecoin_volume.sql` tests (27 files) | **Convenience** — simplify post-sunset | Each invokes branch macro 3x (all/p2p/artemis); reduces to 1 invocation post-sunset |
+| `vw_comparison_stablecoin_transfer_volume_p2p.sql` + migration_validation 3-way view | **DELETED** | Already retired with the `_p2p` flavor sunset; both views no longer in repo |
+| `vw_evm_p2p_transfer_metrics.sql` | **Convenience** — retire with `_p2p` flavor sunset (still present, pending) | Filters on `labeled_transfer_type='p2p'` |
+| `metric_catalog_seed.csv` p2p/artemis entries | **Dead-code post-sunset** | 6 `p2p_stablecoin_*` + 4 `artemis_stablecoin_*` entries become orphaned (still present, pending Option C cleanup) |
+| Per-chain `compare_*_stablecoin_volume.sql` tests | **Convenience** — simplify post-sunset | Each invokes branch macro per branch; reduces to 1 invocation post-sunset |
 | Production cube schema.yml accepted_values (~75 entries) | **Convenience** | Mostly documentation; would shrink to the surviving labels |
 
 **No downstream `ez_*` models** in nextgen_dbt consume the wallet-dependent labels (the 26 `ez_<chain>_stablecoin_metrics_by_address_with_labels` models are LEGACY tree consumers of legacy facts; not affected by nextgen label sunset).

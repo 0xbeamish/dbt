@@ -76,6 +76,24 @@ models:
           - not_null:
               config:
                 where: "block_date >= current_date - 3 and block_date < current_date"
+      - name: transfer_classification
+        description: >
+          User-facing classification derived via a CASE over (transfer_category,
+          pc_from.contract_type, pc_to.contract_type). Five-value enum: mint /
+          burn / reserve_release / reserve_deposit / transfer. Continues using
+          the legacy contract_type predicate; bridge custody transfers fall
+          through to 'transfer' under this enum (the Phase 4 crosswalk-derived
+          is_*_address_circulating flags still correctly exclude bridge custody
+          from circulating supply). The ELSE branch maps long-tail bronze
+          'other' rows (NEAR DeFi actions like add_liquidity / order_added) to
+          'transfer' for downstream consumers. Multi-valued classification
+          migrates to the crosswalk in Phase 5 alongside the EVM Phase 5
+          transfer_classification rewrite.
+        tests:
+          - accepted_values:
+              values: ['mint', 'burn', 'reserve_release', 'reserve_deposit', 'transfer']
+              config:
+                where: "block_date >= current_date - 3 and block_date < current_date"
       - name: is_supply_increase_release
         description: >
           Boolean — TRUE when from_address is a crosswalk-tagged reserve releasing
@@ -98,24 +116,6 @@ models:
           + null-safety as is_to_address_circulating.
         tests:
           - not_null:
-              config:
-                where: "block_date >= current_date - 3 and block_date < current_date"
-      - name: transfer_classification
-        description: >
-          User-facing classification derived via a CASE over (transfer_category,
-          pc_from.contract_type, pc_to.contract_type). Five-value enum: mint /
-          burn / reserve_release / reserve_deposit / transfer. Continues using
-          the legacy contract_type predicate; bridge custody transfers fall
-          through to 'transfer' under this enum (the Phase 4 crosswalk-derived
-          is_*_address_circulating flags still correctly exclude bridge custody
-          from circulating supply). The ELSE branch maps long-tail bronze
-          'other' rows (NEAR DeFi actions like add_liquidity / order_added) to
-          'transfer' for downstream consumers. Multi-valued classification
-          migrates to the crosswalk in Phase 5 alongside the EVM Phase 5
-          transfer_classification rewrite.
-        tests:
-          - accepted_values:
-              values: ['mint', 'burn', 'reserve_release', 'reserve_deposit', 'transfer']
               config:
                 where: "block_date >= current_date - 3 and block_date < current_date"
 

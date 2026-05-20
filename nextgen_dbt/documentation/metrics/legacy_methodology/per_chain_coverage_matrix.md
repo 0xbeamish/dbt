@@ -79,13 +79,17 @@ Note: arbitrum IS in `bridge_chains` (so the bridge-supply silver uses its bridg
 
 ## §4 — How the consumer set picks chains
 
-Cross-chain union (the published legacy comparison-view source) at [`agg_daily_stablecoin_breakdown_with_labels_silver.sql:34`](../../../../models/metrics/stablecoins/breakdowns/agg_daily_stablecoin_breakdown_with_labels_silver.sql):
+Cross-chain union (the published legacy comparison-view source) at [`agg_daily_stablecoin_breakdown_with_labels_silver.sql:35`](../../../../models/metrics/stablecoins/breakdowns/agg_daily_stablecoin_breakdown_with_labels_silver.sql):
 
 ```jinja
-{% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near', 'monad', 'tempo'] %}
+{% set chain_list = ['arbitrum', 'avalanche', 'base', 'bsc', 'celo', 'ethereum', 'mantle', 'optimism', 'polygon', 'solana', 'sui', 'ton', 'tron', 'sonic', 'kaia', 'aptos', 'ripple', 'stellar', 'sei', 'hyperevm', 'katana', 'linea', 'plasma', 'near', 'monad', 'tempo', 'provenance'] %}
 ```
 
-26 chains in scope for the published supply silver. **Includes all 17 chains with dim tables PLUS 9 EVM chains without dim tables** (relying on the per-chain `ez_<chain>_stablecoin_metrics_by_address_with_labels.sql` to produce the right shape via the labels macro's pass-through branch).
+27 chains in scope for the published supply silver (provenance was added since the original Phase 2 audit). **Includes the chains with dim tables PLUS additional EVM chains without dim tables** (relying on the per-chain `ez_<chain>_stablecoin_metrics_by_address_with_labels.sql` to produce the right shape via the labels macro's pass-through branch).
+
+Note: `tempo` now has a `fact_tempo_stablecoin_premint_addresses.sql` file in `models/staging/tempo/`, even though the transfers-tagging macro (`agg_chain_stablecoin_transfers.sql:329-355` no-dim branch) still treats tempo as a no-dim chain. This is a fourth asymmetry pattern (premint dim file committed but not yet consumed by the transfers macro) — analogous to avalanche/polygon's labels-only-zeroing asymmetry.
+
+`provenance` is in the chain_list but has NO premint or bridge dim SQL files committed in `models/staging/provenance/` — its branch in both labels and transfers macros is the default pass-through.
 
 The chain_list above is broader than the `premint_chains` set in §2 — meaning the published comparison-view source supports chains beyond the dim-table-having ones. The fold-in scope should match this broader chain_list, not the narrower premint_chains set.
 
