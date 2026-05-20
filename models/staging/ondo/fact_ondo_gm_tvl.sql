@@ -87,6 +87,7 @@ WITH trades AS (
         , SUM(balance_native) AS supply_native
     FROM {{ ref("fact_ondo_bsc_address_balances") }}
     WHERE balance_native > 0
+      AND UPPER(token) NOT LIKE 'T-%'
     GROUP BY 1, 2, 3
 )
 
@@ -104,11 +105,69 @@ WITH trades AS (
         AND b.symbol = p.symbol
 )
 
-{# Combine Ethereum + BSC into unified date spine #}
+{# Solana TVL — derived from holder balance snapshots, mirrors BSC #}
+, solana_balances AS (
+    SELECT
+        date
+        , 'solana' AS chain
+        , token AS symbol
+        , SUM(balance_native) AS supply_native
+    FROM {{ ref("fact_ondo_solana_address_balances") }}
+    WHERE balance_native > 0
+      AND UPPER(token) NOT LIKE 'T-%'
+    GROUP BY 1, 2, 3
+)
+
+, solana_tvl AS (
+    SELECT
+        b.date
+        , b.chain
+        , b.symbol
+        , p.price
+        , b.supply_native AS quantity
+        , ROUND(b.supply_native * p.price, 2) AS tvl
+    FROM solana_balances b
+    LEFT JOIN prices p
+        ON b.date = p.date
+        AND b.symbol = p.symbol
+)
+
+{# HyperEVM TVL — derived from holder balance snapshots, mirrors BSC/Solana #}
+, hyperevm_balances AS (
+    SELECT
+        date
+        , 'hyperevm' AS chain
+        , token AS symbol
+        , SUM(balance_native) AS supply_native
+    FROM {{ ref("fact_ondo_hyperevm_address_balances") }}
+    WHERE balance_native > 0
+      AND UPPER(token) NOT LIKE 'T-%'
+    GROUP BY 1, 2, 3
+)
+
+, hyperevm_tvl AS (
+    SELECT
+        b.date
+        , b.chain
+        , b.symbol
+        , p.price
+        , b.supply_native AS quantity
+        , ROUND(b.supply_native * p.price, 2) AS tvl
+    FROM hyperevm_balances b
+    LEFT JOIN prices p
+        ON b.date = p.date
+        AND b.symbol = p.symbol
+)
+
+{# Combine Ethereum + BSC + Solana + HyperEVM into unified date spine #}
 , all_chains AS (
     SELECT date, chain, symbol, price, quantity, tvl FROM eth_tvl_cte
     UNION ALL
     SELECT date, chain, symbol, price, quantity, tvl FROM bsc_tvl
+    UNION ALL
+    SELECT date, chain, symbol, price, quantity, tvl FROM solana_tvl
+    UNION ALL
+    SELECT date, chain, symbol, price, quantity, tvl FROM hyperevm_tvl
 )
 
 , all_chain_symbols AS (
@@ -119,6 +178,10 @@ WITH trades AS (
     SELECT MIN(DATE_TRUNC(DAY, block_timestamp)) AS min_date FROM trades
     UNION ALL
     SELECT MIN(date) AS min_date FROM bsc_balances
+    UNION ALL
+    SELECT MIN(date) AS min_date FROM solana_balances
+    UNION ALL
+    SELECT MIN(date) AS min_date FROM hyperevm_balances
 )
 
 , date_spine AS (
