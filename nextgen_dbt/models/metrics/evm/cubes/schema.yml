@@ -3203,7 +3203,7 @@ models:
       - `supply_usd` / `supply_native` — total supply across all holder addresses
         (matches legacy stablecoin_supply convention; treasury / bridge addresses
         included). Consumers needing circulating-only can filter on
-        `is_circulating_for_this_token = FALSE` against vw_evm_address_balances_labeled
+        `is_circulating_for_this_token = TRUE` against vw_evm_address_balances_labeled
         at query time, or sum supply_usd here and subtract a separately-computed
         reserves figure.
       - `holder_count` — distinct holder addresses with `balance_native > 0` on this
