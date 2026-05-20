@@ -3,7 +3,7 @@ version: 2
 models:
   - name: agg_daily_nearvm_token_transfer_metrics
     description: |
-      CORE.METRICS.DAILY_NEARVM_TOKEN_TRANSFER_METRICS — NEARVM-family per-VM cube.
+      METRICS.NEARVM.DAILY_TOKEN_TRANSFER_METRICS — NEARVM-family per-VM cube.
 
       Mirrors agg_daily_evm_token_transfer_metrics column shape and aggregation semantics for
       NEARVM (NEAR family). Reads vw_nearvm_stablecoin_token_transfers_labeled directly.

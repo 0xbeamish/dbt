@@ -3,17 +3,17 @@
 
 ## Pattern
 
-One cube per VM family writes to its own table in `CORE.METRICS`:
+One cube per VM family writes to its own per-VM schema in the `METRICS` database (post-#4674 graduation — table-name infix dropped, VM lifted into the schema):
 
-| VM      | Cube model                                  | Output table                                          |
-|---------|---------------------------------------------|-------------------------------------------------------|
-| EVM     | agg_daily_evm_token_transfer_metrics            | CORE.METRICS.daily_token_transfer_metrics             |
-| SVM     | agg_daily_svm_token_transfer_metrics        | CORE.METRICS.daily_svm_token_transfer_metrics         |
-| MoveVM  | agg_daily_movevm_token_transfer_metrics     | CORE.METRICS.daily_movevm_token_transfer_metrics      |
-| NearVM  | agg_daily_nearvm_token_transfer_metrics     | CORE.METRICS.daily_nearvm_token_transfer_metrics      |
-| TVM     | agg_daily_tvm_token_transfer_metrics        | CORE.METRICS.daily_tvm_token_transfer_metrics         |
-| XRPL    | agg_daily_xrpl_token_transfer_metrics       | CORE.METRICS.daily_xrpl_token_transfer_metrics        |
-| Stellar | agg_daily_stellar_token_transfer_metrics    | CORE.METRICS.daily_stellar_token_transfer_metrics     |
+| VM      | Cube model                                  | Output table                                       |
+|---------|---------------------------------------------|----------------------------------------------------|
+| EVM     | agg_daily_evm_token_transfer_metrics        | METRICS.EVM.daily_token_transfer_metrics           |
+| SVM     | agg_daily_svm_token_transfer_metrics        | METRICS.SVM.daily_token_transfer_metrics           |
+| MoveVM  | agg_daily_movevm_token_transfer_metrics     | METRICS.MOVEVM.daily_token_transfer_metrics        |
+| NearVM  | agg_daily_nearvm_token_transfer_metrics     | METRICS.NEARVM.daily_token_transfer_metrics        |
+| TVM     | agg_daily_tvm_token_transfer_metrics        | METRICS.TVM.daily_token_transfer_metrics           |
+| XRPL    | agg_daily_xrpl_token_transfer_metrics       | METRICS.XRPL.daily_token_transfer_metrics          |
+| Stellar | agg_daily_stellar_token_transfer_metrics    | METRICS.STELLAR.daily_token_transfer_metrics       |
 
 ## Column-shape parity
 
@@ -32,7 +32,7 @@ Column values can vary per-VM (e.g., release/deposit are 0 on VMs without treasu
 Each per-VM cube is a copy of agg_daily_evm_token_transfer_metrics with these surgical changes:
 
 1. Source view: per-VM labeled view (vw_svm_*, vw_movevm_*, etc.) instead of vw_evm_token_transfers_labeled
-2. Output alias: daily_VM_token_transfer_metrics
+2. Output alias: daily_token_transfer_metrics (VM lives in the schema name, not the alias — post-#4674)
 3. Detection bridge table name: _sc_VM_detected_contracts (per-VM scoping prevents session-temp collisions)
 4. Recency consumer model name: VM_token_transfer_metrics
 5. Warehouse prehook: per-VM warehouse pool (NEXTGEN_SOLANA_* for SVM, NEXTGEN_EVM_* for EVM, etc.)
@@ -72,16 +72,16 @@ For the 5 non-SVM/non-EVM VMs, building the cube also requires building vw_VM_to
 After all 7 cubes ship, validate parity with:
 
     WITH all_cube_columns AS (
-        SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE
-        FROM CORE.INFORMATION_SCHEMA.COLUMNS
-        WHERE TABLE_SCHEMA = 'METRICS'
-          AND TABLE_NAME LIKE 'DAILY_%TOKEN_TRANSFER_METRICS'
+        SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE
+        FROM METRICS.INFORMATION_SCHEMA.COLUMNS
+        WHERE TABLE_NAME = 'DAILY_TOKEN_TRANSFER_METRICS'
+          AND TABLE_SCHEMA IN ('EVM', 'SVM', 'MOVEVM', 'NEARVM', 'TVM', 'XRPL', 'STELLAR')
     )
-    SELECT COLUMN_NAME, DATA_TYPE, COUNT(*) AS tables_with_column
+    SELECT COLUMN_NAME, DATA_TYPE, COUNT(*) AS schemas_with_column
     FROM all_cube_columns
     GROUP BY 1, 2
     HAVING COUNT(*) != 7
-    ORDER BY tables_with_column;
+    ORDER BY schemas_with_column;
 
 Zero rows = full parity. Any rows = column drift to investigate.
 
@@ -117,7 +117,7 @@ columns, so unification at the cube layer is cheap.
 
 | Cube model                  | Output table                          | Legs (UNION ALL)                            |
 |-----------------------------|---------------------------------------|---------------------------------------------|
-| agg_daily_chain_metrics     | CORE.METRICS.daily_chain_metrics      | Stellar today; other chains plug in via additional CTEs |
+| agg_daily_chain_metrics     | METRICS.SHARED.daily_chain_metrics    | Stellar today; other chains plug in via additional CTEs |
 
 Stellar is the first leg in this cube. Subsequent chains add a per-chain CTE
 that produces the same column set; non-applicable columns (chain-specific

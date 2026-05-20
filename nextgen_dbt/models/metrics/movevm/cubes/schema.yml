@@ -3,7 +3,7 @@ version: 2
 models:
   - name: agg_daily_movevm_token_transfer_metrics
     description: |
-      CORE.METRICS.DAILY_MOVEVM_TOKEN_TRANSFER_METRICS — MoveVM-family per-VM cube.
+      METRICS.MOVEVM.DAILY_TOKEN_TRANSFER_METRICS — MoveVM-family per-VM cube.
 
       Mirrors agg_daily_evm_token_transfer_metrics column shape and aggregation semantics for
       MoveVM (Aptos today; Sui will join the family via movevm_chains_config()). Reads

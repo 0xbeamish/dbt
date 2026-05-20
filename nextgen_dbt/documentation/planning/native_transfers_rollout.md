@@ -187,7 +187,7 @@ Parity checks compare `amount_raw` only — `amount_native` differences are expe
 
 | Bucket | Legacy model | Pass criteria |
 |---|---|---|
-| **B1** (full P2P parity) | `fact_<chain>_p2p_native_transfers` | (1) daily `amount_raw` volume diff ≤ ±10% on last 30 days; (2) `native_transfer_source` distribution: `trace` dominant, `gas_fee` non-zero, `tx_value` = 0; (3) `from_eoa_pct` ≥ 90%; (4) `CORE.METRICS.EVM_P2P_TRANSFER_METRICS` returns non-zero rows for chain |
+| **B1** (full P2P parity) | `fact_<chain>_p2p_native_transfers` | (1) daily `amount_raw` volume diff ≤ ±10% on last 30 days; (2) `native_transfer_source` distribution: `trace` dominant, `gas_fee` non-zero, `tx_value` = 0; (3) `from_eoa_pct` ≥ 90%; (4) `METRICS.EVM.P2P_TRANSFER_METRICS` returns non-zero rows for chain |
 | **B2** (volume/count) | `fact_<chain>_native_token_transfers` | (1) daily transfer count within ±20% of legacy on last 30 days; (2) top-100 sender addresses overlap ≥ 70% with legacy; (3) `trace` + `gas_fee` sources populated |
 | **B3** (tron, `tx_value` only) | `fact_tron_p2p_native_transfers` | (1) daily count within ±30% (source divergence expected — legacy uses Flipside traces, nextgen uses tx.value); (2) explicit note in validation report explaining source difference; (3) `tx_value` + `gas_fee` sources populated, no `trace` |
 | **B4** (sei, non-standard) | `fact_sei_evm_native_transfers` | same as B2 |

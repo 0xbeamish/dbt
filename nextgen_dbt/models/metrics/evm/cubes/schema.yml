@@ -9,7 +9,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_TRANSFER_METRICS — Phase 1.1 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_TRANSFER_METRICS — Phase 1.1 of metrics-mart v1.
 
       Agnostic-family transfer-metrics cube with v1 cheat filter scoping to stablecoins.
       Reads vw_evm_token_transfers_labeled directly (single-hop per §A4 DIRECT-EVERYWHERE
@@ -242,7 +242,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_ADDRESS_METRICS — Phase 1.2 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_ADDRESS_METRICS — Phase 1.2 of metrics-mart v1.
 
       Address-grain (sender-level) stablecoin cube — one row per
       (date, chain, sender, token, transfer-type). Foundation for cohort, whale-tracking,
@@ -461,7 +461,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.3 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.3 of metrics-mart v1.
 
       Chain+token-grain stablecoin cube — drops labeled_transfer_type from the §1.1 grain so
       unique_senders is grain-correct for "per-chain per-token daily DAU" without summing
@@ -627,7 +627,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_METRICS_CHAIN — Phase 1.3 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_METRICS_CHAIN — Phase 1.3 of metrics-mart v1.
 
       Chain-grain stablecoin cube — chain-level totals per asset class. unique_senders is
       grain-correct for "chain-level stablecoin DAU across all in-scope contracts" (no
@@ -797,7 +797,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.3 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.3 of metrics-mart v1.
 
       Chain + transfer-type grain stablecoin cube — "Ethereum cex_deposit DAU across all
       in-scope asset classes" shape. unique_senders is grain-correct at this grain.
@@ -967,7 +967,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.3 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.3 of metrics-mart v1.
 
       Per-contract per-transfer-type cube — "USDC p2p DAU per chain" shape (chain disambiguation
       via contract_address since each chain's stablecoin lives at a distinct address).
@@ -1152,7 +1152,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_METRICS_SYMBOL — Phase 1.3 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_METRICS_SYMBOL — Phase 1.3 of metrics-mart v1.
 
       Per-contract daily totals across all transfer types — "USDC daily volume across chains"
       shape (chain disambiguation via contract_address). Smallest of the §1.3 cubes (~50/day
@@ -1319,7 +1319,7 @@ models:
 
   - name: agg_weekly_evm_token_transfer_metrics
     description: |
-      CORE.METRICS.WEEKLY_EVM_TOKEN_TRANSFER_METRICS — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.WEEKLY_TOKEN_TRANSFER_METRICS — Phase 1.9 of metrics-mart v1.
 
       Weekly rollup of agg_daily_evm_token_transfer_metrics (§1.1 sibling). Additive
       metrics SUM from the daily cube; distinct-count metrics recompute fresh on
@@ -1490,7 +1490,7 @@ models:
 
   - name: agg_weekly_evm_token_metrics_chain_token
     description: |
-      CORE.METRICS.WEEKLY_EVM_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.WEEKLY_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.9 of metrics-mart v1.
 
       Weekly rollup of agg_daily_evm_token_metrics_chain_token (§1.3 sibling). Distinct
       counts recompute fresh per §A5; additive metrics SUM from daily cube.
@@ -1638,7 +1638,7 @@ models:
 
   - name: agg_weekly_evm_token_metrics_chain
     description: |
-      CORE.METRICS.WEEKLY_EVM_TOKEN_METRICS_CHAIN — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.WEEKLY_TOKEN_METRICS_CHAIN — Phase 1.9 of metrics-mart v1.
 
       Weekly rollup of agg_daily_evm_token_metrics_chain (§1.3 sibling). Native-denominated
       metrics OMITTED — chain-grain across multiple stablecoin contracts mixes
@@ -1757,7 +1757,7 @@ models:
 
   - name: agg_weekly_evm_token_metrics_chain_transfer_type
     description: |
-      CORE.METRICS.WEEKLY_EVM_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.WEEKLY_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
 
       Weekly rollup of agg_daily_evm_token_metrics_chain_transfer_type (§1.3 sibling).
       Native-denominated metrics OMITTED (chain-grain rationale).
@@ -1881,7 +1881,7 @@ models:
 
   - name: agg_weekly_evm_token_metrics_symbol_transfer_type
     description: |
-      CORE.METRICS.WEEKLY_EVM_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.WEEKLY_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
 
       Weekly rollup of agg_daily_evm_token_metrics_symbol_transfer_type (§1.3 sibling).
       Native-denominated metrics RETAINED. Chain disambiguation via contract_address
@@ -2022,7 +2022,7 @@ models:
 
   - name: agg_weekly_evm_token_metrics_symbol
     description: |
-      CORE.METRICS.WEEKLY_EVM_TOKEN_METRICS_SYMBOL — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.WEEKLY_TOKEN_METRICS_SYMBOL — Phase 1.9 of metrics-mart v1.
 
       Weekly rollup of agg_daily_evm_token_metrics_symbol (§1.3 sibling). Native-denominated
       metrics RETAINED. Smallest of the §1.9 cubes (~50 rows/week stablecoin scope).
@@ -2156,7 +2156,7 @@ models:
 
   - name: agg_monthly_evm_token_transfer_metrics
     description: |
-      CORE.METRICS.MONTHLY_EVM_TOKEN_TRANSFER_METRICS — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.MONTHLY_TOKEN_TRANSFER_METRICS — Phase 1.9 of metrics-mart v1.
 
       Monthly rollup of agg_daily_evm_token_transfer_metrics (§1.1 sibling). Same shape
       as agg_weekly_evm_token_transfer_metrics with month_start_date + 92-day lookback.
@@ -2308,7 +2308,7 @@ models:
 
   - name: agg_monthly_evm_token_metrics_chain_token
     description: |
-      CORE.METRICS.MONTHLY_EVM_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.MONTHLY_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.9 of metrics-mart v1.
 
       Monthly rollup of agg_daily_evm_token_metrics_chain_token (§1.3 sibling).
       Native-denominated metrics RETAINED. enabled=false initially.
@@ -2453,7 +2453,7 @@ models:
 
   - name: agg_monthly_evm_token_metrics_chain
     description: |
-      CORE.METRICS.MONTHLY_EVM_TOKEN_METRICS_CHAIN — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.MONTHLY_TOKEN_METRICS_CHAIN — Phase 1.9 of metrics-mart v1.
 
       Monthly rollup of agg_daily_evm_token_metrics_chain (§1.3 sibling). Native-denominated
       metrics OMITTED (chain-grain rationale). enabled=false initially.
@@ -2569,7 +2569,7 @@ models:
 
   - name: agg_monthly_evm_token_metrics_chain_transfer_type
     description: |
-      CORE.METRICS.MONTHLY_EVM_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.MONTHLY_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
 
       Monthly rollup of agg_daily_evm_token_metrics_chain_transfer_type (§1.3 sibling).
       Native-denominated metrics OMITTED (chain-grain rationale). enabled=false initially.
@@ -2691,7 +2691,7 @@ models:
 
   - name: agg_monthly_evm_token_metrics_symbol_transfer_type
     description: |
-      CORE.METRICS.MONTHLY_EVM_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.MONTHLY_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
 
       Monthly rollup of agg_daily_evm_token_metrics_symbol_transfer_type (§1.3 sibling).
       Native-denominated metrics RETAINED. Chain disambiguation via contract_address.
@@ -2830,7 +2830,7 @@ models:
 
   - name: agg_monthly_evm_token_metrics_symbol
     description: |
-      CORE.METRICS.MONTHLY_EVM_TOKEN_METRICS_SYMBOL — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.MONTHLY_TOKEN_METRICS_SYMBOL — Phase 1.9 of metrics-mart v1.
 
       Monthly rollup of agg_daily_evm_token_metrics_symbol (§1.3 sibling). Native-denominated
       metrics RETAINED. Smallest of the §1.9 cubes (~50 rows/month stablecoin scope).
@@ -2969,7 +2969,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_METRICS_BY_ENTITY — Phase 1.10 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_METRICS_BY_ENTITY — Phase 1.10 of metrics-mart v1.
 
       Entity-grain spatial rollup of agg_daily_evm_token_transfer_metrics (§1.1) up to
       protocol-entity (artemis_protocol_id) per ratification §A3 (2026-04-23, Option 1).
@@ -3170,7 +3170,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_SUPPLY — Phase 2.2 of metrics-mart v1.
+      METRICS.EVM.DAILY_TOKEN_SUPPLY — Phase 2.2 of metrics-mart v1.
 
       Agnostic-family supply cube with v1 cheat filter scoping to stablecoins.
       Reads vw_evm_address_balances_labeled directly (one balance row per
@@ -3464,7 +3464,7 @@ models:
 
   - name: agg_daily_evm_token_supply_chain
     description: |
-      CORE.METRICS.DAILY_EVM_TOKEN_SUPPLY_CHAIN — chain-grain sibling of agg_daily_evm_token_supply.
+      METRICS.EVM.DAILY_TOKEN_SUPPLY_CHAIN — chain-grain sibling of agg_daily_evm_token_supply.
 
       Materializes deduplicated holder_count + chain-grain supply per
       (date, chain, asset_class) — created per Chris tg 3631 audit + Lumbergh tg 3632
@@ -3626,7 +3626,7 @@ models:
       `documentation/runbooks/stablecoin-coverage-gaps.md` for the authoritative gap-window table +
       consumer-side interpretation guide. (#4223)
 
-      CORE.METRICS.DAILY_EVM_TOKEN_FEES — Phase 2.3 of metrics-mart v1 (FINAL Phase 2 cube).
+      METRICS.EVM.DAILY_TOKEN_FEES — Phase 2.3 of metrics-mart v1 (FINAL Phase 2 cube).
 
       Agnostic-family fees cube with v1 cheat filter scoping to stablecoin transactions.
       Reads vw_evm_transactions_labeled (gas_usd / tx_fee per transaction) INNER-JOINed

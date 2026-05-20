@@ -3,7 +3,7 @@ version: 2
 models:
   - name: agg_daily_tvm_token_transfer_metrics
     description: |
-      CORE.METRICS.DAILY_TVM_TOKEN_TRANSFER_METRICS — TVM-family per-VM cube.
+      METRICS.TVM.DAILY_TOKEN_TRANSFER_METRICS — TVM-family per-VM cube.
 
       Mirrors agg_daily_evm_token_transfer_metrics column shape and aggregation semantics for
       TVM (TON family). Reads vw_tvm_token_transfers_labeled (universal — all token classes)

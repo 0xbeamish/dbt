@@ -3,7 +3,7 @@ version: 2
 models:
   - name: dim_metric_catalog
     description: |
-      CORE.METRICS.DIM_METRIC_CATALOG — analyst-facing discoverability catalog for
+      METRICS.SHARED.DIM_METRIC_CATALOG — analyst-facing discoverability catalog for
       every metric exposed by the nextgen metrics mart.
 
       Each row documents a metric's canonical compute path (canonical_view +
@@ -78,7 +78,7 @@ models:
 seeds:
   - name: metric_catalog_seed
     description: |
-      CSV seed feeding CORE.METRICS.DIM_METRIC_CATALOG. 20 rows covering the
+      CSV seed feeding METRICS.SHARED.DIM_METRIC_CATALOG. 20 rows covering the
       stablecoin transfer family (all / artemis / p2p branches), pending Phase 2
       supply + fees metrics, and nextgen-only release + deposit volume metrics.
 

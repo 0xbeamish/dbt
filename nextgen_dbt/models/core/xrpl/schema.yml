@@ -15,7 +15,7 @@ models:
       in `gold_protocol_contracts` at this PR's merge. Until those rows seed
       (via PR #4340), this fact and downstream cube
       (`agg_daily_xrpl_token_transfer_metrics` →
-      CORE.METRICS.DAILY_XRPL_TOKEN_TRANSFER_METRICS) produce ZERO rows.
+      METRICS.XRPL.DAILY_TOKEN_TRANSFER_METRICS) produce ZERO rows.
       Dashboards keyed on `chain='ripple'` for stablecoin volume will be
       empty until that seed lands — confirm merge order with the seed PR.
 

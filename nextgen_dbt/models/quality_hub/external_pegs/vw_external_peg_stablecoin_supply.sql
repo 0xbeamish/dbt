@@ -46,7 +46,7 @@ with coingecko as (
 hub_value as (
     -- Phase 1 stub: hub-side supply per (chain, contract) is not yet available
     -- as a unified nextgen surface. When Phase 1.X stablecoin supply cube lands,
-    -- swap this CTE to read from CORE.METRICS.DAILY_STABLECOIN_SUPPLY directly.
+    -- swap this CTE to read from METRICS.EVM.DAILY_TOKEN_SUPPLY directly.
     -- For Phase 1 the comparison emits NULL on hub_value → status='info'.
     select
         cast(null as date)    as block_date,
@@ -78,7 +78,7 @@ select
     -- `vw_migration_validation_parity_cube_diff` join_state pattern from PR #4447).
     -- Phase 1: every row resolves to 'hub_missing' because the hub_value CTE
     -- returns 0 rows. Phase 2: differentiation becomes meaningful when hub_value
-    -- populates from CORE.METRICS.DAILY_STABLECOIN_SUPPLY (or equivalent).
+    -- populates from METRICS.EVM.DAILY_TOKEN_SUPPLY (or equivalent).
     case
         when c.peg_value_usd is null and h.hub_value_usd is null then 'missing_both'
         when h.hub_value_usd is null                              then 'hub_missing'

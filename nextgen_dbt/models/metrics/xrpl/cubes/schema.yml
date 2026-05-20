@@ -3,7 +3,7 @@ version: 2
 models:
   - name: agg_daily_xrpl_token_transfer_metrics
     description: |
-      CORE.METRICS.DAILY_XRPL_TOKEN_TRANSFER_METRICS — XRPL-family per-VM cube.
+      METRICS.XRPL.DAILY_TOKEN_TRANSFER_METRICS — XRPL-family per-VM cube.
 
       Mirrors agg_daily_evm_token_transfer_metrics column shape and aggregation semantics for
       XRPL (Ripple family). Reads vw_xrpl_stablecoin_token_transfers_labeled directly.
