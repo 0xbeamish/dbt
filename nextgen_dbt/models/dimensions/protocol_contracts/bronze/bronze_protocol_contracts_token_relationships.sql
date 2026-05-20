@@ -5,8 +5,60 @@
     incremental_strategy="merge",
     database="BRONZE",
     schema="PROTOCOLS_METADATA",
-    snowflake_warehouse="NEXT_GEN_XL"
+    snowflake_warehouse="NEXT_GEN_XL",
+    post_hook=[
+        "UPDATE {{ this }}
+            SET contract_artemis_protocol_contract_id =
+                    concat(contract_artemis_chain_id, ':', lower(contract_address)),
+                linked_artemis_protocol_contract_id =
+                    concat(linked_artemis_chain_id, ':', lower(linked_token_address))
+          WHERE contract_artemis_protocol_contract_id IS NULL
+             OR linked_artemis_protocol_contract_id IS NULL"
+    ]
 ) }}
+
+{#
+    SCHEMA-EVOLUTION POST-HOOK
+    ===========================
+    The composite-FK columns `contract_artemis_protocol_contract_id` and
+    `linked_artemis_protocol_contract_id` were added in PR #4814 (2026-05-19,
+    "Phase 4 composite (chain, contract_address) FK"). Because this model is
+    `incremental` and the dimensions project default is
+    `on_schema_change=append_new_columns`, dbt ALTER-TABLE-added the two
+    columns to the existing target table with NULL on all pre-Phase-4 rows
+    (~77 historical observations dated 2026-05-18). Subsequent incremental
+    runs insert new observations (different `observed_at`) with the columns
+    correctly populated, but they NEVER overwrite the pre-existing
+    (relationship_id, observed_at) rows — and so the bronze `not_null` tests
+    on these columns fail every day on the historical-observation residue.
+
+    The post_hook above recomputes the two columns IN PLACE for any row
+    where either is NULL. The formula is byte-identical to the SELECT
+    expression below (`concat(<chain_id>, ':', lower(<address>))`). The
+    chain_id and address columns are guaranteed non-NULL on every row by
+    the bronze INNER JOIN to `gold_chains_metadata` plus the bottom WHERE
+    filter, so the UPDATE produces deterministic, correct values.
+
+    Idempotency: after the first run UPDATEs the 77 historical rows,
+    subsequent runs find 0 NULL rows and the UPDATE is a no-op. Future
+    schema additions of the same shape (e.g., a Phase-5 column) would be
+    caught by the same defensive pattern if extended.
+
+    Why post-hook UPDATE and not delete-and-rebuild: the bronze model is
+    an append-only audit trail keyed on (relationship_id, observed_at);
+    preserving the historical observations is design intent (see
+    docstring header). Deleting them would lose the audit trail of when
+    each relationship was first observed in bronze. Recomputing the
+    derived columns in place is the minimal correction — it makes the
+    pre-Phase-4 rows consistent with the model's NOT NULL contract
+    without destroying observation history.
+
+    Why not just full-refresh: would lose all `observed_at` history (the
+    incremental's purpose); silver dedupes to latest anyway, so silver
+    state is preserved, but the bronze audit trail is the design intent
+    that the incremental + observed_at materialization pattern exists to
+    serve.
+#}
 
 {#
     Bronze layer for the protocol-contracts → token relationships crosswalk.
