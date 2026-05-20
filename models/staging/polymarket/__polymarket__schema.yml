@@ -199,3 +199,15 @@ models:
         description: "Number of `DisputePrice` events from Polymarket-resolution requesters on this date."
       - name: uma_unique_disputers
         description: "Distinct disputer addresses across the day's disputes."
+
+  - name: fact_polymarket_maker_rebates
+    columns:
+      - name: date
+        description: "UTC activity date, computed as the transfer block date minus one day."
+        tests:
+          - not_null
+          - unique
+      - name: maker_rebates
+        description: "Total maker rebates attributed to this date."
+      - name: maker_rebate_makers
+        description: "Distinct recipient addresses receiving maker rebates on this date."

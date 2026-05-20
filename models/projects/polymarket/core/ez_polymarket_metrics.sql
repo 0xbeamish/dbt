@@ -71,6 +71,10 @@ uma_disputes_data as (
     SELECT date, uma_disputes_count, uma_unique_disputers
     FROM {{ ref("fact_polymarket_uma_disputes") }}
 ),
+maker_rebates_data as (
+    SELECT date, maker_rebates, maker_rebate_makers
+    FROM {{ ref("fact_polymarket_maker_rebates") }}
+),
 
 date_spine AS (
         SELECT date
@@ -103,6 +107,10 @@ SELECT
     , uma_disputes_data.uma_disputes_count
     , uma_disputes_data.uma_unique_disputers
 
+    -- Maker Rebate Metrics
+    , coalesce(maker_rebates_data.maker_rebates, 0) as maker_rebates
+    , coalesce(maker_rebates_data.maker_rebate_makers, 0) as maker_rebate_makers
+
     -- Fee Data (global on-chain + US exchange)
     , coalesce(fees_revenue_data.fees, 0) + coalesce(us_data.us_fees, 0) as fees
 
@@ -118,5 +126,6 @@ left join fees_revenue_data using (date)
 left join us_data using (date)
 left join us_by_category using (date)
 left join uma_disputes_data using (date)
+left join maker_rebates_data using (date)
 where true
 {{ ez_metrics_incremental("date_spine.date", backfill_date, custom_healing_days=5) }}
