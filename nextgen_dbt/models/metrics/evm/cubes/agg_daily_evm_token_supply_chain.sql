@@ -176,7 +176,7 @@ daily_supply as (
         chain,
         token_asset_class,
 
-        -- _all flavor: full universe; chain-grain COUNT(DISTINCT address) deduplicates
+        -- _raw flavor: full universe; chain-grain COUNT(DISTINCT address) deduplicates
         -- cross-token holders. Load-bearing reason the cube exists.
         sum(balance_usd)                                                                  as supply_usd_raw,
         count(distinct address)                                                           as holder_count_raw,

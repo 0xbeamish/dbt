@@ -77,8 +77,8 @@
 ) }}
 
 -- Phase 2.2 of metrics-mart v1 — circulating supply via FORWARD-FILLED address balances.
--- WIDE-CUBE design — emits paired `_all` + `_scrubbed` columns per measure:
---   `_all`     = full universe; every holder counted, treasury+bridge+peg_stability_mechanism+premint INCLUDED
+-- WIDE-CUBE design — emits paired `_raw` + `_scrubbed` columns per measure:
+--   `_raw`     = full universe; every holder counted, treasury+bridge+peg_stability_mechanism+premint INCLUDED
 --   `_scrubbed`= Fork C5 umbrella applied via `is_circulating_for_this_token` (treasury,
 --                bridge, peg_stability_mechanism, premint zeroed) + legacy COALESCE-to-1 pricing on USD
 -- Both columns aggregate from the same source rows in the same GROUP BY pass —
@@ -239,7 +239,7 @@ daily_supply as (
         -- balance_native is FLOAT on the enriched view (raw / 10^decimals); cast SUM to FLOAT
         -- to match schema.yml data_type=float contract (FIXED vs REAL otherwise mismatches).
         --
-        -- _all flavor: full universe (treasury + bridge + peg_stability_mechanism + premint INCLUDED).
+        -- _raw flavor: full universe (treasury + bridge + peg_stability_mechanism + premint INCLUDED).
         -- balance_usd uses raw amount_usd (NULL when pricing missing — nextgen-honest).
         sum(balance_usd)                                                                              as supply_usd_raw,
         sum(balance_native)::float                                                                    as supply_native_raw,

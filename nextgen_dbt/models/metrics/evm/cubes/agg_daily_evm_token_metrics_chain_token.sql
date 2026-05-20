@@ -79,33 +79,33 @@
 ) }}
 
 -- Phase 1.3 of metrics-mart v1 per documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
--- Chain+token-grain stablecoin cube — drops labeled_transfer_type from the §1.1 grain so
--- unique_senders is correct at "per-chain per-token daily DAU" without cross-transfer-type
--- double-count. token_symbol is a display column from the current SCD2 dim row, NOT in the
--- metric_hash per Bolton I6 (a symbol rename would otherwise double historical rows).
+-- WIDE-CUBE design — paired `_raw` + `_scrubbed` columns for 3 metrics consumed by QH
+-- chain×token comparison views (transfer_volume_usd, transfer_count, unique_senders).
+-- Other measures stay bare at this grain; extend if downstream demand emerges.
+--
+-- Chain+token-grain — drops labeled_transfer_type from §1.1 grain so unique_senders is
+-- grain-correct (per-chain per-token DAU without cross-transfer-type double-count).
+-- token_symbol is display-only — NOT in metric_hash per Bolton I6.
+--
+-- `_scrubbed` semantic (transfer_type COLLAPSED in GROUP BY, so filter must be cube-baked):
+--   - amount_usd_legacy > 0 (mirrors legacy stablecoin_metrics_all.sql:16; COALESCE-to-1
+--     pricing per waterfall_stablecoin_prices.sql:39 `else 1` for stablecoin universe).
+--   - labeled_transfer_type NOT IN ('mint','burn') — mirrors agg_daily_evm_token_metrics_chain.
+-- `_scrubbed` DAU = STRICT-A: mint/burn rows excluded entirely from DISTINCT count
+-- (legacy treats minters/burners as mechanical flow, not user activity).
 
-with stablecoin_transfers as (
-    select *
-    from {{ ref("vw_evm_token_transfers_labeled") }}
-    where (
-        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-        {% if is_incremental() and needs_model_build() -%}
-        {% set bridge_has_rows = is_bridge_populated('_sc_detected_contracts') %}
-        {% if bridge_has_rows %}
-        or contract_address in (select contract_address from _sc_detected_contracts)
-        {% endif %}
-        {%- endif %}
-        {%- if fully_backfill_chains|length > 0 %}
-        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
-        or {{ build_chain_in_clause(fully_backfill_chains) }}
-        {%- endif %}
-    )
-      and token_asset_class = 'stablecoin'
-      {%- if only_run_chains|length > 0 %}
-      -- Path A: only_run_chains AND-wrap outside the bridge OR-group.
-      and {{ build_chain_in_clause(only_run_chains) }}
-      {%- endif %}
-),
+-- Phase 1 enrichment via legacy_all_filter — chain+token grain HAS contract_address in the
+-- target schema, so the §1.4 detection bridge IS applied (use_bridge=true). The macro emits
+-- the `stablecoin_transfers_enriched` CTE with `amount_usd_legacy = COALESCE(amount_usd, amount_native)`.
+{{ legacy_all_filter(
+    source_ref=ref('vw_evm_token_transfers_labeled'),
+    source_alias='ttl',
+    lookback_days=lookback_days,
+    fully_backfill_chains=fully_backfill_chains,
+    only_run_chains=only_run_chains,
+    use_bridge=true,
+    bridge_table_name='_sc_detected_contracts'
+) }}
 
 daily_metrics as (
     select
@@ -116,12 +116,27 @@ daily_metrics as (
         token_symbol,
         token_asset_class,
 
-        sum(amount_usd) as transfer_volume_usd,
-        sum(amount_native)::float as transfer_volume_native,
-        count(*) as transfer_count,
-        count(distinct transaction_hash) as unique_transactions,
-        count(distinct from_address) as unique_senders,
-        count(distinct to_address) as unique_receivers,
+        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
+        -- Mint/burn rows INCLUDED (transfer_type collapsed in this grain's GROUP BY).
+        sum(amount_usd)                                                                       as transfer_volume_usd_raw,
+        sum(amount_native)::float                                                             as transfer_volume_native,
+        count(*)                                                                              as transfer_count_raw,
+        count(distinct transaction_hash)                                                      as unique_transactions,
+        count(distinct from_address)                                                          as unique_senders_raw,
+        count(distinct to_address)                                                            as unique_receivers,
+
+        -- _scrubbed flavor: legacy `_all` filter set + mint/burn exclusion (chain+token-grain
+        -- requirement — transfer_type is collapsed in GROUP BY, so consumers cannot filter
+        -- mint/burn at query time. Same pattern as agg_daily_evm_token_metrics_chain.)
+        sum(case when amount_usd_legacy > 0
+                  and labeled_transfer_type not in ('mint','burn')
+                  then amount_usd_legacy else 0 end)                                          as transfer_volume_usd_scrubbed,
+        count(case when amount_usd_legacy > 0
+                    and labeled_transfer_type not in ('mint','burn')
+                    then 1 end)                                                               as transfer_count_scrubbed,
+        count(distinct case when amount_usd_legacy > 0
+                              and labeled_transfer_type not in ('mint','burn')
+                              then from_address end)                                          as unique_senders_scrubbed,
 
         sum(case when is_supply_increase_mint then amount_usd else 0 end) as mint_volume_usd,
         sum(case when is_supply_increase_mint then amount_native else 0 end)::float as mint_volume_native,
@@ -131,7 +146,7 @@ daily_metrics as (
         sum(case when is_supply_increase_release then amount_native else 0 end)::float as release_volume_native,
         sum(case when is_supply_decrease_deposit then amount_usd else 0 end) as deposit_volume_usd,
         sum(case when is_supply_decrease_deposit then amount_native else 0 end)::float as deposit_volume_native
-    from stablecoin_transfers
+    from stablecoin_transfers_enriched
     group by 1, 2, 3, 4, 5, 6
 )
 
@@ -143,12 +158,17 @@ select
     token_symbol,
     token_asset_class,
 
-    transfer_volume_usd,
+    transfer_volume_usd_raw,
     transfer_volume_native,
-    transfer_count,
+    transfer_count_raw,
     unique_transactions,
-    unique_senders,
+    unique_senders_raw,
     unique_receivers,
+
+    transfer_volume_usd_scrubbed,
+    transfer_count_scrubbed,
+    unique_senders_scrubbed,
+
     mint_volume_usd,
     mint_volume_native,
     burn_volume_usd,
@@ -166,12 +186,15 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd::varchar, '0'),
+        coalesce(transfer_volume_usd_raw::varchar, '0'),
         coalesce(transfer_volume_native::varchar, '0'),
-        coalesce(transfer_count::varchar, '0'),
+        coalesce(transfer_count_raw::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders::varchar, '0'),
+        coalesce(unique_senders_raw::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
+        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
+        coalesce(transfer_count_scrubbed::varchar, '0'),
+        coalesce(unique_senders_scrubbed::varchar, '0'),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(mint_volume_native::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),

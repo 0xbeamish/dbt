@@ -96,8 +96,8 @@
 ) }}
 
 -- Phase 1.1 of metrics-mart v1.
--- WIDE-CUBE design — emits paired `_all` + `_scrubbed` columns per measure:
---   `_all`     = full universe; mint/burn rows pass through to grain rows where labeled_transfer_type
+-- WIDE-CUBE design — emits paired `_raw` + `_scrubbed` columns per measure:
+--   `_raw`     = full universe; mint/burn rows pass through to grain rows where labeled_transfer_type
 --                column distinguishes them. No filters.
 --   `_scrubbed`= legacy `_all` arm filter set via CASE-WHEN: amount_usd_legacy IS NOT NULL AND > 0.
 --                Uses COALESCE-to-1 pricing (legacy waterfall_stablecoin_prices.sql:39 `else 1`).
@@ -130,7 +130,7 @@ daily_metrics as (
         -- amount_native is NUMBER on the labeled view; cast aggregates to FLOAT to match
         -- schema.yml data_type=float contract (FIXED vs REAL otherwise mismatches).
         --
-        -- _all flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
+        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
         sum(amount_usd)                                                                       as transfer_volume_usd_raw,
         sum(amount_native)::float                                                             as transfer_volume_native_raw,
         count(*)                                                                              as transfer_count_raw,
@@ -150,7 +150,7 @@ daily_metrics as (
         count(distinct case when amount_usd_legacy > 0 then to_address end)                   as unique_receivers_scrubbed,
 
         -- Supply-impact metrics: rows already SELECTED by transfer_type predicates (mint/burn/release/deposit).
-        -- _all uses raw amount_usd; _scrubbed uses amount_usd_legacy (no additional volume gate — the
+        -- _raw uses unfiltered amount_usd; _scrubbed uses amount_usd_legacy (no additional volume gate — the
         -- transfer_type predicate is itself the selection; legacy mint/burn aggregates pre-filter is
         -- redundant with this CASE).
         sum(case when is_supply_increase_mint then amount_usd else 0 end)                     as mint_volume_usd_raw,

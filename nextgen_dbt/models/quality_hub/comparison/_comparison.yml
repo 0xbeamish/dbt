@@ -177,6 +177,105 @@ models:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
 
+  # ---------- Chain×token-grain pilot views (Phase 1 of 4-PR flavor-pair initiative) ----------
+  # Consume agg_daily_evm_token_metrics_chain_token paired `_raw`/`_scrubbed` columns
+  # directly. Companion to per-metric all-grain siblings (SUM-across-transfer_type from SSOT).
+  # Ratified by Chris 2026-05-20 post multi-lens audit of nextgen_dbt/models/metrics/evm/.
+
+  - name: vw_comparison_stablecoin_transfer_volume_chain_token
+    description: |
+      Stablecoin transfer volume per (block_date, chain, contract_address) sourced from
+      the chain×token-grain cube directly (post-flavor-pair pilot). Long-form three-way
+      (legacy + nextgen_scrubbed + nextgen_raw). Eliminates the SUM-across-transfer_type
+      tax of vw_comparison_stablecoin_transfer_volume_all by consuming
+      agg_daily_evm_token_metrics_chain_token.transfer_volume_usd_{raw,scrubbed} directly.
+      parity_status: parity_warn.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+
+  - name: vw_comparison_stablecoin_transfer_count_chain_token
+    description: |
+      Stablecoin transfer count per (block_date, chain, contract_address) sourced from
+      the chain×token-grain cube directly. Long-form three-way. Consumes
+      agg_daily_evm_token_metrics_chain_token.transfer_count_{raw,scrubbed}. Companion
+      to vw_comparison_stablecoin_transfer_count.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: vw_comparison_stablecoin_dau_chain_token
+    description: |
+      Stablecoin DAU per (block_date, chain, contract_address) sourced from the
+      chain×token-grain cube directly. Long-form three-way. Consumes
+      agg_daily_evm_token_metrics_chain_token.unique_senders_{raw,scrubbed} —
+      eliminates the consumer-side COUNT(DISTINCT) re-derivation in
+      vw_comparison_stablecoin_dau (which reads from the address-grain cube).
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
   # ---------- Pivoted cubes ----------
 
   - name: agg_comparison_chain_contract_date
@@ -209,6 +308,9 @@ models:
                 - stablecoin_supply
                 - stablecoin_dau
                 - stablecoin_tokenholder_count
+                - stablecoin_transfer_volume_chain_token
+                - stablecoin_transfer_count_chain_token
+                - stablecoin_dau_chain_token
       - name: parity_status
         tests:
           - accepted_values:

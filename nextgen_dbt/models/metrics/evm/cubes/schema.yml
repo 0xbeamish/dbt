@@ -132,10 +132,10 @@ models:
                 - uncategorized
               config:
                 severity: warn
-      # _all flavor — raw new-flow (no filters applied at the aggregate). Mint/burn rows
+      # _raw flavor — raw new-flow (no filters applied at the aggregate). Mint/burn rows
       # pass through as their own grain rows (labeled_transfer_type column distinguishes).
       - name: transfer_volume_usd_raw
-        description: "USD-denominated sum of transfer amounts at this grain. Raw — no NULL/zero filter, no Fork F. Mirrors the prior `transfer_volume_usd` column; renamed for the paired `_all`/`_scrubbed` wide-cube design (cutover replaces production+parity siblings with one cube + paired columns)."
+        description: "USD-denominated sum of transfer amounts at this grain. Raw — no NULL/zero filter, no Fork F. Mirrors the prior `transfer_volume_usd` column; renamed for the paired `_raw`/`_scrubbed` wide-cube design (cutover replaces production+parity siblings with one cube + paired columns)."
         data_type: float
       - name: transfer_volume_native_raw
         description: "Token-denominated transfer volume — `_raw` flavor. See description on the production cube's `_native` column for the denomination caveat."
@@ -301,6 +301,16 @@ models:
 
       Cold-reading analysts writing recipient / holder queries off this cube will burn
       time; see §Known v1 gaps in the plan doc for workarounds.
+
+      **Intentionally bare — `_raw / _scrubbed` flavor pair not applicable at this grain.**
+      Per-sender `_scrubbed` has weak semantic: a single address's transfer count filtered
+      by `amount_usd_legacy > 0` yields a number tightly bounded near 0/1, and the legacy
+      `_all` arm's mint/burn exclusion produces near-trivial deltas at the per-address grain
+      (a sender that minted on the same day they transferred would shed exactly the mint
+      row from their count). The parity-comparison signal that contract-grain `_scrubbed`
+      carries does not materialize at sender grain. Ratified at 2026-05-20 multi-lens audit
+      synthesis (`~/farm-artemis/erlich/planning/2026-05-20-dbt-metrics-evm-multilens-synthesis.md`).
+      L2 Q3 confirmation.
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §1.2 for the full spec,
       §1.4 for the detection-bridge mechanism,
@@ -469,6 +479,13 @@ models:
       directly (single-hop per §A4 DIRECT-EVERYWHERE ratification 2026-04-23). Inherits the
       Phase 1.4 detection bridge from PR #3942 with sibling consumer_model='token_metrics_chain_token'.
 
+      **WIDE-CUBE design (post 2026-05-20 flavor-pair pilot)** — emits paired `_raw` +
+      `_scrubbed` columns for the 3 metrics consumed by QH chain×token comparison views
+      (transfer_volume_usd, transfer_count, unique_senders). `_scrubbed` semantic mirrors
+      agg_daily_evm_token_metrics_chain: amount_usd_legacy > 0 AND labeled_transfer_type
+      NOT IN ('mint','burn') (mint/burn exclusion required at this grain because
+      transfer_type is collapsed in GROUP BY). Other measures stay bare at this grain.
+
       **Display grain** (4 dims, unique_combination_of_columns test):
         (block_date, artemis_chain_id, contract_address, token_symbol)
 
@@ -497,7 +514,14 @@ models:
             - contract_address
             - token_symbol
       - dbt_utils.expression_is_true:
-          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      # Mutation-resistance: `_scrubbed` is a strict subset of `_raw` for count-based
+      # metrics. Per fleet rule, corrupting the `_scrubbed` CASE filter (e.g. flipping
+      # `> 0` to `< 0`) inverts these inequalities and breaks the test. See PR body.
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
+      - dbt_utils.expression_is_true:
+          expression: "unique_senders_scrubbed <= unique_senders_raw"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -545,23 +569,40 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      - name: transfer_volume_usd
-        description: "USD-denominated sum of transfer amounts at this grain (across all labeled_transfer_types)."
+      # _raw flavor — full universe (mint/burn rows INCLUDED). Renamed from bare
+      # `transfer_volume_usd` per the chain×token flavor-pair extension (Phase 1 of the
+      # 4-PR initiative ratified 2026-05-20). Pair with `_scrubbed` column below.
+      - name: transfer_volume_usd_raw
+        description: "USD-denominated sum of transfer amounts at this grain (across all labeled_transfer_types). `_raw` flavor — no filter; NULL amount_usd propagates."
         data_type: float
       - name: transfer_volume_native
-        description: "Token-denominated sum of transfer amounts at this grain. NULL signals a missing-decimals upstream gap (stablecoin contract in gold_protocol_contracts but absent from coingecko_contract_metadata). `native` refers to the token's own denomination (USDT amount pre-USD-conversion), NOT the chain native asset (ETH on Ethereum)."
+        description: "Token-denominated sum of transfer amounts at this grain. NULL signals a missing-decimals upstream gap (stablecoin contract in gold_protocol_contracts but absent from coingecko_contract_metadata). `native` refers to the token's own denomination (USDT amount pre-USD-conversion), NOT the chain native asset (ETH on Ethereum). Bare (no flavor pair) — no current QH comparison consumer."
         data_type: float
-      - name: transfer_count
-        description: "Count of transfers at this grain."
+      - name: transfer_count_raw
+        description: "Count of transfers at this grain (across all labeled_transfer_types). `_raw` flavor — no filter."
         data_type: number(38,0)
       - name: unique_transactions
-        description: "Count of distinct transaction_hash values at this grain."
+        description: "Count of distinct transaction_hash values at this grain. Bare (no flavor pair) — no current QH comparison consumer."
         data_type: number(38,0)
-      - name: unique_senders
-        description: "Count of distinct from_address values at this grain. Grain-correct: per-chain per-token daily DAU."
+      - name: unique_senders_raw
+        description: "Count of distinct from_address values at this grain. Grain-correct: per-chain per-token daily DAU. `_raw` flavor — every sender (including mint/burn rows)."
         data_type: number(38,0)
       - name: unique_receivers
-        description: "Count of distinct to_address values at this grain."
+        description: "Count of distinct to_address values at this grain. Bare (no flavor pair) — no current QH comparison consumer."
+        data_type: number(38,0)
+      # _scrubbed flavor — legacy `_all` filter set baked in: amount_usd_legacy > 0
+      # (COALESCE-to-1 pricing per legacy waterfall) AND labeled_transfer_type NOT IN
+      # ('mint','burn'). Mint/burn exclusion is grain-required because transfer_type
+      # is collapsed in GROUP BY; consumers cannot filter mint/burn at query time.
+      # See documentation/metrics/flavors/scrubbed.md for the canonical filter inventory.
+      - name: transfer_volume_usd_scrubbed
+        description: "USD-denominated sum — `_scrubbed` flavor (legacy `_all` filter set + mint/burn exclusion). Uses COALESCE(amount_usd, amount_native) > 0 + labeled_transfer_type NOT IN ('mint','burn'). Mirrors legacy fact_<chain>_stablecoin_metrics_all per-contract aggregation."
+        data_type: float
+      - name: transfer_count_scrubbed
+        description: "Count of transfers — `_scrubbed` flavor (legacy `_all` filter set + mint/burn exclusion). Strict subset of transfer_count_raw."
+        data_type: number(38,0)
+      - name: unique_senders_scrubbed
+        description: "Count of distinct from_address values — `_scrubbed` flavor (STRICT-A: excludes mint/burn rows entirely from the DISTINCT count). Adopted for legacy parity; mirrors agg_daily_evm_token_metrics_chain DAU semantic."
         data_type: number(38,0)
       - name: mint_volume_usd
         description: '{{ doc("mint_volume_doc") }}'
@@ -708,7 +749,7 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      # _all flavor — chain-grain raw flow. Mint/burn rows INCLUDED.
+      # _raw flavor — chain-grain raw flow. Mint/burn rows INCLUDED.
       - name: transfer_volume_usd_raw
         data_type: float
       - name: transfer_count_raw
@@ -1514,7 +1555,9 @@ models:
             - contract_address
             - token_symbol
       - dbt_utils.expression_is_true:
-          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -1562,20 +1605,26 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      - name: transfer_volume_usd
-        description: "USD-denominated sum at this grain (additive)."
+      - name: transfer_volume_usd_raw
+        description: "USD-denominated sum at this grain (additive from daily `_raw`). `_raw` flavor — no filters."
+        data_type: float
+      - name: transfer_volume_usd_scrubbed
+        description: "USD-denominated sum — `_scrubbed` flavor (additive from daily `_scrubbed`). Mint/burn exclusion + legacy `_all` filter set baked into the daily cube column."
         data_type: float
       - name: transfer_volume_native
-        description: "Token-denominated sum (additive). NULL signals a pricing gap."
+        description: "Token-denominated sum (additive). NULL signals a pricing gap. Bare (no flavor pair) — no current QH consumer."
         data_type: float
-      - name: transfer_count
-        description: "Count of transfers (additive)."
+      - name: transfer_count_raw
+        description: "Count of transfers (additive from daily `_raw`)."
+        data_type: number(38,0)
+      - name: transfer_count_scrubbed
+        description: "Count of transfers — `_scrubbed` flavor (additive from daily `_scrubbed`)."
         data_type: number(38,0)
       - name: unique_transactions
         description: "Distinct transaction_hash count (additive across days)."
         data_type: number(38,0)
-      - name: unique_senders
-        description: "Distinct from_address count, recomputed fresh against vw_evm_token_transfers_labeled."
+      - name: unique_senders_raw
+        description: "Distinct from_address count — `_raw` flavor, recomputed fresh against vw_evm_token_transfers_labeled (COUNT DISTINCT is not closed under SUM). `_scrubbed` companion to be added when §1.9 enable-PR ratifies this rollup."
         data_type: number(38,0)
       - name: unique_receivers
         description: "Distinct to_address count, recomputed fresh."
@@ -2329,7 +2378,9 @@ models:
             - contract_address
             - token_symbol
       - dbt_utils.expression_is_true:
-          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -2377,20 +2428,26 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      - name: transfer_volume_usd
-        description: "USD-denominated sum at this grain (additive)."
+      - name: transfer_volume_usd_raw
+        description: "USD-denominated sum at this grain (additive from daily `_raw`)."
+        data_type: float
+      - name: transfer_volume_usd_scrubbed
+        description: "USD-denominated sum — `_scrubbed` flavor (additive from daily `_scrubbed`)."
         data_type: float
       - name: transfer_volume_native
         description: "Token-denominated sum (additive). NULL signals a pricing gap."
         data_type: float
-      - name: transfer_count
-        description: "Count of transfers (additive)."
+      - name: transfer_count_raw
+        description: "Count of transfers (additive from daily `_raw`)."
+        data_type: number(38,0)
+      - name: transfer_count_scrubbed
+        description: "Count of transfers — `_scrubbed` flavor (additive from daily `_scrubbed`)."
         data_type: number(38,0)
       - name: unique_transactions
         description: "Distinct transaction_hash count (additive)."
         data_type: number(38,0)
-      - name: unique_senders
-        description: "Distinct from_address count, recomputed fresh."
+      - name: unique_senders_raw
+        description: "Distinct from_address count — `_raw` flavor, recomputed fresh against vw_evm_token_transfers_labeled."
         data_type: number(38,0)
       - name: unique_receivers
         description: "Distinct to_address count, recomputed fresh."
@@ -3385,7 +3442,7 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      # _all flavor — total supply, every holder counted (treasury+bridge+peg_stability_mechanism+premint INCLUDED).
+      # _raw flavor — total supply, every holder counted (treasury+bridge+peg_stability_mechanism+premint INCLUDED).
       - name: supply_usd_raw
         description: "USD-denominated total supply summed across ALL holder addresses (raw flow). NULL signals an upstream pricing gap (nextgen-honest). Compare to `supply_usd_scrubbed` for the legacy-mirror value."
         data_type: float
@@ -3563,7 +3620,7 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      # _all flavor — chain-grain raw flow.
+      # _raw flavor — chain-grain raw flow.
       - name: supply_usd_raw
         description: "USD chain-grain supply summed across all stablecoin contracts (raw — treasury+bridge+peg_stability_mechanism+premint INCLUDED). NULL signals upstream pricing gap."
         data_type: float
@@ -3725,6 +3782,14 @@ models:
       - **Per-protocol fee breakdown**: not on this grain. Consumers wanting
         "fees attributable to interactions with Protocol X" join on the labeled view
         and group by `to_protocol_code` / `app` directly.
+
+      **Intentionally bare — `_raw / _scrubbed` flavor pair not applicable.** Fees are
+      a single-family metric today: legacy fee accounting (`stablecoin_fees(chain)` macro
+      + per-chain `fact_<chain>_stablecoin_fees`) has no `_scrubbed` concept — there's no
+      "filtered" view of gas fees in the legacy methodology to mirror. Adding `_raw /
+      _scrubbed` columns now would emit `_raw = _scrubbed` by construction. Add flavors
+      only if legacy introduces a fee-scrubbing semantic in a future revision. Ratified
+      at 2026-05-20 multi-lens audit synthesis. L2 Q4 confirmation.
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §2.3 for the full spec,
       §1.3 for the chain-grain operational stance (no bridge), §"Known v1 gaps" for

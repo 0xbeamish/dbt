@@ -1318,7 +1318,7 @@ models:
         +schema: EVM
         cubes:
           +materialized: incremental
-        # parity/ dir retired (wide-cube cutover) — paired _all/_scrubbed columns on the
+        # parity/ dir retired (wide-cube cutover) — paired _raw/_scrubbed columns on the
         # cubes themselves replace the separate parity_* sibling cubes.
         breakdowns:
           +materialized: view
@@ -1811,6 +1811,27 @@ vars:
             absolute_floor: 100
             direction: bidirectional
             parity_status: pending_phase_2
+          # chain×token-grain pilot (Phase 1 of 4-PR flavor-pair initiative).
+          # Bands mirror the all-grain siblings 1:1 — see contracts/validation_thresholds.yml
+          # for the authoring rationale.
+          stablecoin_transfer_volume_chain_token:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 1000000000
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_transfer_count_chain_token:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_dau_chain_token:
+            warn_relative: 0.01
+            fail_relative: 0.03
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
       external_pegs:
         sources:
           coingecko:

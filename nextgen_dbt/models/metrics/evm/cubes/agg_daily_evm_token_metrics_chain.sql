@@ -86,7 +86,7 @@
 ) }}
 
 -- Phase 1.3 of metrics-mart v1.
--- WIDE-CUBE design — emits paired `_all` + `_scrubbed` columns per measure.
+-- WIDE-CUBE design — emits paired `_raw` + `_scrubbed` columns per measure.
 -- Chain-grain (labeled_transfer_type COLLAPSED in GROUP BY) — so the `_scrubbed` filter MUST
 -- bake in the mint/burn exclusion (legacy `agg_chain_stablecoin_transfers.sql:423-425` zeros
 -- mint/burn `transfer_volume` upstream; legacy `_all` then drops via `> 0`. Nextgen labeled
@@ -119,7 +119,7 @@ daily_metrics as (
         chain,
         token_asset_class,
 
-        -- _all flavor: full universe (mint/burn rows INCLUDED).
+        -- _raw flavor: full universe (mint/burn rows INCLUDED).
         sum(amount_usd)                                                                       as transfer_volume_usd_raw,
         count(*)                                                                              as transfer_count_raw,
         count(distinct transaction_hash)                                                      as unique_transactions_raw,
