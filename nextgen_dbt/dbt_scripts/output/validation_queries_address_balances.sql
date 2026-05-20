@@ -7,7 +7,7 @@ SELECT
     address_type,
     COUNT(DISTINCT address) as unique_addresses,
     COUNT(*) as total_rows
-FROM CORE.EVM.address_balances
+FROM GOLD.EVM.address_balances
 GROUP BY address_type
 ORDER BY total_rows DESC;
 
@@ -18,7 +18,7 @@ SELECT
     address_type,
     COUNT(DISTINCT address) as unique_addresses,
     COUNT(*) as total_rows
-FROM CORE.EVM.address_balances
+FROM GOLD.EVM.address_balances
 GROUP BY is_reserve_for_this_token, address_type
 ORDER BY is_reserve_for_this_token DESC, total_rows DESC;
 
@@ -30,7 +30,7 @@ SELECT
     SUM(CASE WHEN balance_circulating_native = 0 THEN 1 ELSE 0 END) as rows_with_zero_circulating,
     SUM(CASE WHEN balance_circulating_native != 0 THEN 1 ELSE 0 END) as rows_with_nonzero_circulating,
     COUNT(*) as total_rows
-FROM CORE.EVM.address_balances
+FROM GOLD.EVM.address_balances
 GROUP BY is_reserve_for_this_token, address_type
 ORDER BY is_reserve_for_this_token DESC;
 
@@ -47,7 +47,7 @@ SELECT
     balance_usd,
     balance_circulating_usd,
     block_date
-FROM CORE.EVM.address_balances
+FROM GOLD.EVM.address_balances
 WHERE is_reserve_for_this_token = TRUE
     AND balance_native != 0
 LIMIT 20;
@@ -63,7 +63,7 @@ SELECT
     balance_circulating_native,
     balance_usd,
     balance_circulating_usd
-FROM CORE.EVM.address_balances
+FROM GOLD.EVM.address_balances
 WHERE is_reserve_for_this_token = TRUE
     AND (balance_circulating_native != 0 OR balance_circulating_usd != 0)
 LIMIT 10;
@@ -79,7 +79,7 @@ SELECT
     ab.is_reserve_for_this_token,
     ab.balance_native,
     ab.balance_circulating_native
-FROM CORE.EVM.address_balances ab
+FROM GOLD.EVM.address_balances ab
 LEFT JOIN GOLD.PROTOCOL_CONTRACTS.protocol_contracts pc
     ON LOWER(ab.address) = LOWER(pc.contract_address)
     AND ab.artemis_chain_id = pc.artemis_chain_id
@@ -96,7 +96,7 @@ SELECT
     SUM(balance_circulating_native) as circulating_supply,
     SUM(balance_native) - SUM(balance_circulating_native) as reserves_excluded,
     COUNT(CASE WHEN is_reserve_for_this_token = TRUE THEN 1 END) as reserve_addresses
-FROM CORE.EVM.address_balances
+FROM GOLD.EVM.address_balances
 GROUP BY contract_address, block_date
 HAVING reserves_excluded > 0
 ORDER BY reserves_excluded DESC

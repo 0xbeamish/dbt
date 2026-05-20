@@ -159,7 +159,9 @@ GOLD.OUTPUTS (fact_* - cross-VM unified)
 - Update to UNION ALL VM-specific outputs:
   ```sql
   -- outputs/chain_derived/unified/fact_transfers.sql
-  select * from {{ ref("fact_evm_transfers") }}
+  select * from {{ ref("fact_evm_token_transfers") }}
+  union all
+  select * from {{ ref("fact_evm_native_transfers") }}
   union all
   select * from {{ ref("fact_movevm_transfers") }}
   union all
@@ -229,7 +231,9 @@ GOLD.OUTPUTS (fact_token_transfers, fact_native_transfers - ALL chains, ALL VMs)
 1. **Phase 2 (Near-term)**: Update to UNION ALL VM-specific outputs
    ```sql
    -- Example: fact_transfers.sql
-   select * from {{ ref("fact_evm_transfers") }}
+   select * from {{ ref("fact_evm_token_transfers") }}
+   union all
+   select * from {{ ref("fact_evm_native_transfers") }}
    union all
    select * from {{ ref("fact_movevm_transfers") }}
    ```
