@@ -1362,6 +1362,31 @@ models:
           numeric_columns: [amount_native]
           numeric_tolerance: 1e-6
           timestamp_columns: [block_timestamp]
+    columns:
+      - name: amount_native
+        description: |
+          Decimal-adjusted transfer amount: `amount_raw / pow(10, decimals)` where
+          `decimals` resolves via the three-tier waterfall (chain-enforced → CoinGecko
+          canonical → gold_protocol_contracts fallback; see macros/evm/resolve_token_decimals.sql).
+          The fallback tier covers CG-absent tokens (ANGLE_USD, M, …) — those rows
+          have NULL `amount_usd` but MUST emit a non-NULL `amount_native`.
+        tests:
+          # Tier-3 regression test: CG-absent tokens MUST still emit amount_native via
+          # the gold_protocol_contracts fallback (PR #4906 + macro extraction). Catches
+          # regression if the pc_token JOIN cardinality changes or pc_token.decimals
+          # gets nulled in the dim seed for one of these contracts. Scoped to the known
+          # CG-absent universe to keep the test cheap.
+          - not_null:
+              name: not_null_amount_native_cg_absent_tokens_recent
+              config:
+                where: >-
+                  block_date >= dateadd('day', -7, current_date)
+                  and (
+                      (chain = 'ethereum' and contract_address = '0x0000206329b97db379d5e1bf586bbdb969c63274')  -- ANGLE_USD
+                      or (chain = 'ethereum' and contract_address = '0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b')  -- M
+                  )
+                snowflake_warehouse: NEXTGEN_EVM_LARGE
+                severity: error
 
   - name: fact_evm_address_balances
     description: |

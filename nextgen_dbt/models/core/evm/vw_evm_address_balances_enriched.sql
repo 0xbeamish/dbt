@@ -40,18 +40,23 @@ select
     ab.balance_raw,
     ab.transfer_count,
 
-    -- DECIMALS RESOLUTION: chain-enforced standard takes precedence over CoinGecko.
-    -- enforced_token_decimals is non-NULL only for chains where the token standard
-    -- mandates a fixed value (e.g., Tempo TIP-20 = 6). For most chains it's NULL,
-    -- falling through to per-contract decimals from the CANONICAL CoinGecko contract
-    -- view — the same (chain, contract_address)-unique row that the pricing view
-    -- (vw_coingecko_daily_token_observations_by_chain) joins through. This ensures
-    -- balance_native uses decimals from the same cg_id as the price_usd in balance_usd.
-    ab.balance_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as balance_native,
+    -- DECIMALS RESOLUTION — three-tier waterfall (see macros/evm/resolve_token_decimals.sql).
+    -- Applies to all four native columns below (balance / daily_credits / daily_debits /
+    -- daily_net_flow); the *_usd siblings are NULL on the tier-3 path because p.price_usd
+    -- is NULL when CG has no entry.
+    --   1. c.enforced_token_decimals — chain-enforced standard (e.g. Tempo TIP-20 = 6).
+    --      Non-NULL only for chains where the token standard pins the value.
+    --   2. cm.decimals — CoinGecko canonical (vw_coingecko_token_contracts_canonical).
+    --      Same (chain, contract_address)-unique row pricing routes through, so the
+    --      native + USD columns derive from a consistent CG row.
+    --   3. pc_token.decimals — gold_protocol_contracts fallback for CG-absent tokens
+    --      (ANGLE_USD, M, …). Fires only when cm.decimals is NULL. Recovers native
+    --      amounts without conjuring a price.
+    ab.balance_raw / pow(10, {{ resolve_token_decimals() }})::number(38,0) as balance_native,
     balance_native * p.price_usd as balance_usd,
-    ab.daily_credits_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_credits_native,
-    ab.daily_debits_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_debits_native,
-    ab.daily_net_flow_raw / pow(10, coalesce(c.enforced_token_decimals, cm.decimals))::number(38,0) as daily_net_flow_native,
+    ab.daily_credits_raw / pow(10, {{ resolve_token_decimals() }})::number(38,0) as daily_credits_native,
+    ab.daily_debits_raw / pow(10, {{ resolve_token_decimals() }})::number(38,0) as daily_debits_native,
+    ab.daily_net_flow_raw / pow(10, {{ resolve_token_decimals() }})::number(38,0) as daily_net_flow_native,
     daily_credits_native * p.price_usd as daily_credits_usd,
     daily_debits_native * p.price_usd as daily_debits_usd,
     daily_net_flow_native * p.price_usd as daily_net_flow_usd,
