@@ -37,7 +37,7 @@ The parity-cube sibling for DAU has been retired in favor of this paired-column 
 
 The quality_hub comparison view `agg_comparison_chain_date` reads both arms:
 - `dau_legacy` — reads `fact_ethereum_stablecoin_metrics_all` (per-address legacy grain rolled up).
-- `dau_nextgen_raw` — SELECT `unique_senders_raw` from `agg_daily_evm_token_metrics_chain`.
+- `dau_nextgen_all` — SELECT `unique_senders_raw` from `agg_daily_evm_token_metrics_chain`.
 - `dau_nextgen_scrubbed` — SELECT `unique_senders_scrubbed` from `agg_daily_evm_token_metrics_chain`.
 
 The contract-grain DAU view (`vw_comparison_stablecoin_dau.sql`) retains an inline `legacy_all_filter` parity arm because `COUNT(DISTINCT from_address)` at contract-grain is non-additive across `labeled_transfer_type` rows — no cube can serve. Intentionally documented at the view's header.
@@ -74,6 +74,6 @@ Cross-reference: [`../flavors/scrubbed.md`](../flavors/scrubbed.md) "Mint/burn e
 - Canonical `_raw` definition: [`../flavors/raw.md`](../flavors/raw.md)
 - Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`
 - Filter macro: `nextgen_dbt/macros/comparison/legacy_all_filter.sql`
-- Chain-grain comparison: `nextgen_dbt/models/quality_hub/comparison/agg_comparison_chain_date.sql` (dau_legacy + dau_parity + dau_nextgen arms)
+- Chain-grain comparison: `nextgen_dbt/models/quality_hub/comparison/agg_comparison_chain_date.sql` (dau_legacy + dau_nextgen_scrubbed + dau_nextgen_all arms)
 - Contract-grain comparison (intentional inline): `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_dau.sql`
 - Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F (Fork F)

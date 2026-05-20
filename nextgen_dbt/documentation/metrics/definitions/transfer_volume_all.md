@@ -42,7 +42,7 @@ count(*) as transfer_count_raw,
 -- ...paired _scrubbed columns via legacy_all_filter() macro:
 sum(amount_usd_legacy) as transfer_volume_usd_scrubbed,
 sum(amount_native_legacy)::float as transfer_volume_native_scrubbed,
-count_if(amount_usd_legacy > 0 or amount_native_legacy > 0) as transfer_count_scrubbed,
+count(case when amount_usd_legacy > 0 then 1 end) as transfer_count_scrubbed,
 ```
 
 `_raw` has NO legacy counterpart — no legacy pipeline arm applied zero filters. It's the honest-flow metric for consumers who want to see all transfer activity. See [`../flavors/raw.md`](../flavors/raw.md) for the full definition.

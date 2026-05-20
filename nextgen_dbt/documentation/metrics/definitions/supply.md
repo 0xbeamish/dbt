@@ -46,8 +46,8 @@ Post-PR #4559 (ART-7631), the cube reads `vw_evm_address_balances_enriched` dire
 
 ```sql
 -- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql (paired-column shape)
-sum(case when is_circulating_for_this_token or is_supply_increase_release then balance_usd else 0 end) as supply_usd_scrubbed,
-sum(case when is_circulating_for_this_token or is_supply_increase_release then balance_native else 0 end)::float as supply_native_scrubbed,
+sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end) as supply_usd_scrubbed,
+sum(case when is_circulating_for_this_token then balance_native else 0 end)::float as supply_native_scrubbed,
 sum(balance_usd) as supply_usd_raw,
 sum(balance_native)::float as supply_native_raw,
 count(distinct address) as holder_count_raw,
