@@ -164,13 +164,23 @@ dbt run --select +gold_<dim> --target prod
 
 `+gold_<dim>` runs the full bronze → silver → gold chain. Silver applies SCD2 windowing (LEAD/LAG-based `effective_start_ts` / `effective_end_ts`), gold MERGEs on `change_id`. New seed row gets a fresh SCD2 history starting from `effective_start_ts = current_timestamp`. Historical SCD2 rows are preserved per the retire-flag pattern in `nextgen_dbt/models/dimensions/CLAUDE.md`.
 
-Three dims to keep straight:
+Five seeds to keep straight, organized by the three-tier decimals waterfall in the pricing surface (`coalesce(c.enforced_token_decimals, cm.decimals, pc_token.decimals)` — Tier 1 chain-wide, Tier 2 CG canonical per-token, Tier 3 protocol-contracts per-token; the F2c relationships seed sits adjacent to the waterfall). The seed routing must match the gap signature — pointing the Author at the wrong seed produces no-op PRs. Full architecture narrative + open design questions live in `nextgen_dbt/documentation/metrics/nextgen_architecture/seed_landscape_decimals_waterfall.md`.
 
-| Seed | Gold table | When to use |
-|---|---|---|
-| `protocol_contracts_seed.csv` | `gold_protocol_contracts` | A contract is missing from the address-level dim entirely (chain + contract_address) |
-| `protocol_contracts_token_relationships_seed.csv` | `gold_protocol_contracts_token_relationships` | A specific (address, token) relationship is missing (treasury holding token X at address Y) — crosswalk |
-| `coingecko_canonical_overrides_seed.csv` | `vw_coingecko_token_contracts_canonical` | A cgid mapping is ambiguous and needs explicit override (single row per (chain, contract_address)) |
+| Tier / F2b sub-classification | Seed | Gold table / view | When to use (gap signature) |
+|---|---|---|---|
+| Tier 1 — F2b-chain-uniform | `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv` (column: `enforced_token_decimals`) | `gold_chains_metadata` | **Decimals wrong for ALL tokens on a chain.** The chain's token-decimals convention deviates from ERC20's 18-default UNIFORMLY across its token universe and the chain's `enforced_token_decimals` is NULL. Per-CHAIN scope; one entry replaces N per-token entries. NULL for most chains today (open design question — see architecture doc). |
+| Tier 2 ADD — F2b-cg-silent (alternative path) | `nextgen_dbt/models/dimensions/coingecko/token_contracts/seeds/dim_chain_contract_addresses_seed.csv` | `vw_coingecko_token_contracts_canonical` (feeds it via `silver_chain_contract_addresses_map`) | **CG-side is silent on the tuple and we want to teach CG-side.** Use only when surfacing the token through the CG canonical layer is the explicit goal. The Tier 3 backstop (see below) is the safer default — Tier 2 ADD doesn't actually unlock pricing data until CG itself emits observations for the contract. |
+| Tier 2 OVERRIDE — F2b-cg-wrong (= F2a) | `nextgen_dbt/models/dimensions/coingecko/token_contracts/seeds/coingecko_canonical_overrides_seed.csv` | `vw_coingecko_token_contracts_canonical` | **CG emits a row for the tuple but with the wrong `coingecko_token_id`.** Wrapped variants tagged as the underlying asset, symbol collisions, multi-coin CG IDs pointing at the wrong token. Single row per `(chain, contract_address)` with the explicit `canonical_coingecko_token_id`, `reason`, `added_by`. View-layer pin fires on the next pipeline tick. |
+| Tier 3 — F2b-cg-silent (preferred) + F2b-protocol-missing-only | `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv` | `gold_protocol_contracts` | **Backstop for CG-absent tokens AND Artemis global-taxonomy carrier.** Use when (a) CG returns zero rows for the tuple and the `pc_token.decimals` backstop is the only available rescue (F2b-cg-silent — the post-#4906 waterfall), or (b) CG resolves correctly but the contract is missing from `gold_protocol_contracts` so `asset_class`-gated cubes exclude it (F2b-protocol-missing-only). In both cases the recommended row is the FULL token-level metadata (decimals, symbol, asset_class, peg_currency, protocol_code, contract_type) — a single Tier-3 row closes adjacent gaps simultaneously. |
+| Adjacent (not part of the decimals waterfall) — F2c | `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_token_relationships_seed.csv` | `gold_protocol_contracts_token_relationships` | **Missing (address, token) relationship** — treasury, bridge, peg-stability-mechanism, premint. Symptom: nextgen over-counts vs legacy because the NOT EXISTS anti-join in `vw_evm_address_balances_enriched` doesn't fire for the (address, token) pair. F2c precedent: XAUt/Tether-treasury (PR #4877). |
+
+Diagnostic walk shape (run these in order for a nextgen-≈-0 / legacy-populated symptom):
+
+1. **Chain-wide check (Tier 1).** Does the symptom affect every token on the chain? `SELECT chain, vm_type, enforced_token_decimals FROM GOLD.PROTOCOLS_METADATA.CHAINS_METADATA WHERE chain = '<chain>' AND is_current = TRUE`. Chain-wide AND `enforced_token_decimals IS NULL` → F2b-chain-uniform.
+2. **CG-trackedness check (Tier 2 vs Tier 3 boundary).** `SELECT chain, contract_address, coingecko_token_id FROM GOLD.PROTOCOLS_METADATA.GOLD_COINGECKO_TOKEN_CONTRACTS WHERE LOWER(contract_address) = LOWER('<addr>') AND chain = '<chain>'`. Zero rows → F2b-cg-silent (preferred Tier 3 fix). Rows with wrong `coingecko_token_id` → F2b-cg-wrong (Tier 2 OVERRIDE). Rows with correct `coingecko_token_id` → continue.
+3. **Protocol-taxonomy-only check.** Contract resolves at Tier 2 but missing from `gold_protocol_contracts` → F2b-protocol-missing-only (Tier 3 ADD).
+
+The full prose intervention guidance + the open design questions ("is Tier 1 earning its place," CG-side dual-seed consolidation evaluation, cognitive-cost framing) live in the architecture doc cross-referenced above.
 
 ### Sub-step e.3 — Slim-slice re-mat
 
@@ -264,3 +274,6 @@ Composite iterations (one gap requires both checkpoint (e) AND (f) — e.g. add 
 - `nextgen_dbt/models/dimensions/protocol_contracts/CLAUDE.md` — `relationship_type` vocabulary + governance protocol for checkpoint (f.2)
 - `nextgen_dbt/models/dimensions/CLAUDE.md` — SCD2 retire-flag pattern (relevant when a checkpoint (f.1) re-categorization wants to retire the prior row rather than overwrite)
 - `nextgen_dbt/documentation/metrics/flavors/scrubbed.md` — `_scrubbed` methodology + the Fork C5 umbrella (key for checkpoint (d) logic-gap classification)
+- `nextgen_dbt/documentation/metrics/quality_hub_failure_stack_flavors.md` — flavor taxonomy backing the checkpoint (e) routing; F2b's four-way sub-classification (chain-uniform / cg-silent / cg-wrong / protocol-missing-only) is the canonical reference for the gap-signature-driven seed-routing in sub-step e.2
+- `nextgen_dbt/documentation/metrics/nextgen_architecture/seed_landscape_decimals_waterfall.md` — three-tier decimals waterfall + four-seed landscape + intervention guidance + open design questions (current state + open questions, NOT a refactor proposal)
+- `phases/semantic-classifier.md` — "Reference — seed-file landscape + three-tier decimals waterfall (post-#4906)" section; the classifier phase walks this routing before recommending a terminal-(e) fix
