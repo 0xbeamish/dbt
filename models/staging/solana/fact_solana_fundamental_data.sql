@@ -108,16 +108,28 @@ left join new_users on date = new_users.start_date
 left join voting_fees on agg_data.raw_date = voting_fees.date
 {% if not is_incremental() %}
     union
+    -- Historical pre-v2 rows: FULL OUTER JOIN so we get a row for every date that has
+    -- EITHER non-vote tx data (from SOLANA_FLIPSIDE.fact_transactions) OR vote data
+    -- (from SOLANA_FLIPSIDE_GOV.fact_votes_agg_block). Earliest vote data is 2020-03-16
+    -- (Solana mainnet beta genesis); fact_transactions only goes back to ~2020-10-07, so
+    -- without the outer join we'd miss ~7 months of vote-only data.
     select
-        date,
-        gas,
-        gas_usd,
-        median_txn_fee,
-        base_fee_native,
-        txns,
-        dau,
-        returning_users,
-        new_users,
-        NULL as vote_tx_fee_native
-    from unrefreshed_data_with_price
+        COALESCE(u.date, vf.date) as date,
+        COALESCE(u.gas, 0) as gas,
+        COALESCE(u.gas_usd, 0) as gas_usd,
+        u.median_txn_fee,
+        COALESCE(u.base_fee_native, 0) as base_fee_native,
+        COALESCE(u.txns, 0) as txns,
+        COALESCE(u.dau, 0) as dau,
+        u.returning_users,
+        u.new_users,
+        vf.vote_tx_fee_native
+    from unrefreshed_data_with_price u
+    full outer join voting_fees vf on u.date = vf.date
+    -- Must scope to pre-v2 dates: voting_fees has no upper bound, and without this
+    -- guard the UNION produces duplicate rows for dates >= v2's start where the
+    -- first arm already has rows (gas/txns populated from v2) and this arm adds a
+    -- second row with gas/txns = 0 but vote_tx_fee_native populated.
+    where COALESCE(u.date, vf.date) < (select min(raw_date) from {{ ref('fact_solana_transactions_v2') }})
+      and COALESCE(u.date, vf.date) is not null
 {% endif %}

@@ -25,7 +25,7 @@ WITH
     date_spine AS (
         SELECT date
         FROM {{ ref("dim_date_spine") }}
-        WHERE date >= '2020-10-07' AND date < TO_DATE(SYSDATE())
+        WHERE date >= '2020-03-16' AND date < TO_DATE(SYSDATE())  -- Solana mainnet beta genesis
     )
     , contract_data AS ({{ get_contract_metrics("solana") }})
     , stablecoin_data AS ({{ get_stablecoin_metrics_by_chain("solana", backfill_date) }})
@@ -118,7 +118,7 @@ WITH
             monthly_supply.date,
             (circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price AS net_emissions,
             h.trailing_30d_revenue - ((circulating_supply - LAG(circulating_supply) OVER (ORDER BY monthly_supply.date)) * market_data.price) AS token_holder_value_accrual,
-            net_emissions / h.trailing_30d_revenue AS net_emissions_to_holder_revenue
+            net_emissions / NULLIF(h.trailing_30d_revenue, 0) AS net_emissions_to_holder_revenue
         FROM monthly_supply
         LEFT JOIN holder_revenue h USING (date)
         LEFT JOIN market_data USING (date)
@@ -207,7 +207,7 @@ SELECT
     , artemis_chain_tvl_data.chain_tvl
     , fundamental_usage.returning_users
     , fundamental_usage.new_users
-    , fundamental_usage.gas_usd / fundamental_usage.txns AS chain_avg_txn_fee
+    , fundamental_usage.gas_usd / NULLIF(fundamental_usage.txns, 0) AS chain_avg_txn_fee
     , fundamental_usage.median_txn_fee AS chain_median_txn_fee
     , staking_data.total_staked_native
     , staking_data.total_staked_usd AS total_staked
@@ -230,23 +230,23 @@ SELECT
     , CASE
         WHEN (fundamental_usage.gas - fundamental_usage.base_fee_native) < 0.00001 THEN 0 ELSE (fundamental_usage.gas - fundamental_usage.base_fee_native)
     END AS priority_fees_native
-    , fundamental_usage.gas + fundamental_usage.vote_tx_fee_native as fees_native
+    , COALESCE(fundamental_usage.gas, 0) + COALESCE(fundamental_usage.vote_tx_fee_native, 0) as fees_native
     , CASE
         WHEN (fundamental_usage.gas_usd - fundamental_usage.base_fee_native * market_data.price ) < 0.001 THEN 0 ELSE (fundamental_usage.gas_usd - fundamental_usage.base_fee_native * market_data.price )
     END AS priority_fees
     , jito_tips.tip_fees as tip_fees
     , fundamental_usage.base_fee_native * market_data.price AS base_fees
-    , fundamental_usage.vote_tx_fee_native * market_data.price AS voting_fees
-    , fundamental_usage.gas_usd + fundamental_usage.vote_tx_fee_native * market_data.price AS chain_fees
-    , fundamental_usage.gas_usd + fundamental_usage.vote_tx_fee_native * market_data.price AS fees
-    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, ((fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) + priority_fees) as validator_fee_allocation
-    , IFF(fundamental_usage.date < '2025-02-13', fees_native * .5, ((fundamental_usage.base_fee_native + fundamental_usage.vote_tx_fee_native) * .5) + priority_fees_native) as validator_fee_allocation_native
-    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, (fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) as burned_fee_allocation
-    , IFF(fundamental_usage.date < '2025-02-13', fees_native * .5, (fundamental_usage.base_fee_native + fundamental_usage.vote_tx_fee_native) * .5) as burns_native
+    , COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) AS voting_fees
+    , COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) AS chain_fees
+    , COALESCE(fundamental_usage.gas_usd, 0) + COALESCE(fundamental_usage.vote_tx_fee_native * market_data.price, 0) AS fees
+    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, ((COALESCE(fundamental_usage.base_fee_native, 0) * market_data.price  + COALESCE(fundamental_usage.vote_tx_fee_native, 0) * market_data.price) * .5) + priority_fees) as validator_fee_allocation
+    , IFF(fundamental_usage.date < '2025-02-13', fees_native * .5, ((COALESCE(fundamental_usage.base_fee_native, 0) + COALESCE(fundamental_usage.vote_tx_fee_native, 0)) * .5) + priority_fees_native) as validator_fee_allocation_native
+    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, (COALESCE(fundamental_usage.base_fee_native, 0) * market_data.price  + COALESCE(fundamental_usage.vote_tx_fee_native, 0) * market_data.price) * .5) as burned_fee_allocation
+    , IFF(fundamental_usage.date < '2025-02-13', fees_native * .5, (COALESCE(fundamental_usage.base_fee_native, 0) + COALESCE(fundamental_usage.vote_tx_fee_native, 0)) * .5) as burns_native
 
     -- Financial Statements
-    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, (fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) as passive_revenue
-    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, ((fundamental_usage.base_fee_native * market_data.price  + fundamental_usage.vote_tx_fee_native * market_data.price) * .5) + priority_fees) + jito_tips.tip_fees as active_revenue
+    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, (COALESCE(fundamental_usage.base_fee_native, 0) * market_data.price  + COALESCE(fundamental_usage.vote_tx_fee_native, 0) * market_data.price) * .5) as passive_revenue
+    , IFF(fundamental_usage.date < '2025-02-13', fees * .5, ((COALESCE(fundamental_usage.base_fee_native, 0) * market_data.price  + COALESCE(fundamental_usage.vote_tx_fee_native, 0) * market_data.price) * .5) + priority_fees) + COALESCE(jito_tips.tip_fees, 0) as active_revenue
     , nullif(coalesce(active_revenue, 0) + coalesce(passive_revenue, 0), 0) as revenue
     , issuance_data.issuance * market_data.price as token_incentives
     , coalesce(revenue, 0) - coalesce(token_incentives, 0) as earnings
