@@ -58,9 +58,8 @@
             only_run_chains=only_run_chains
         )
     ],
-    cluster_by=["block_date", "artemis_chain_id", "address", "contract_address"],
     post_hook=[
-        set_clustering_key(['block_date', 'artemis_chain_id', 'address', 'contract_address'])
+        "{{ set_clustering_key(['block_date', 'artemis_chain_id', 'address', 'contract_address']) }}"
     ],
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STELLAR_LARGE', 'NEXTGEN_STELLAR_2XL')],
     snowflake_warehouse='NEXTGEN_STELLAR_LARGE',
