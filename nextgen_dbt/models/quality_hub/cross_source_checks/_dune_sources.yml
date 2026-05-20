@@ -1,0 +1,62 @@
+version: 2
+
+# Dune Spice multi-chain Snowflake share. The database name is legacy — the
+# share carries every chain Dune publishes, not just zkSync. We declare only
+# the cross-chain `TOKENS` schema here; per-chain (`ETHEREUM`, `BASE`, etc.)
+# schemas already have their own source declarations under
+# `models/chains/evm/<chain>/dune/raw/`.
+#
+# `TOKENS.TRANSFERS` is Dune's unified token-transfer fact across chains —
+# decimal-adjusted `amount`, pre-joined `price_usd`, `block_date` partitioning.
+# It's the substrate for `agg_dune_stablecoin_supply` (mint/burn-derived total
+# supply per (chain, contract, date)).
+
+sources:
+  - name: dune_ethereum
+    database: zksync_dune
+    schema: ETHEREUM
+    description: |
+      Dune Spice per-chain raw Ethereum tables. `LOGS` carries all event logs
+      keyed by `(contract_address_hex, topic0_hex, …)`; used here to detect
+      custom-event-driven supply changes (USDT `Issue`/`Redeem`, etc.) that
+      bypass the standard `Transfer(0x0, …)` mint convention.
+    tables:
+      - name: logs
+        description: |
+          Raw event logs. `topic0_hex` is the event signature; `data_hex` is
+          the ABI-encoded non-indexed payload. For Tether USDT, `Issue`/`Redeem`
+          carry the amount as a single uint256 in `data_hex`.
+
+  - name: dune_tokens
+    database: zksync_dune
+    schema: TOKENS
+    description: |
+      Dune Spice cross-chain TOKENS namespace. Carries token transfers, prices,
+      and DEX trades unified across every blockchain Dune indexes. Distinct
+      from the per-chain ZKSYNC_DUNE.<CHAIN>.* schemas (which carry raw blocks,
+      transactions, logs, traces).
+    tables:
+      - name: transfers
+        description: |
+          Unified token-transfer fact across chains. Mint = transfer from the
+          zero address; burn = transfer to the zero address. `amount` is decimal-
+          adjusted (FLOAT); `price_usd` is Dune's spot price at the block;
+          `amount_usd` is the precomputed product. Partitioned by `block_month` /
+          `block_date`.
+        columns:
+          - name: blockchain
+            description: chain slug (e.g. 'ethereum', 'base')
+          - name: block_date
+            description: UTC date of the block
+          - name: contract_address_hex
+            description: lowercased hex of the token contract
+          - name: from_hex
+            description: lowercased hex of the sender
+          - name: to_hex
+            description: lowercased hex of the recipient
+          - name: amount
+            description: transfer amount, decimal-adjusted
+          - name: price_usd
+            description: Dune-resolved spot price on the block
+          - name: symbol
+            description: token symbol pre-joined by Dune

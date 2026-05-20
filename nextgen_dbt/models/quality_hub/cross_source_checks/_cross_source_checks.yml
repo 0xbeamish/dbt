@@ -1,0 +1,71 @@
+version: 2
+
+# Cross-source-checks — independent supply-validation sources feeding the
+# `/migration-validation/supply` deep-dive on the Quality Hub.
+# See artemis-quality-hub#684 close-comment for the architectural pivot that
+# established this directory (Chris-ratified: durable assets live here, not
+# as request-time queries in the Next.js app).
+
+models:
+
+  - name: agg_dune_stablecoin_supply
+    description: |
+      Dune-derived daily total supply per (chain, contract, date) for the
+      Ethereum stablecoin universe. Cross-check source for the hub's supply
+      deep-dive.
+
+      Supply derived as cumulative `mint - burn` from `ZKSYNC_DUNE.TOKENS.TRANSFERS`,
+      restricted to the canonical `get_stablecoin_contracts('ethereum')`
+      universe. Mint = transfer from zero address; burn = transfer to zero
+      address. The mint/burn-only filter on the WHERE shrinks the all-time
+      scan from billions of transfer rows to thousands per contract.
+
+      Stablecoin price defaults to ≈$1 — the cumulative-mint/burn captures
+      Dune's price at the last supply-affecting event; absent mint/burn rows,
+      the price forward-fills from the prior emitted row. Precise pricing is
+      out of scope for "is the supply number right" — v1.1 can join
+      PRICES.DAY directly if the universe extends to pegged-but-volatile
+      assets.
+    columns:
+      - name: block_date
+        description: UTC date of the snapshot.
+        tests:
+          - not_null
+      - name: chain
+        description: Hardcoded `'ethereum'` for v1 — see model header for
+          extension path to multi-chain.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['ethereum']
+      - name: contract_address
+        description: Lowercased hex of the stablecoin contract. Universe pinned
+          to `get_stablecoin_contracts('ethereum')`.
+        tests:
+          - not_null
+      - name: symbol
+        description: Token symbol as resolved by Dune at the last mint/burn
+          event on the date. May be NULL on contracts Dune hasn't symbol-
+          resolved yet.
+      - name: source
+        description: Hardcoded `'dune'` — the source-name dispatcher for the
+          hub-side rendering. Future cross-source-checks models emit their own
+          source string and UNION ALL into a sibling agg.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['dune']
+      - name: peg_supply_native
+        description: Cumulative supply in token-native units (decimal-adjusted
+          by Dune upstream). Can drift to ~0 or even slightly negative for
+          retired tokens — flag this in downstream comparison logic, do not
+          cap.
+      - name: price_usd
+        description: Spot price USD at the last mint/burn event on the date,
+          forward-filled from prior rows when no event fired.
+      - name: peg_supply_usd
+        description: peg_supply_native * price_usd.
+      - name: last_built_at
+        description: dbt build timestamp — for freshness sanity.
+        tests:
+          - not_null
