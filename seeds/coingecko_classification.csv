@@ -1,0 +1,275 @@
+CATEGORY,COINGECKO_ID,NAME,SUBCATEGORY,TAG_1,TAG_2
+DeFi,0x,0x Protocol,,,
+DeFi,1inch,1inch,,,
+DeFi,aave,Aave,,Web Services,OP
+Bridge,across-protocol,Across,,,
+DeFi,aerodrome-finance,Aerodrome,DEX,,
+DeFi,aevo-exchange,Aevo,,Major,BTC
+AI,ai16z,ai16z,,,
+AI,aioz-network,AIOZ Network,,Layer 2,BTC
+AI,akash-network,Akash,,,
+Smart Contract Platform,aleph-zero,Aleph Zero,Binance,,BTC
+Smart Contract Platform,algorand,Algorand,Crypto.com,,COSMOS
+DeFi,amp-token,Amp,OkEX,,BNB
+Utilities and Services,ankr,Ankr Network,,,
+Gaming,apecoin,ApeCoin,,,
+NFT Applications,apenft,APENFT,,,ETH
+Smart Contract Platform,aptos,Aptos,,,ETH
+Utilities and Services,aragon,Aragon,,,
+Smart Contract Platform,arbitrum,Arbitrum,,,
+"Staked, Bridged, or Wrapped Asset",arbitrum-bridged-wbtc-arbitrum-one,Arbitrum Bridged WBTC (Arbitrum One),,,
+Data Services,arkham,Arkham,,,
+File Storage,arweave,Arweave,,,
+Gen 1 Smart Contract,astar,Astar,,,
+Social,audius,Audius,,,
+Smart Contract Platform,avalanche-2,Avalanche,,,COSMOS
+Bridge,axelar,Axelar,,Web Services,ETH
+Gaming,axie-infinity,Axie Infinity,,Web Services,
+Memecoin,baby-doge-coin,Baby Doge Coin,,DEX,ETH
+DeFi,balancer,Balancer,,Lending,ETH
+Oracle,band-protocol,Band Protocol,,DEX,BNB
+Memecoin,based-brett,Brett,,Stablecoin,ETH
+Social,basic-attention-token,Basic Attention,,DEX,
+Gaming,beam-2,Beam,,DEX,ETH
+Gen 1 Smart Contract,beldex,Beldex,,Lending,ETH
+Smart Contract Platform,berachain-bera,Berachain,,,
+Utilities and Services,biconomy,Biconomy,,Stablecoin,ETH
+Stablecoin,binance-bridged-usdt-bnb-smart-chain,Binance Bridged USDT (BNB Smart Chain),,,
+"Staked, Bridged, or Wrapped Asset",binance-staked-sol,Binance Staked SOL,,,
+Exchange Tokens,binancecoin,BNB,,Perpetuals Exchange,ETH
+Bitcoin,bitcoin,Bitcoin,,Perpetuals Exchange,ARB
+"Staked, Bridged, or Wrapped Asset",bitcoin-avalanche-bridged-btc-b,Avalanche Bridged BTC (Avalanche),,,
+Store of Value,bitcoin-cash,Bitcoin Cash,,DEX Aggregator,ETH
+Store of Value,bitcoin-cash-sv,Bitcoin SV,,DEX,COSMOS
+Store of Value,bitcoin-gold,Bitcoin Gold,,Lending,ETH
+Exchange Tokens,bitget-token,Bitget Token,,Lending,ETH
+AI,bittensor,Bittensor,,DEX,INU
+Data Services,bittorrent,BitTorrent,,DEX,
+Smart Contract Platform,blast,Blast,,Lending,
+Bitcoin Ecosystem,blockstack,Stacks,,DEX,ETH
+NFT Applications,blur,Blur,,Lending,ETH
+DeFi,bone-shibaswap,Bone ShibaSwap,,Lending,ETH
+Memecoin,bonk,BONK,,DEX,SOL
+Memecoin,book-of-meme,Book of Meme,,DEX,BASE
+"Staked, Bridged, or Wrapped Asset",bridged-usdc-polygon-pos-bridge,Bridged USDC (Polygon PoS Bridge),,,
+Gen 1 Smart Contract,cardano,Cardano,,DEX,
+Gen 1 Smart Contract,casper-network,Casper Network,,DePin,SOL
+Memecoin,cat-in-a-dogs-world,cat in a dogs world,,Web Services,SOL
+Data Availability,celestia,Celestia,,DePin,COSMOS
+Smart Contract Platform,celo,Celo,,Web Services,
+Exchange Tokens,celsius-degree-token,Celsius Network,,,SOL
+"Staked, Bridged, or Wrapped Asset",cgeth-hashkey-cloud,cgETH Hashkey Cloud,,,
+Smart Contract Platform,chain-2,Onyxcoin,,,
+Oracle,chainlink,Chainlink,,Web Services,
+File Storage,chia,Chia,,Web Services,SOL
+Social,chiliz,Chiliz,,Web Services,
+RWA,clearpool,Clearpool,,,ETH
+"Staked, Bridged, or Wrapped Asset",coinbase-wrapped-btc,Coinbase Wrapped BTC,,,
+"Staked, Bridged, or Wrapped Asset",coinbase-wrapped-staked-eth,Coinbase Wrapped Staked ETH,,,
+DeFi,compound-governance-token,Compound,,,ETH
+"Staked, Bridged, or Wrapped Asset",compound-wrapped-btc,Compound WBTC,,,
+Smart Contract Platform,conflux-token,Conflux,,,ETH
+Memecoin,constitutiondao,ConstitutionDAO,,,ETH
+DeFi,convex-finance,Convex Finance,,,ETH
+Bitcoin Ecosystem,coredaoorg,Core,,,
+Memecoin,corgiai,CorgiAI,,,ETH
+Smart Contract Platform,cosmos,Cosmos Hub,,,SOL
+Exchange Tokens,crypto-com-chain,Cronos,,,
+DeFi,curve-dao-token,Curve DAO,,,BASE
+Privacy Coin,dash,Dash,,Layer 1,ADA
+Gaming,decentraland,Decentraland,,Layer 1,COSMOS
+Store of Value,decred,Decred,,Layer 1,
+DeFi,deep,DeepBook,,,
+Utilities and Services,dexe,DeXe,,Layer 1,
+Memecoin,dog-go-to-the-moon-rune,DOG•GO•TO•THE•MOON (Runes),,Layer 1,
+Memecoin,dogecoin,Dogecoin,,Layer 1,
+Memecoin,dogelon-mars,Dogelon Mars,,Web Services,
+Memecoin,dogwifcoin,DogWifHat,,Layer 1,
+Perp DEX,dydx,dYdX,,Layer 1,
+Data Availability,dymension,Dymension,,Layer 1,
+Store of Value,ecash,eCash,,Layer 1,
+Gaming,echelon-prime,Echelon Prime,,Layer 1,
+Staking Services,eigenlayer,Eigenlayer,,,
+Smart Contract Platform,elrond-erd-2,MultiversX,,Layer 1,
+Smart Contract Platform,enjincoin,Enjin Coin,,Layer 1,
+Gen 1 Smart Contract,eos,EOS,ZK,Layer 2,
+DeFi,ethena,Ethena,,Layer 1,
+Stablecoin,ethena-usde,USDE,,,
+DeFi,ether-fi,Ether.fi,,Layer 1,COSMOS
+"Staked, Bridged, or Wrapped Asset",ether-fi-staked-btc,Ether.fi Staked BTC,,,
+"Staked, Bridged, or Wrapped Asset",ether-fi-staked-eth,EETH,,,
+Ethereum,ethereum,Ethereum,,Layer 1,
+Gen 1 Smart Contract,ethereum-classic,Ethereum Classic,,Layer 1,
+Utilities and Services,ethereum-name-service,Ethereum Name Service,,Layer 1,
+Gen 1 Smart Contract,ethereum-pow-iou,EthereumPoW,,Enterprise,
+Smart Contract Platform,fantom,Fantom,,Layer 1,
+Memecoin,fartcoin,Fartcoin,,,
+Smart Contract Platform,fasttoken,Fasttoken,,Layer 0,DOT
+AI,fetch-ai,Fetch.ai,,Layer 1,
+File Storage,filecoin,Filecoin,,Layer 1,DOT
+Stablecoin,first-digital-usd,FDUSD,,,
+Smart Contract Platform,flare-networks,Flare,,Layer 1,
+Memecoin,floki,FLOKI,,,ETH
+Smart Contract Platform,flow,Flow,,,ETH
+DeFi,frax,Frax,,,
+DeFi,frax-share,Frax Share,,,ETH
+Gaming,frenpet,Frenpet,,,ETH
+Exchange Tokens,gatechain-token,GateChain,,,SOL
+Stablecoin,gho,GHO,,,
+Memecoin,gigachad-2,Gigachad,,,
+Stablecoin,global-dollar,Global Dollar,,,
+Perp DEX,gmx,GMX,,,SOL
+Smart Contract Platform,gnosis,Gnosis,,,SOL
+AI,golem,Golem,,NFT Marketplace,ETH
+DeFi,havven,Synthetix Network,,,ETH
+Gen 1 Smart Contract,hedera-hashgraph,Hedera,,,SOL
+DePin,helium,Helium,,,
+DePin,hivemapper,Hivemapper,,,
+Utilities and Services,holotoken,Holo,,,ETH
+Smart Contract Platform,hyperliquid,Hyperliquid,,,
+Gaming,illuvium,Illuvium,,,ETH
+Gaming,immutable-x,Immutable,,,ETH
+Smart Contract Platform,injective-protocol,Injective,,Major,ETH
+Smart Contract Platform,internet-computer,Internet Computer,,Major,SOL
+AI,io,io.net,,Layer 0,DOT
+Gen 1 Smart Contract,iota,IOTA,,Layer 1,AVAX
+DePin,iotex,IoTeX,,Layer 2,ETH
+DePin,jasmycoin,JasmyCoin,,Layer 1,TRX
+DeFi,jito-governance-token,Jito,,Layer 1,ICP
+DeFi,jupiter-exchange-solana,Jupiter,Korea,Layer 0,COSMOS
+"Staked, Bridged, or Wrapped Asset",jupiter-staked-sol,Jupiter Staked SOL,,,
+DeFi,just,JUST,,Layer 1,NEAR
+Smart Contract Platform,kadena,Kadena,,Layer 1,
+Smart Contract Platform,kaia,Kaia,,,
+AI,kaito,Kaito,,,
+Store of Value,kaspa,Kaspa,Telegram,Layer 1,
+Gen 1 Smart Contract,kava,Kava,,Layer 1,
+"Staked, Bridged, or Wrapped Asset",kelp-dao-restaked-eth,Kelp DAO Restaked ETH,,,
+Smart Contract Platform,klay-token,Klaytn,Move,Layer 1,APT
+Exchange Tokens,kucoin-shares,KuCoin,,Layer 1,
+Smart Contract Platform,kujira,Kujira,Korea,Layer 1,
+Gen 1 Smart Contract,kusama,Kusama,,Layer 1,FTM
+Bridge,layerzero,LayerZero,,Layer 2,ETH
+Exchange Tokens,leo-token,LEO Token,ZK,Layer 1,
+Staking Services,lido-dao,Lido DAO,,NFT,
+Store of Value,litecoin,Litecoin,,Layer 1,
+Utilities and Services,livepeer,Livepeer,,Layer 2,ETH
+"Staked, Bridged, or Wrapped Asset",lombard-staked-btc,Lombard Staked BTC,,,
+Gen 1 Smart Contract,loopring,Loopring,,Layer 1,COSMOS
+Memecoin,maga,MAGA,,Layer 1,
+DeFi,maker,Maker,,Layer 1,
+Smart Contract Platform,manta-network,Manta Network,,Layer 1,SUI
+Smart Contract Platform,mantle,Mantle,,Layer 2,ETH
+"Staked, Bridged, or Wrapped Asset",mantle-restaked-eth,Mantle Restaked ETH,,,
+"Staked, Bridged, or Wrapped Asset",mantle-staked-ether,Mantle Staked Ether,,,
+,mantra-dao,MANTRA,,Layer 1,
+Utilities and Services,mask-network,Mask Network,,,
+Smart Contract Platform,matic-network,Polygon,,Layer 1,DOT
+Memecoin,memecoin-2,Memecoin,,Layer 2,ETH
+Smart Contract Platform,mina-protocol,Mina Protocol,,Layer 1,
+Memecoin,mog-coin,Mog Coin,,Layer 1,
+Privacy Coin,monero,Monero,,Centralized Exchange,
+Smart Contract Platform,moonbeam,Moonbeam,,Layer 1,
+DeFi,morpho,Morpho,,,
+Smart Contract Platform,movement,Movement,,,
+"Staked, Bridged, or Wrapped Asset",msol,Marinade Staked SOL,,,
+Utilities and Services,mx-token,MX,,,ETH
+Smart Contract Platform,near,NEAR Protocol,,,ETH
+Gen 1 Smart Contract,neo,NEO,,,ETH
+Gen 1 Smart Contract,nervos-network,Nervos Network,,,ETH
+Exchange Tokens,nexo,NEXO,,Payments,XRP
+Gaming,notcoin,Notcoin,,Craig Wright,BTC
+Gen 1 Smart Contract,oasis-network,Oasis Network,,,BTC
+AI,ocean-protocol,OCEAN,,Privacy,
+Exchange Tokens,oec-token,OKT Chain,,Craig Wright,
+Memecoin,official-trump,Trump,,,
+Exchange Tokens,okb,OKB,,,BTC
+RWA,ondo-finance,ONDO,,Privacy,
+Smart Contract Platform,optimism,Optimism,,,
+Bitcoin Ecosystem,ordinals,ORDI,,Craig Wright,
+DeFi,osmosis,Osmosis,,Payments,
+DeFi,pancakeswap-token,PancakeSwap,,,
+Stablecoin,paypal-usd,PYUSD,,,
+DeFi,pendle,Pendle,Japan,,
+Memecoin,pepe,Pepe,,Web Services,
+Memecoin,pepecoin-2,PepeCoin,,Web Services,ETH
+RWA,plume,Plume Network,,,
+Smart Contract Platform,polkadot,Polkadot,,Web Services,
+"Staked, Bridged, or Wrapped Asset",polygon-bridged-wbtc-polygon-pos,Polygon Bridged WBTC,,,
+Smart Contract Platform,polygon-ecosystem-token,POL,,,
+Memecoin,popcat,Popcat,,Web Services,
+NFT Applications,pudgy-penguins,Pudgy Penguins,,,
+Oracle,pyth-network,Pyth Network,,Web Services,
+Gen 1 Smart Contract,qtum,Qtum,,Wallets & Payments,
+Gen 1 Smart Contract,quant-network,Quant,,Staking Services,ETH
+AI,quantixai,QuantixAI,,,
+Gen 1 Smart Contract,radix,Radix,,Wallets & Payments,
+DeFi,raydium,Raydium,,,
+AI,render-token,Render,,,
+"Staked, Bridged, or Wrapped Asset",renzo-restaked-eth,Renzo Restaked ETH,,,
+DeFi,reserve-rights-token,Reserve Rights,,,
+XRP,ripple,XRP,,,
+Staking Services,rocket-pool,Rocket Pool,,,
+"Staked, Bridged, or Wrapped Asset",rocket-pool-eth,Rocket Pool ETH,,,
+Gaming,ronin,Ronin,,,
+Utilities and Services,safe,Safe,,,
+Utilities and Services,safepal,SafePal,,,
+Bitcoin Ecosystem,sats-ordinals,SATS (Ordinals),,,
+Smart Contract Platform,sei-network,Sei,,,
+Memecoin,shiba-inu,Shiba Inu,,,
+AI,singularitynet,SingularityNET,,,
+Smart Contract Platform,solana,Solana,,,
+Smart Contract Platform,sonic-3,Sonic (prev. FTM),,,
+Stablecoin,sonic-bridged-usdc-e-sonic,USDC.E,,,
+"Staked, Bridged, or Wrapped Asset",stader-ethx,Stader ETHx,,,
+"Staked, Bridged, or Wrapped Asset",staked-ether,Lido Staked Ether,,,
+Smart Contract Platform,starknet,Starknet,,,
+Smart Contract Platform,stellar,Stellar,,,
+Gaming,stepn,GMT,,,
+File Storage,storj,Storj,,,
+Smart Contract Platform,sui,Sui,,,
+Stablecoin,susds,sUSDS,,,
+DeFi,sushi,Sushi,,,
+Utilities and Services,swipe,SXP,,,
+RWA,syrup,Syrup,,,
+"Staked, Bridged, or Wrapped Asset",tbtc,tBTC,,,
+Oracle,tellor,Tellor Tributes,,,
+Gen 1 Smart Contract,terra-luna,Terra Luna Classic,,,
+Gen 1 Smart Contract,terra-luna-2,Terra,,,
+Stablecoin,tether,USDT,,,
+Gen 1 Smart Contract,tezos,Tezos,,,
+Data Services,the-graph,The Graph,,,
+Smart Contract Platform,the-open-network,Toncoin,,,
+Gaming,the-sandbox,The Sandbox,,,
+Utilities and Services,theta-fuel,Theta Fuel,,,
+Utilities and Services,theta-token,Theta Network,,,
+DeFi,thorchain,THORChain,,,
+"Staked, Bridged, or Wrapped Asset",tokenize-xchange,Tokenize Xchange,,,
+Smart Contract Platform,tominet,tomiNet,,,
+Smart Contract Platform,tron,TRON,,,
+Stablecoin,true-usd,TUSD,,,
+Exchange Tokens,trust-wallet-token,Trust Wallet,,,
+DeFi,uniswap,Uniswap,,,
+Stablecoin,usd-coin,USDC,,,
+Stablecoin,usda-2,USDa,,,
+Stablecoin,usdd,USDD,,,
+Stablecoin,usdt0,USDT0,,,
+Stablecoin,usual-usd,USD0,,,
+Gen 1 Smart Contract,vechain,VeChain,,,
+AI,virtual-protocol,Virtuals Protocol,,,
+"Staked, Bridged, or Wrapped Asset",wbnb,Wrapped BNB,,,
+Smart Contract Platform,wemix-token,WEMIX,,,
+"Staked, Bridged, or Wrapped Asset",weth,WETH,,,
+Exchange Tokens,whitebit,WhiteBIT Coin,,,
+Exchange Tokens,woo-network,WOO,,,
+AI,worldcoin-wld,Worldcoin,,,
+Bridge,wormhole,Wormhole,,,
+"Staked, Bridged, or Wrapped Asset",wrapped-bitcoin,Wrapped Bitcoin,,,
+"Staked, Bridged, or Wrapped Asset",wrapped-eeth,Wrapped eETH,,,
+"Staked, Bridged, or Wrapped Asset",wrapped-steth,Wrapped stETH,,,
+Gen 1 Smart Contract,xdce-crowd-sale,XDC Network,,,
+DeFi,yearn-finance,yearn.finance,,,
+Privacy Coin,zcash,Zcash,,,
+Gen 1 Smart Contract,zilliqa,Zilliqa,,,
+Smart Contract Platform,zksync,ZKsync,,,
+,,,,,

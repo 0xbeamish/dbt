@@ -20,7 +20,6 @@ sources:
       - name: sigma_new_sub_categories
       - name: sigma_tagged_scanner_contracts
       - name: sigma_tagged_dune_contracts
-      - name: coingecko_classification
   - name: POSTGRES_REPLICATED
     schema: postgres_public
     database: artemis_replicated

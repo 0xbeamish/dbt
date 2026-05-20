@@ -1,4 +1,6 @@
 {{ config(materialized="table", snowflake_warehouse='COMMON') }}
+-- Sector classifications (RWA, DeFi, Bridge, etc.) on the /macro page come from the coingecko_classification seed CSV.
+-- To reclassify a token: edit seeds/coingecko_classification.csv, then dbt seed + dbt run this model + wait for ht_supported_tokens_job Hightouch sync.
 
 with
     tokens_supported as (
@@ -71,5 +73,5 @@ select
     lower(tag_2) as tag_2
 from coingecko_data
 left join
-    {{ source("SIGMA", "coingecko_classification") }} as sigma
+    {{ ref("coingecko_classification") }} as sigma
     on coingecko_data.coingecko_token_id = sigma.coingecko_id
