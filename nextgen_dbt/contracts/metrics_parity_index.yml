@@ -396,43 +396,8 @@ metric_pairs:
         ~5M holders; 0.1% = 5000 holders, with absolute 100 floor for low-cap stablecoins.
     owner_on_failure: balance threshold semantics + label alignment
 
-  - metric_name: p2p_stablecoin_tokenholder_count
-    description: Count of distinct wallet (is_wallet=TRUE) addresses holding non-zero stablecoin balance.
-    grain: chain_date
-    branch: p2p
-    parity_status: pending_phase_2
-    legacy:
-      source_table: PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
-      query: |
-        SELECT date AS block_date,
-               COUNT(DISTINCT CASE WHEN is_wallet::NUMBER = 1 AND stablecoin_supply > 0 THEN address END)
-                 AS p2p_stablecoin_tokenholder_count
-        FROM PC_DBT_DB.PROD.agg_daily_stablecoin_breakdown_with_labels_silver
-        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND chain = 'ethereum'
-        GROUP BY 1;
-    nextgen:
-      source_table: GOLD.EVM.VW_ADDRESS_BALANCES_LABELED
-      source_model: vw_evm_address_balances_labeled
-      query: |
-        # Same chain-level COUNT(DISTINCT address) discipline as stablecoin_tokenholder_count;
-        # add is_wallet filter for the p2p subset. Cube's p2p_holder_count is per (chain,
-        # contract) and sums double-count cross-token wallets — read the labeled view direct.
-        SELECT block_date,
-               COUNT(DISTINCT address) AS p2p_stablecoin_tokenholder_count
-        FROM GOLD.EVM.VW_ADDRESS_BALANCES_LABELED
-        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND chain = 'ethereum'
-          AND token_asset_class = 'stablecoin'
-          AND is_wallet = TRUE
-          AND balance_native > 0
-        GROUP BY 1;
-    tolerance:
-      relative: 0.001
-      absolute: 100
-      direction: bidirectional
-      notes: Same as stablecoin_tokenholder_count.
-    owner_on_failure: balance threshold semantics + label alignment
+  # p2p_stablecoin_tokenholder_count parity entry retired alongside the _p2p arm sunset
+  # (per documentation/metrics/flavors/). No nextgen mirror of the _p2p arm is planned.
 
   - metric_name: mint_volume_usd
     description: USD volume of supply minted into circulation (is_supply_increase_mint=TRUE at transfer grain). Nextgen-only metric — no legacy compare.
@@ -673,58 +638,10 @@ metric_pairs:
         on the marginal transaction can flip the median by a small amount.
     owner_on_failure: median grain semantics
 
-  - metric_name: artemis_stablecoin_dau
-    description: Distinct senders matching the artemis filter (MEV-excluded, intra-CEX-excluded, mint/burn-excluded).
-    grain: chain_date
-    branch: artemis
-    parity_status: parity_drift_known
-    legacy:
-      source_table: PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_artemis
-      query: |
-        SELECT date AS block_date,
-               COUNT(DISTINCT from_address) AS artemis_stablecoin_dau
-        FROM PC_DBT_DB.PROD.fact_ethereum_stablecoin_metrics_artemis
-        WHERE date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND LOWER(contract_address) IN (<CONTRACT_LIST>)
-        GROUP BY 1;
-    nextgen:
-      source_table: GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
-      query: |
-        # Per metric_catalog_seed.csv: "labeled-view-direct read — the cube cannot serve this
-        # because it dropped the required label dims during the 10 → 5 grain collapse."
-        # IMPORTANT: use exact COUNT(DISTINCT), NOT APPROX_COUNT_DISTINCT — Snowflake's
-        # HLL-backed APPROX has ~2% relative error at the NDV scale of ETH USDT senders,
-        # which is the same magnitude as the macro-side legacy compute uses for its compare
-        # (compare_stablecoin_volume_for_branch.sql is exact COUNT DISTINCT). Determinism
-        # over performance for parity work — the labeled-view pre-filter keeps cardinality
-        # tractable.
-        SELECT block_date,
-               COUNT(DISTINCT from_address) AS artemis_stablecoin_dau
-        FROM GOLD.EVM.VW_TOKEN_TRANSFERS_LABELED
-        WHERE block_date BETWEEN <DATE_RANGE_START> AND <DATE_RANGE_END>
-          AND chain = 'ethereum'
-          AND token_asset_class = 'stablecoin'
-          AND labeled_transfer_type NOT IN ('mint', 'burn')
-          AND COALESCE(from_category_id, '') != 'mev'
-          AND COALESCE(to_category_id, '') != 'mev'
-          AND NOT (
-            COALESCE(from_sub_category_id, '') IN ('cex', 'market_maker')
-            AND COALESCE(to_sub_category_id, '') IN ('cex', 'market_maker')
-            AND from_application_id = to_application_id
-            AND from_application_id IS NOT NULL
-          )
-        GROUP BY 1;
-    tolerance:
-      relative: 0.0001
-      absolute: 1
-      direction: nx_below_lg_only
-      notes: |
-        Like artemis volume, directional — flagging only nx<lg (surprising direction).
-        Distinct-count floor of ±1 absolute applies. Exact COUNT(DISTINCT) discipline
-        required (no APPROX_COUNT_DISTINCT) per query comment — HLL's ~2% relative error
-        at high NDV would be the same magnitude as the macro tolerance and produce
-        non-deterministic gate verdicts.
-    owner_on_failure: label resolution + filter alignment
+  # artemis_stablecoin_dau parity entry retired alongside the _artemis arm sunset
+  # (per documentation/metrics/flavors/). No nextgen mirror of the _artemis arm is planned —
+  # MEV exclusion, intra-CEX/MM same-app exclusion, and rank-1 transfer collapse are NOT
+  # inherited into the nextgen `_scrubbed` flavor.
 
   # ---- Top-10 EZ entity-grain anchors (Phase 1.10 entity cube). ----
   # The §2.5 EZ generator is NOT YET BUILT. Under ETH-only, these cover only the ETH portion
