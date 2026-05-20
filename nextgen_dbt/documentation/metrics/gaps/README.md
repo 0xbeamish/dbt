@@ -33,6 +33,7 @@ Superseded gap pages must instead say so at the top, preserve the historical met
 | Active / paused | Non-ETH active-window investigation paused | [non_eth_active_window_investigation.md](non_eth_active_window_investigation.md) |
 | Active / legacy cleanup | Open legacy bug fixes (#4567 / #4568 / #4569) | [legacy_bug_fixes_open.md](legacy_bug_fixes_open.md) |
 | Active / methodology | Legacy balance source visibility — parity-debug traceability per chain | [legacy_balance_source_visibility.md](legacy_balance_source_visibility.md) |
+| Active / finding | EURT/IDRT/USDX holder count parity — crosswalk gap on EURT (fix scoped) | [qh_shape1_holder_count_investigation.md](qh_shape1_holder_count_investigation.md) |
 
 ## How to add a new gap entry
 
