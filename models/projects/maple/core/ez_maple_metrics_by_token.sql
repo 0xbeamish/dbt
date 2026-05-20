@@ -250,6 +250,20 @@ SELECT
         ), 0
     ) AS lending_deposits
 
+    , COALESCE(
+        LAST_VALUE(tvl.tvl IGNORE NULLS) OVER (
+            PARTITION BY dts.token
+            ORDER BY dts.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ), 0
+    ) - COALESCE(
+        LAST_VALUE(tvl.outstanding_supply IGNORE NULLS) OVER (
+            PARTITION BY dts.token
+            ORDER BY dts.date
+            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+        ), 0
+    ) AS lending_borrowing_capacity
+
     -- Bespoke Data
     , COALESCE(usage_ratios.utilization_ratio, 0) as utilization_ratio
     , COALESCE(usage_ratios.capital_efficiency, 0) as capital_efficiency

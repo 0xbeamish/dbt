@@ -22,6 +22,7 @@ WITH maple_metrics AS (
         , lending_deposits
         , lending_loans
         , lending_loan_capacity
+        , lending_borrowing_capacity
 
         -- Fee Data
         , interest_fees
@@ -80,6 +81,7 @@ SELECT
     , maple_metrics.lending_deposits
     , maple_metrics.lending_loans
     , maple_metrics.lending_loan_capacity
+    , maple_metrics.lending_borrowing_capacity
 
     -- Fee Data
     , maple_metrics.interest_fees

@@ -100,6 +100,7 @@ select
     -- Usage Data
     , metrics_by_token.borrow as lending_loans
     , metrics_by_token.supply as lending_loan_capacity
+    , coalesce(metrics_by_token.supply, 0) - coalesce(metrics_by_token.borrow, 0) as lending_borrowing_capacity
     , coalesce(metrics_by_token.collateral, 0) + coalesce(metrics_by_token.supply, 0) as lending_deposits
     , metrics_by_token.collateral as lending_collateral
     , coalesce(metrics_by_token.collateral, 0) + coalesce(metrics_by_token.supply, 0) - coalesce(metrics_by_token.borrow, 0) as tvl

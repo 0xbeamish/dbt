@@ -48,6 +48,7 @@ select
     -- Lending Metrics
     , lm.total_borrow as lending_loans
     , lm.total_supply as lending_loan_capacity
+    , coalesce(lm.total_supply, 0) - coalesce(lm.total_borrow, 0) as lending_borrowing_capacity
     , lm.total_supply as lending_deposits
     , lm.total_supply - lm.total_borrow as tvl
 

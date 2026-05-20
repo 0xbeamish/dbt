@@ -228,6 +228,8 @@ select
     , outstanding_supply_nominal as lending_loans_native
     , net_deposits as lending_deposits
     , net_deposits_nominal as lending_deposits_native
+    , coalesce(net_deposits, 0) - coalesce(outstanding_supply, 0) as lending_borrowing_capacity
+    , coalesce(net_deposits_nominal, 0) - coalesce(outstanding_supply_nominal, 0) as lending_borrowing_capacity_native
     , tvl
     , tvl_nominal as tvl_native
 

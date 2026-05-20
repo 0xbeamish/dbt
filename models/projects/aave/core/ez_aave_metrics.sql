@@ -214,6 +214,7 @@ SELECT
     , aave_key_lending_metrics.outstanding_supply AS lending_loans
     , aave_key_lending_metrics.net_deposits AS lending_deposits
     , aave_key_lending_metrics.outstanding_supply + aave_key_lending_metrics.tvl AS lending_loan_capacity
+    , coalesce(aave_key_lending_metrics.net_deposits, 0) - coalesce(aave_key_lending_metrics.outstanding_supply, 0) AS lending_borrowing_capacity
     , aave_key_lending_metrics.tvl AS lending_tvl
     , aave_key_lending_metrics.tvl AS tvl
     , aave_token_holders.token_holder_count

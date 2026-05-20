@@ -230,6 +230,11 @@ select
 
     , coalesce(other_revenue.referral_fees, 0) + coalesce(f.aggregator_fees, 0) - coalesce(f.aggregator_revenue, 0) as other_fee_allocation
 
+    , coalesce(f.perp_fees, 0) + coalesce(f.dca_fees, 0) + coalesce(f.limit_order_fees, 0)
+            + coalesce(f.aggregator_fees, 0) + coalesce(other_revenue.studio_fees, 0)
+            + coalesce(other_revenue.staking_revenue, 0) + coalesce(other_revenue.ape_revenue, 0)
+            - coalesce(perp_supply_side_revenue, 0) as gross_revenue
+
     -- Financial Metrics
     , buyback_daily * market_metrics.price as passive_revenue
     , buyback_daily * market_metrics.price as revenue

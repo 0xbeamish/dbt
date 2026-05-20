@@ -77,6 +77,7 @@ select
     , morpho_dau_txns_fees.txns as lending_txns
     , morpho_lending_data.borrow as lending_loans
     , morpho_lending_data.supply as lending_loan_capacity
+    , coalesce(morpho_lending_data.supply, 0) - coalesce(morpho_lending_data.borrow, 0) as lending_borrowing_capacity
     , morpho_lending_data.deposit as lending_deposits
     , morpho_lending_data.collateral as lending_collateral
     , morpho_lending_data.tvl

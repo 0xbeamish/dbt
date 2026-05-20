@@ -150,6 +150,7 @@ SELECT
     , tvl.tvl AS lending_deposits
     , tvl.outstanding_supply AS lending_loans
     , COALESCE(tvl.outstanding_supply, 0) + COALESCE(tvl.tvl, 0) AS lending_loan_capacity
+    , COALESCE(tvl.tvl, 0) - COALESCE(tvl.outstanding_supply, 0) AS lending_borrowing_capacity
 
     -- Fee Data
     , COALESCE(fees.interest_fees, 0) AS interest_fees

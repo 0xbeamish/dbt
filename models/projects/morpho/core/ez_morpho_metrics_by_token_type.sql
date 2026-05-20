@@ -67,6 +67,7 @@ with metrics_by_token as (
         , token_type
         , borrow as lending_loans
         , supply as lending_loan_capacity
+        , coalesce(supply, 0) - coalesce(borrow, 0) as lending_borrowing_capacity
         , collateral as lending_collateral
     from metrics_by_token_group
 )
@@ -79,6 +80,7 @@ select
     , date_spine.token_type
     , combined_data.lending_loans
     , combined_data.lending_loan_capacity
+    , combined_data.lending_borrowing_capacity
     , combined_data.lending_collateral
 from date_spine
 left join combined_data using (date, token_type)
