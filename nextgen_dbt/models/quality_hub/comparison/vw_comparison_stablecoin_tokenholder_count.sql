@@ -13,18 +13,28 @@
     which already does the per-contract-per-day COUNT DISTINCT against the forward-filled
     snapshot (Akhil ART-7631). No re-derivation here.
 
-    Source dispatch (four-arm shape):
-      - legacy:               agg_daily_stablecoin_breakdown_with_labels_silver
-                              (COUNT(DISTINCT address) WHERE stablecoin_supply > 0 —
-                               the > 0 predicate is an accidental dust floor at ~$0.005
-                               USD owing to legacy's 2-decimal storage precision)
-      - nextgen_scrubbed:     agg_daily_evm_token_supply.holder_count_scrubbed
-                              (Fork C5 umbrella applied — non-reserve addresses)
-      - nextgen_all:          agg_daily_evm_token_supply.holder_count_raw
-                              (every address with balance_native > 0 — canonical raw)
-      - nextgen_dust_filtered: agg_daily_evm_token_supply.holder_count_dust_filtered
-                              (every address with balance_usd >= 0.005 — emulates the
-                               legacy dust floor for cross-migration comparability)
+    Source dispatch (three-arm shape):
+      - legacy:           agg_daily_stablecoin_breakdown_with_labels_silver
+                          (COUNT(DISTINCT address) WHERE stablecoin_supply > 0 —
+                           jointly applies Fork-C5-equivalent zeroing upstream + a
+                           2-decimal storage precision floor at ~$0.005 USD)
+      - nextgen_scrubbed: agg_daily_evm_token_supply.holder_count_dust_filtered
+                          (compositional: Fork C5 umbrella + $0.005 USD floor —
+                           mirrors the legacy joint-filter semantic exactly; this is
+                           the primary parity arm consumed by the SSOT pivot's
+                           nextgen_scrubbed_value column)
+      - nextgen_all:      agg_daily_evm_token_supply.holder_count_raw
+                          (every address with balance_native > 0 — canonical raw)
+
+    Why the nextgen_scrubbed source label points at the compositional dust_filtered
+    column: per the compositional naming ratified for the holder_count family, each
+    suffix ADDS a filter (_raw → _scrubbed → _dust_filtered = _scrubbed + dust). The
+    QH parity gate needs the tightest legacy mirror, which is the compositional arm.
+    The Fork-C5-only-no-dust arm (holder_count_scrubbed at the cube layer) is not
+    surfaced in this comparison view — it is available as a diagnostic on the cube
+    itself for analysts who want the Fork-C5-only view. See
+    documentation/metrics/definitions/tokenholder_count.md for the full three-arm
+    semantic.
 
     Status semantics + parity_status — see vw_comparison_stablecoin_transfer_volume_all.
     parity_status is pending_phase_2 (UX renders unratified badge).
@@ -59,40 +69,11 @@ legacy as (
 ),
 
 nextgen_scrubbed as (
-    -- holder_count_scrubbed mirrors legacy parity: Fork C5 umbrella zeros
-    -- treasury/bridge/peg_stability_mechanism/premint addresses out of the DISTINCT count.
-    -- Replaces the retired parity cube path.
-    select
-        block_date,
-        chain,
-        lower(contract_address)         as contract_address,
-        holder_count_scrubbed::float    as value
-    from {{ ref('agg_daily_evm_token_supply') }}
-    where chain = 'ethereum'
-      and token_asset_class = 'stablecoin'
-      and block_date >= dateadd('day', -90, current_date)
-      and lower(contract_address) in (select contract_address from stablecoin_universe)
-),
-
-nextgen_all as (
-    -- holder_count_raw: raw — every distinct holder address with positive balance.
-    select
-        block_date,
-        chain,
-        lower(contract_address)         as contract_address,
-        holder_count_raw::float         as value
-    from {{ ref('agg_daily_evm_token_supply') }}
-    where chain = 'ethereum'
-      and token_asset_class = 'stablecoin'
-      and block_date >= dateadd('day', -90, current_date)
-      and lower(contract_address) in (select contract_address from stablecoin_universe)
-),
-
-nextgen_dust_filtered as (
-    -- holder_count_dust_filtered: COUNT(DISTINCT address) with balance_usd >= $0.005,
-    -- tracking the legacy stablecoin_supply column's 2-decimal storage precision floor
-    -- for cross-migration legacy-comparability. Orthogonal to Fork C5 (reserve
-    -- addresses with USD ≥ $0.005 are counted).
+    -- Primary parity arm: reads holder_count_dust_filtered (compositional — Fork C5
+    -- umbrella + $0.005 USD floor). Matches legacy stablecoin_supply > 0 effective
+    -- filter exactly. The source label remains `nextgen_scrubbed` because the SSOT
+    -- pivot (agg_comparison_chain_contract_date) keys on this label for the
+    -- nextgen_scrubbed_value column consumed by downstream parity surfaces.
     select
         block_date,
         chain,
@@ -105,15 +86,28 @@ nextgen_dust_filtered as (
       and lower(contract_address) in (select contract_address from stablecoin_universe)
 ),
 
+nextgen_all as (
+    -- holder_count_raw: every distinct holder address with positive balance — no filters.
+    select
+        block_date,
+        chain,
+        lower(contract_address)         as contract_address,
+        holder_count_raw::float         as value
+    from {{ ref('agg_daily_evm_token_supply') }}
+    where chain = 'ethereum'
+      and token_asset_class = 'stablecoin'
+      and block_date >= dateadd('day', -90, current_date)
+      and lower(contract_address) in (select contract_address from stablecoin_universe)
+),
+
 paired as (
     select
-        coalesce(l.block_date, ns.block_date, na.block_date, nd.block_date)                          as block_date,
-        coalesce(l.chain, ns.chain, na.chain, nd.chain)                                              as chain,
-        coalesce(l.contract_address, ns.contract_address, na.contract_address, nd.contract_address)  as contract_address,
+        coalesce(l.block_date, ns.block_date, na.block_date)                          as block_date,
+        coalesce(l.chain, ns.chain, na.chain)                                         as chain,
+        coalesce(l.contract_address, ns.contract_address, na.contract_address)        as contract_address,
         l.value  as legacy_value,
         ns.value as nextgen_scrubbed_value,
-        na.value as nextgen_raw_value,
-        nd.value as nextgen_dust_filtered_value
+        na.value as nextgen_raw_value
     from legacy l
     full outer join nextgen_scrubbed ns
         on  l.block_date       = ns.block_date
@@ -123,10 +117,6 @@ paired as (
         on  coalesce(l.block_date, ns.block_date)             = na.block_date
         and coalesce(l.chain, ns.chain)                       = na.chain
         and coalesce(l.contract_address, ns.contract_address) = na.contract_address
-    full outer join nextgen_dust_filtered nd
-        on  coalesce(l.block_date, ns.block_date, na.block_date)                          = nd.block_date
-        and coalesce(l.chain, ns.chain, na.chain)                                         = nd.chain
-        and coalesce(l.contract_address, ns.contract_address, na.contract_address)        = nd.contract_address
 )
 
 select
@@ -205,32 +195,3 @@ select
     '{{ parity_status }}'::varchar          as parity_status
 from paired
 
-union all
-
-select
-    block_date,
-    chain,
-    contract_address,
-    'stablecoin_tokenholder_count'::varchar  as metric,
-    'nextgen_dust_filtered'::varchar         as source,
-    nextgen_dust_filtered_value              as value,
-    {{ warn_relative }}::float               as tolerance_relative,
-    {{ absolute_floor }}::float              as tolerance_absolute,
-    abs(nextgen_dust_filtered_value - legacy_value)::float as abs_diff_vs_lg,
-    (abs(nextgen_dust_filtered_value - legacy_value)
-        / nullif(greatest(abs(legacy_value), abs(nextgen_dust_filtered_value)), 0)
-    )::float                                 as rel_diff_vs_lg,
-    '{{ direction }}'::varchar               as direction,
-    case
-        when legacy_value is null or nextgen_dust_filtered_value is null then 'info'
-        when abs(nextgen_dust_filtered_value - legacy_value) < {{ absolute_floor }} then 'pass'
-        when abs(nextgen_dust_filtered_value - legacy_value)
-             / nullif(greatest(abs(legacy_value), abs(nextgen_dust_filtered_value)), 0)
-             >= {{ fail_relative }} then 'fail'
-        when abs(nextgen_dust_filtered_value - legacy_value)
-             / nullif(greatest(abs(legacy_value), abs(nextgen_dust_filtered_value)), 0)
-             >= {{ warn_relative }} then 'warn'
-        else 'pass'
-    end::varchar                             as status,
-    '{{ parity_status }}'::varchar           as parity_status
-from paired
