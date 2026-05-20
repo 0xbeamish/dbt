@@ -8,25 +8,28 @@
     (block_date, chain, contract_address). Long-form: one row per source.
 
     Source dispatch (dbt#4469 three-way contract):
-      - legacy:  fact_ethereum_stablecoin_metrics_all
-                 (per-(address, contract, date); COUNT(DISTINCT from_address) per
-                  contract-day mirrors parity_index legacy DAU query)
-      - parity:  vw_evm_token_transfers_labeled filtered through `legacy_all_filter`
-                 macro before COUNT(DISTINCT), mirroring the parity cube's legacy-
-                 methodology path. Cube can't serve distinct counts due to non-
-                 additivity of COUNT(DISTINCT) across labeled_transfer_type rows, so
-                 the macro emits `stablecoin_transfers_clean` directly into this view's
-                 CTE chain. Same per-branch macro feeds the parity cube + this view —
-                 byte-identical compiled SQL for the Phase 1+2 filter chain.
-      - nextgen: vw_evm_token_transfers_labeled raw new-flow path, no legacy-methodology
-                 macro. Intentional methodology differences live here.
+      - legacy:           fact_ethereum_stablecoin_metrics_all (per-(address, contract,
+                          date); COUNT(DISTINCT from_address) per contract-day mirrors
+                          parity_index legacy DAU query).
+      - nextgen_scrubbed: agg_daily_evm_token_address_metrics cube, COUNT(DISTINCT
+                          from_address) filtered to labeled_transfer_type NOT IN
+                          ('mint','burn') — mirrors the legacy `_all` arm DAU (which
+                          drops mint/burn transitively via upstream volume-zeroing).
+      - nextgen_raw:      same cube, COUNT(DISTINCT from_address) with no filters.
 
-    Pre-2026-05-13 (#4515): both the parity arm here and the parity cube consumed
-    `apply_legacy_methodology_filters` which applied the strict p2p filter chain
-    (self-transfer + intra-CEX/MM exclusion) universally. That dropped rows legacy
-    `_all` keeps, producing -12.8% drift on USDC, -14% on USDT. Fix in #4516: per-
-    branch macro family — `legacy_all_filter` (this view + DAU's all-semantic) and
-    `legacy_p2p_filter` (for `_p2p`-semantic consumers).
+    Cube grain (per Samir's forward-fill audit §3): the cube is materialized at
+    (block_date, chain, contract_address, from_address, labeled_transfer_type). The
+    from_address dimension is what lets COUNT(DISTINCT) collapse correctly across
+    transfer-types — a sender that appears under both `transfer` and `mint` on the
+    same day contributes 1 to DAU, not 2. The non-additivity of COUNT(DISTINCT) is
+    handled inside the GROUP BY, not by pre-aggregation.
+
+    Historical (#4515 / #4516): the parity arm here and the parity cube previously
+    consumed `apply_legacy_methodology_filters`, which applied the strict p2p filter
+    chain (self-transfer + intra-CEX/MM exclusion) universally — dropping rows that
+    legacy `_all` keeps and producing material drift on high-volume contracts. The
+    fix split that macro into per-branch siblings: `legacy_all_filter` (this view +
+    DAU's all-semantic) and `legacy_p2p_filter` (for `_p2p`-semantic consumers).
 
     Methodology — DAU aggregation does NOT exclude mint/burn senders here. Reason:
     legacy fact_ethereum_stablecoin_metrics_all has no labeled_transfer_type column,
@@ -47,11 +50,13 @@
 {%- set direction       = read_validation_threshold('comparison', 'metrics.stablecoin_dau', 'direction') %}
 {%- set parity_status   = read_validation_threshold('comparison', 'metrics.stablecoin_dau', 'parity_status') %}
 
-{# DAU is per-(date, contract) — chain-grain wide cube collapses contract_address, so
-   we re-derive DAU from the labeled view directly with inline filters.
-   - nextgen_scrubbed: legacy `_all` arm filter set (COALESCE-to-1 + amount > 0 via
-     CASE) — replaces the retired parity cube path.
-   - nextgen_all: raw labeled view, no filters (matches the prior `nextgen` arm shape). #}
+{# DAU is per-(date, contract). The address-grain cube
+   agg_daily_evm_token_address_metrics carries from_address in its grain, so
+   COUNT(DISTINCT from_address) at (block_date, contract_address) collapses
+   correctly across labeled_transfer_type — the cube is the canonical materialized
+   source. Re-pointing here aligns with the cube-as-source-of-truth pattern (#4559)
+   and replaces a prior inline labeled-view re-derivation that did not fit the
+   comparison cube's run budget. #}
 with stablecoin_universe as (
     {{ get_stablecoin_contracts('ethereum') }}
 ),
@@ -71,35 +76,41 @@ legacy as (
 nextgen_scrubbed as (
     -- Legacy `_all` arm DAU semantic — STRICT-A: count distinct senders excluding
     -- mint/burn rows entirely. Mirrors legacy fact_<chain>_stablecoin_metrics_all
-    -- DAU (which drops mint/burn transitively via upstream volume-zeroing). The
-    -- mint/burn carve-out matches the chain-grain transfer-volume_scrubbed shape.
+    -- DAU (which drops mint/burn transitively via upstream volume-zeroing).
+    --
+    -- The COALESCE(transfer_volume_usd, transfer_volume_native) > 0 filter mirrors
+    -- the `legacy_all_filter` macro's defensive shape — kept for filter-shape
+    -- symmetry with the prior labeled-view derivation this CTE replaced. See the
+    -- re-point PR body for the byte-equivalence verification against the prior
+    -- labeled-view shape across three sampled contracts.
     select
-        ttl.block_date,
-        ttl.chain,
-        lower(ttl.contract_address)         as contract_address,
-        count(distinct case when coalesce(ttl.amount_usd, ttl.amount_native) > 0
-                             and ttl.labeled_transfer_type not in ('mint','burn')
-                            then ttl.from_address end)::float as value
-    from {{ ref('vw_evm_token_transfers_labeled') }} ttl
-    where ttl.chain = 'ethereum'
-      and ttl.token_asset_class = 'stablecoin'
-      and ttl.block_date >= dateadd('day', -90, current_date)
-      and lower(ttl.contract_address) in (select contract_address from stablecoin_universe)
+        am.block_date,
+        am.chain,
+        lower(am.contract_address)          as contract_address,
+        count(distinct case when coalesce(am.transfer_volume_usd, am.transfer_volume_native) > 0
+                             and am.labeled_transfer_type not in ('mint','burn')
+                            then am.from_address end)::float as value
+    from {{ ref('agg_daily_evm_token_address_metrics') }} am
+    where am.chain = 'ethereum'
+      and am.token_asset_class = 'stablecoin'
+      and am.block_date >= dateadd('day', -90, current_date)
+      and lower(am.contract_address) in (select contract_address from stablecoin_universe)
     group by 1, 2, 3
 ),
 
 nextgen_all as (
-    -- Raw flow: every from_address that appeared on a stablecoin transfer.
+    -- Raw flow: every from_address that appeared on a stablecoin transfer at any
+    -- labeled_transfer_type. No filters.
     select
-        ttl.block_date,
-        ttl.chain,
-        lower(ttl.contract_address)         as contract_address,
-        count(distinct ttl.from_address)::float as value
-    from {{ ref('vw_evm_token_transfers_labeled') }} ttl
-    where ttl.chain = 'ethereum'
-      and ttl.token_asset_class = 'stablecoin'
-      and ttl.block_date >= dateadd('day', -90, current_date)
-      and lower(ttl.contract_address) in (select contract_address from stablecoin_universe)
+        am.block_date,
+        am.chain,
+        lower(am.contract_address)          as contract_address,
+        count(distinct am.from_address)::float as value
+    from {{ ref('agg_daily_evm_token_address_metrics') }} am
+    where am.chain = 'ethereum'
+      and am.token_asset_class = 'stablecoin'
+      and am.block_date >= dateadd('day', -90, current_date)
+      and lower(am.contract_address) in (select contract_address from stablecoin_universe)
     group by 1, 2, 3
 ),
 
