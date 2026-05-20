@@ -19,6 +19,7 @@
 | Empirical inventory of `_p2p`/`_artemis` consumption in code | [`legacy_consumption_inventory.md`](legacy_consumption_inventory.md) |
 | `eoa_addresses` join verdict (PR #4736) | [`legacy_consumption_inventory.md`](legacy_consumption_inventory.md) §"eoa_addresses assessment" |
 | 8 wallet-dependent `labeled_transfer_type` audit | [`wallet_label_utilization_audit.md`](wallet_label_utilization_audit.md) |
+| **Layer-by-layer audit of supply calculation** (silent failure modes, dim-staleness, NULL-cascade paths through L0→L10) | [`nextgen_architecture/supply_methodology_audit.md`](nextgen_architecture/supply_methodology_audit.md) |
 
 ## Current flavor design (one-line summary)
 
@@ -72,7 +73,7 @@ Full arm-by-arm filter inventory + per-metric mapping table at [`pipeline_arms.m
 | `legacy_consumption_inventory.md` §"eoa_addresses assessment" | EOA-join verdict (PR #4736) | 6th — EOA context |
 | `definitions/` | Per-metric specifications (arm-aware per `pipeline_arms.md` table) | 7th — metric specs |
 | `legacy_methodology/` | Historical SQL archaeology for legacy arm filter sets | 8th — per-arm deep dive |
-| `nextgen_architecture/` | Nextgen `gold_protocol_contracts` schema + Bolton Option X | 9th — implementation context |
+| `nextgen_architecture/` | Nextgen `gold_protocol_contracts` schema + Bolton Option X + **`supply_methodology_audit.md`** — layer-by-layer audit of the EVM supply pipeline (L0→L10) cataloguing silent failure modes (NULL-cascade, dim-staleness, comparison-surface) and open methodology gaps | 9th — implementation context |
 | `cross_chain_anchor/` | Joanna's empirical drift findings (USDe, USDT, crvUSD) | 10th — empirical anchor |
 | `dim_tables_by_chain/` | Per-chain legacy dim refs (15 chains with premint/bridge dims + provenance schema-prospective) | 11th — operational ref |
 | `decisions/` | Per-decision dated docs (2026-05-19 protocol_contracts unified-design ratifications, PRs #4796/#4797/#4801/#4804/#4813/#4814/#4827/#4830) | 12th — Phase 4 chronology |
