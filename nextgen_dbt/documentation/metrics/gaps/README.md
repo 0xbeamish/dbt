@@ -32,6 +32,7 @@ Superseded gap pages must instead say so at the top, preserve the historical met
 | Superseded reference | Historical chain-grain p2p / artemis rollup investigation | [chain_grain_p2p_artemis_rollups.md](chain_grain_p2p_artemis_rollups.md) |
 | Active / paused | Non-ETH active-window investigation paused | [non_eth_active_window_investigation.md](non_eth_active_window_investigation.md) |
 | Active / legacy cleanup | Open legacy bug fixes (#4567 / #4568 / #4569) | [legacy_bug_fixes_open.md](legacy_bug_fixes_open.md) |
+| Active / methodology | Legacy balance source visibility — parity-debug traceability per chain | [legacy_balance_source_visibility.md](legacy_balance_source_visibility.md) |
 
 ## How to add a new gap entry
 
