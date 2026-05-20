@@ -67,6 +67,7 @@ SELECT
     parquet_raw:px::NUMBER(38, 5) AS price,
     parquet_raw:sz::NUMBER(38, 5) AS size,
     parquet_raw:liquidation::BOOLEAN AS liquidation,
+    parquet_raw:priorityGas::NUMBER(38, 18) AS priority_gas,
     parquet_raw:__index_level_0__::BIGINT AS index_level_0,
     _load_timestamp_utc
 FROM {{ source("SNOWPIPE_DB", "FACT_HYPERLIQUID_ASXN_NODE_FILLS_HOURLY") }}
