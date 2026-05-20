@@ -9,6 +9,8 @@
 
 | If you want... | Read this first |
 |---|---|
+| **Which tables QH actually reads** (per-file input inventory) | [`quality_hub_input_inventory.md`](quality_hub_input_inventory.md) |
+| **Interactive lineage diagram** of EVM metrics + QH | [`data_flow/evm_metrics_data_flow.html`](data_flow/evm_metrics_data_flow.html) (open in browser) — JSON at [`data_flow/evm_metrics_data_flow.json`](data_flow/evm_metrics_data_flow.json) |
 | **Pipeline-arm framework** (legacy 3 arms + nextgen 2 flavors mapping) | [`pipeline_arms.md`](pipeline_arms.md) |
 | **Current ratified flavor design** (`_raw` + `_scrubbed`, retire `_artemis`/`_p2p`) | [`flavors/README.md`](flavors/README.md) |
 | The exact filter set for `_scrubbed` | [`flavors/scrubbed.md`](flavors/scrubbed.md) |
@@ -46,6 +48,8 @@ Full arm-by-arm filter inventory + per-metric mapping table at [`pipeline_arms.m
 
 | Path | Scope | When to read |
 |---|---|---|
+| `quality_hub_input_inventory.md` | **Per-file inventory of QH model inputs** (which nextgen cubes + legacy tables each `models/quality_hub/` SQL reads) | reference — companion to `quality_hub_failure_stack_flavors.md` |
+| `data_flow/` | **EVM metrics + QH data-flow artifacts** — `evm_metrics_data_flow.json` (machine-readable), `evm_metrics_data_flow.html` (interactive viewer), `generate.py` (regenerator). 78 nodes / 138 edges. | reference — open the HTML in a browser to navigate the graph; consume JSON from tooling |
 | `pipeline_arms.md` | **Legacy arms + nextgen flavors canonical mapping** | 1st — framework |
 | `flavors/` | **Current ratified nextgen design** | 2nd — nextgen detail |
 | `flavors/decisions_log.md` | Canonical chronological ratifications | 3rd — decision context |
