@@ -29,7 +29,8 @@ WITH lighter_metrics AS (
         volume,
         market_count,
         revenue,
-        fees
+        fees,
+        perp_dau
     FROM {{ ref('fact_lighter_metrics') }}
 )
 , lighter_static_oi as (
@@ -54,6 +55,7 @@ SELECT
     , lighter_metrics.deposit - lighter_metrics.withdrawal as net_deposits
     , lighter_metrics.tvl
     , lighter_metrics.distinct_depositor as distinct_depositors
+    , lighter_metrics.perp_dau
     , coalesce(lighter_metrics.oi_notional_value, lighter_static_oi.open_interest) as open_interest
     , lighter_metrics.trade_count as perp_txns
     , lighter_metrics.volume as perp_volume

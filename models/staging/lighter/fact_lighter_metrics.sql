@@ -58,6 +58,12 @@ revenue_data as (
         withdraw_fee,
         total_fees
     FROM {{ ref("fact_lighter_revenue") }}
+),
+dau_data as (
+    SELECT
+        date,
+        perp_dau
+    FROM {{ ref("fact_lighter_dau") }}
 )
 SELECT
     ds.date,
@@ -75,7 +81,8 @@ SELECT
     revenue_data.taker_fee,
     revenue_data.liquidation_fee,
     revenue_data.transfer_fee,
-    revenue_data.withdraw_fee
+    revenue_data.withdraw_fee,
+    dau_data.perp_dau
 FROM date_spine ds
 LEFT JOIN oi_data USING (date)
 LEFT JOIN tvl_data USING (date)
@@ -83,3 +90,4 @@ LEFT JOIN daily_stats_data USING (date)
 LEFT JOIN depositors_data USING (date)
 LEFT JOIN volume_data USING (date)
 LEFT JOIN revenue_data USING (date)
+LEFT JOIN dau_data USING (date)

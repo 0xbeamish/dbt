@@ -7,3 +7,4 @@ sources:
       - name: raw_lighter_funding_rates
       - name: raw_lighter_revenue
       - name: raw_lighter_daily_candles
+      - name: raw_lighter_dau
