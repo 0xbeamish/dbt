@@ -185,7 +185,16 @@ daily_supply as (
         -- zeroed via is_circulating_for_this_token. USD uses balance_usd_legacy
         -- (COALESCE-to-1 for pricing gaps, mirrors legacy `_all` waterfall).
         sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end)   as supply_usd_scrubbed,
-        count(distinct case when is_circulating_for_this_token then address end)          as holder_count_scrubbed
+        count(distinct case when is_circulating_for_this_token then address end)          as holder_count_scrubbed,
+
+        -- holder_count_dust_filtered: $0.005 USD floor tracks the legacy stablecoin_supply
+        -- column's 2-decimal storage precision floor. Adopted for cross-migration
+        -- comparability — addresses whose USD balance rounds to $0.00 in legacy are
+        -- excluded here too. May evolve post-migration-cutover; floor is inherited, not
+        -- enshrined. Chain-grain deduplication: cross-token wallets count once (same
+        -- COUNT-DISTINCT discipline as holder_count_raw / _scrubbed). NULL balance_usd
+        -- excluded — the predicate evaluates NULL → not counted.
+        count(distinct case when balance_usd >= 0.005 then address end)                   as holder_count_dust_filtered
     from stablecoin_balances
     group by 1, 2, 3, 4
 )
@@ -200,6 +209,7 @@ select
     holder_count_raw,
     supply_usd_scrubbed,
     holder_count_scrubbed,
+    holder_count_dust_filtered,
 
     md5(concat_ws('|',
         coalesce(to_char(block_date, 'YYYY-MM-DD'), ''),
@@ -211,7 +221,8 @@ select
         coalesce(supply_usd_raw::varchar, '0'),
         coalesce(holder_count_raw::varchar, '0'),
         coalesce(supply_usd_scrubbed::varchar, '0'),
-        coalesce(holder_count_scrubbed::varchar, '0')
+        coalesce(holder_count_scrubbed::varchar, '0'),
+        coalesce(holder_count_dust_filtered::varchar, '0')
     )) as value_hash,
 
     current_timestamp::timestamp_ntz as computed_at,

@@ -3324,11 +3324,16 @@ models:
           config:
             severity: warn
       - dbt_utils.expression_is_true:
-          expression: "holder_count_raw >= 0 and holder_count_scrubbed >= 0"
+          expression: "holder_count_raw >= 0 and holder_count_scrubbed >= 0 and holder_count_dust_filtered >= 0"
       # _scrubbed is a strict subset of _all by construction (Fork C5 zeroes contributions
       # rather than adding them) — scrubbed ≤ all is the load-bearing invariant.
       - dbt_utils.expression_is_true:
           expression: "holder_count_scrubbed <= holder_count_raw"
+      # _dust_filtered is a subset of _raw — it filters _raw further by a USD floor without
+      # adding addresses. Note: _dust_filtered and _scrubbed are orthogonal predicates
+      # (USD floor vs Fork C5 umbrella), so neither is a subset of the other.
+      - dbt_utils.expression_is_true:
+          expression: "holder_count_dust_filtered <= holder_count_raw"
       # Per-row invariant: no future-dated rows. Plan §1.6 spec.
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
@@ -3417,6 +3422,11 @@ models:
                 severity: warn
       - name: holder_count_scrubbed
         description: "Count of distinct NON-RESERVE holder addresses (Fork C5 zeroing applied). Mirrors legacy stablecoin_tokenholder_count semantic."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: holder_count_dust_filtered
+        description: "Count of distinct holder addresses with `balance_usd >= 0.005` — tracks the legacy `stablecoin_supply > 0` predicate's accidental dust floor (legacy stores USD at 2-decimal precision; addresses whose true USD rounds to $0.00 fall out of the filter). Adopted for cross-migration legacy-comparability without overloading `_scrubbed` (Fork C5 umbrella). Orthogonal to `_scrubbed`: a reserve address with $1M USD is INCLUDED here (USD threshold met) but EXCLUDED from `_scrubbed` (Fork C5 zeros). NULL `balance_usd` (upstream pricing gap) excludes the address — predicate evaluates to NULL → not counted. Floor is inherited, not enshrined; may evolve post-migration-cutover. See documentation/metrics/definitions/tokenholder_count.md."
         data_type: number(38,0)
         tests:
           - not_null
@@ -3510,9 +3520,12 @@ models:
           config:
             severity: warn
       - dbt_utils.expression_is_true:
-          expression: "holder_count_raw >= 0 and holder_count_scrubbed >= 0"
+          expression: "holder_count_raw >= 0 and holder_count_scrubbed >= 0 and holder_count_dust_filtered >= 0"
       - dbt_utils.expression_is_true:
           expression: "holder_count_scrubbed <= holder_count_raw"
+      # _dust_filtered is a subset of _raw (USD floor); orthogonal to _scrubbed (Fork C5 umbrella).
+      - dbt_utils.expression_is_true:
+          expression: "holder_count_dust_filtered <= holder_count_raw"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -3565,6 +3578,11 @@ models:
         data_type: float
       - name: holder_count_scrubbed
         description: "Chain-grain COUNT(DISTINCT non-reserve address) — Fork C5 zeroing applied. Mirrors legacy stablecoin_tokenholder_count chain-grain rollup."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      - name: holder_count_dust_filtered
+        description: "Chain-grain COUNT(DISTINCT address) with `balance_usd >= 0.005` — cross-token wallets count once (chain-grain dedup discipline). Tracks the legacy `stablecoin_supply > 0` predicate's accidental dust floor (legacy stores USD at 2-decimal precision). Adopted for cross-migration legacy-comparability without overloading `_scrubbed` (Fork C5 umbrella). Floor is inherited, not enshrined. See documentation/metrics/definitions/tokenholder_count.md."
         data_type: number(38,0)
         tests:
           - not_null

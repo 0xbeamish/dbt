@@ -245,7 +245,19 @@ daily_supply as (
         -- legacy waterfall_stablecoin_prices.sql:39 `else 1` fallback for pricing gaps.
         sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end)               as supply_usd_scrubbed,
         sum(case when is_circulating_for_this_token then balance_native    else 0 end)::float         as supply_native_scrubbed,
-        count(distinct case when is_circulating_for_this_token then address end)                      as holder_count_scrubbed
+        count(distinct case when is_circulating_for_this_token then address end)                      as holder_count_scrubbed,
+
+        -- holder_count_dust_filtered: $0.005 USD floor tracks the legacy stablecoin_supply
+        -- column's 2-decimal storage precision floor. Adopted for cross-migration
+        -- comparability — addresses whose USD balance rounds to $0.00 in legacy are
+        -- excluded here too. May evolve post-migration-cutover; floor is inherited, not
+        -- enshrined. Independent of the Fork C5 umbrella: reserve addresses with USD
+        -- ≥ $0.005 ARE counted (the dust filter is a USD threshold, not a circulating-
+        -- supply policy). Addresses with NULL balance_usd (upstream pricing gap) are
+        -- excluded — the predicate evaluates to NULL → not counted. Sibling open
+        -- question: the ~35% non-dust extras gap (addresses with meaningful USD legacy
+        -- is missing for non-dust reasons) is tracked separately.
+        count(distinct case when balance_usd >= 0.005 then address end)                               as holder_count_dust_filtered
     from stablecoin_balances
     group by 1, 2, 3, 4, 5
 )
@@ -264,6 +276,7 @@ select
     supply_usd_scrubbed,
     supply_native_scrubbed,
     holder_count_scrubbed,
+    holder_count_dust_filtered,
 
     -- Hash-key tuple: (block_date, artemis_chain_id, contract_address, token_asset_class) per plan §2.2 + Bolton I6.
     -- token_symbol is a display column resolved from the current SCD2 dim row and is NOT in the hash — a symbol rename would otherwise double historical rows.
@@ -280,7 +293,8 @@ select
         coalesce(holder_count_raw::varchar, '0'),
         coalesce(supply_usd_scrubbed::varchar, '0'),
         coalesce(supply_native_scrubbed::varchar, '0'),
-        coalesce(holder_count_scrubbed::varchar, '0')
+        coalesce(holder_count_scrubbed::varchar, '0'),
+        coalesce(holder_count_dust_filtered::varchar, '0')
     )) as value_hash,
 
     -- Freshness columns per plan §1.6 (populated via SELECT, not Snowflake column DEFAULT — dbt delete+insert provides every column from staging).

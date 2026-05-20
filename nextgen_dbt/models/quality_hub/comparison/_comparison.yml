@@ -149,6 +149,11 @@ models:
       methodology macro — balance snapshots have no transfer-only methodology stack
       to consolidate. See file header for /weigh-development-paths rationale.
       parity_status: pending_phase_2.
+
+      Four-arm shape: legacy (cent-rounded), nextgen_scrubbed (Fork C5 umbrella),
+      nextgen_all (every positive balance — canonical raw), nextgen_dust_filtered
+      (balance_usd >= 0.005 — emulates the legacy cent-rounding floor for
+      cross-migration comparability). See documentation/metrics/definitions/tokenholder_count.md.
     columns:
       - name: block_date
         tests:
@@ -166,7 +171,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all', 'nextgen_dust_filtered']
       - name: status
         tests:
           - accepted_values:
