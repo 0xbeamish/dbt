@@ -812,3 +812,68 @@ metric_pairs:
         Same as tether_eth_transfer_volume_all. USDC-Ethereum is #2 by volume.
         parity_status scoped to ETH-only as for tether.
     owner_on_failure: peter + bolton
+
+# Per-contract accepted-divergence registry.
+#
+# Scope: a `metric_pairs` entry's `parity_status` is metric-wide; some (chain, contract, metric)
+# tuples diverge for reasons that are semantically correct on the nextgen side but cannot be
+# closed without degrading the broader nextgen methodology. Those tuples land here as durable,
+# declarative metadata. Consuming tools (Quality Hub UI, parity-check skill, dashboards) read
+# this block to render an "accepted divergence" badge on the matching row instead of paging.
+#
+# Adding an entry does NOT mute the dbt-side compare view — the comparison cube continues to
+# emit `fail` for the row. The entry exists so downstream surfaces can interpret the failure
+# correctly rather than escalate it as an unknown.
+#
+# Each entry shape:
+#   - metric_name:       must match a metric_pairs[].metric_name
+#   - chain:             readable slug ('ethereum', 'polygon', ...); matches metric_pair queries
+#   - contract_address:  lowercased; uniquely identifies the (chain, metric) tuple
+#   - status:            'accepted_divergence' (preserve for forward enum expansion if needed)
+#   - rationale:         durable explanation of why the divergence exists and which path is
+#                        semantically correct on the merits. No incident dates, worker names,
+#                        or chat refs — the entry must survive history rot.
+#   - relevant_addresses: optional list of addresses driving the divergence (issuer treasury,
+#                        bridge, etc.) so the rationale can be cross-referenced empirically.
+#   - magnitude:         optional human-readable summary of the divergence size for triage
+#                        ("~$X under-exclusion, ~Y% rel_diff on $Z legacy base").
+#   - owner:             worker accountable if the rationale ever needs revisiting.
+#
+# Consumer dispatch:
+#   - look up (metric_name, chain, contract_address); if present and status='accepted_divergence',
+#     suppress paging on the failing comparison row and annotate as known.
+#   - absence of an entry = treat the comparison row's status verbatim.
+
+accepted_divergences:
+
+  - metric_name: stablecoin_supply
+    chain: ethereum
+    contract_address: '0x6b175474e89094c44da98b954eedeac495271d0f'
+    status: accepted_divergence
+    rationale: |
+      Nextgen scrubs the issuer/protocol-treasury address
+      0xf6e72db5454dd049d0788e411b06cfaf16853042 (Sky/MakerDAO treasury,
+      contract_type='treasury', relationship_type='token_issuer_held',
+      protocol_code='sky') via the canonical token-relationship crosswalk applied
+      pairwise in vw_evm_address_balances_enriched. Legacy's
+      stablecoin_metrics_automatic_labels macro applies an address-level IN-list
+      over fact_ethereum_stablecoin_premint_addresses + fact_ethereum_stablecoin_bridge_addresses,
+      and that registry has no DAI-specific entries — neither the Sky treasury
+      nor any other DAI issuer/reserve address — so legacy keeps the Sky treasury
+      balance in supply. The nextgen classification is semantically correct on the
+      merits: Sky as the DAI issuer is parallel to Tether as the USDT issuer, where
+      BOTH paths exclude the issuer's treasury and USDT supply converges. Legacy's
+      coverage gap is a registry-population gap, not a methodology gap that nextgen
+      should regress to.
+    relevant_addresses:
+      - address: '0xf6e72db5454dd049d0788e411b06cfaf16853042'
+        role: sky_treasury_token_issuer_held
+        notes: |
+          Sky/MakerDAO treasury holding DAI. Nextgen pair-level crosswalk anti-join
+          zeros this address's DAI balance; legacy registry omits it entirely.
+    magnitude: |
+      ~$402.95M under-exclusion on the legacy side at a representative observation
+      date. Yields a ~16.6% rel_diff (legacy - nextgen_scrubbed) / GREATEST(abs(legacy),
+      abs(nextgen_scrubbed)) against an ~$3.84B legacy base.
+    owner: peter (extraction + crosswalk semantics) + bolton (token-relationship dim
+      alignment)
