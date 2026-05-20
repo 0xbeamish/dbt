@@ -13,6 +13,27 @@ The slim-slice runbook is **~10–30× cheaper and faster** than the chain-wide 
 
 ---
 
+## Always couple a Quality Hub refresh to a metrics refresh
+
+Any ad-hoc `dbt run` that materializes a metrics model MUST also refresh `group:quality_hub` in the same invocation, or as an immediate sequential follow-up. The two runbooks below already chain a Quality Hub step; this rule states the convention as a standalone so that **any** ad-hoc intervention outside those runbooks (one-off backfills, a single-cube re-run, a per-contract poke) preserves the property.
+
+**Canonical invocations** — pick one:
+
+```bash
+# Single invocation — dbt orders by dependency, Quality Hub runs after the cubes
+dbt run --select <your_metrics_models>+ group:quality_hub --target prod
+
+# Sequential — useful when the metrics step is long enough that you want a checkpoint
+dbt run --select <your_metrics_models> --target prod \
+  && dbt run --select group:quality_hub --target prod
+```
+
+**Why this rule is load-bearing.** The Quality Hub downstream-cube sensor watches per-VM job completion, not asset freshness. A `dbt run` triggered from an operator console does NOT fire the daily metrics job, so the sensor does not see the cubes as "updated" and the Quality Hub comparison surface stays pinned to the previous job's snapshot. Skipping the Quality Hub step leaves Quality Hub cubes stale — comparison Slack alerts and dashboards continue to read pre-refresh numbers, masking the very change the refresh was supposed to surface.
+
+**Future state.** Asset-level coupling between the metrics cubes and the Quality Hub downstream cubes (tracked as a separate refactor) will let the Quality Hub refresh fire automatically on cube materialization. Until that lands, the manual chaining above is required for every ad-hoc refresh.
+
+---
+
 ## When to run (chain-wide catch-up)
 
 Three triggers — all share the same shape:
@@ -212,12 +233,12 @@ dbt run \
     "fully_backfill_contracts": ["0x866A2BF4E572CbcF37D5071A7a58503Bfb36be1b"]
   }'
 
-# 5. Refresh the QH SSOT + rollups (no contract var — pre_hook wipes today's snapshot and
-#    re-emits over the freshly-rebuilt cubes via the auto-fresh comparison views)
-dbt run \
-  --select agg_comparison_chain_contract_date agg_comparison_chain_date \
-           agg_comparison_homepage agg_quality_hub_summary \
-  --target prod
+# 5. Refresh Quality Hub. Group selector covers the SSOT + rollups (which materialize
+#    via pre_hook that wipes today's snapshot and re-emits over the freshly-rebuilt cubes)
+#    and the comparison views (which auto-fresh on query). Per the rule at the top of
+#    this file, this step is mandatory after any metrics refresh — the Quality Hub
+#    sensor watches job completion, so an ad-hoc cube refresh never reaches it.
+dbt run --select group:quality_hub --target prod
 
 # 6. Verify in QH (the migration-validation + comparison views auto-fresh on query)
 dbt show --inline "select block_date, contract_address, legacy_value, nextgen_raw_value,
