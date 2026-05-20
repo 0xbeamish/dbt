@@ -92,13 +92,12 @@ nextgen_scrubbed as (
                             then am.from_address end)::float as value
     from {{ ref('agg_daily_evm_token_address_metrics') }} am
     where am.chain = 'ethereum'
-      and am.token_asset_class = 'stablecoin'
       and am.block_date >= dateadd('day', -90, current_date)
       and lower(am.contract_address) in (select contract_address from stablecoin_universe)
     group by 1, 2, 3
 ),
 
-nextgen_all as (
+nextgen_raw as (
     -- Raw flow: every from_address that appeared on a stablecoin transfer at any
     -- labeled_transfer_type. No filters.
     select
@@ -108,7 +107,6 @@ nextgen_all as (
         count(distinct am.from_address)::float as value
     from {{ ref('agg_daily_evm_token_address_metrics') }} am
     where am.chain = 'ethereum'
-      and am.token_asset_class = 'stablecoin'
       and am.block_date >= dateadd('day', -90, current_date)
       and lower(am.contract_address) in (select contract_address from stablecoin_universe)
     group by 1, 2, 3
@@ -119,7 +117,7 @@ keys as (
     union
     select block_date, chain, contract_address from nextgen_scrubbed
     union
-    select block_date, chain, contract_address from nextgen_all
+    select block_date, chain, contract_address from nextgen_raw
 ),
 
 paired as (
@@ -129,7 +127,7 @@ paired as (
         k.contract_address,
         l.value  as legacy_value,
         ns.value as nextgen_scrubbed_value,
-        na.value as nextgen_raw_value
+        nr.value as nextgen_raw_value
     from keys k
     left join legacy l
         on  k.block_date       = l.block_date
@@ -139,10 +137,10 @@ paired as (
         on  k.block_date       = ns.block_date
         and k.chain            = ns.chain
         and k.contract_address = ns.contract_address
-    left join nextgen_all na
-        on  k.block_date       = na.block_date
-        and k.chain            = na.chain
-        and k.contract_address = na.contract_address
+    left join nextgen_raw nr
+        on  k.block_date       = nr.block_date
+        and k.chain            = nr.chain
+        and k.contract_address = nr.contract_address
 )
 
 select
