@@ -129,9 +129,9 @@ with perp_volume_data as (
     select date, chain, daa, txns, hyperevm_burns, hyperevm_burns_native
     from {{ ref("fact_hyperliquid_hyperevm_fundamental_metrics") }}
 )
-, order_priority_fees_data as (
-    select date, sum(order_priority_fees_native) as order_priority_fees_native
-    from {{ ref("fact_hyperliquid_order_priority_fees_by_coin") }}
+, priority_fees_data as (
+    select date, sum(priority_fees_native) as priority_fees_native
+    from {{ ref("fact_hyperliquid_priority_fees_by_coin") }}
     group by date
 )
 
@@ -190,7 +190,7 @@ with perp_volume_data as (
             , 'market_metrics'
             , 'auction_fees_data'
             , 'hyperevm_fundamental_metrics_data'
-            , 'order_priority_fees_data'
+            , 'priority_fees_data'
             , 'chain_tvl'
             , 'new_users_data'
             , 'open_interest_data'
@@ -245,28 +245,28 @@ select
     , fees_data.spot_fees
     , auction_fees_data.auction_fees
     , hyperevm_data.hyperevm_burns_native * market_metrics.price as chain_fees -- A portion of HyperEVM fees are burned
-    , order_priority_fees_data.order_priority_fees_native as order_priority_fees_native
-    , order_priority_fees_data.order_priority_fees_native * market_metrics.price as order_priority_fees
+    , priority_fees_data.priority_fees_native as priority_fees_native
+    , priority_fees_data.priority_fees_native * market_metrics.price as priority_fees
     -- `fees` is the base Artemis applies its service fee share to, so it must
     -- exclude burned economic value (priority fees) that isn't captured as protocol revenue.
     , nullif(coalesce(fees_data.trading_fees, 0) + coalesce(chain_fees, 0) + coalesce(auction_fees_data.auction_fees, 0), 0) as fees -- trading fees = (spot + perp) + auction fees
     -- Service fee share: 3% of fees pre-2025-08-30, 1% after — mirrors the AF buyback bump from 97% to 99%.
     , fees * case when date_spine.date < '2025-08-30' then 0.03 else 0.01 end as service_fee_allocation
     , chain_fees / nullif(chain_txns, 0) as chain_avg_txn_fee
-    , coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(order_priority_fees_data.order_priority_fees_native, 0) as burned_fees_allocation_native
-    , (coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(order_priority_fees_data.order_priority_fees_native, 0)) * market_metrics.price as burned_fees_allocation
+    , coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(priority_fees_data.priority_fees_native, 0) as burned_fees_allocation_native
+    , (coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(priority_fees_data.priority_fees_native, 0)) * market_metrics.price as burned_fees_allocation
     , daily_assistance_fund_data.daily_buybacks_native * market_metrics.price as buyback_fee_allocation -- 99% of trading fees are bought back to the Assistance Fund (raised from 97% on 2025-08-30)
 
     -- Financial Statements
     , daily_assistance_fund_data.daily_buybacks_native as buybacks_native
     , daily_assistance_fund_data.daily_buybacks_native * market_metrics.price as buybacks
-    , (coalesce(daily_assistance_fund_data.daily_buybacks_native, 0) + coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(order_priority_fees_data.order_priority_fees_native, 0)) * market_metrics.price as passive_revenue -- (buybacks + hypercore burns + hyperevm burns + order priority fees) * HYPE price
-    , (coalesce(daily_assistance_fund_data.daily_buybacks_native, 0) + coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(order_priority_fees_data.order_priority_fees_native, 0)) * market_metrics.price as revenue -- (buybacks + hypercore burns + hyperevm burns + order priority fees) * HYPE price
+    , (coalesce(daily_assistance_fund_data.daily_buybacks_native, 0) + coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(priority_fees_data.priority_fees_native, 0)) * market_metrics.price as passive_revenue -- (buybacks + hypercore burns + hyperevm burns + order priority fees) * HYPE price
+    , (coalesce(daily_assistance_fund_data.daily_buybacks_native, 0) + coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(priority_fees_data.priority_fees_native, 0)) * market_metrics.price as revenue -- (buybacks + hypercore burns + hyperevm burns + order priority fees) * HYPE price
 
     -- Supply Data
     , hyperliquid_api_supply_data.gross_emissions_native
     , hyperliquid_api_supply_data.max_supply_native
-    , coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(order_priority_fees_data.order_priority_fees_native, 0) as burns_native
+    , coalesce(hypercore_spot_burns_data.hypercore_burns_native, 0) + coalesce(hyperevm_data.hyperevm_burns_native, 0) + coalesce(priority_fees_data.priority_fees_native, 0) as burns_native
     , hyperliquid_api_supply_data.total_supply_native
     , hyperliquid_api_supply_data.issued_supply_native as outstanding_supply_native
     , first_principles_supply_data.premine_unlocks_native
@@ -299,7 +299,7 @@ left join daily_transactions_data using(date)
 left join fees_data using(date)
 left join hypercore_spot_burns_data using(date)
 left join hyperevm_fundamental_metrics_data hyperevm_data using(date)
-left join order_priority_fees_data using(date)
+left join priority_fees_data using(date)
 left join first_principles_supply_data using(date)
 left join hyperliquid_api_supply_data using(date)
 left join auction_fees_data using(date)
