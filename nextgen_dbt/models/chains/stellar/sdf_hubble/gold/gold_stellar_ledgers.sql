@@ -1,7 +1,11 @@
+{% set lookback_days = get_lookback_days() %}
+
 {{ config(
     materialized='incremental',
     incremental_strategy='delete+insert',
     unique_key='block_number',
+    cluster_by=['block_date'],
+    incremental_predicates=[build_date_pred_filter(lookback_days, 'block_date')],
     database='GOLD',
     schema='STELLAR',
     snowflake_warehouse='NEXTGEN_STELLAR_LARGE',
