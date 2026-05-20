@@ -313,7 +313,8 @@ facts_deduped as (
         partition by cik, concept, fiscal_year, fiscal_period, statement_type
         order by
             case when currency = 'USD' then 0 else 1 end,
-            filing_date desc
+            case when source = 'reported' then 0 else 1 end,
+            filing_date desc nulls last
     ) = 1
 ),
 
