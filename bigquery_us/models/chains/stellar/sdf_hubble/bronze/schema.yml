@@ -1,5 +1,15 @@
 version: 2
 
+# All bronze_stellar_* models declare `require_partition_filter=true` on the
+# closed_at_date partition column. Generic dbt tests (not_null / unique /
+# accepted_values) emit unfiltered `SELECT 1 FROM table WHERE col …` SQL by
+# default, which BQ rejects on partition-filter-required tables. Every test
+# below scopes its scan to the last 30 days of partitions so the partition
+# filter is satisfied and the test runs at bounded cost. Catches new-data
+# integrity drift; historical partitions are intentionally not re-tested every
+# day. To verify historical correctness, run dbt test with a wider override
+# on `where:` for a one-off audit.
+
 models:
   - name: bronze_stellar_ledgers
     description: >
@@ -11,22 +21,43 @@ models:
     columns:
       - name: sequence
         description: Ledger sequence number.
-        tests: [not_null, unique]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
+          - unique:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: artemis_chain_id
         description: Deterministic md5(chain || '|' || vm_type). For Stellar this is constant.
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: source_row_hash
         description: Content hash excluding ingest timestamps. Used for change detection.
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
 
   - name: bronze_stellar_transactions
     description: BRONZE Stellar transactions. Adds is_soroban discriminator + universal cols.
     columns:
       - name: transaction_hash
-        tests: [not_null, unique]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
+          - unique:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: is_soroban
         description: TRUE iff the transaction incurred Soroban resource fees.
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
 
   - name: bronze_stellar_operations
     description: >
@@ -34,9 +65,18 @@ models:
       txn_account), classifies op_type, propagates Soroban host-function fields.
     columns:
       - name: operation_id
-        tests: [not_null, unique]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
+          - unique:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: transaction_hash
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
 
   - name: bronze_stellar_contract_events
     description: >
@@ -47,11 +87,23 @@ models:
     columns:
       - name: event_id
         description: TO_HEX(SHA256(contract_event_xdr)). Unique per emitted event.
-        tests: [not_null, unique]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
+          - unique:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: contract_id
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: closed_at_date
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
 
   - name: bronze_stellar_token_transfers
     description: >
@@ -60,18 +112,31 @@ models:
       prefixes. Casts amount_raw STRING to NUMERIC.
     columns:
       - name: unique_key
-        tests: [not_null, unique]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
+          - unique:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: contract_address
         description: Synthesized canonical asset identifier (native | code-issuer | SAC contract_id).
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: from_address_type
         tests:
           - accepted_values:
               values: ['account', 'soroban_contract', 'liquidity_pool', 'muxed', 'claimable_balance', 'unclassified']
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: to_address_type
         tests:
           - accepted_values:
               values: ['account', 'soroban_contract', 'liquidity_pool', 'muxed', 'claimable_balance', 'unclassified']
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
 
   - name: bronze_stellar_balances
     description: >
@@ -85,9 +150,17 @@ models:
       history in scope.
     columns:
       - name: closed_at_date
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: address
-        tests: [not_null]
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
       - name: balance
-        tests: [not_null]
-
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
