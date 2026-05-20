@@ -187,14 +187,14 @@ daily_supply as (
         sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end)   as supply_usd_scrubbed,
         count(distinct case when is_circulating_for_this_token then address end)          as holder_count_scrubbed,
 
-        -- holder_count_dust_filtered: $0.005 USD floor tracks the legacy stablecoin_supply
-        -- column's 2-decimal storage precision floor. Adopted for cross-migration
-        -- comparability — addresses whose USD balance rounds to $0.00 in legacy are
-        -- excluded here too. May evolve post-migration-cutover; floor is inherited, not
-        -- enshrined. Chain-grain deduplication: cross-token wallets count once (same
-        -- COUNT-DISTINCT discipline as holder_count_raw / _scrubbed). NULL balance_usd
-        -- excluded — the predicate evaluates NULL → not counted.
-        count(distinct case when balance_usd >= 0.005 then address end)                   as holder_count_dust_filtered
+        -- holder_count_dust_filtered: COMPOSITIONAL — Fork C5 umbrella + $0.005 USD floor.
+        -- Each suffix on the holder_count family adds a filter, not replaces (_raw → no
+        -- filter; _scrubbed → Fork C5; _dust_filtered → Fork C5 + $0.005 USD floor).
+        -- Matches legacy stablecoin_supply > 0 effective filter (Fork C5 zeroed upstream +
+        -- 2-decimal precision dust floor). Chain-grain deduplication: cross-token wallets
+        -- count once (same COUNT-DISTINCT discipline as holder_count_raw / _scrubbed).
+        -- NULL balance_usd excluded — predicate evaluates NULL → not counted.
+        count(distinct case when is_circulating_for_this_token and balance_usd >= 0.005 then address end) as holder_count_dust_filtered
     from stablecoin_balances
     group by 1, 2, 3, 4
 )

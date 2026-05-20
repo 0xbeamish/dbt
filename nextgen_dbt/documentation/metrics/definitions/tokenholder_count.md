@@ -63,13 +63,13 @@ Chain-grain holder count: column `holder_count` on [`agg_daily_evm_token_supply_
 
 **Parity sibling retired.** `parity_agg_daily_evm_token_supply` was sunset during the single-cube refactor — the production `agg_daily_evm_token_supply` cube now emits paired `_raw` + `_scrubbed` + `_dust_filtered` columns from a single GROUP BY pass. The `holder_count_scrubbed` column on the production cube is the canonical Fork-C5-mirror surface; the legacy-comparability surface lives on `holder_count_dust_filtered` (added per Chris ratify tg 5620). Both replace the prior production+parity sibling architecture.
 
-## `_scrubbed` = Fork C5 umbrella; `_dust_filtered` = legacy cent-floor mirror
+## Compositional holder_count semantic — `_raw` → `_scrubbed` → `_dust_filtered`
 
-Two distinct nextgen surfaces target different parity questions, plus a canonical raw surface:
+Three nextgen arms stack additively. Each suffix ADDS a filter to the prior arm:
 
-- **`holder_count_raw`** — every address with `balance_native > 0`. The simplest, most defensible "holder" semantic; the on-chain truth. No filter applied.
-- **`holder_count_scrubbed`** — Fork C5 umbrella applied. Reserve / bridge / peg-stability-mechanism / premint addresses zero out via the `is_circulating_for_this_token` flag. Mirrors the legacy `_scrubbed`/circulating semantic from `stablecoin_metrics_automatic_labels.sql:12-39` but applied SYMMETRICALLY across all chains (legacy applies asymmetrically — see `supply.md` "Legacy chain-asymmetric vs nextgen symmetric").
-- **`holder_count_dust_filtered`** — addresses with `balance_usd >= 0.005`. Tracks the legacy `stablecoin_supply > 0` predicate's 2-decimal storage precision floor for cross-migration legacy-comparability. ORTHOGONAL to `_scrubbed`: a reserve address with $1M USD is INCLUDED here (USD threshold met) but EXCLUDED from `_scrubbed` (Fork C5 zeros). Floor is inherited, not enshrined — may evolve post-migration-cutover.
+- **`holder_count_raw`** — every address with `balance_native > 0`. The on-chain truth, no filter applied.
+- **`holder_count_scrubbed`** — `_raw` PLUS Fork C5 umbrella. Reserve / bridge / peg-stability-mechanism / premint addresses zero out via the `is_circulating_for_this_token` flag. Mirrors the legacy `_scrubbed`/circulating semantic from `stablecoin_metrics_automatic_labels.sql:12-39` but applied SYMMETRICALLY across all chains (legacy applies asymmetrically — see `supply.md` "Legacy chain-asymmetric vs nextgen symmetric").
+- **`holder_count_dust_filtered`** — `_scrubbed` PLUS `balance_usd >= 0.005`. The compositional shape: addresses that survive the Fork C5 umbrella AND clear the $0.005 USD floor. A reserve address with $1M USD is EXCLUDED here (Fork C5 zeros it via `_scrubbed`); a circulating address holding $0.001 USD is EXCLUDED here (dust floor); a circulating address holding $10 is INCLUDED. This composition matches legacy `stablecoin_supply > 0` effective filter exactly — legacy zeros Fork C5 contributions upstream + has 2-decimal storage precision floor; both jointly applied.
 
 The QH comparison view emits all three nextgen arms in long form alongside legacy. Four QH arms:
 
@@ -78,17 +78,41 @@ The QH comparison view emits all three nextgen arms in long form alongside legac
 | `legacy` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `COUNT(DISTINCT address WHERE stablecoin_supply > 0)` — cent-rounded, with chain-asymmetric premint(/bridge) zeroing baked in | (reference) |
 | `nextgen_scrubbed` | `agg_daily_evm_token_supply.holder_count_scrubbed` | `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)` — Fork C5 umbrella symmetric | Drift driven by chain-asymmetric vs symmetric reserve treatment |
 | `nextgen_all` | `agg_daily_evm_token_supply.holder_count_raw` | `COUNT(DISTINCT address)` over positive-balance addresses — no Fork F | Canonical raw; drift vs legacy is mostly the cent-rounding artifact |
-| `nextgen_dust_filtered` | `agg_daily_evm_token_supply.holder_count_dust_filtered` | `COUNT(DISTINCT CASE WHEN balance_usd >= 0.005 THEN address END)` | Tracks the legacy `> 0` predicate's effective dust floor — tightest legacy parity surface |
+| `nextgen_dust_filtered` | `agg_daily_evm_token_supply.holder_count_dust_filtered` | `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token AND balance_usd >= 0.005 THEN address END)` — Fork C5 umbrella + $0.005 USD floor, compositional | Tightest legacy parity surface — matches legacy's effective filter (Fork C5 zeroed upstream + cent-rounding floor) |
 
 The current parity_index entry for `stablecoin_tokenholder_count` reads `GOLD.EVM.VW_ADDRESS_BALANCES_LABELED` directly (labeled-view direct read). Per the architectural principle "QH consumes ONLY from `METRICS.<VM>.<table>` surfaces," this entry MUST migrate to read from `METRICS.EVM.DAILY_TOKEN_SUPPLY.holder_count_dust_filtered` (for legacy-mirror) or `holder_count_scrubbed` (for Fork-C5 mirror) post-cutover. Documented in `metrics_parity_index.yml` as a cutover task.
 
 **Tolerance band per-chain calibration**: the published tolerance (`0.001 relative / 100 absolute / bidirectional`) is ETH-calibrated. On chains where legacy applies no zeroing but nextgen `_scrubbed` zeroes the full Fork C5 umbrella (Avalanche, Sei, Plume, etc.), structural delta may exceed the band. Recommendation: downgrade these chains to `parity_drift_known` with documented expected-delta notes, mirroring the supply-class `Drift expectation` pattern in [`supply.md`](supply.md).
 
+### Comparison view column-name nuance
+
+The QH comparison view [`vw_comparison_stablecoin_tokenholder_count.sql`](../../models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql) exposes a `nextgen_scrubbed_value` column whose NAME is preserved across the compositional rollout, while the COLUMN CONTENT shifts to the compositional `holder_count_dust_filtered` semantic. The historical `_scrubbed` label remains on the wire so the SSOT pivot ([`agg_comparison_chain_contract_date.sql`](../../models/quality_hub/comparison/agg_comparison_chain_contract_date.sql)) and downstream FE consumers do not need coordinated edits to consume the corrected parity value.
+
+| Aspect | Value |
+|---|---|
+| Column NAME | `nextgen_scrubbed_value` |
+| Column CONTENT (post compositional rollout) | nextgen `holder_count_dust_filtered` = Fork C5 + `$0.005` USD floor (compositional per the ladder above) |
+| Effective parity mirror of | legacy `stablecoin_supply > 0` (Fork-C5-equivalent zeroing baked in upstream + 2-decimal storage precision floor; both jointly applied) |
+| Pure Fork-C5-only-no-dust surface | `agg_daily_evm_token_supply.holder_count_scrubbed` (cube column, available as analyst diagnostic — NOT surfaced via this comparison view) |
+
+Future readers should know: `"scrubbed"` in this comparison view's column name is a HISTORICAL label from the four-arm intent, not a literal Fork-C5-only semantic. The view returns the COMPOSITIONAL value via the legacy-named column for zero-churn FE consumption.
+
+### Naming-vs-semantic convention
+
+When a column's CONTENT semantic evolves but downstream consumers depend on the column NAME (FE wire schema, BI dashboards, parity-index entries), the convention is:
+
+1. **Preserve the column name.** Renaming forces coordinated edits across every consumer in lockstep — high churn, high regression risk.
+2. **Update the column CONTENT to the corrected semantic** at the materialization layer.
+3. **Document the name-vs-content drift explicitly** at the canonical metric definition (this doc + the model docstring) so future readers do not assume the column name accurately describes its content.
+4. **Keep the historical-name semantic available via a sibling column** (here: `holder_count_scrubbed` directly on the cube) for the rare analyst who needs the pre-evolution view.
+
+This pattern surfaces wherever a semantic refinement (compositional ladder, threshold change, methodology fix) lands on a column whose name was set at an earlier point in the design. The trade is intentional: zero-churn FE consumption beats wire-schema purity.
+
 ## Drift expectation
 
 - **`legacy ↔ nextgen_all`**: nextgen counts EVERY address with `balance_native > 0`; legacy applies the cent-rounding `> 0` predicate. Drift is dominated by sub-cent dust (~64% of extras on the sampled tokens). Expect nextgen > legacy by ~1.4–1.9x on high-volume tokens; up to 100x+ on small-cap tokens with high dust accumulation. NOT a real semantic disagreement — both pipelines agree on the underlying address universe; the gap is the legacy storage-precision artifact.
 - **`legacy ↔ nextgen_scrubbed`**: nextgen Fork C5 umbrella applies symmetrically; legacy applies premint(/bridge) zeroing chain-asymmetrically. On ETH/Tron, both apply premint+bridge → similar magnitudes; on chains where legacy zeros nothing, `nextgen_scrubbed` < legacy by the umbrella size; on small-cap tokens, the cent-rounding effect dominates over the umbrella delta in either direction.
-- **`legacy ↔ nextgen_dust_filtered`**: tightest legacy parity surface. Both apply the $0.005 floor (legacy via cent-rounding, nextgen explicitly). Residual drift is the ~35% non-dust second coverage gap (legacy missing addresses with $0.01–$5M+ balances for non-dust reasons) — the floor for genuine legacy coverage quality.
+- **`legacy ↔ nextgen_dust_filtered`**: tightest legacy parity surface. Both apply Fork C5 + $0.005 floor jointly (legacy via upstream zeroing + cent-rounding; nextgen via the compositional CASE-WHEN). Residual drift is the second-order coverage gap (legacy missing addresses with above-floor balances for non-dust reasons unrelated to either filter) — the floor for genuine legacy coverage quality.
 
 ## Status
 

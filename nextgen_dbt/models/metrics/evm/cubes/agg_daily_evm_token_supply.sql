@@ -247,17 +247,19 @@ daily_supply as (
         sum(case when is_circulating_for_this_token then balance_native    else 0 end)::float         as supply_native_scrubbed,
         count(distinct case when is_circulating_for_this_token then address end)                      as holder_count_scrubbed,
 
-        -- holder_count_dust_filtered: $0.005 USD floor tracks the legacy stablecoin_supply
-        -- column's 2-decimal storage precision floor. Adopted for cross-migration
-        -- comparability — addresses whose USD balance rounds to $0.00 in legacy are
-        -- excluded here too. May evolve post-migration-cutover; floor is inherited, not
-        -- enshrined. Independent of the Fork C5 umbrella: reserve addresses with USD
-        -- ≥ $0.005 ARE counted (the dust filter is a USD threshold, not a circulating-
-        -- supply policy). Addresses with NULL balance_usd (upstream pricing gap) are
-        -- excluded — the predicate evaluates to NULL → not counted. Sibling open
-        -- question: the ~35% non-dust extras gap (addresses with meaningful USD legacy
-        -- is missing for non-dust reasons) is tracked separately.
-        count(distinct case when balance_usd >= 0.005 then address end)                               as holder_count_dust_filtered
+        -- holder_count_dust_filtered: COMPOSITIONAL — Fork C5 umbrella + $0.005 USD floor.
+        -- Each suffix on the holder_count family adds a filter, not replaces:
+        --   _raw            = no filter
+        --   _scrubbed       = Fork C5 umbrella (is_circulating_for_this_token)
+        --   _dust_filtered  = Fork C5 + $0.005 USD floor
+        -- This composition matches legacy stablecoin_supply > 0 effective filter exactly —
+        -- legacy zeros Fork C5 contributions upstream + has 2-decimal storage precision
+        -- floor (addresses whose USD balance rounds to $0.00 in legacy are dropped). Both
+        -- exclusions apply jointly in legacy; mirroring both jointly here produces the
+        -- closest cross-migration parity for tokenholder_count consumers. Addresses with
+        -- NULL balance_usd (upstream pricing gap) are excluded — the predicate evaluates
+        -- to NULL → not counted.
+        count(distinct case when is_circulating_for_this_token and balance_usd >= 0.005 then address end) as holder_count_dust_filtered
     from stablecoin_balances
     group by 1, 2, 3, 4, 5
 )
