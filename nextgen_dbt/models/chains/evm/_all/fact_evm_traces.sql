@@ -1,8 +1,10 @@
 -- depends_on: {{ ref('gold_chains_metadata') }}
 
 {% set lookback_days = get_lookback_days() %}
-{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
-{% set only_run_chains = var('only_run_chains', []) %}
+{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
+{% set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+{% do validate_chain_names(only_run_chains, 'only_run_chains') %}
 
 {{ config(
     alias="fact_traces",

@@ -291,6 +291,8 @@ Per-step transparency; totals + the chain-wide comparison live in the decision t
 
 7. **Pre-auth Snowflake.** The 15–20 min run can brush against the external-browser auth window during a long iteration loop. Run `snowsql -c artemis -q "SELECT 1;"` before kickoff. Safe to retry on auth expiry — CTAS staging is the first step every model does; if auth dies mid-staging, the target table is untouched.
 
+8. **`--vars` chain/contract values MUST be JSON lists** (PR #4944). `--vars '{"only_run_chains": "ethereum"}'` (bare string) and `--vars '{"only_run_chains": ["eth"]}'` (canonical-name typo) now fail loud at `dbt compile` with a corrective hint — they no longer silently produce zero-row output. Always wrap values in JSON arrays: `["ethereum"]`, never the bare `"ethereum"`. Canonical chain names come from `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv` (the `chain` column).
+
 ### Load-bearing implementation references
 
 If anything below is renamed or removed, the slim-slice claim has to be re-validated:

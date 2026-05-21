@@ -31,6 +31,9 @@
 #}
 
 {% macro build_ab_pred_filter(lookback_days, only_run_chains=[], backfill_targets_table=none) %}
+    {#- Defensive shape enforcement: fail loud if caller passed a bare string or mapping. -#}
+    {%- set only_run_chains = require_chain_list(only_run_chains, 'only_run_chains') -%}
+
     {%- if lookback_days is none -%}
         {%- if only_run_chains|length > 0 -%}
             {%- set only_names = [] -%}

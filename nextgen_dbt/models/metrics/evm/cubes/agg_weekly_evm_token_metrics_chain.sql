@@ -1,7 +1,9 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=49) %}
-{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
-{% set only_run_chains = var('only_run_chains', []) %}
+{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
+{% set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+{% do validate_chain_names(only_run_chains, 'only_run_chains') %}
 
 {# --- Phase 1.9 weekly rollup of agg_daily_evm_token_metrics_chain (§1.3 sibling) ---
    Additive metrics SUM from the daily sibling cube; distinct-count metrics recompute

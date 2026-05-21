@@ -90,9 +90,12 @@
    Same lifecycle as token_transfers_enabled_chains() and
    address_balances_enabled_chains() followed: start restrictive → expand list
    per ratification → remove macro once all chains are validated. The consumer
-   pattern lives at the top of each gated cube:
+   pattern lives at the top of each gated cube — wraps the var-read with
+   require_chain_list + validate_chain_names so bare-string / mistyped --vars
+   payloads fail loud at compile time (PR #4944):
 
-       {%- set only_run_chains = var('only_run_chains', []) -%}
+       {%- set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') -%}
+       {%- do validate_chain_names(only_run_chains, 'only_run_chains') -%}
        {%- if only_run_chains | length == 0 -%}
            {%- set only_run_chains = metrics_enabled_chains() -%}
        {%- endif -%}

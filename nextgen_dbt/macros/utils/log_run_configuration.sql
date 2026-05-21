@@ -111,7 +111,7 @@
 
     {#- Stablecoin detection vars (SVM consumers + metrics-mart Phase 1.4 token_transfer_metrics cube) -#}
     {%- set enable_stablecoin_detection = var('enable_stablecoin_detection', false) -%}
-    {%- set backfill_contracts = var('fully_backfill_contracts', []) -%}
+    {%- set backfill_contracts = require_contract_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') -%}
 
     {#- Determine effective lookback for display -#}
     {%- if explicit_lookback is not none -%}
@@ -135,10 +135,12 @@
     {{ log("  override_warehouse: " ~ (override_wh if override_wh is not none else "not set"), info=true) }}
     {%- set udf_version = var('decode_udf_version', 'v5.0') %}
     {{ log("  decode_udf_version: " ~ udf_version, info=true) }}
-    {#- Chain/event-level override vars -#}
-    {%- set backfill_chains = var('fully_backfill_chains', []) -%}
+    {#- Chain/event-level override vars (require_chain_list raises loud on bare-string misuse). -#}
+    {%- set backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') -%}
     {%- set backfill_events = var('fully_backfill_events', []) -%}
-    {%- set only_chains = var('only_run_chains', []) -%}
+    {%- set only_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') -%}
+    {%- do validate_chain_names(backfill_chains, 'fully_backfill_chains') -%}
+    {%- do validate_chain_names(only_chains, 'only_run_chains') -%}
 
     {{ log("------------------------------------------------------------", info=true) }}
     {{ log("  Effective lookback: " ~ effective_lookback, info=true) }}

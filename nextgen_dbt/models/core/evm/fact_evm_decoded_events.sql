@@ -44,9 +44,11 @@
 {% set _protected = flags.FULL_REFRESH and not var("allow_full_refresh_evm_decoded_events", false) %}
 {% set lookback_days = 3 if (_protected and _raw_lookback is none) else _raw_lookback %}
 {% set decode_udf_version = var('decode_udf_version', 'v5.0') %}
-{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
+{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
 {% set fully_backfill_events = var('fully_backfill_events', []) %}
-{% set only_run_chains = var('only_run_chains', []) %}
+{% set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+{% do validate_chain_names(only_run_chains, 'only_run_chains') %}
 
 {# --- Phase 1b: Detection (execute-time only) --- #}
 {# Two detection systems, both gated by dbt vars:

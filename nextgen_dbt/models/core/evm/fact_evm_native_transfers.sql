@@ -3,7 +3,8 @@
 {# Rollout gate — default to native_transfers_enabled_chains(); runtime var wins.
    Mirrors the address_balances_enabled_chains() pattern. Remove the macro once all chains
    are validated (same lifecycle as token_transfers_enabled_chains did). #}
-{%- set only_run_chains = var('only_run_chains', []) -%}
+{%- set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') -%}
+{%- do validate_chain_names(only_run_chains, 'only_run_chains') -%}
 {%- if only_run_chains | length == 0 -%}
     {%- set only_run_chains = native_transfers_enabled_chains() -%}
 {%- endif -%}

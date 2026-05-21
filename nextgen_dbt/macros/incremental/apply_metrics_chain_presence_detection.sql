@@ -27,6 +27,18 @@
         widened) list to `build_chain_in_clause`, `build_chain_date_range_pred_filter`,
         `build_stablecoin_contract_date_pred_filter`, etc. — single source of truth.
 
+        CONTRACT — DO NOT call `require_chain_list` inside this macro:
+        `require_chain_list` returns a NEW list (via `raw | list`). Calling it on
+        `fully_backfill_chains` here would mutate the new local copy, not the
+        caller's list — breaking propagation to the parse-time-locked
+        `incremental_predicates` config. Callers MUST normalize at their own
+        var-read site (e.g.,
+        `fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains')`)
+        BEFORE invoking this macro. The contract is locked in
+        `macros/tests/test_apply_metrics_chain_presence_detection.sql` — that test
+        asserts both (a) Jinja list-by-reference mutation works and (b) calling
+        require_chain_list inside breaks propagation. Issue #4944.
+
         Gating:
         - `is_incremental() and execute`: skips during parse (no `{{ this }}` query)
           and during full-refresh / initial create (target table doesn't exist).
@@ -66,6 +78,11 @@
           which is always all-chains).
         - Gate macro: `metrics_enabled_chains()` in `macros/config/evm_chains_config.sql`.
     -#}
+    {#- DO NOT call require_chain_list on fully_backfill_chains here — would return
+        a new list and break the in-place .append() propagation to the caller's
+        incremental_predicates render. Callers normalize at var-read; this macro
+        inherits a real list. See test_apply_metrics_chain_presence_detection
+        for the contract lock (Issue #4944). -#}
     {%- if is_incremental() and execute and only_run_chains | length > 0 -%}
         {%- set existing_chains_query -%}
             SELECT DISTINCT chain FROM {{ this }}

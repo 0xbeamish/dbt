@@ -71,7 +71,8 @@
               and {{ build_chain_in_clause(only_run_chains) }}
               {%- endif %}
     -#}
-    {%- if chains is not none and chains|length > 0 -%}
+    {%- set chains = require_chain_list(chains, 'chains') -%}
+    {%- if chains | length > 0 -%}
         {%- set prefix = (table_alias ~ ".") if table_alias else "" -%}
         {%- set chain_names = [] -%}
         {%- for chain in chains -%}

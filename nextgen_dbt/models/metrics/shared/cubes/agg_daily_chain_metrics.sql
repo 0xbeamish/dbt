@@ -26,8 +26,10 @@
      stablecoin-contract-driven backfill. Per-fact-table backfill via
      fully_backfill_chains works as standard. #}
 {% set lookback_days = get_lookback_days(default_days=7) %}
-{% set fully_backfill_chains = var('fully_backfill_chains', []) %}
-{% set only_run_chains = var('only_run_chains', []) %}
+{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
+{% set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+{% do validate_chain_names(only_run_chains, 'only_run_chains') %}
 
 {# TODO(EVM-template parity): the EVM per-VM cubes gate their default
    chain list via `metrics_enabled_chains()` and auto-backfill new chains

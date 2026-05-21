@@ -162,11 +162,52 @@ Cubes (and the labeled views feeding them) carry two chain-related columns:
 
 This convention is consistent with `vw_evm_token_transfers_labeled.chain` and the parity-test macros. The `metric_pair.nextgen.query` strings in `contracts/metrics_parity_index.yml` follow the same pattern.
 
+### Validation — fail-loud on misuse (PR #4944)
+
+The three list-typed chain-scope vars (`only_run_chains`, `fully_backfill_chains`, `fully_backfill_contracts`) are enforced at compile time by two layers of validation. **Bare-string `--vars` payloads, mappings, and typo'd chain names now fail loud at `dbt compile`** rather than silently producing zero-row output via Jinja character-iteration over the bare string.
+
+**Layer 1 — shape (`require_chain_list` / `require_contract_list`):**
+- Empty string / `none` / `[]` → `[]` (the "all chains" sentinel; same as before)
+- list / tuple → identity (still a list)
+- bare string (`"ethereum"`) → **compiler error** with corrective `--vars` hint
+- mapping (`{"ethereum": true}`) → **compiler error** with corrective hint
+- anything else (int, float, …) → **compiler error**
+
+**Layer 2 — enum (`validate_chain_names` / `validate_contract_addresses`):**
+- Chains: validated at parse time against `all_chains_config()` — the union of `evm_chains_config()` + 6 per-VM siblings (svm / movevm / nearvm / tvm / cosmos / xrpl). 36 canonical names total.
+- Contracts: validated at execute time against `protocol_contracts_seed.csv`. Parse-time call sites (config blocks) skip validation.
+- Empty list = no-op (the "all chains" sentinel skips validation).
+
+**Canonical caller pattern at every model var-read site:**
+
+```jinja
+{% set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+{% do validate_chain_names(only_run_chains, 'only_run_chains') %}
+
+{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
+
+{% set fully_backfill_contracts = require_contract_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') %}
+{% do validate_contract_addresses(fully_backfill_contracts, 'fully_backfill_contracts') %}
+```
+
+**`apply_metrics_chain_presence_detection` caveat:** this macro mutates `fully_backfill_chains` in place via `.append()` — the canonical parse-time-widening mechanism. Calling `require_chain_list` *inside* the macro would return a new list and break the mutation propagation. Callers normalize at the var-read site BEFORE invoking the macro; the macro itself does NOT normalize. Test lock: `macros/tests/test_apply_metrics_chain_presence_detection.sql`.
+
+**Operator misuse → compile error examples:**
+
+| Bad `--vars` payload | Compile-time error |
+|---|---|
+| `'{"only_run_chains": "ethereum"}'` | `only_run_chains must be a list of chain names (strings), got bare string 'ethereum'. Pass as ...["ethereum"]...` |
+| `'{"only_run_chains": ["eth"]}'` | `only_run_chains contains unknown chain name(s): eth. Canonical names: abstract, aptos, arbitrum, ..., ethereum, ...` |
+| `'{"only_run_chains": {"ethereum": true}}'` | `only_run_chains must be a list of chain names (strings), got mapping/object: ...` |
+
 ### See also
 
 - `documentation/plans/2026-04-22-metrics-mart-v1.md` §1.0 + §"Phase 1.0 macro" — Path A spec.
 - `macros/tests/test_chain_date_range_pred_filter.sql` — predicate-side unit tests (10 cases).
 - `macros/tests/test_build_chain_in_clause.sql` — CTE-helper unit tests (6 cases).
+- `macros/tests/test_require_chain_list.sql` + `test_require_contract_list.sql` + `test_validate_chain_names.sql` + `test_validate_contract_addresses.sql` — Layer 1/2 validator unit tests (PR #4944).
+- `macros/tests/test_apply_metrics_chain_presence_detection.sql` — Jinja list-by-reference mutation contract lock (PR #4944).
 - Synthesis doc §B1 + §D1 (Path A reference): `~/farm-artemis-data/lumbergh/planning/2026-04-27-eth-only-rollout-synthesis.md`.
 
 ## Detection System
