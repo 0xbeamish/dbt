@@ -1,4 +1,4 @@
-{{ config(materialized="table") }}
+{{ config(materialized="table", tags=["ai_agent_enabled"]) }}
 
 with
     chain_metrics as (

@@ -3,7 +3,8 @@
         materialized="table",
         schema="core",
         database="COMMON",
-        snowflake_warehouse='PRODUCT_ANALYTICS'
+        snowflake_warehouse='PRODUCT_ANALYTICS',
+        tags=["ai_agent_enabled"]
     )
 }}
 SELECT 
