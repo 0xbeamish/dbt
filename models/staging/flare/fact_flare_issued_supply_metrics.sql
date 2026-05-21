@@ -1,56 +1,97 @@
 {{ config(materialized="table", snowflake_warehouse='FLARE') }}
 
--- Step 1: Compute true cumulative metrics (no lag yet)
-WITH raw_base_data AS (
-  SELECT 
-    date,
-    foundation_unlocks_daily,
-    team_unlocks_daily,
-    total_unlocks_daily,
-    burns_daily,
+{# Flare supply model with era-aware forward projection.
 
-    SUM(foundation_unlocks_daily) OVER (ORDER BY date) AS cum_foundation_unlocks_raw,
-    SUM(team_unlocks_daily) OVER (ORDER BY date) AS cum_team_unlocks_raw,
-    SUM(total_unlocks_daily) OVER (ORDER BY date) AS cum_total_unlocks_raw,
-    SUM(burns_daily) OVER (ORDER BY date) AS cum_burns_raw
+   Historical data (through the seed's last date) comes from the manual seed.
+   Forward projection accounts for known schedule changes:
+     - FlareDrops ended 2026-01-30 (36-month program completed per FIP.01)
+     - Fixed 66M FLR/month burn program ended January 2026
+     - Backer vesting completed Q1 2026
+     - FIP.16 cut inflation from 5% to 3% (approved 2026-04-24)
+     - Post-program, on-chain transaction fee burns continue (sourced from fact_flare_fees_native)
 
-  FROM {{ source('MANUAL_STATIC_TABLES', 'flare_daily_supply_data_2') }}
-),
+   Sources:
+     - https://dev.flare.network/support/flr (canonical allocation)
+     - https://flare.network/news/beyond-flaredrops-flr-enters-operational-utility-era
+     - https://flare.network/news/flare-to-burn-2-1-billion-flr-tokens-to-support-ecosystem-health
+     - FIP.16: inflation 5% -> 3%, approved 2026-04-24 #}
 
--- Step 2: Lag the cumulative metrics by 1 day so that Day 0 = 0
-base_data AS (
-  SELECT
-    date,
-    foundation_unlocks_daily,
-    team_unlocks_daily,
-    total_unlocks_daily,
-    burns_daily,
+with seed_data as (
+    select
+        date,
+        foundation_unlocks_daily,
+        team_unlocks_daily,
+        total_unlocks_daily,
+        burns_daily
+    from {{ source('MANUAL_STATIC_TABLES', 'flare_daily_supply_data_2') }}
+)
+, seed_last_rates as (
+    select
+        foundation_unlocks_daily,
+        team_unlocks_daily
+    from seed_data
+    where date = (select max(date) from seed_data)
+)
+, forward_dates as (
+    select date
+    from {{ ref('dim_date_spine') }}
+    where date > (select max(date) from seed_data)
+      and date < to_date(sysdate())
+)
+, onchain_burns as (
+    select date, coalesce(fees_native, 0) as fees_native
+    from {{ ref('fact_flare_fees_native') }}
+)
+, forward_projected as (
+    select
+        fd.date,
+        lr.foundation_unlocks_daily,
+        lr.team_unlocks_daily,
+        lr.foundation_unlocks_daily + lr.team_unlocks_daily
+            + case when fd.date <= '2026-03-31' then 1690154.032258 else 0 end
+            as total_unlocks_daily,
+        coalesce(ob.fees_native, 0) as burns_daily
+    from forward_dates fd
+    cross join seed_last_rates lr
+    left join onchain_burns ob on fd.date = ob.date
+)
+, combined_schedule as (
+    select * from seed_data
+    union all
+    select * from forward_projected
+)
 
-    LAG(cum_foundation_unlocks_raw, 1, 0) OVER (ORDER BY date) AS cumulative_foundation_unlocks,
-    LAG(cum_team_unlocks_raw, 1, 0) OVER (ORDER BY date) AS cumulative_team_unlocks,
-    LAG(cum_total_unlocks_raw, 1, 0) OVER (ORDER BY date) AS cumulative_unlocks,
-    LAG(cum_burns_raw, 1, 0) OVER (ORDER BY date) AS cumulative_burns
-  FROM raw_base_data
-),
+, raw_base_data as (
+    select
+        date,
+        foundation_unlocks_daily,
+        team_unlocks_daily,
+        total_unlocks_daily,
+        burns_daily,
 
--- Step 3: Inflation model
-inflation_model (
-  date,
-  foundation_unlocks_daily,
-  cumulative_foundation_unlocks,
-  team_unlocks_daily,
-  cumulative_team_unlocks,
-  total_unlocks_daily,
-  cumulative_unlocks,
-  burns_daily,
-  cumulative_burns,
-  daily_inflation,
-  cumulative_inflation,
-  circulating_supply
-) AS (
+        sum(foundation_unlocks_daily) over (order by date) as cum_foundation_unlocks_raw,
+        sum(team_unlocks_daily) over (order by date) as cum_team_unlocks_raw,
+        sum(total_unlocks_daily) over (order by date) as cum_total_unlocks_raw,
+        sum(burns_daily) over (order by date) as cum_burns_raw
+    from combined_schedule
+)
 
-  -- Seed row
-  SELECT
+, base_data as (
+    select
+        date,
+        foundation_unlocks_daily,
+        team_unlocks_daily,
+        total_unlocks_daily,
+        burns_daily,
+
+        lag(cum_foundation_unlocks_raw, 1, 0) over (order by date) as cumulative_foundation_unlocks,
+        lag(cum_team_unlocks_raw, 1, 0) over (order by date) as cumulative_team_unlocks,
+        lag(cum_total_unlocks_raw, 1, 0) over (order by date) as cumulative_unlocks,
+        lag(cum_burns_raw, 1, 0) over (order by date) as cumulative_burns
+    from raw_base_data
+)
+
+, inflation_model (
     date,
     foundation_unlocks_daily,
     cumulative_foundation_unlocks,
@@ -60,60 +101,76 @@ inflation_model (
     cumulative_unlocks,
     burns_daily,
     cumulative_burns,
-    CAST(0.0 AS DOUBLE) AS daily_inflation,
-    CAST(0.0 AS DOUBLE) AS cumulative_inflation,
-    cumulative_unlocks - cumulative_burns AS circulating_supply
-  FROM base_data
-  WHERE date = (SELECT MIN(date) FROM base_data)
+    daily_inflation,
+    cumulative_inflation,
+    circulating_supply
+) as (
 
-  UNION ALL
+    select
+        date,
+        foundation_unlocks_daily,
+        cumulative_foundation_unlocks,
+        team_unlocks_daily,
+        cumulative_team_unlocks,
+        total_unlocks_daily,
+        cumulative_unlocks,
+        burns_daily,
+        cumulative_burns,
+        cast(0.0 as double) as daily_inflation,
+        cast(0.0 as double) as cumulative_inflation,
+        cumulative_unlocks - cumulative_burns as circulating_supply
+    from base_data
+    where date = (select min(date) from base_data)
 
-  -- Recursive logic
-  SELECT
-    b.date,
-    b.foundation_unlocks_daily,
-    b.cumulative_foundation_unlocks,
-    b.team_unlocks_daily,
-    b.cumulative_team_unlocks,
-    b.total_unlocks_daily,
-    b.cumulative_unlocks,
-    b.burns_daily,
-    b.cumulative_burns,
+    union all
 
-    CASE
-      WHEN b.date < '2023-01-10' THEN 0.0
-      WHEN b.date < '2023-07-05' THEN im.circulating_supply * 0.10 / 365
-      WHEN b.date < '2024-07-05' THEN im.circulating_supply * 0.07 / 365
-      ELSE im.circulating_supply * 0.05 / 365
-    END AS daily_inflation,
+    select
+        b.date,
+        b.foundation_unlocks_daily,
+        b.cumulative_foundation_unlocks,
+        b.team_unlocks_daily,
+        b.cumulative_team_unlocks,
+        b.total_unlocks_daily,
+        b.cumulative_unlocks,
+        b.burns_daily,
+        b.cumulative_burns,
 
-    im.cumulative_inflation +
-      CASE
-        WHEN b.date < '2023-01-10' THEN 0.0
-        WHEN b.date < '2023-07-05' THEN im.circulating_supply * 0.10 / 365
-        WHEN b.date < '2024-07-05' THEN im.circulating_supply * 0.07 / 365
-        ELSE im.circulating_supply * 0.05 / 365
-      END AS cumulative_inflation,
+        case
+            when b.date < '2023-01-10' then 0.0
+            when b.date < '2023-07-05' then im.circulating_supply * 0.10 / 365
+            when b.date < '2024-07-05' then im.circulating_supply * 0.07 / 365
+            when b.date < '2026-04-24' then im.circulating_supply * 0.05 / 365
+            else im.circulating_supply * 0.03 / 365
+        end as daily_inflation,
 
-    b.cumulative_unlocks +
-      (
         im.cumulative_inflation +
-        CASE
-          WHEN b.date < '2023-01-10' THEN 0.0
-          WHEN b.date < '2023-07-05' THEN im.circulating_supply * 0.10 / 365
-          WHEN b.date < '2024-07-05' THEN im.circulating_supply * 0.07 / 365
-          ELSE im.circulating_supply * 0.05 / 365
-        END
-      ) - b.cumulative_burns AS circulating_supply
+            case
+                when b.date < '2023-01-10' then 0.0
+                when b.date < '2023-07-05' then im.circulating_supply * 0.10 / 365
+                when b.date < '2024-07-05' then im.circulating_supply * 0.07 / 365
+                when b.date < '2026-04-24' then im.circulating_supply * 0.05 / 365
+                else im.circulating_supply * 0.03 / 365
+            end as cumulative_inflation,
 
-  FROM inflation_model im
-  JOIN base_data b ON b.date = DATEADD(DAY, 1, im.date)
+        b.cumulative_unlocks +
+            (
+                im.cumulative_inflation +
+                case
+                    when b.date < '2023-01-10' then 0.0
+                    when b.date < '2023-07-05' then im.circulating_supply * 0.10 / 365
+                    when b.date < '2024-07-05' then im.circulating_supply * 0.07 / 365
+                    when b.date < '2026-04-24' then im.circulating_supply * 0.05 / 365
+                    else im.circulating_supply * 0.03 / 365
+                end
+            ) - b.cumulative_burns as circulating_supply
+
+    from inflation_model im
+    join base_data b on b.date = dateadd(day, 1, im.date)
 )
 
--- Final output
-SELECT
+select
     date,
-    100000000000 AS initial_supply,
+    100000000000 as initial_supply,
     daily_inflation,
     burns_daily,
     total_unlocks_daily,
@@ -122,17 +179,17 @@ SELECT
     initial_supply + cumulative_inflation as max_supply_to_date,
     initial_supply + cumulative_inflation - burns as total_supply_to_date,
     cumulative_foundation_unlocks,
-    CASE
-        WHEN 71300000000 - cumulative_foundation_unlocks > 0 THEN 71300000000 - cumulative_foundation_unlocks
-        ELSE 0
-    END AS foundation_balance,
+    case
+        when 71300000000 - cumulative_foundation_unlocks > 0 then 71300000000 - cumulative_foundation_unlocks
+        else 0
+    end as foundation_balance,
     total_supply_to_date - burns - foundation_balance as issued_supply,
     cumulative_team_unlocks,
-    CASE
-        WHEN 28700000000 - cumulative_team_unlocks > 0 THEN 28700000000 - cumulative_team_unlocks
-        ELSE 0
-    END AS team_vesting_balance,
+    case
+        when 28700000000 - cumulative_team_unlocks > 0 then 28700000000 - cumulative_team_unlocks
+        else 0
+    end as team_vesting_balance,
     cumulative_unlocks,
-    circulating_supply,
-FROM inflation_model
-ORDER BY date
+    circulating_supply
+from inflation_model
+order by date
