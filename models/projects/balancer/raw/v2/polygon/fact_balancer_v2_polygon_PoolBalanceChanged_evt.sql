@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='BALANCER',
-        database='BALANCER',
-        schema='raw',
-        alias='fact_balancer_v2_polygon_PoolBalanceChanged_evt'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="ARBITRUM",
-        database="arbitrum",
-        schema="core",
-        alias="ez_circulating_supply_metrics",
+        database="RESULTS",
+        schema="EZ_METRICS",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
     )

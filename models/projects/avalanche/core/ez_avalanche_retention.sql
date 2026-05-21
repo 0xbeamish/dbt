@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="avalanche",
-        database="avalanche",
-        schema="core",
-        alias="ez_cohort_retention",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
  }}
 

@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='X_SMALL',
-        database='aerodrome',
-        schema='raw',
-        alias='fact_aerodrome_community_launch_tokens'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 

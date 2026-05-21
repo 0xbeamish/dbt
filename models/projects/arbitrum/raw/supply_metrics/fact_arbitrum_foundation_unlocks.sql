@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="ARBITRUM",
-        database="arbitrum",
-        schema="raw",
-        alias="fact_arbitrum_foundation_unlocks",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

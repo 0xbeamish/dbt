@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='BALANCER',
-        database='BALANCER',
-        schema='raw',
-        alias='fact_balancer_v2_gnosis_tvl_by_pool_and_token',
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
         enabled=false,
     )
 }}

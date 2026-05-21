@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         unique_key="unique_id",
-        database="avalanche",
-        schema="core",
-        alias="ez_stablecoin_metrics_by_address_with_labels",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         snowflake_warehouse="STABLECOIN_V2_LG_2",
         on_schema_change="append_new_columns",
         cluster_by=["date", "artemis_application_id"],

@@ -2,9 +2,8 @@
     config(
         materialized='incremental',
         snowflake_warehouse='AERODROME',
-        database='aerodrome',
-        schema='raw',
-        alias='fact_aerodrome_third_party_incentives',
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
         incremental_strategy='merge',
         unique_key=['date', 'tx_hash', 'event_index'],
     )

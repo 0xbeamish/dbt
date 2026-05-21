@@ -1,9 +1,8 @@
 {{
     config(
         materialized="table",
-        database="avalanche",
-        schema="core",
-        alias="fact_staking_metrics_by_type",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         snowflake_warehouse="AVALANCHE",
     )
 }}

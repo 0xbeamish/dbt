@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="ARBITRUM",
-        database="arbitrum",
-        schema="raw",
-        alias="fact_arbitrum_airdrop_emissions",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

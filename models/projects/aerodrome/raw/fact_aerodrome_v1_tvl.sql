@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='AERODROME',
-        database='AERODROME',
-        schema='raw',
-        alias='fact_v1_tvl'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 

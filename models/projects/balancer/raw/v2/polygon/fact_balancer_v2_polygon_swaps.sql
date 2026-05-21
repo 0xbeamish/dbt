@@ -2,9 +2,8 @@
     config(
         materialized = 'incremental',
         snowflake_warehouse = 'MEDIUM',
-        database = 'BALANCER',
-        schema = 'raw',
-        alias = 'fact_balancer_v2_polygon_swaps'
+        database = 'RESULTS',
+        schema = 'EZ_METRICS_RAW',
     )
 }}
 

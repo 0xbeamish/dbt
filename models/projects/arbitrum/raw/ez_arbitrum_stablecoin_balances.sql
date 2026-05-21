@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="ARBITRUM",
-        database="arbitrum",
-        schema="raw",
-        alias="ez_stablecoin_balances",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -4,9 +4,8 @@
         snowflake_warehouse='AERODROME',
         incremental_strategy='merge',
         unique_key=['tx_hash', 'event_index'],
-        database='aerodrome',
-        schema='raw',
-        alias='fact_aerodrome_v2_swaps'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 

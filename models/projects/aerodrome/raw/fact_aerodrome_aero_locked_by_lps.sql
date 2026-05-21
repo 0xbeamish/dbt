@@ -1,8 +1,8 @@
 {{ 
     config(
         materialized='table',
-        database='aerodrome',
-        schema='raw',
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
         snowflake_warehouse='AERODROME',
     )
 }}

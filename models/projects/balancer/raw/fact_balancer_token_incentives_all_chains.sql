@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='BALANCER',
-        database='BALANCER',
-        schema='raw',
-        alias='fact_balancer_token_incentives_all_chains'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 
