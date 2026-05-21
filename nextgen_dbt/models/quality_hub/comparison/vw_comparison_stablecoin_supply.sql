@@ -60,14 +60,14 @@ legacy as (
     group by 1, 2, 3
 ),
 
-nextgen_all as (
-    -- 3-WAY axis (legacy | nextgen_scrubbed | nextgen_all): the `_all` arm reads
-    -- supply_usd_raw from the wide supply cube (raw flow, no Fork C5 zeroing).
+nextgen_raw as (
+    -- nextgen_raw arm: total_supply_usd (post-2026-05-20: rename of supply_usd_raw).
+    -- Full universe — every holder counted, no component exclusions.
     select
         block_date,
         chain,
         lower(contract_address)         as contract_address,
-        supply_usd_raw::float           as value
+        total_supply_usd::float         as value
     from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -76,14 +76,18 @@ nextgen_all as (
 ),
 
 nextgen_scrubbed as (
-    -- 3-WAY axis: the `_scrubbed` arm reads supply_usd_scrubbed from the SAME wide
-    -- supply cube. Fork C5 umbrella applied (treasury/bridge/peg_stability_mechanism/premint zeroed)
-    -- + COALESCE-to-1 pricing. Replaces the retired parity cube.
+    -- nextgen_scrubbed arm: view-derived circulating_supply, the legacy-parity-comparison arm.
+    -- Post-2026-05-20 component-enumeration redesign: replaces the prior supply_usd_scrubbed
+    -- (Fork C5 umbrella) with explicit subtraction of the 4 named components from total. The
+    -- two-filter classification (contract_type + relationship_type) at the cube layer makes the
+    -- excluded-from-circulating set explicit (bridged + treasury + premint + peg_stability),
+    -- and the residual IS the circulating supply. See
+    -- documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
     select
         block_date,
         chain,
-        lower(contract_address)         as contract_address,
-        supply_usd_scrubbed::float      as value
+        lower(contract_address)              as contract_address,
+        {{ circulating_residual('supply_usd') }}::float as value
     from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -115,7 +119,7 @@ paired as (
         ns.value as nextgen_scrubbed_value,
         e.value  as external_value
     from legacy l
-    full outer join nextgen_all na
+    full outer join nextgen_raw na
         on  l.block_date       = na.block_date
         and l.chain            = na.chain
         and l.contract_address = na.contract_address

@@ -1499,11 +1499,27 @@ models:
 
       Circulating flag (post Fork C5 — see metrics/decisions_log.md):
         - `is_circulating_for_this_token` — TRUE when the address is NOT a treasury /
-          bridge / peg_stability_mechanism / premint address registered against this token's contract
-          in gold_protocol_contracts. Wide-cube `_scrubbed` supply variants filter on
-          TRUE to mirror legacy supply zeroing per macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39.
+          bridge / peg_stability_mechanism / premint / wrapper address registered against
+          this token's contract in gold_protocol_contracts. Wide-cube `_scrubbed` supply
+          variants filter on TRUE to mirror legacy supply zeroing per
+          macros/stablecoins/stablecoin_metrics_automatic_labels.sql:12-39.
           Single-column flag — no from/to ambiguity at the balance grain, so the
           `_address_` infix used on the token-transfer-side flags is omitted here.
+
+      Per-component classification flags (post 2026-05-20 ADR — see
+      documentation/decisions/2026-05-20-supply-holders-component-enumeration.md):
+        - `is_bridged_for_this_token` — contract_type='bridge' + relationship_type='token_bridge_lock'
+        - `is_treasury_for_this_token` — contract_type='treasury' + relationship_type='token_issuer_held'
+        - `is_premint_for_this_token` — contract_type='premint' + relationship_type='token_issuer_held'
+        - `is_peg_stability_for_this_token` — contract_type='peg_stability_mechanism' + relationship_type='token_issuer_held'
+        - `is_wrap_mint_for_this_token` — contract_type='wrapper' + relationship_type='token_wrap_mint'
+      Decomposition of the `__scrubbed` umbrella into 5 canonical pairs. Consumed by
+      agg_daily_evm_token_supply + agg_daily_evm_token_supply_chain for component-enumeration
+      aggregation (total + 4 components materialized; circulating derived at the
+      comparison-view layer as total - sum(5 components)). Each pair uses single-filter
+      contract_type + single-filter relationship_type per the dim's CLAUDE.md vocabulary —
+      defense-in-depth keeps the MakerDAO USDC PSM case (peg_stability_mechanism +
+      token_collateral_circulating) in circulating.
     tests:
       # Upstream-first uniqueness gate. The wide supply cube's LEAD-based forward-fill
       # produces 0-width intervals when (chain, address, contract, block_date) duplicates

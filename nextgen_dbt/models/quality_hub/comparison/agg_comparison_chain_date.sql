@@ -383,12 +383,14 @@ holders_legacy as (
 ),
 
 holders_nextgen_scrubbed as (
-    -- Reads holder_count_scrubbed from the wide chain-grain supply cube.
-    -- Fork C5 umbrella applied: treasury/bridge/peg_stability_mechanism/premint addresses zeroed.
+    -- Derives circulating_holders at view layer as total - (bridged + treasury + premint + peg_stability)
+    -- per the component-enumeration redesign (2026-05-20). Replaces the prior Fork C5 umbrella
+    -- read on holder_count_scrubbed — the 4-component decomposition makes the legacy-parity
+    -- exclusion-set explicit. See documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
     select
         block_date,
         chain,
-        holder_count_scrubbed::float as value
+        {{ circulating_residual('holders') }}::float as value
     from {{ ref('agg_daily_evm_token_supply_chain') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -399,11 +401,11 @@ holders_nextgen_scrubbed as (
 ),
 
 holders_nextgen_all as (
-    -- Raw chain-grain holder count from the same wide cube.
+    -- Total chain-grain holder count from the same wide cube (post-2026-05-20: rename of holder_count_raw).
     select
         block_date,
         chain,
-        holder_count_raw::float as value
+        total_holders::float as value
     from {{ ref('agg_daily_evm_token_supply_chain') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'

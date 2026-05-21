@@ -83,9 +83,12 @@ models:
     description: |
       Stablecoin supply per (block_date, chain, contract_address). THREE-WAY long-form:
       legacy + nextgen + external (CoinGecko). Nextgen reads from
-      vw_evm_address_balances_labeled directly (agg_daily_evm_token_supply ships
-      enabled=false until Phase 2.2 prod-enable PR ratifies). parity_status:
-      pending_phase_2 — UX renders an unratified badge.
+      agg_daily_evm_token_supply (the contract-grain supply cube). Post-2026-05-20
+      component-enumeration redesign: the nextgen_scrubbed arm is view-derived
+      circulating_supply = total - (bridged + treasury + premint + peg_stability);
+      the nextgen_raw arm is the cube's total_supply_usd (rename of prior _raw).
+      parity_status: pending_phase_2 — UX renders an unratified badge. See
+      documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
     columns:
       - name: block_date
         tests:
@@ -150,10 +153,14 @@ models:
       to consolidate. See file header for /weigh-development-paths rationale.
       parity_status: pending_phase_2.
 
-      Four-arm shape: legacy (cent-rounded), nextgen_scrubbed (Fork C5 umbrella),
-      nextgen_all (every positive balance — canonical raw), nextgen_dust_filtered
-      (balance_usd >= 0.005 — emulates the legacy cent-rounding floor for
-      cross-migration comparability). See documentation/metrics/definitions/tokenholder_count.md.
+      Three-arm shape (post-2026-05-20 component-enumeration redesign):
+        - legacy (cent-rounded — legacy stablecoin_supply > 0 effective filter)
+        - nextgen_scrubbed (view-derived circulating_holders =
+          total - bridged - treasury - premint - peg_stability)
+        - nextgen_raw (total_holders — every positive balance, canonical raw).
+      The prior nextgen_dust_filtered arm is dropped — the $0.005 dust threshold is
+      abandoned per Chris's framing as an arbitrary legacy-imitation. See
+      documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
     columns:
       - name: block_date
         tests:
@@ -171,7 +178,7 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['legacy', 'nextgen_scrubbed', 'nextgen_all', 'nextgen_dust_filtered']
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
       - name: status
         tests:
           - accepted_values:

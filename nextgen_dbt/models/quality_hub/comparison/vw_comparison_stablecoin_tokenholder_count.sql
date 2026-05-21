@@ -13,28 +13,30 @@
     which already does the per-contract-per-day COUNT DISTINCT against the forward-filled
     snapshot (Akhil ART-7631). No re-derivation here.
 
-    Source dispatch (three-arm shape):
+    Source dispatch (three-arm shape, post-2026-05-20 component-enumeration redesign):
       - legacy:           agg_daily_stablecoin_breakdown_with_labels_silver
                           (COUNT(DISTINCT address) WHERE stablecoin_supply > 0 —
                            jointly applies Fork-C5-equivalent zeroing upstream + a
                            2-decimal storage precision floor at ~$0.005 USD)
-      - nextgen_scrubbed: agg_daily_evm_token_supply.holder_count_dust_filtered
-                          (compositional: Fork C5 umbrella + $0.005 USD floor —
-                           mirrors the legacy joint-filter semantic exactly; this is
-                           the primary parity arm consumed by the SSOT pivot's
-                           nextgen_scrubbed_value column)
-      - nextgen_all:      agg_daily_evm_token_supply.holder_count_raw
-                          (every address with balance_native > 0 — canonical raw)
+      - nextgen_scrubbed: view-derived circulating_holders =
+                          total_holders - (bridged_holders + treasury_holders +
+                          premint_holders + peg_stability_holders) — the legacy-parity
+                          arm under the component-enumeration redesign. Replaces the
+                          prior holder_count_dust_filtered arm (the legacy-imitation
+                          $0.005 dust filter is abandoned per Chris's framing as an
+                          arbitrary threshold; see ADR).
+      - nextgen_raw:      agg_daily_evm_token_supply.total_holders (post-2026-05-20:
+                          rename of holder_count_raw) — every address with
+                          balance_native > 0, canonical raw.
 
-    Why the nextgen_scrubbed source label points at the compositional dust_filtered
-    column: per the compositional naming ratified for the holder_count family, each
-    suffix ADDS a filter (_raw → _scrubbed → _dust_filtered = _scrubbed + dust). The
-    QH parity gate needs the tightest legacy mirror, which is the compositional arm.
-    The Fork-C5-only-no-dust arm (holder_count_scrubbed at the cube layer) is not
-    surfaced in this comparison view — it is available as a diagnostic on the cube
-    itself for analysts who want the Fork-C5-only view. See
-    documentation/metrics/definitions/tokenholder_count.md for the full three-arm
-    semantic.
+    Why circulating_holders is the new nextgen_scrubbed arm: the two-filter component
+    classification at the cube layer makes the legacy-parity exclusion-set explicit
+    (bridged + treasury + premint + peg_stability), and the residual IS the circulating
+    holder count. The legacy `_scrubbed` (Fork C5 umbrella) collapsed all four into a
+    single boolean exclusion; the new shape decomposes them. The arithmetic is
+    equivalent: circulating = total - (4 components) — but each component is now
+    visible to operators rather than implicitly zeroed. See
+    documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
 
     Status semantics + parity_status — see vw_comparison_stablecoin_transfer_volume_all.
     parity_status is pending_phase_2 (UX renders unratified badge).
@@ -69,16 +71,16 @@ legacy as (
 ),
 
 nextgen_scrubbed as (
-    -- Primary parity arm: reads holder_count_dust_filtered (compositional — Fork C5
-    -- umbrella + $0.005 USD floor). Matches legacy stablecoin_supply > 0 effective
-    -- filter exactly. The source label remains `nextgen_scrubbed` because the SSOT
-    -- pivot (agg_comparison_chain_contract_date) keys on this label for the
-    -- nextgen_scrubbed_value column consumed by downstream parity surfaces.
+    -- Primary parity arm: view-derived circulating_holders = total - (bridged + treasury +
+    -- premint + peg_stability) per the component-enumeration redesign (2026-05-20).
+    -- Replaces the prior holder_count_dust_filtered read. The SSOT pivot
+    -- (agg_comparison_chain_contract_date) keys on the `nextgen_scrubbed` source label,
+    -- so the label is preserved while the underlying derivation changes.
     select
         block_date,
         chain,
         lower(contract_address)              as contract_address,
-        holder_count_dust_filtered::float    as value
+        {{ circulating_residual('holders') }}::float as value
     from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -86,13 +88,14 @@ nextgen_scrubbed as (
       and lower(contract_address) in (select contract_address from stablecoin_universe)
 ),
 
-nextgen_all as (
-    -- holder_count_raw: every distinct holder address with positive balance — no filters.
+nextgen_raw as (
+    -- total_holders (post-2026-05-20: rename of holder_count_raw) — every distinct holder
+    -- address with positive balance, no filters.
     select
         block_date,
         chain,
         lower(contract_address)         as contract_address,
-        holder_count_raw::float         as value
+        total_holders::float            as value
     from {{ ref('agg_daily_evm_token_supply') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
@@ -113,7 +116,7 @@ paired as (
         on  l.block_date       = ns.block_date
         and l.chain            = ns.chain
         and l.contract_address = ns.contract_address
-    full outer join nextgen_all na
+    full outer join nextgen_raw na
         on  coalesce(l.block_date, ns.block_date)             = na.block_date
         and coalesce(l.chain, ns.chain)                       = na.chain
         and coalesce(l.contract_address, ns.contract_address) = na.contract_address

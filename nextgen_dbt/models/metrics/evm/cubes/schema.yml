@@ -3229,6 +3229,15 @@ models:
 
       METRICS.EVM.DAILY_TOKEN_SUPPLY — Phase 2.2 of metrics-mart v1.
 
+      **Component-enumeration design (post-2026-05-20 redesign):** emits `total_*`
+      (full universe; rename of prior `_raw`) PLUS 4 explicit components — `bridged_*`,
+      `treasury_*`, `premint_*`, `peg_stability_*`. The prior `_scrubbed` / `_dust_filtered`
+      flavor stack is REPLACED by per-component decomposition. Circulating supply is
+      derived at the comparison-view layer as `total - (bridged + treasury + premint +
+      peg_stability)`. See
+      `nextgen_dbt/documentation/decisions/2026-05-20-supply-holders-component-enumeration.md`
+      for the architectural rationale.
+
       Agnostic-family supply cube with v1 cheat filter scoping to stablecoins.
       Reads vw_evm_address_balances_labeled directly (one balance row per
       (date, chain, contract, holder address)). Aggregates to the contract grain to
@@ -3257,16 +3266,31 @@ models:
       grain discriminator when Phase 3+ drops the cheat filter.
 
       **Metrics:**
-      - `supply_usd` / `supply_native` — total supply across all holder addresses
-        (matches legacy stablecoin_supply convention; treasury / bridge addresses
-        included). Consumers needing circulating-only can filter on
-        `is_circulating_for_this_token = TRUE` against vw_evm_address_balances_labeled
-        at query time, or sum supply_usd here and subtract a separately-computed
-        reserves figure.
-      - `holder_count` — distinct holder addresses with `balance_native > 0` on this
+      - `total_supply_{usd,native}` — total supply across ALL holder addresses (rename
+        of prior `_raw`). Includes every holder regardless of contract_type / relationship.
+      - `total_holders` — distinct holder addresses with `balance_native > 0` on this
         date for this contract. Recomputed fresh at this grain — never SUMmed across
-        underlying rows (the §A5 trap from PR 1.10). Matches legacy
-        stablecoin_tokenholder_count.
+        underlying rows (the §A5 trap from PR 1.10).
+      - `bridged_supply_{usd,native}` + `bridged_holders` — addresses classified as
+        `contract_type='bridge'` + `relationship_type='token_bridge_lock'`
+        (cross-chain bridge custody / canonical L2 bridge lockup).
+      - `treasury_supply_{usd,native}` + `treasury_holders` — addresses classified as
+        `contract_type='treasury'` + `relationship_type='token_issuer_held'`
+        (issuer's reserves / ops treasuries).
+      - `premint_supply_{usd,native}` + `premint_holders` — addresses classified as
+        `contract_type='premint'` + `relationship_type='token_issuer_held'`
+        (pre-distribution mint vaults; inventory minted but not yet distributed).
+      - `peg_stability_supply_{usd,native}` + `peg_stability_holders` — addresses
+        classified as `contract_type='peg_stability_mechanism'` + `relationship_type='token_issuer_held'`
+        (issuer-controlled peg-stability supply; the two-filter pattern excludes the
+        MakerDAO USDC PSM case where USDC is `token_collateral_circulating` rather than
+        issuer-controlled).
+      - `wrap_mint_supply_{usd,native}` + `wrap_mint_holders` — addresses classified
+        as `contract_type='wrapper'` + `relationship_type='token_wrap_mint'` (wrap-mint
+        authorities; wstETH wrap of stETH, wrapped-stablecoin per-chain mint contracts).
+      - **Circulating** is NOT emitted by this cube — derived at the comparison-view
+        layer as `total - (bridged + treasury + premint + peg_stability + wrap_mint)`. See
+        documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
 
       **p2p_supply / p2p_holder_count columns retired.** The legacy p2p_*
       semantic is being sunset (Chris ratify); the cube no longer materializes
@@ -3279,18 +3303,20 @@ models:
       detection bridge handles retroactive backfill at that time. See plan §"Known
       v1 gaps" item 2 + §"Expansion path".
 
-      **Reserves vs circulating (Bolton):** the cube does NOT pre-filter on
-      `is_circulating_for_this_token`. Rationale: legacy stablecoin_supply includes
-      treasury / bridge addresses, and excluding them silently in a v2 cube would
-      diverge from the parity baseline. Consumers wanting strictly-circulating
-      supply query the labeled view directly with `is_circulating_for_this_token = TRUE`;
-      a future `agg_daily_evm_token_circulating_supply` sibling can ratify the alternate
-      semantic if demand surfaces.
+      **Component decomposition (post-2026-05-20):** the cube emits 4 explicit components
+      (`bridged_*`, `treasury_*`, `premint_*`, `peg_stability_*`) classified via two-filter
+      JOIN to BOTH `gold_protocol_contracts.contract_type` AND
+      `gold_protocol_contracts_token_relationships.relationship_type`. The two-filter
+      pattern is load-bearing — single-filter on contract_type alone would misclassify the
+      MakerDAO USDC PSM case (`contract_type='peg_stability_mechanism'` +
+      `relationship_type='token_collateral_circulating'` — USDC there is third-party
+      collateral, NOT issuer-controlled). Circulating supply derives at view layer as the
+      residual. See documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
 
-      **Pricing-gap discipline (NULL-as-pricing-gap from PR 1.2):** `supply_usd`
+      **Pricing-gap discipline (NULL-as-pricing-gap from PR 1.2):** `total_supply_usd`
       carries NULL when upstream price_usd is missing for the (date, contract) —
       `not_null` is intentionally NOT enforced on the USD column so the pricing gap
-      surfaces honestly to consumers. `supply_native` enforces `not_null` because
+      surfaces honestly to consumers. `total_supply_native` enforces `not_null` because
       balance_native depends only on decimals (never on price); a NULL there
       indicates a missing-decimals upstream gap that should fail loudly.
 
@@ -3373,24 +3399,27 @@ models:
       # ~20 rows / day in dev observation). Surface as warn rather than block builds;
       # a hard `>= 0` belongs in the upstream balance-pipeline contract, not here.
       - dbt_utils.expression_is_true:
-          expression: "supply_usd is null or supply_usd >= 0"
+          expression: "total_supply_usd is null or total_supply_usd >= 0"
           config:
             severity: warn
       - dbt_utils.expression_is_true:
-          expression: "supply_native_raw is null or supply_native_raw >= 0"
+          expression: "total_supply_native is null or total_supply_native >= 0"
           config:
             severity: warn
       - dbt_utils.expression_is_true:
-          expression: "holder_count_raw >= 0 and holder_count_scrubbed >= 0 and holder_count_dust_filtered >= 0"
-      # _scrubbed is a strict subset of _all by construction (Fork C5 zeroes contributions
-      # rather than adding them) — scrubbed ≤ all is the load-bearing invariant.
+          expression: "total_holders >= 0 and bridged_holders >= 0 and treasury_holders >= 0 and premint_holders >= 0 and peg_stability_holders >= 0 and wrap_mint_holders >= 0"
+      # Sum-of-parts upper bound — components fit within total per row. The 5 named
+      # components are non-negative subsets of total; their sum is bounded above by total
+      # and the residual is the implicit circulating supply (non-negative). Catches
+      # classification regressions: a CASE-WHEN that double-counts an address into two
+      # components, or a SUM that over-allocates a single component, pushes components_sum
+      # > total and fires the test. See documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
       - dbt_utils.expression_is_true:
-          expression: "holder_count_scrubbed <= holder_count_raw"
-      # _dust_filtered is a subset of _raw — it filters _raw further by a USD floor without
-      # adding addresses. Note: _dust_filtered and _scrubbed are orthogonal predicates
-      # (USD floor vs Fork C5 umbrella), so neither is a subset of the other.
+          expression: "total_supply_native is null or total_supply_native >= coalesce(bridged_supply_native, 0) + coalesce(treasury_supply_native, 0) + coalesce(premint_supply_native, 0) + coalesce(peg_stability_supply_native, 0) + coalesce(wrap_mint_supply_native, 0)"
       - dbt_utils.expression_is_true:
-          expression: "holder_count_dust_filtered <= holder_count_raw"
+          expression: "total_supply_usd is null or total_supply_usd >= coalesce(bridged_supply_usd, 0) + coalesce(treasury_supply_usd, 0) + coalesce(premint_supply_usd, 0) + coalesce(peg_stability_supply_usd, 0) + coalesce(wrap_mint_supply_usd, 0)"
+      - dbt_utils.expression_is_true:
+          expression: "total_holders >= bridged_holders + treasury_holders + premint_holders + peg_stability_holders + wrap_mint_holders"
       # Per-row invariant: no future-dated rows. Plan §1.6 spec.
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
@@ -3442,48 +3471,101 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      # _raw flavor — total supply, every holder counted (treasury+bridge+peg_stability_mechanism+premint INCLUDED).
-      - name: supply_usd_raw
-        description: "USD-denominated total supply summed across ALL holder addresses (raw flow). NULL signals an upstream pricing gap (nextgen-honest). Compare to `supply_usd_scrubbed` for the legacy-mirror value."
+      # TOTAL — full universe; every holder counted (rename of prior _raw).
+      - name: total_supply_usd
+        description: "USD-denominated total supply summed across ALL holder addresses (post-2026-05-20: rename of supply_usd_raw). NULL signals an upstream pricing gap (nextgen-honest). Circulating = total - (bridged + treasury + premint + peg_stability + wrap_mint), derived at the comparison-view layer."
         data_type: float
-      - name: supply_native_raw
-        description: "Token-denominated total supply — raw flow. Same denomination caveat as the production cube's `_native` column."
-        data_type: float
-        tests:
-          - not_null:
-              config:
-                severity: warn
-      - name: holder_count_raw
-        description: "Count of distinct holder addresses with balance_native > 0 — raw. Matches the prior `holder_count` column (renamed)."
-        data_type: number(38,0)
-        tests:
-          - not_null
-      # _scrubbed flavor — Fork C5 umbrella applied: treasury / bridge / peg_stability_mechanism / premint
-      # zeroed via is_circulating_for_this_token. USD uses COALESCE(balance_usd, balance_native)
-      # for parity with legacy waterfall_stablecoin_prices.sql:39 `else 1` fallback.
-      # See documentation/metrics/flavors/scrubbed.md for the canonical filter inventory.
-      #
-      # Semantic-tension callout: nextgen Fork C5 zeros 4 contract_types on every chain;
-      # legacy `stablecoin_metrics_automatic_labels.sql:12-39` zeros premint+bridge on ETH/Tron,
-      # premint-only on 10 named chains, nothing on others. Per-chain parity tolerance must
-      # accommodate the broader nextgen exclusion.
-      - name: supply_usd_scrubbed
-        description: "USD-denominated supply with Fork C5 zeroing applied. Uses COALESCE-to-1 pricing fallback for parity with legacy `_all` arm. Compare to legacy stablecoin_metrics_automatic_labels output."
-        data_type: float
-      - name: supply_native_scrubbed
-        description: "Token-denominated supply with Fork C5 zeroing applied."
+      - name: total_supply_native
+        description: "Token-denominated total supply (post-2026-05-20: rename of supply_native_raw). Same denomination caveat as the prior `_native` column."
         data_type: float
         tests:
           - not_null:
               config:
                 severity: warn
-      - name: holder_count_scrubbed
-        description: "Count of distinct NON-RESERVE holder addresses (Fork C5 zeroing applied). Mirrors legacy stablecoin_tokenholder_count semantic."
+      - name: total_holders
+        description: "Count of distinct holder addresses with balance_native > 0 (post-2026-05-20: rename of holder_count_raw)."
         data_type: number(38,0)
         tests:
           - not_null
-      - name: holder_count_dust_filtered
-        description: "Count of distinct holder addresses with `balance_usd >= 0.005` — tracks the legacy `stablecoin_supply > 0` predicate's accidental dust floor (legacy stores USD at 2-decimal precision; addresses whose true USD rounds to $0.00 fall out of the filter). Adopted for cross-migration legacy-comparability without overloading `_scrubbed` (Fork C5 umbrella). Orthogonal to `_scrubbed`: a reserve address with $1M USD is INCLUDED here (USD threshold met) but EXCLUDED from `_scrubbed` (Fork C5 zeros). NULL `balance_usd` (upstream pricing gap) excludes the address — predicate evaluates to NULL → not counted. Floor is inherited, not enshrined; may evolve post-migration-cutover. See documentation/metrics/definitions/tokenholder_count.md."
+      # COMPONENT — bridged: contract_type='bridge' + relationship_type='token_bridge_lock'.
+      - name: bridged_supply_usd
+        description: "USD-denominated supply held at bridge addresses — `contract_type='bridge'` + `relationship_type='token_bridge_lock'`. Cross-chain bridge custody / canonical L2 bridge lockup. Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: bridged_supply_native
+        description: "Token-denominated supply at bridge addresses (see bridged_supply_usd for two-filter classification semantic)."
+        data_type: float
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: bridged_holders
+        description: "Count of distinct addresses classified as `contract_type='bridge'` + `relationship_type='token_bridge_lock'`."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      # COMPONENT — treasury: contract_type='treasury' + relationship_type='token_issuer_held'.
+      - name: treasury_supply_usd
+        description: "USD-denominated supply held at treasury addresses — `contract_type='treasury'` + `relationship_type='token_issuer_held'`. Issuer's reserves / operational treasuries. Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: treasury_supply_native
+        description: "Token-denominated supply at treasury addresses."
+        data_type: float
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: treasury_holders
+        description: "Count of distinct addresses classified as `contract_type='treasury'` + `relationship_type='token_issuer_held'`."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      # COMPONENT — premint: contract_type='premint' + relationship_type='token_issuer_held'.
+      - name: premint_supply_usd
+        description: "USD-denominated supply at premint addresses — `contract_type='premint'` + `relationship_type='token_issuer_held'`. Pre-distribution mint vaults; minted-but-not-yet-distributed inventory. Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: premint_supply_native
+        description: "Token-denominated supply at premint addresses."
+        data_type: float
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: premint_holders
+        description: "Count of distinct addresses classified as `contract_type='premint'` + `relationship_type='token_issuer_held'`."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      # COMPONENT — peg_stability: contract_type='peg_stability_mechanism' + relationship_type='token_issuer_held'.
+      # Two-filter pattern EXCLUDES MakerDAO USDC PSM (collateral_circulating); see ADR for case detail.
+      - name: peg_stability_supply_usd
+        description: "USD-denominated supply at peg-stability-mechanism addresses — `contract_type='peg_stability_mechanism'` + `relationship_type='token_issuer_held'`. Issuer-controlled peg-stability supply. The two-filter pattern excludes the MakerDAO USDC PSM case (`relationship_type='token_collateral_circulating'` — third-party collateral, NOT issuer-controlled). Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: peg_stability_supply_native
+        description: "Token-denominated peg-stability supply (see peg_stability_supply_usd for two-filter semantic + MakerDAO USDC PSM case)."
+        data_type: float
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: peg_stability_holders
+        description: "Count of distinct addresses classified as `contract_type='peg_stability_mechanism'` + `relationship_type='token_issuer_held'`."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      # COMPONENT — wrap_mint: contract_type='wrapper' + relationship_type='token_wrap_mint'.
+      # Closes the 5-of-5 alignment with scrubbed_exclusion_contract_types() — see ADR.
+      - name: wrap_mint_supply_usd
+        description: "USD-denominated supply at wrap-mint authority addresses — `contract_type='wrapper'` + `relationship_type='token_wrap_mint'`. Wrapped-token mint contracts (wstETH wrap of stETH, wrapped-stablecoin per-chain mint contracts). Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: wrap_mint_supply_native
+        description: "Token-denominated supply at wrap-mint authority addresses."
+        data_type: float
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: wrap_mint_holders
+        description: "Count of distinct addresses classified as `contract_type='wrapper'` + `relationship_type='token_wrap_mint'`."
         data_type: number(38,0)
         tests:
           - not_null
@@ -3532,6 +3614,12 @@ models:
       emitted alongside holder_count to mirror the agg_daily_evm_token_supply column
       shape.
 
+      **Component-enumeration design (post-2026-05-20 redesign):** mirrors the
+      contract-grain sibling's 4-component decomposition. Emits `total_*` (rename of
+      prior `_raw`) PLUS 4 explicit components (`bridged_*`, `treasury_*`, `premint_*`,
+      `peg_stability_*`) at chain-grain. Circulating derives at the comparison-view
+      layer. See documentation/decisions/2026-05-20-supply-holders-component-enumeration.md.
+
       **p2p_supply_usd / p2p_holder_count retired** alongside the production sibling
       (Chris ratify, _p2p flavor sunset). Wallet-only chain supply derives at query
       time from `vw_evm_address_balances_labeled` if needed.
@@ -3573,16 +3661,16 @@ models:
             - artemis_chain_id
             - token_asset_class
       - dbt_utils.expression_is_true:
-          expression: "supply_usd is null or supply_usd >= 0"
+          expression: "total_supply_usd is null or total_supply_usd >= 0"
           config:
             severity: warn
       - dbt_utils.expression_is_true:
-          expression: "holder_count_raw >= 0 and holder_count_scrubbed >= 0 and holder_count_dust_filtered >= 0"
+          expression: "total_holders >= 0 and bridged_holders >= 0 and treasury_holders >= 0 and premint_holders >= 0 and peg_stability_holders >= 0 and wrap_mint_holders >= 0"
+      # Sum-of-parts upper bound on chain-grain — see contract-grain cube for full rationale.
       - dbt_utils.expression_is_true:
-          expression: "holder_count_scrubbed <= holder_count_raw"
-      # _dust_filtered is a subset of _raw (USD floor); orthogonal to _scrubbed (Fork C5 umbrella).
+          expression: "total_supply_usd is null or total_supply_usd >= coalesce(bridged_supply_usd, 0) + coalesce(treasury_supply_usd, 0) + coalesce(premint_supply_usd, 0) + coalesce(peg_stability_supply_usd, 0) + coalesce(wrap_mint_supply_usd, 0)"
       - dbt_utils.expression_is_true:
-          expression: "holder_count_dust_filtered <= holder_count_raw"
+          expression: "total_holders >= bridged_holders + treasury_holders + premint_holders + peg_stability_holders + wrap_mint_holders"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -3620,26 +3708,58 @@ models:
           - not_null
           - accepted_values:
               values: ['stablecoin']
-      # _raw flavor — chain-grain raw flow.
-      - name: supply_usd_raw
-        description: "USD chain-grain supply summed across all stablecoin contracts (raw — treasury+bridge+peg_stability_mechanism+premint INCLUDED). NULL signals upstream pricing gap."
+      # TOTAL — chain-grain full universe (rename of prior _raw).
+      - name: total_supply_usd
+        description: "USD chain-grain total supply summed across all stablecoin contracts (post-2026-05-20: rename of supply_usd_raw). NULL signals upstream pricing gap. Circulating = total - (bridged + treasury + premint + peg_stability + wrap_mint), derived at the comparison-view layer."
         data_type: float
-      - name: holder_count_raw
-        description: "COUNT(DISTINCT address) at chain-grain — raw. Deduplicated across contracts (cross-token wallets count once). NOT derivable via SUM of contract-grain holder_count."
+      - name: total_holders
+        description: "COUNT(DISTINCT address) at chain-grain (post-2026-05-20: rename of holder_count_raw). Deduplicated across contracts (cross-token wallets count once). NOT derivable via SUM of contract-grain total_holders."
         data_type: number(38,0)
         tests:
           - not_null
-      # _scrubbed flavor — Fork C5 zeroing applied at chain-grain.
-      - name: supply_usd_scrubbed
-        description: "USD chain-grain supply with Fork C5 umbrella applied (reserve addresses zeroed). COALESCE-to-1 pricing fallback for legacy `_all` arm parity."
+      # COMPONENT — bridged: contract_type='bridge' + relationship_type='token_bridge_lock'.
+      - name: bridged_supply_usd
+        description: "USD chain-grain supply at bridge addresses — `contract_type='bridge'` + `relationship_type='token_bridge_lock'`. Counts toward total but NOT toward circulating."
         data_type: float
-      - name: holder_count_scrubbed
-        description: "Chain-grain COUNT(DISTINCT non-reserve address) — Fork C5 zeroing applied. Mirrors legacy stablecoin_tokenholder_count chain-grain rollup."
+      - name: bridged_holders
+        description: "Chain-grain COUNT(DISTINCT bridge address). Cross-token bridge-locks count once per address."
         data_type: number(38,0)
         tests:
           - not_null
-      - name: holder_count_dust_filtered
-        description: "Chain-grain COUNT(DISTINCT address) with `balance_usd >= 0.005` — cross-token wallets count once (chain-grain dedup discipline). Tracks the legacy `stablecoin_supply > 0` predicate's accidental dust floor (legacy stores USD at 2-decimal precision). Adopted for cross-migration legacy-comparability without overloading `_scrubbed` (Fork C5 umbrella). Floor is inherited, not enshrined. See documentation/metrics/definitions/tokenholder_count.md."
+      # COMPONENT — treasury: contract_type='treasury' + relationship_type='token_issuer_held'.
+      - name: treasury_supply_usd
+        description: "USD chain-grain supply at treasury addresses — `contract_type='treasury'` + `relationship_type='token_issuer_held'`. Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: treasury_holders
+        description: "Chain-grain COUNT(DISTINCT treasury address)."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      # COMPONENT — premint: contract_type='premint' + relationship_type='token_issuer_held'.
+      - name: premint_supply_usd
+        description: "USD chain-grain supply at premint addresses — `contract_type='premint'` + `relationship_type='token_issuer_held'`. Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: premint_holders
+        description: "Chain-grain COUNT(DISTINCT premint address)."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      # COMPONENT — peg_stability: contract_type='peg_stability_mechanism' + relationship_type='token_issuer_held'.
+      # Two-filter pattern excludes the MakerDAO USDC PSM case (token_collateral_circulating).
+      - name: peg_stability_supply_usd
+        description: "USD chain-grain supply at peg-stability-mechanism addresses — `contract_type='peg_stability_mechanism'` + `relationship_type='token_issuer_held'`. The two-filter pattern excludes the MakerDAO USDC PSM case (`relationship_type='token_collateral_circulating'`). Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: peg_stability_holders
+        description: "Chain-grain COUNT(DISTINCT peg-stability-mechanism address) (issuer-held only — collateral_circulating excluded)."
+        data_type: number(38,0)
+        tests:
+          - not_null
+      # COMPONENT — wrap_mint: contract_type='wrapper' + relationship_type='token_wrap_mint'.
+      - name: wrap_mint_supply_usd
+        description: "USD chain-grain supply at wrap-mint authority addresses — `contract_type='wrapper'` + `relationship_type='token_wrap_mint'`. Counts toward total but NOT toward circulating."
+        data_type: float
+      - name: wrap_mint_holders
+        description: "Chain-grain COUNT(DISTINCT wrap-mint authority address)."
         data_type: number(38,0)
         tests:
           - not_null

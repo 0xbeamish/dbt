@@ -1,5 +1,6 @@
 -- metric_hash_version: v1
 -- depends_on: {{ ref('gold_protocol_contracts') }}
+-- depends_on: {{ ref('gold_protocol_contracts_token_relationships') }}
 -- depends_on: {{ ref('vw_evm_address_balances_enriched') }}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = var('fully_backfill_chains', []) %}
@@ -18,42 +19,13 @@
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
 -- depends_on: {{ ref('gold_chains_metadata') }}
-{# Per-chain supply_start_date anchors live on gold_chains_metadata.supply_start_date —
-   operator-controlled via chains_seed.csv. build_supply_date_spine CROSS JOINs the
-   chains dim. See agg_daily_evm_token_supply for the full context. #}
+{# Per-chain supply_start_date anchors live on gold_chains_metadata.supply_start_date.
+   See agg_daily_evm_token_supply for the full context. #}
 
 {# --- Phase 2.2 chain-grain supply + holder cube ---
-   Mirrors agg_daily_evm_token_supply at chain-only grain. Created per Chris tg 3631 audit +
-   Lumbergh tg 3632 quality_hub violation triage — chain-grain holder_count is NOT
-   sum-additive (cross-token wallets would double-count via SUM-of-contract-grain rollup),
-   so a fresh COUNT(DISTINCT address) must be materialized at chain-grain. The quality_hub
-   comparison `holders_nextgen` arm in agg_comparison_chain_date.sql now SELECTs from here
-   rather than re-deriving against the enriched view.
-
-   Display grain (3 dims, unique_combination_of_columns test):
-     (block_date, artemis_chain_id, token_asset_class) — token_asset_class pinned to
-     'stablecoin' in v1 via the cheat filter on the source CTE.
-
-   Hash-key tuple (input to metric_hash):
-     (block_date, artemis_chain_id, token_asset_class)
-
-   §1.4 detection-bridge OMITTED at chain-grain — same rationale as agg_daily_evm_token_metrics_chain
-   (no contract_address in target → bridge DELETE pred would parse-fail at MERGE time).
-   Reclassification semantics: 7-day lookback catches recently-classified contracts via the
-   cube-internal forward-fill; older reclassifications require --full-refresh. The post_hook
-   update_metadata_recency + sibling watermark row in int_metadata_recency are RETAINED
-   for run-health observability.
-
-   Native-denominated metrics OMITTED — at chain-only grain the SUM aggregates across multiple
-   tokens (USDT + USDC + DAI + …) and a single "native" value would mix denominations
-   meaninglessly. Consumers needing native-denominated totals should query
-   agg_daily_evm_token_metrics_chain_token (transfer-side) or agg_daily_evm_token_supply (contract-
-   grain) and post-aggregate.
-
-   Cheat filter — v1 ships with WHERE token_asset_class = 'stablecoin' on the source CTE.
-
-   See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3 (chain-grain pattern) +
-   §2.2 (supply cube pattern); Chris tg 3631-3635 (audit + parallel-PR ratify). #}
+   Mirrors agg_daily_evm_token_supply at chain-only grain. Component classification
+   is consumed from vw_evm_address_balances_enriched per the 2026-05-20 ADR (view-layer
+   canonical home). See agg_daily_evm_token_supply header for the full pattern. #}
 
 {{ config(
     alias="daily_token_supply_chain",
@@ -97,10 +69,9 @@
     contract={"enforced": true}
 ) }}
 
--- Cube-internal forward-fill per Chris tg 3645+3647: read vw_evm_address_balances_enriched
--- directly, build [valid_from, valid_to_exclusive) intervals inline via LEAD, then JOIN
--- against the date_spine. Mirrors Peter's parity_agg_daily_evm_token_supply (commit 60f5d30e7)
--- and the production sibling agg_daily_evm_token_supply (same v2 refactor).
+-- Component classification consumed from vw_evm_address_balances_enriched per the
+-- 2026-05-20 ADR (see agg_daily_evm_token_supply for full rationale + the view-layer
+-- canonical home + the MakerDAO USDC PSM defense-in-depth case).
 with enriched_intervals as (
     select
         ab.artemis_chain_id,
@@ -110,8 +81,11 @@ with enriched_intervals as (
         ab.token_asset_class,
         ab.balance_native,
         ab.balance_usd,
-        coalesce(ab.balance_usd, ab.balance_native)            as balance_usd_legacy,
-        ab.is_circulating_for_this_token,
+        ab.is_bridged_for_this_token        as is_bridged,
+        ab.is_treasury_for_this_token       as is_treasury,
+        ab.is_premint_for_this_token        as is_premint,
+        ab.is_peg_stability_for_this_token  as is_peg_stability,
+        ab.is_wrap_mint_for_this_token      as is_wrap_mint,
         ab.block_date                                          as valid_from,
         coalesce(
             lead(ab.block_date) over (
@@ -142,8 +116,11 @@ stablecoin_balances as (
         ei.token_asset_class,
         ei.balance_native,
         ei.balance_usd,
-        ei.balance_usd_legacy,
-        ei.is_circulating_for_this_token
+        ei.is_bridged,
+        ei.is_treasury,
+        ei.is_premint,
+        ei.is_peg_stability,
+        ei.is_wrap_mint
     from date_spine ds
     inner join enriched_intervals ei
         on  ds.chain         = ei.chain
@@ -154,8 +131,6 @@ stablecoin_balances as (
       and {{ build_chain_in_clause(only_run_chains, table_alias='ei') }}
       {%- endif %}
       {%- if not flags.FULL_REFRESH %}
-      -- In full-refresh, macro Mode 4 emits the full per-chain spine; OR-group skipped.
-      -- `or 7` Jinja-guard on lookback_days is defensive vs None-leak (Phase 1 root cause).
       and (
           ds.snapshot_date >= dateadd(day, -{{ lookback_days or 7 }}, sysdate()::date)
           {%- if fully_backfill_chains|length > 0 %}
@@ -176,25 +151,29 @@ daily_supply as (
         chain,
         token_asset_class,
 
-        -- _raw flavor: full universe; chain-grain COUNT(DISTINCT address) deduplicates
-        -- cross-token holders. Load-bearing reason the cube exists.
-        sum(balance_usd)                                                                  as supply_usd_raw,
-        count(distinct address)                                                           as holder_count_raw,
+        -- TOTAL — full universe; chain-grain dedup via COUNT(DISTINCT address).
+        sum(balance_usd)                                                                 as total_supply_usd,
+        count(distinct address)                                                          as total_holders,
 
-        -- _scrubbed flavor: Fork C5 umbrella applied — treasury/bridge/peg_stability_mechanism/premint
-        -- zeroed via is_circulating_for_this_token. USD uses balance_usd_legacy
-        -- (COALESCE-to-1 for pricing gaps, mirrors legacy `_all` waterfall).
-        sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end)   as supply_usd_scrubbed,
-        count(distinct case when is_circulating_for_this_token then address end)          as holder_count_scrubbed,
+        -- BRIDGED
+        sum(case when is_bridged then balance_usd else 0 end)                            as bridged_supply_usd,
+        count(distinct case when is_bridged then address end)                            as bridged_holders,
 
-        -- holder_count_dust_filtered: COMPOSITIONAL — Fork C5 umbrella + $0.005 USD floor.
-        -- Each suffix on the holder_count family adds a filter, not replaces (_raw → no
-        -- filter; _scrubbed → Fork C5; _dust_filtered → Fork C5 + $0.005 USD floor).
-        -- Matches legacy stablecoin_supply > 0 effective filter (Fork C5 zeroed upstream +
-        -- 2-decimal precision dust floor). Chain-grain deduplication: cross-token wallets
-        -- count once (same COUNT-DISTINCT discipline as holder_count_raw / _scrubbed).
-        -- NULL balance_usd excluded — predicate evaluates NULL → not counted.
-        count(distinct case when is_circulating_for_this_token and balance_usd >= 0.005 then address end) as holder_count_dust_filtered
+        -- TREASURY
+        sum(case when is_treasury then balance_usd else 0 end)                           as treasury_supply_usd,
+        count(distinct case when is_treasury then address end)                           as treasury_holders,
+
+        -- PREMINT
+        sum(case when is_premint then balance_usd else 0 end)                            as premint_supply_usd,
+        count(distinct case when is_premint then address end)                            as premint_holders,
+
+        -- PEG_STABILITY (defense-in-depth: MakerDAO USDC PSM stays in circulating)
+        sum(case when is_peg_stability then balance_usd else 0 end)                      as peg_stability_supply_usd,
+        count(distinct case when is_peg_stability then address end)                      as peg_stability_holders,
+
+        -- WRAP_MINT
+        sum(case when is_wrap_mint then balance_usd else 0 end)                          as wrap_mint_supply_usd,
+        count(distinct case when is_wrap_mint then address end)                          as wrap_mint_holders
     from stablecoin_balances
     group by 1, 2, 3, 4
 )
@@ -205,11 +184,18 @@ select
     chain,
     token_asset_class,
 
-    supply_usd_raw,
-    holder_count_raw,
-    supply_usd_scrubbed,
-    holder_count_scrubbed,
-    holder_count_dust_filtered,
+    total_supply_usd,
+    total_holders,
+    bridged_supply_usd,
+    bridged_holders,
+    treasury_supply_usd,
+    treasury_holders,
+    premint_supply_usd,
+    premint_holders,
+    peg_stability_supply_usd,
+    peg_stability_holders,
+    wrap_mint_supply_usd,
+    wrap_mint_holders,
 
     md5(concat_ws('|',
         coalesce(to_char(block_date, 'YYYY-MM-DD'), ''),
@@ -218,11 +204,18 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(supply_usd_raw::varchar, '0'),
-        coalesce(holder_count_raw::varchar, '0'),
-        coalesce(supply_usd_scrubbed::varchar, '0'),
-        coalesce(holder_count_scrubbed::varchar, '0'),
-        coalesce(holder_count_dust_filtered::varchar, '0')
+        coalesce(total_supply_usd::varchar, '0'),
+        coalesce(total_holders::varchar, '0'),
+        coalesce(bridged_supply_usd::varchar, '0'),
+        coalesce(bridged_holders::varchar, '0'),
+        coalesce(treasury_supply_usd::varchar, '0'),
+        coalesce(treasury_holders::varchar, '0'),
+        coalesce(premint_supply_usd::varchar, '0'),
+        coalesce(premint_holders::varchar, '0'),
+        coalesce(peg_stability_supply_usd::varchar, '0'),
+        coalesce(peg_stability_holders::varchar, '0'),
+        coalesce(wrap_mint_supply_usd::varchar, '0'),
+        coalesce(wrap_mint_holders::varchar, '0')
     )) as value_hash,
 
     current_timestamp::timestamp_ntz as computed_at,

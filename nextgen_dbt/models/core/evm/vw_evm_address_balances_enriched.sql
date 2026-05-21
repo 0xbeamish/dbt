@@ -103,6 +103,107 @@ select
             and pctr.active_from <= ab.block_date
     ) as is_circulating_for_this_token__scrubbed,
 
+    -- PER-COMPONENT BOOLEANS — decomposition of the `__scrubbed` umbrella into the
+    -- 5 canonical (contract_type, relationship_type) pairs. Each fires TRUE when the
+    -- balance row's holder address has an active crosswalk row classifying it under
+    -- that specific component. Consumed by the supply cubes
+    -- (agg_daily_evm_token_supply{,_chain}) for component-enumeration aggregation per
+    -- the 2026-05-20 ADR (documentation/decisions/2026-05-20-supply-holders-component-enumeration.md).
+    --
+    -- Invariant (canonical-pair rows): `__scrubbed = NOT (bridged OR treasury OR premint
+    -- OR peg_stability OR wrap_mint)`. The 5 components are the canonical-pair members
+    -- of the umbrella exclusion-set. Non-canonical cross-pair rows in the crosswalk
+    -- (e.g. `bridge` + `token_issuer_held`) would fire `__scrubbed` without firing any
+    -- per-component boolean — those are dim-quality issues, not by-design divergences.
+    --
+    -- Single-filter shape per EXISTS — each pair uses one contract_type + one
+    -- relationship_type. Two-filter (defense-in-depth) is enforced by the AND inside
+    -- each EXISTS, not by the umbrella IN-list macros (which decompose into the same
+    -- 5×3 cross product but lose the per-pair semantic).
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = ab.artemis_chain_id
+            and pctr.contract_address = ab.address
+            and pctr.linked_artemis_chain_id = ab.artemis_chain_id
+            and pctr.linked_token_address = ab.contract_address
+            and pc.contract_type = 'bridge'
+            and pctr.relationship_type = 'token_bridge_lock'
+            and (pctr.active_to is null or pctr.active_to > ab.block_date)
+            and pctr.active_from <= ab.block_date
+    ) as is_bridged_for_this_token,
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = ab.artemis_chain_id
+            and pctr.contract_address = ab.address
+            and pctr.linked_artemis_chain_id = ab.artemis_chain_id
+            and pctr.linked_token_address = ab.contract_address
+            and pc.contract_type = 'treasury'
+            and pctr.relationship_type = 'token_issuer_held'
+            and (pctr.active_to is null or pctr.active_to > ab.block_date)
+            and pctr.active_from <= ab.block_date
+    ) as is_treasury_for_this_token,
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = ab.artemis_chain_id
+            and pctr.contract_address = ab.address
+            and pctr.linked_artemis_chain_id = ab.artemis_chain_id
+            and pctr.linked_token_address = ab.contract_address
+            and pc.contract_type = 'premint'
+            and pctr.relationship_type = 'token_issuer_held'
+            and (pctr.active_to is null or pctr.active_to > ab.block_date)
+            and pctr.active_from <= ab.block_date
+    ) as is_premint_for_this_token,
+    -- Two-filter defense-in-depth: MakerDAO USDC PSM
+    -- (contract_type='peg_stability_mechanism' + relationship_type='token_collateral_circulating')
+    -- correctly stays in circulating because the AND on token_issuer_held filters it out.
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = ab.artemis_chain_id
+            and pctr.contract_address = ab.address
+            and pctr.linked_artemis_chain_id = ab.artemis_chain_id
+            and pctr.linked_token_address = ab.contract_address
+            and pc.contract_type = 'peg_stability_mechanism'
+            and pctr.relationship_type = 'token_issuer_held'
+            and (pctr.active_to is null or pctr.active_to > ab.block_date)
+            and pctr.active_from <= ab.block_date
+    ) as is_peg_stability_for_this_token,
+    EXISTS (
+        select 1
+        from {{ ref('gold_protocol_contracts_token_relationships') }} pctr
+        inner join {{ ref('gold_protocol_contracts') }} pc
+            on pc.artemis_chain_id = pctr.contract_artemis_chain_id
+            and pc.contract_address = pctr.contract_address
+            and pc.is_current = true
+        where pctr.contract_artemis_chain_id = ab.artemis_chain_id
+            and pctr.contract_address = ab.address
+            and pctr.linked_artemis_chain_id = ab.artemis_chain_id
+            and pctr.linked_token_address = ab.contract_address
+            and pc.contract_type = 'wrapper'
+            and pctr.relationship_type = 'token_wrap_mint'
+            and (pctr.active_to is null or pctr.active_to > ab.block_date)
+            and pctr.active_from <= ab.block_date
+    ) as is_wrap_mint_for_this_token,
+
     -- `_all` flavor: empty exclusion-set → every balance row is circulating.
     -- Anti-join short-circuits to TRUE; emit a constant rather than NOT EXISTS
     -- over an empty IN-list (which would compile but be wasteful).
