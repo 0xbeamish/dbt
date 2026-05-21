@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="dim_treasury_erc20s"
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

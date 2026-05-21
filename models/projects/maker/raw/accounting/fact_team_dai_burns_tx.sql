@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="fact_team_dai_burns_tx"
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -3,9 +3,8 @@
         materialized="incremental",
         unique_key=["date", "staking_rewards_contract"],
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="fact_maker_sky_token_incentives"
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 -- Sky token incentives, tracks reward claims from staking rewards contracts

@@ -3,9 +3,8 @@
         materialized="incremental",
         unique_key=["hash", "event_index", "code"],
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="fact_maker_ssr_deposits_withdraws",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

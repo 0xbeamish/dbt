@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="fact_maker_ssr_interest_accruals",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         unique_key=["hash", "event_index", "code"],
     )
 }}

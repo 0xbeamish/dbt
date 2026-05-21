@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="fact_vat_move",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         unique_key=["transaction_hash", "event_index"]
     )
 }}

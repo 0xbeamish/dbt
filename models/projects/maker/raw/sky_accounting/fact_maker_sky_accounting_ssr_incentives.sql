@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="fact_maker_sky_accounting_ssr_incentives"
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="fact_maker_sky_burns_staking",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         unique_key=["transaction_hash", "event_index", "code"],
     )
 }}

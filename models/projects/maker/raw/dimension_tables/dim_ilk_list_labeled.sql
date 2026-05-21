@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="dim_ilk_list_labeled"
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

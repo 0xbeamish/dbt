@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="MAKER",
-        database="maker",
-        schema="raw",
-        alias="fact_interest_accruals_1"
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 
