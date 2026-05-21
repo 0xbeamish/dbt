@@ -3,7 +3,8 @@
         materialized="table",
         schema="core",
         database="COMMON",
-        snowflake_warehouse="PRODUCT_ANALYTICS"
+        snowflake_warehouse="PRODUCT_ANALYTICS",
+        tags=["insights_flags"]
     )
 }}
 
@@ -72,6 +73,22 @@ period_data_raw AS (
         END
 )
 
+,
+
+with_cmp_date AS (
+    SELECT
+        domain,
+        entity_id,
+        METRIC_NAME,
+        metric_type,
+        unit,
+        horizon,
+        period_start,
+        period_value,
+        {{ horizon_period_end('horizon', 'period_start') }} AS cmp_date
+    FROM period_data_raw
+)
+
 SELECT
     domain,
     entity_id,
@@ -80,14 +97,10 @@ SELECT
     unit,
     period_start,
     period_value,
-    horizon
-FROM period_data_raw
-WHERE
-    CASE horizon
-        WHEN 'weekly'    THEN DATEADD('day', 6, period_start)::DATE
-        WHEN 'monthly'   THEN LAST_DAY(period_start)
-        WHEN 'quarterly' THEN DATEADD('month', 3, period_start)::DATE - 1
-    END <= (SELECT cmp_date FROM params)
+    horizon,
+    cmp_date
+FROM with_cmp_date
+WHERE cmp_date <= (SELECT cmp_date FROM params)
 
 {# Equity rows are intentionally NOT included here. The equity flag pipeline
    (agg_trend_streaks, _decline_streaks, _accel) reads equities directly

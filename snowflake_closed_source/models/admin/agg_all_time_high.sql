@@ -3,7 +3,8 @@
         materialized="table",
         schema="core",
         database="COMMON",
-        snowflake_warehouse="PRODUCT_ANALYTICS"
+        snowflake_warehouse="PRODUCT_ANALYTICS",
+        tags=["insights_flags"]
     )
 }}
 
@@ -58,6 +59,7 @@ SELECT
     percent_above_previous,
     is_complete,
     missing_only_last_day,
+    {{ horizon_period_end('horizon', 'new_date') }} AS cmp_date,
     NULL::DATE    AS period_end_date,
     NULL::INT     AS fiscal_year,
     NULL::VARCHAR AS fiscal_period,
@@ -81,6 +83,7 @@ SELECT
     percent_above_previous,
     TRUE  AS is_complete,
     FALSE AS missing_only_last_day,
+    period_end_date AS cmp_date,
     period_end_date,
     fiscal_year,
     fiscal_period,

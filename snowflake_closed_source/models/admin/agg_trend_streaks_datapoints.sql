@@ -3,7 +3,8 @@
         materialized="table",
         schema="core",
         database="COMMON",
-        snowflake_warehouse="PRODUCT_ANALYTICS"
+        snowflake_warehouse="PRODUCT_ANALYTICS",
+        tags=["insights_flags"]
     )
 }}
 
@@ -30,6 +31,7 @@ streak_flags AS (
         end_value,
         period_start_date,
         period_end_date,
+        cmp_date,
         date_range,
         fiscal_year_end,
         fiscal_period_end,
@@ -49,6 +51,7 @@ SELECT
     f.end_value,
     f.period_start_date,
     f.period_end_date,
+    f.cmp_date,
     f.date_range,
     f.fiscal_year_end,
     f.fiscal_period_end,
@@ -77,6 +80,7 @@ SELECT
     f.end_value,
     f.period_start_date,
     f.period_end_date,
+    f.cmp_date,
     f.date_range,
     f.fiscal_year_end,
     f.fiscal_period_end,

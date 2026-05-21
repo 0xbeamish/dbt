@@ -215,6 +215,10 @@ models:
                 where: "domain = 'equity'"
       - name: latest_report_date
         description: "REPORT_DATE of the 10-Q/10-K that produced the streak's most recent quarter (equity rows only; NULL for crypto rows, and NULL for equity rows when the source data lacks a report date)."
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
 
   - name: agg_trend_accel
     description: "Detects acceleration trends (increasing positive growth rates) across weekly, monthly, and quarterly horizons for protocol and stablecoin metrics."
@@ -267,6 +271,10 @@ models:
                 where: "domain = 'equity'"
       - name: latest_report_date
         description: "REPORT_DATE of the 10-Q/10-K that produced the streak's most recent quarter (equity rows only; NULL for crypto rows, and NULL for equity rows when the source data lacks a report date)."
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
 
   - name: agg_trend_streaks_datapoints
     description: "Daily raw data points for each streak flag in agg_trend_streaks. One row per data point per flag, full history."
@@ -294,6 +302,10 @@ models:
       - name: datapoint_value
         tests:
           - not_null
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
 
   - name: agg_trend_accel_datapoints
     description: "Daily raw data points for each acceleration flag in agg_trend_accel. One row per data point per flag, full history."
@@ -319,6 +331,10 @@ models:
         tests:
           - not_null
       - name: datapoint_value
+        tests:
+          - not_null
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
         tests:
           - not_null
 
@@ -383,6 +399,10 @@ models:
         description: "Metric value on this date."
         tests:
           - not_null
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
 
   - name: agg_extreme_period_data
     description: "Bucketed time series for ATH/ATL sparklines at non-daily horizons (weekly/monthly/quarterly). Mirrors agg_trend_period_data's period aggregation semantics: snapshot=LAST, average=AVG, flow=SUM, plus max/min/first support. Emits full history per (entity, metric, horizon) — no lookback."
@@ -411,6 +431,10 @@ models:
         tests:
           - not_null
       - name: period_value
+        tests:
+          - not_null
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
         tests:
           - not_null
 
@@ -473,5 +497,49 @@ models:
           - not_null
       - name: datapoint_value
         description: "Metric value on this date."
+        tests:
+          - not_null
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
+
+  - name: agg_trend_period_data
+    description: "Feeder model — daily metrics aggregated into weekly/monthly/quarterly buckets. Crypto-only (equities run through a separate per-ticker fiscal pipeline)."
+    columns:
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
+
+  - name: agg_trend_decline_streaks
+    description: "Detects consecutive decline streaks across weekly, monthly, and quarterly horizons for protocol and stablecoin metrics. Mirror of agg_trend_streaks."
+    columns:
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
+
+  - name: agg_trend_decline_streaks_datapoints
+    description: "Daily raw data points for each decline-streak flag in agg_trend_decline_streaks. One row per data point per flag, full history."
+    columns:
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
+
+  - name: agg_all_time_high
+    description: "All-time-high flags across daily, weekly, monthly, and quarterly horizons for protocol and stablecoin metrics, plus equity rows under include_equities."
+    columns:
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
+        tests:
+          - not_null
+
+  - name: agg_all_time_low
+    description: "All-time-low flags across daily, weekly, monthly, and quarterly horizons for protocol and stablecoin metrics, plus equity rows under include_equities. Mirror of agg_all_time_high."
+    columns:
+      - name: cmp_date
+        description: '{{ doc("cmp_date") }}'
         tests:
           - not_null

@@ -3,7 +3,8 @@
         materialized="table",
         schema="core",
         database="COMMON",
-        snowflake_warehouse="PRODUCT_ANALYTICS"
+        snowflake_warehouse="PRODUCT_ANALYTICS",
+        tags=["insights_flags"]
     )
 }}
 
@@ -90,6 +91,8 @@ SELECT
     ROUND(end_value, 2)   AS end_value,
     period_start_date,
     period_end_date,
+    -- cmp_date mirrors period_end_date for streaks; ATH/ATL crypto is where the two diverge.
+    period_end_date AS cmp_date,
     date_range,
     NULL::INT     AS fiscal_year_end,
     NULL::VARCHAR AS fiscal_period_end,
@@ -111,6 +114,7 @@ SELECT
     ROUND(end_value, 2)          AS end_value,
     period_start_date,
     period_end_date,
+    period_end_date AS cmp_date,
     date_range,
     fiscal_year_end,
     fiscal_period_end,

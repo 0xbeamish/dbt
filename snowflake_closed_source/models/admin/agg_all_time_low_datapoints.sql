@@ -3,7 +3,8 @@
         materialized="table",
         schema="core",
         database="COMMON",
-        snowflake_warehouse="PRODUCT_ANALYTICS"
+        snowflake_warehouse="PRODUCT_ANALYTICS",
+        tags=["insights_flags"]
     )
 }}
 
@@ -37,6 +38,7 @@ atl_flags AS (
         previous_atl_value,
         previous_atl_date,
         percent_below_previous,
+        cmp_date,
         period_end_date,
         fiscal_year,
         fiscal_period,
@@ -57,6 +59,7 @@ SELECT
     f.previous_atl_value,
     f.previous_atl_date,
     f.percent_below_previous,
+    f.cmp_date,
     f.period_end_date,
     f.fiscal_year,
     f.fiscal_period,
@@ -87,6 +90,7 @@ SELECT
     f.previous_atl_value,
     f.previous_atl_date,
     f.percent_below_previous,
+    f.cmp_date,
     f.period_end_date,
     f.fiscal_year,
     f.fiscal_period,
@@ -117,6 +121,7 @@ SELECT
     f.previous_atl_value,
     f.previous_atl_date,
     f.percent_below_previous,
+    f.cmp_date,
     f.period_end_date,
     f.fiscal_year,
     f.fiscal_period,
