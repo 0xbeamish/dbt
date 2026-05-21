@@ -2,8 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="DEVELOPER",
-        database="DEVELOPER",
-        schema="RAW",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         unique_key=["date", "ecosystem_id"],
         sql_header="ALTER SESSION SET WEEK_START = 7;",
     )

@@ -2,8 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="DEVELOPER",
-        database="DEVELOPER",
-        schema="RAW",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 SELECT
