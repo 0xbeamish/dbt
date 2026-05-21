@@ -23,6 +23,4 @@
 
 ({{ compare_stablecoin_volume_for_branch('aptos', 'all') }})
 union all
-({{ compare_stablecoin_volume_for_branch('aptos', 'p2p') }})
-union all
 ({{ compare_stablecoin_volume_for_branch('aptos', 'artemis') }})

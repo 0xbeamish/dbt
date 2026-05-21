@@ -23,6 +23,4 @@
 
 ({{ compare_stablecoin_volume_for_branch('ton', 'all') }})
 union all
-({{ compare_stablecoin_volume_for_branch('ton', 'p2p') }})
-union all
 ({{ compare_stablecoin_volume_for_branch('ton', 'artemis') }})

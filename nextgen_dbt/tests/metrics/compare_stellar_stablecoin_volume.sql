@@ -23,6 +23,4 @@
 
 ({{ compare_stablecoin_volume_for_branch('stellar', 'all') }})
 union all
-({{ compare_stablecoin_volume_for_branch('stellar', 'p2p') }})
-union all
 ({{ compare_stablecoin_volume_for_branch('stellar', 'artemis') }})

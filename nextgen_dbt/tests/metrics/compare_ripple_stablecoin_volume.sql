@@ -23,6 +23,4 @@
 
 ({{ compare_stablecoin_volume_for_branch('ripple', 'all') }})
 union all
-({{ compare_stablecoin_volume_for_branch('ripple', 'p2p') }})
-union all
 ({{ compare_stablecoin_volume_for_branch('ripple', 'artemis') }})

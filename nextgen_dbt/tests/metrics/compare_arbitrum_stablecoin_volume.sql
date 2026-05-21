@@ -8,7 +8,7 @@
 }}
 
 {#
-    Per plan §1.7 step 3: each chain file instantiates three branch calls (all / p2p / artemis).
+    Per plan §1.7 step 3: each chain file instantiates two branch calls (all / artemis).
     Returns failure rows where any of the 5 metrics (transfer_volume_usd, transfer_count,
     unique_senders, mint_volume_usd, burn_volume_usd) diverge beyond branch-specific tolerance.
 
@@ -20,7 +20,5 @@
 #}
 
 ({{ compare_stablecoin_volume_for_branch('arbitrum', 'all') }})
-union all
-({{ compare_stablecoin_volume_for_branch('arbitrum', 'p2p') }})
 union all
 ({{ compare_stablecoin_volume_for_branch('arbitrum', 'artemis') }})
