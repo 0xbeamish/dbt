@@ -23,6 +23,9 @@ with encoded_data as (
         OR
         (substr(encoded_data, 0, 9) IN ('5jRcjdixR', 'AJTQ2h9DX', '5eVwnpSsk', '244PPAPdR', 'PSwAUEdYw', 'i43WeUBGK', '6CKGW8fUn')
          AND block_timestamp::date > '2026-02-11')
+        OR
+        (substr(encoded_data, 0, 9) IN ('3XtPyZTcg', 'aHBC172jt', 'DEbhLzAqA')
+         AND block_timestamp::date > '2026-04-28')
     )
     {% if is_incremental() %}
     and block_timestamp::date > (select dateadd(day, -3, max(block_timestamp::date)) from {{ this }})
@@ -74,12 +77,22 @@ with encoded_data as (
   WHERE encoded_data.block_id >= 399428267
     AND substr(encoded_data, 0, 9) IN ('5jRcjdixR', 'AJTQ2h9DX', '5eVwnpSsk', '244PPAPdR', 'PSwAUEdYw', 'i43WeUBGK', '6CKGW8fUn')
 )
+, decoded_data_v4 AS (
+  SELECT
+    encoded_data.*,
+    PARSE_JSON(DECODE_SOLANA_INNER_INSTRUCTION_BATCH_V2(pump_idl_v3.idl::STRING, encoded_data)) AS decoded_data
+  FROM encoded_data, pump_idl_v3
+  WHERE encoded_data.block_id >= 416106631
+    AND substr(encoded_data, 0, 9) IN ('3XtPyZTcg', 'aHBC172jt', 'DEbhLzAqA')
+)
 , decoded_data_combined AS (
   SELECT * FROM decoded_data
   UNION ALL
   SELECT * FROM decoded_data_v2
   UNION ALL
   SELECT * FROM decoded_data_v3
+  UNION ALL
+  SELECT * FROM decoded_data_v4
 )
 , decoded_extract as (
     SELECT 

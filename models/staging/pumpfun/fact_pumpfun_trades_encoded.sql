@@ -31,6 +31,9 @@ WITH inner_event_with_data as (
         OR
         (substr(encoded_data, 0, 9) IN ('5jRcjdixR', 'AJTQ2h9DX', '5eVwnpSsk', '244PPAPdR', 'PSwAUEdYw', 'i43WeUBGK', '6CKGW8fUn')
          AND block_timestamp::date > '2026-02-11')
+        OR
+        (substr(encoded_data, 0, 9) IN ('3XtPyZTcg', 'aHBC172jt', 'DEbhLzAqA')
+         AND block_timestamp::date > '2026-04-28')
     )
     AND block_timestamp::date > '2025-05-11'
     {% if is_incremental() %}

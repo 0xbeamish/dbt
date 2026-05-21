@@ -59,7 +59,10 @@ with date_spine as (
         date,
         buyback_sol as revenue_sol,
         buyback_usd as revenue,
-        pump_tokens_bought as buybacks_native
+        pump_tokens_bought as buybacks_native,
+        total_fees_usd as api_total_fees,
+        pump_fees_usd as api_launchpad_fees,
+        pump_amm_fees_usd as api_spot_fees
     from {{ ref('fact_pumpfun_buybacks') }}
 )
 
@@ -109,12 +112,24 @@ select
     --Cashflow Metrics
     , pumpswap_metrics.spot_protocol_fees
     , pumpswap_metrics.spot_lp_fees
-    , coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) + coalesce(pumpswap_metrics.spot_creator_fees, 0) as spot_fees
+    , case
+        when pumpswap_metrics.spot_protocol_fees is not null
+        then coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) + coalesce(pumpswap_metrics.spot_creator_fees, 0)
+        else pumpfun_buybacks.api_spot_fees
+      end as spot_fees
     , pumpswap_metrics.spot_creator_fees
     , pumpfun_metrics.launchpad_creator_fees
     , coalesce(pumpswap_metrics.spot_creator_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0) as creator_fees
-    , coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0) as launchpad_fees
-    , coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0) + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) + coalesce(pumpswap_metrics.spot_creator_fees, 0) as fees 
+    , case
+        when pumpfun_metrics.launchpad_fees is not null
+        then coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0)
+        else pumpfun_buybacks.api_launchpad_fees
+      end as launchpad_fees
+    , case
+        when pumpfun_metrics.launchpad_fees is not null or pumpswap_metrics.spot_protocol_fees is not null
+        then coalesce(pumpfun_metrics.launchpad_fees, 0) + coalesce(pumpfun_metrics.launchpad_creator_fees, 0) + coalesce(pumpswap_metrics.spot_protocol_fees, 0) + coalesce(pumpswap_metrics.spot_lp_fees, 0) + coalesce(pumpswap_metrics.spot_creator_fees, 0)
+        else pumpfun_buybacks.api_total_fees
+      end as fees
 
     -- Financial Statement Metrics
     , coalesce(pumpfun_buybacks.revenue, 0) as revenue --buybacks = revenue
