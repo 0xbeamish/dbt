@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="fact_bsc_ccip_send_requested_logs_v1_2",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="fact_base_ccip_reward_daily"
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

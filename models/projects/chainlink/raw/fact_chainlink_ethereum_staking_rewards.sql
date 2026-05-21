@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="fact_ethereum_staking_rewards",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

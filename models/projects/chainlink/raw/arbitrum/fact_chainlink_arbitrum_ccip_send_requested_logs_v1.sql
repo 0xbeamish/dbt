@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="fact_arbitrum_ccip_send_requested_logs_v1",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

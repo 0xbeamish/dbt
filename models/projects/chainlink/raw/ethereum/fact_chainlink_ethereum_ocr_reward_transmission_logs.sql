@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="fact_ethereum_ocr_reward_transmission_logs",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

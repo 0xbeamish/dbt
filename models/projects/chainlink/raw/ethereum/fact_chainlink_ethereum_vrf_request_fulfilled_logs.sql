@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="fact_ethereum_vrf_request_fulfilled_logs",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 {{ chainlink_vrf_request_fulfilled_logs('ethereum') }}

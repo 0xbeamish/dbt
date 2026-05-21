@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="dim_bsc_price_feeds_oracle_addresses",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 {% set _1inch_usd = '1INCH / USD' %}

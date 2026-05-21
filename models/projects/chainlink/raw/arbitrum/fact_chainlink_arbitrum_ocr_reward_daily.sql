@@ -3,9 +3,8 @@
         materialized="incremental",
         unique_key=["date_start", "admin_address"],
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="fact_arbitrum_ocr_reward_daily",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
     

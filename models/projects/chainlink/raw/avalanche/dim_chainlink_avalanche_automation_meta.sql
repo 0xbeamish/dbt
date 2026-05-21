@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="dim_avalanche_automation_meta"
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

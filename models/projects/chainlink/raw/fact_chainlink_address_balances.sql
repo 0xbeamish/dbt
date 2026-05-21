@@ -4,9 +4,8 @@
         incremental_strategy="merge",
         unique_key=["date", "address"],
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="fact_address_balances",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

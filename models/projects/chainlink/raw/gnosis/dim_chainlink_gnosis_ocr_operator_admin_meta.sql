@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="CHAINLINK",
-        database="chainlink",
-        schema="raw",
-        alias="dim_gnosis_ocr_operator_admin_meta",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         enabled=false,
     )
 }}
