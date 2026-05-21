@@ -293,7 +293,11 @@ SOFI,2026,Q1,technology_platform_accounts,132874105,nominal
 SOFI,2026,Q1,technology_platform_segment_net_revenue,75086000,currency
 FIGR,2026,Q1,active_partners_in_ecosystem,387,nominal
 FIGR,2026,Q1,consumer_loan_marketplace_volume,2902000000,currency
-NVDA,2026,Q4,basic_shares_outstanding,24304000000,share
+NVDA,2026,Q1,basic_shares_outstanding,24441000000,share
+NVDA,2026,Q2,basic_shares_outstanding,24366000000,share
+NVDA,2026,Q3,basic_shares_outstanding,24327000000,share
+NVDA,2026,Q4,basic_shares_outstanding,24302000000,share
+NVDA,2027,Q1,basic_shares_outstanding,24286000000,share
 FIGR,2025,Q4,adjusted_ebitda,81330000,currency
 FIGR,2024,Q4,adjusted_ebitda,15455000,currency
 HOOD,2025,Q1,gold_subscribers,3190000,nominal
