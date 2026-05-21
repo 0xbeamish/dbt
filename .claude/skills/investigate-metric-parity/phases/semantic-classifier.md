@@ -94,7 +94,7 @@ Each tier sources from a different dim, has a different SCOPE, and routes to a d
   - **Tier 2 ADD path: `nextgen_dbt/models/dimensions/coingecko/token_contracts/seeds/dim_chain_contract_addresses_seed.csv`.** Schema: `coingecko_token_id, symbol, chain, contract_address, decimals`. Tells CG-side about a token CG would otherwise be silent on for the `(chain, contract_address)` tuple. Once present, the CG layer treats the contract as first-class CG-tracked.
   - **Tier 2 OVERRIDE path: `nextgen_dbt/models/dimensions/coingecko/token_contracts/seeds/coingecko_canonical_overrides_seed.csv`.** Schema: `chain, contract_address, canonical_coingecko_token_id, reason, added_at, added_by`. Corrects CG's mis-classification for a tuple CG already emits (wrapped variants tagged as the underlying asset, symbol collisions). View-layer pin at `vw_coingecko_token_contracts_canonical`.
 - **F2b sub-classifications this serves:**
-  - **F2b-cg-silent (alternative path)** — Tier 2 ADD. Use only when teaching CG-side about the token is the explicit goal; the Tier 3 backstop is the safer default (pricing data doesn't materialize until CG itself emits).
+  - **`decimals_fallback_missing` (alternative path)** — Tier 2 ADD. Use only when teaching CG-side about the token is the explicit goal; the Tier 3 backstop is the safer default (pricing data doesn't materialize until CG itself emits).
   - **F2b-cg-wrong (= F2a)** — Tier 2 OVERRIDE. The override is the only available rescue when CG emits a definite-but-wrong answer.
 - **Disambiguation between Tier 2 ADD and Tier 2 OVERRIDE:** query CG for the tuple. Zero rows → ADD. Rows with wrong `coingecko_token_id` → OVERRIDE.
 
@@ -106,7 +106,7 @@ Each tier sources from a different dim, has a different SCOPE, and routes to a d
   - **Decimals backstop for CG-absent tokens.** Tier 1 + Tier 2 both NULL; `pc_token.decimals` is the last line of defense. Introduced in [PR #4906](https://github.com/Artemis-xyz/dbt/pull/4906) specifically for CG-absent stablecoins (M-token, ANGLE_USD if treated as CG-absent, etc.).
   - **Global taxonomy carrier** regardless of CG coverage. The same row carries `asset_class` (gates the cube's stablecoin-only cheat filter), `peg_currency`, `symbol`, `protocol_code`, `contract_type`. A CG-tracked token may still need a Tier-3 row to enter `asset_class`-gated cubes or attribute to its issuer's rollups.
 - **F2b sub-classifications this serves:**
-  - **F2b-cg-silent (preferred path)** — Tier 3 backstop. Single seed-add closes the decimals gap AND every adjacent Artemis-taxonomy gap simultaneously.
+  - **`decimals_fallback_missing` (preferred path)** — Tier 3 backstop. Single seed-add closes the decimals gap AND every adjacent Artemis-taxonomy gap simultaneously.
   - **F2b-protocol-missing-only** — Tier 3 ADD for global-taxonomy registration when CG resolves correctly but the contract is absent from `gold_protocol_contracts`.
 
 ### Crosswalk seed (NOT part of the decimals waterfall, but adjacent)
@@ -124,15 +124,15 @@ For a nextgen-≈-0 / legacy-populated symptom, walk three diagnostic queries:
 1. **Chain-wide check (Tier 1).** Does the symptom affect every token on the chain? `SELECT chain, vm_type, enforced_token_decimals FROM GOLD.PROTOCOLS_METADATA.CHAINS_METADATA WHERE chain = '<chain>' AND is_current = TRUE`. If chain-wide and `enforced_token_decimals` is NULL → F2b-chain-uniform.
 
 2. **CG-trackedness check (Tier 2 vs Tier 3 boundary).** `SELECT chain, contract_address, coingecko_token_id FROM GOLD.PROTOCOLS_METADATA.GOLD_COINGECKO_TOKEN_CONTRACTS WHERE LOWER(contract_address) = LOWER('<addr>') AND chain = '<chain>'`.
-   - **Zero rows → CG-absent.** Classify as F2b-cg-silent. **Preferred fix path: Tier 3** (`protocol_contracts_seed.csv` with full token-level metadata). Alternative path: Tier 2 ADD (`dim_chain_contract_addresses_seed.csv`) — only if teaching CG-side is the explicit goal.
+   - **Zero rows → CG-absent.** Classify as `decimals_fallback_missing`. **Preferred fix path: Tier 3** (`protocol_contracts_seed.csv` with full token-level metadata). Alternative path: Tier 2 ADD (`dim_chain_contract_addresses_seed.csv`) — only if teaching CG-side is the explicit goal.
    - **Rows present with wrong `coingecko_token_id`** → F2b-cg-wrong (= F2a). **Fix path: Tier 2 OVERRIDE** (`coingecko_canonical_overrides_seed.csv`).
    - **Rows present with correct `coingecko_token_id`** → continue to step 3.
 
-3. **Protocol-taxonomy-only check (Tier 3 ADD without decimals dependency).** If CG resolves correctly but the contract is missing from `gold_protocol_contracts` (cube excludes it via the `asset_class` cheat filter, or issuer rollups drop it) → F2b-protocol-missing-only. **Fix path: Tier 3** (`protocol_contracts_seed.csv` — same row shape as F2b-cg-silent).
+3. **Protocol-taxonomy-only check (Tier 3 ADD without decimals dependency).** If CG resolves correctly but the contract is missing from `gold_protocol_contracts` (cube excludes it via the `asset_class` cheat filter, or issuer rollups drop it) → F2b-protocol-missing-only. **Fix path: Tier 3** (`protocol_contracts_seed.csv` — same row shape as `decimals_fallback_missing`).
 
 ### Meta-pattern — Tier-3 rows close adjacent gaps for free
 
-`pc_token.decimals` is the most catastrophic missing column (zeroes the whole row), but the same `protocol_contracts_seed.csv` row carries `asset_class`, `peg_currency`, `symbol`, `protocol_code`, `contract_type`. A CG-absent token missing the Tier-3 row is missing ALL of these simultaneously; downstream views fail in different ways but the fix is a single row-add. When recommending an F2b-cg-silent or F2b-protocol-missing-only fix, recommend the FULL row — adjacent gaps close in the same PR.
+`pc_token.decimals` is the most catastrophic missing column (zeroes the whole row), but the same `protocol_contracts_seed.csv` row carries `asset_class`, `peg_currency`, `symbol`, `protocol_code`, `contract_type`. A CG-absent token missing the Tier-3 row is missing ALL of these simultaneously; downstream views fail in different ways but the fix is a single row-add. When recommending an `decimals_fallback_missing` or F2b-protocol-missing-only fix, recommend the FULL row — adjacent gaps close in the same PR.
 
 Tier-1 and Tier-2 ADD-path edits don't have this multi-column closure property; each tier-1 entry targets `enforced_token_decimals` only, each Tier-2 ADD row targets the CG canonical layer only. The "always recommend the full row" affordance is Tier-3 specific.
 

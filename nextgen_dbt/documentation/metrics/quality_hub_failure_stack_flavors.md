@@ -21,7 +21,7 @@ Two dual mapping tables preserved at the top of the doc for search-discoverabili
 | F2a | `cg_override_missing` |
 | F2b | `chain_contract_identity_missing` |
 | F2b-chain-uniform | `chain_contract_identity_missing` — Tier 1 sub-classification (chain-wide decimals override missing) |
-| F2b-cg-silent | `chain_contract_identity_missing` — Tier 2/3 sub-classification (token CG-absent; preferred Tier 3 fix) |
+| `decimals_fallback_missing` / F2b-decimals | `decimals_fallback_missing` — Tier 2/3 sub-classification (token CG-absent; missing decimals cascade NULL through the `coalesce(c.enforced_token_decimals, cm.decimals, pc_token.decimals)` chain; preferred Tier 3 fix in `protocol_contracts_seed.csv`) |
 | F2b-cg-wrong | `chain_contract_identity_missing` — Tier 2 OVERRIDE sub-classification (same gap pattern as `cg_override_missing`) |
 | F2b-protocol-missing-only | `chain_contract_identity_missing` — Tier 3 ADD sub-classification (protocol taxonomy missing) |
 | F2c | `issuer_relationship_missing` |
@@ -127,7 +127,7 @@ amount_native = transfer_raw_value / pow(10, coalesce(c.enforced_token_decimals,
 
 Each tier sources from a different dim and seed; failure at all three tiers produces the zero-collapse symptom (`NULL amount_native → NULL amount_usd → zero USD contribution`). The umbrella splits into four named sub-classifications routed by gap signature; the full waterfall + the four-seed landscape is documented in [`nextgen_architecture/seed_landscape_decimals_waterfall.md`](nextgen_architecture/seed_landscape_decimals_waterfall.md).
 
-> **Naming-sweep deferral.** The four `F2b-*` sub-labels below (`F2b-chain-uniform`, `F2b-cg-silent`, `F2b-cg-wrong`, `F2b-protocol-missing-only`) retain decoder-ring naming pending a follow-up rename. They sit under the renamed `chain_contract_identity_missing` umbrella; the [Legacy label mapping](#legacy-label-mapping) at the top of this doc indexes them for search-discoverability. Renaming was deferred because the sub-labels arrived in main (PR #4924) after the original rename sweep was scoped, and each sub-label needs a durable name chosen for its semantic effect — out of scope here.
+> **Naming-sweep deferral.** The four `F2b-*` sub-labels below (`F2b-chain-uniform`, ``decimals_fallback_missing``, `F2b-cg-wrong`, `F2b-protocol-missing-only`) retain decoder-ring naming pending a follow-up rename. They sit under the renamed `chain_contract_identity_missing` umbrella; the [Legacy label mapping](#legacy-label-mapping) at the top of this doc indexes them for search-discoverability. Renaming was deferred because the sub-labels arrived in main (PR #4924) after the original rename sweep was scoped, and each sub-label needs a durable name chosen for its semantic effect — out of scope here.
 
 #### F2b-chain-uniform — chain-wide decimals override missing (Tier 1)
 
@@ -137,7 +137,7 @@ Each tier sources from a different dim and seed; failure at all three tiers prod
 - **Fix shape.** Edit `enforced_token_decimals` for the chain row in `chains_seed.csv`. Re-seed; SCD2 silver regenerates; the chains medallion propagates the new value into `gold_chains_metadata.enforced_token_decimals` joined by the pricing view on `artemis_chain_id`.
 - **Worked example.** No current chain in production is using this tier (see open design question (b) in the architecture doc — "is Tier 1 earning its place"); the tier is pre-positioned for non-EVM chain rollouts whose decimals conventions deviate from ERC20 uniformly.
 
-#### F2b-cg-silent — token is CG-absent; Tier 2 + 3 both empty (preferred Tier 3 fix)
+#### `decimals_fallback_missing` — token is CG-absent; Tier 2 + 3 both empty (preferred Tier 3 fix)
 
 - **Seed files (two options, preferred Tier 3):**
   - **Preferred — Tier 3:** `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv` (backstop path — adds the contract to Artemis's own canonical taxonomy with full token-level metadata; `pc_token.decimals` populates and rescues `amount_native`).
@@ -150,7 +150,7 @@ Each tier sources from a different dim and seed; failure at all three tiers prod
   - **Missing `peg_currency`** → downstream peg-deviation views read NULL → contract drops out of peg-coverage surfaces.
   - **Missing `symbol`** → display layer renders the contract by address only; some consumer filters on `token_symbol IS NOT NULL` exclude it.
   - **Missing `protocol_code`** → protocol-attributed dashboards (TVL by issuer, supply by issuer) drop the contract from the issuer's rollup.
-  - The recommendation when authoring an F2b-cg-silent fix is to add the FULL row (every token-level metadata column), not just the decimals column — adjacent gaps close in the same PR for free.
+  - The recommendation when authoring an `decimals_fallback_missing` fix is to add the FULL row (every token-level metadata column), not just the decimals column — adjacent gaps close in the same PR for free.
 
 #### F2b-cg-wrong — CG mis-classifies the token (Tier 2 OVERRIDE)
 
@@ -166,7 +166,7 @@ Each tier sources from a different dim and seed; failure at all three tiers prod
 - **Seed file:** `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv`
 - **When this applies:** the token IS tracked by CoinGecko (Tier 2 `cm.decimals` resolves correctly), but the contract is missing from `gold_protocol_contracts`. Symptom is usually NOT zero-collapse (pricing works) but rather contract-absence from `asset_class`-gated cubes or issuer-attribution rollups.
 - **Why:** Tier 3 doubles as Artemis's own canonical taxonomy. Even when Tiers 1 + 2 cover decimals correctly, the cube's `WHERE token_asset_class = 'stablecoin'` cheat filter requires the contract to exist in `gold_protocol_contracts` with the right `asset_class`. Same applies to peg-currency, issuer-attribution, etc.
-- **Fix shape.** Same as F2b-cg-silent: add the full token-level metadata row to `protocol_contracts_seed.csv`. The decimals column ends up redundant (Tier 2 already has it), but the other columns (`asset_class`, `peg_currency`, `symbol`, `protocol_code`, `contract_type`) close the gap.
+- **Fix shape.** Same as `decimals_fallback_missing`: add the full token-level metadata row to `protocol_contracts_seed.csv`. The decimals column ends up redundant (Tier 2 already has it), but the other columns (`asset_class`, `peg_currency`, `symbol`, `protocol_code`, `contract_type`) close the gap.
 - **Worked example.** A CG-priced token (Tier 2 resolves) that's absent from the stablecoin-cube output because `gold_protocol_contracts` doesn't yet classify it as a stablecoin.
 
 ### Sub-flavor — `issuer_relationship_missing` (over-count)
@@ -181,14 +181,14 @@ Each tier sources from a different dim and seed; failure at all three tiers prod
 | Token | Delta | Sub-flavor | Tier | Seed file |
 |---|---:|---|---|---|
 | XAUt/eth | +16.2% supply | `issuer_relationship_missing` | — | `protocol_contracts_token_relationships_seed.csv` |
-| ANGLE_USD/eth | -100% transfer | `chain_contract_identity_missing` / F2b-cg-silent (Tier 2 ADD variant) | Tier 2 | `dim_chain_contract_addresses_seed.csv` |
-| M/eth | -100% transfer | `chain_contract_identity_missing` / F2b-cg-silent (Tier 3 preferred) | Tier 3 | `protocol_contracts_seed.csv` |
+| ANGLE_USD/eth | -100% transfer | `chain_contract_identity_missing` / `decimals_fallback_missing` (Tier 2 ADD variant) | Tier 2 | `dim_chain_contract_addresses_seed.csv` |
+| M/eth | -100% transfer | `chain_contract_identity_missing` / `decimals_fallback_missing` (Tier 3 preferred) | Tier 3 | `protocol_contracts_seed.csv` |
 | Wrapped-apecoin (illustrative) | drift | `cg_override_missing` / F2b-cg-wrong | Tier 2 OVERRIDE | `coingecko_canonical_overrides_seed.csv` |
 | USD3/eth | -89.8% supply | `chain_contract_identity_missing` / F2b-* (TBD) | per investigation | per investigation |
 
 Both ANGLE_USD and M produce the same surface-level symptom (USD aggregate collapses to ~0) but route to different seeds. ANGLE_USD is CG-tracked but with the chain-contract alignment missing on the CG side (Tier 2 ADD path closes it). M is CG-absent entirely (Tier 3 backstop is the only available rescue post-#4906). The `gold_coingecko_token_contracts` query is the disambiguation lever.
 
-**Fix shape.** Per-token (or per-chain for F2b-chain-uniform) seed-add mirroring the sub-flavor precedent. Each sub-classification has its own seed file + canonical row shape; PR [#4877](https://github.com/Artemis-xyz/dbt/pull/4877) is the `issuer_relationship_missing` precedent; PR [#4906](https://github.com/Artemis-xyz/dbt/pull/4906) is the precedent for the `pc_token.decimals` waterfall fallback that F2b-cg-silent (Tier 3 path) exploits.
+**Fix shape.** Per-token (or per-chain for F2b-chain-uniform) seed-add mirroring the sub-flavor precedent. Each sub-classification has its own seed file + canonical row shape; PR [#4877](https://github.com/Artemis-xyz/dbt/pull/4877) is the `issuer_relationship_missing` precedent; PR [#4906](https://github.com/Artemis-xyz/dbt/pull/4906) is the precedent for the `pc_token.decimals` waterfall fallback that `decimals_fallback_missing` (Tier 3 path) exploits.
 
 **Diagnostic procedure.**
 
@@ -197,10 +197,10 @@ Both ANGLE_USD and M produce the same surface-level symptom (USD aggregate colla
    - Nextgen > legacy without the `legacy_narrower_filter` three-tier raw-pool shape → `issuer_relationship_missing`.
 2. For nextgen ≈ 0 — walk the three-tier decimals waterfall:
    - **Chain-wide check (Tier 1).** Does every token on the affected chain show the same magnitude error? `SELECT chain, vm_type, enforced_token_decimals FROM GOLD.PROTOCOLS_METADATA.CHAINS_METADATA WHERE chain = '<chain>' AND is_current = TRUE`. If chain-wide and `enforced_token_decimals` is NULL → F2b-chain-uniform. Fix in `chains_seed.csv`.
-   - **CG-trackedness check (Tier 2 vs Tier 3 boundary).** `SELECT chain, contract_address, coingecko_token_id FROM GOLD.PROTOCOLS_METADATA.GOLD_COINGECKO_TOKEN_CONTRACTS WHERE LOWER(contract_address) = LOWER('<addr>') AND chain = '<chain>'`. Zero rows → CG-absent → F2b-cg-silent. Preferred fix: `protocol_contracts_seed.csv` (Tier 3 backstop with full token-level metadata). Alternative: `dim_chain_contract_addresses_seed.csv` (Tier 2 ADD path — only if teaching CG-side is the goal). Rows present → continue to step 3.
+   - **CG-trackedness check (Tier 2 vs Tier 3 boundary).** `SELECT chain, contract_address, coingecko_token_id FROM GOLD.PROTOCOLS_METADATA.GOLD_COINGECKO_TOKEN_CONTRACTS WHERE LOWER(contract_address) = LOWER('<addr>') AND chain = '<chain>'`. Zero rows → CG-absent → `decimals_fallback_missing`. Preferred fix: `protocol_contracts_seed.csv` (Tier 3 backstop with full token-level metadata). Alternative: `dim_chain_contract_addresses_seed.csv` (Tier 2 ADD path — only if teaching CG-side is the goal). Rows present → continue to step 3.
    - **CG-emits-but-wrong check (Tier 2 OVERRIDE).** If CG emits a row but with the wrong `coingecko_token_id` (verify by inspecting the canonical-overrides surface and the actual on-chain token vs CG's coin_id) → F2b-cg-wrong (= `cg_override_missing`). Fix: `coingecko_canonical_overrides_seed.csv`.
-   - **Protocol-taxonomy-only check (Tier 3 ADD without decimals dependency).** If CG resolves correctly (Tier 2 `cm.decimals` populates) but the contract is missing from `gold_protocol_contracts` and so excluded from `asset_class`-gated cubes or issuer rollups → F2b-protocol-missing-only. Fix: `protocol_contracts_seed.csv` (same row shape as F2b-cg-silent).
-3. Confirm the symptom layer by layer. For `cg_override_missing` / F2b-cg-wrong: query `vw_coingecko_daily_token_observations_by_chain` — wrong-priced observations confirm the override gap. For F2b-cg-silent: query `vw_evm_token_transfers_enriched` — `amount_native` rows are NULL even though `transfer_raw_value` is populated; the decimals fallback didn't fire. For F2b-chain-uniform: chain-wide audit query against the cube grouped by `chain` confirms the chain-level pattern.
+   - **Protocol-taxonomy-only check (Tier 3 ADD without decimals dependency).** If CG resolves correctly (Tier 2 `cm.decimals` populates) but the contract is missing from `gold_protocol_contracts` and so excluded from `asset_class`-gated cubes or issuer rollups → F2b-protocol-missing-only. Fix: `protocol_contracts_seed.csv` (same row shape as `decimals_fallback_missing`).
+3. Confirm the symptom layer by layer. For `cg_override_missing` / F2b-cg-wrong: query `vw_coingecko_daily_token_observations_by_chain` — wrong-priced observations confirm the override gap. For `decimals_fallback_missing`: query `vw_evm_token_transfers_enriched` — `amount_native` rows are NULL even though `transfer_raw_value` is populated; the decimals fallback didn't fire. For F2b-chain-uniform: chain-wide audit query against the cube grouped by `chain` confirms the chain-level pattern.
 4. For `issuer_relationship_missing`: identify the treasury/issuer address via on-chain balance query against `GOLD.EVM.VW_ADDRESS_BALANCES_ENRICHED`; confirm legacy excludes it via the upstream vendor's stablecoin-contracts source.
 5. Add the seed row(s) + run the slim-slice iteration runbook (`nextgen_dbt/models/metrics/CLAUDE.md`).
 
@@ -365,7 +365,7 @@ The classification of the meta-dimension changes the conversation about the two 
 
 A new Quality Hub FAIL entry routes through this decision tree:
 
-> **`F2b-*` terminals are deferred.** The leaves under the `chain_contract_identity_missing` umbrella (`F2b-chain-uniform`, `F2b-cg-silent`, `F2b-cg-wrong`, `F2b-protocol-missing-only`) still appear by their decoder-ring names below — same naming-sweep deferral as the sub-flavor section. They route via the gap-signature columns the sub-flavor section defines.
+> **`F2b-*` terminals are deferred.** The leaves under the `chain_contract_identity_missing` umbrella (`F2b-chain-uniform`, ``decimals_fallback_missing``, `F2b-cg-wrong`, `F2b-protocol-missing-only`) still appear by their decoder-ring names below — same naming-sweep deferral as the sub-flavor section. They route via the gap-signature columns the sub-flavor section defines.
 
 1. **Is this a USD-denominated metric on the current date, with `supply_native` PASS?** → `pricing_feed_daily_lag`. Defer to T+1.
 2. **Is this a `holder_count` / tokenholder metric with a structural ~5-20% delta?** → `tokenholder_dust_filter_artifact`. Adopt nextgen canonical.
@@ -373,7 +373,7 @@ A new Quality Hub FAIL entry routes through this decision tree:
 4. **For supply / transfer-volume per-token entries** — diagnose by direction + magnitude:
    - **Nextgen ≈ 0 for ALL tokens on a chain** → F2b-chain-uniform (Tier 1, under the `chain_contract_identity_missing` umbrella). Set `enforced_token_decimals` on the chain's row in `chains_seed.csv`.
    - **Nextgen ≈ 0, legacy populated, per-token** → `cg_override_missing` or one of the `chain_contract_identity_missing` subtypes. Walk the decimals waterfall:
-     - **CG returns zero rows for the tuple → CG-absent** → F2b-cg-silent. **Preferred (Tier 3):** add the full token-level metadata row to `protocol_contracts_seed.csv` — `pc_token.decimals` waterfall closes the gap AND adjacent Artemis-taxonomy gaps (asset_class, peg_currency, protocol_code) close for free in the same row. **Alternative (Tier 2 ADD):** `dim_chain_contract_addresses_seed.csv` — only if teaching CG-side is the explicit goal.
+     - **CG returns zero rows for the tuple → CG-absent** → `decimals_fallback_missing`. **Preferred (Tier 3):** add the full token-level metadata row to `protocol_contracts_seed.csv` — `pc_token.decimals` waterfall closes the gap AND adjacent Artemis-taxonomy gaps (asset_class, peg_currency, protocol_code) close for free in the same row. **Alternative (Tier 2 ADD):** `dim_chain_contract_addresses_seed.csv` — only if teaching CG-side is the explicit goal.
      - **CG returns a row but with the wrong `coingecko_token_id`** → F2b-cg-wrong (= `cg_override_missing`). Add row to `coingecko_canonical_overrides_seed.csv`.
      - **CG returns the correct `coingecko_token_id` but the contract is excluded from `asset_class`-gated cubes** → F2b-protocol-missing-only. Add row to `protocol_contracts_seed.csv`.
    - **Three-tier shape: raw pool > nextgen scrubbed > legacy** → `legacy_narrower_filter`. Add crosswalk row to `protocol_contracts_token_relationships_seed.csv`.
@@ -393,7 +393,7 @@ A new Quality Hub FAIL entry routes through this decision tree:
 - `relationship_type` vocabulary used in `legacy_narrower_filter` and `issuer_relationship_missing` fixes: `nextgen_dbt/models/dimensions/protocol_contracts/CLAUDE.md`
 - Quality Hub SSOT cube: `nextgen_dbt/models/quality_hub/comparison/agg_comparison_chain_contract_date.sql`
 - `issuer_relationship_missing` shipped precedent: PR [#4877](https://github.com/Artemis-xyz/dbt/pull/4877) (XAUt Tether treasury crosswalk)
-- F2b-cg-silent (Tier 3 backstop) waterfall precedent: PR [#4906](https://github.com/Artemis-xyz/dbt/pull/4906) (introduced `pc_token.decimals` as third fallback in the pricing-surface decimals waterfall)
+- `decimals_fallback_missing` (Tier 3 backstop) waterfall precedent: PR [#4906](https://github.com/Artemis-xyz/dbt/pull/4906) (introduced `pc_token.decimals` as third fallback in the pricing-surface decimals waterfall)
 - Three-tier decimals waterfall + four-seed landscape + intervention guidance + open design questions: [`nextgen_architecture/seed_landscape_decimals_waterfall.md`](nextgen_architecture/seed_landscape_decimals_waterfall.md)
 - `pricing_feed_daily_lag` tracking: Issue [#4875](https://github.com/Artemis-xyz/dbt/issues/4875)
 - Meta-dimension canonical reference: PR [#4559](https://github.com/Artemis-xyz/dbt/pull/4559) (Flipside-state vs Artemis credit/debit framing)

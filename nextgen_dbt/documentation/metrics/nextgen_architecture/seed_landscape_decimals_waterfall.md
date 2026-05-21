@@ -96,7 +96,7 @@ A single seed-add closes BOTH intents simultaneously when both apply (the common
 
 **Gap signatures.**
 
-- **F2b-cg-silent — backstop path** (intent 1 dominant): CG-absent token, USD aggregates collapsing, `pc_token.decimals` NULL because no seed row exists. Fix: add the row with full metadata.
+- **`decimals_fallback_missing` — backstop path** (intent 1 dominant): CG-absent token, USD aggregates collapsing, `pc_token.decimals` NULL because no seed row exists. Fix: add the row with full metadata.
 - **F2b-protocol-missing-only** (intent 2 dominant): CG canonical exists (Tier 2 resolves), but the contract is missing from `gold_protocol_contracts` and so escapes `asset_class`-gated cubes or fails to attribute to its issuer. Fix: same seed-add, but the diagnostic surfaces a different symptom (cube absence rather than zero-collapse).
 
 ---
@@ -127,12 +127,12 @@ Mirrors the decision-tree at `.claude/skills/investigate-metric-parity/decision-
 
 2. **Is the gap per-token? Query CG for the contract.** `SELECT chain, contract_address, coingecko_token_id FROM GOLD.PROTOCOLS_METADATA.GOLD_COINGECKO_TOKEN_CONTRACTS WHERE LOWER(contract_address) = LOWER('<addr>') AND chain = '<chain>'`.
 
-3. **CG returns zero rows — token is CG-silent.** This is F2b-cg-silent. **Preferred fix path: Tier 3.** Add a row to `protocol_contracts_seed.csv` with full token-level metadata (decimals, symbol, asset_class, peg_currency, protocol_code, contract_type). The `pc_token.decimals` waterfall closes the decimals gap, AND the adjacent Artemis-taxonomy columns (asset_class, peg_currency, protocol_code) are populated for free in the same row.
+3. **CG returns zero rows — token is CG-silent.** This is `decimals_fallback_missing`. **Preferred fix path: Tier 3.** Add a row to `protocol_contracts_seed.csv` with full token-level metadata (decimals, symbol, asset_class, peg_currency, protocol_code, contract_type). The `pc_token.decimals` waterfall closes the decimals gap, AND the adjacent Artemis-taxonomy columns (asset_class, peg_currency, protocol_code) are populated for free in the same row.
    - **Alternative path: Tier 2 ADD.** If the analyst wants CG-side to see the token (e.g., to pick up CG-priced historical observations once the contract is added to CG), add to `dim_chain_contract_addresses_seed.csv`. This routes the token through the CG canonical layer at `cm.decimals` instead of relying on the Tier-3 backstop. Decisive criterion: do we want to teach CG-side or are we OK relying on the Tier-3 fallback? The Tier-3 backstop is the safer default — pricing observations through CG won't materialize until CG itself emits them, so the Tier-2 ADD path doesn't actually unlock pricing data when CG is silent.
 
 4. **CG returns a row with the wrong `coingecko_token_id`** — token is CG-mis-classified. This is F2b-cg-wrong. **Fix path: Tier 2 OVERRIDE.** Add a row to `coingecko_canonical_overrides_seed.csv` pinning the correct `canonical_coingecko_token_id` for the `(chain, contract_address)` tuple. The view-layer override fires immediately; downstream pricing observations route through the corrected coin_id.
 
-5. **CG returns a row with the correct `coingecko_token_id` but the contract is missing from `protocol_contracts_seed.csv`.** This is F2b-protocol-missing-only. The symptom typically isn't a zero-collapse (CG-priced `cm.decimals` works), but the contract may be excluded from `asset_class`-gated cubes or fail to attribute to its issuer. **Fix path: Tier 3 ADD.** Same row shape as F2b-cg-silent — add to `protocol_contracts_seed.csv` with full taxonomy metadata.
+5. **CG returns a row with the correct `coingecko_token_id` but the contract is missing from `protocol_contracts_seed.csv`.** This is F2b-protocol-missing-only. The symptom typically isn't a zero-collapse (CG-priced `cm.decimals` works), but the contract may be excluded from `asset_class`-gated cubes or fail to attribute to its issuer. **Fix path: Tier 3 ADD.** Same row shape as `decimals_fallback_missing` — add to `protocol_contracts_seed.csv` with full taxonomy metadata.
 
 6. **In any case**: prefer the FULL metadata row shape over a partial row. A single `protocol_contracts_seed.csv` row carrying every column (not just decimals) closes adjacent gaps (asset_class, peg_currency, protocol_code) in the same PR. Tier-1 and Tier-2 ADD-path edits don't have the same multi-column closure property — they target one column each. The recommendation for the row's column completeness is a Tier-3 affordance, not a general principle.
 
