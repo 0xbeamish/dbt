@@ -21,7 +21,7 @@
 
 SELECT
     *
-FROM DEVELOPER.PROD_RAW.ez_github_subecosystem_weekly_metrics
+FROM RESULTS.EZ_METRICS_RAW.ez_github_subecosystem_weekly_metrics
 WHERE
     1=1
 {% if is_incremental() %}

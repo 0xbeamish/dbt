@@ -93,7 +93,7 @@
         and lower(address) not in (
             select lower(contract_address)
             {% if chain_param == "ethereum" %}
-                from {{ source(chain_param.upper(), "dim_contract_addresses") }}
+                from {{ source(chain_param.upper(), "dim_ethereum_contract_addresses") }}
             {% else %}
                 from {{ source("PROD", "dim_" ~ chain_param ~ "_contract_addresses") }}
             {% endif %}

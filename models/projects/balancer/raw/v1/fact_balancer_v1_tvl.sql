@@ -15,7 +15,10 @@ WITH pool_balances AS (
         contract_address as token_address,
         max_by(balance_token, block_timestamp::date) as token_balance
     FROM {{ ref('fact_ethereum_address_balances_by_token') }}  
-    WHERE address IN (SELECT pool FROM BALANCER.prod_raw.fact_balancer_v1_ethereum_bpools)
+    -- Externally-produced bpools list (not a dbt model). Repointed at new
+    -- RESULTS.EZ_METRICS_RAW location during the <DB>.PROD_RAW retirement;
+    -- requires a Snowflake clone of the legacy table to the new path.
+    WHERE address IN (SELECT pool FROM RESULTS.EZ_METRICS_RAW.fact_balancer_v1_ethereum_bpools)
     GROUP BY 1, 2, 3, 4
 ),
 

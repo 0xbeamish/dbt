@@ -12,7 +12,7 @@
 
 {% set backfill_date = var('backfill_date', none) %}
 
-select * from base.prod_raw.ez_stablecoin_balances
+select * from RESULTS.EZ_METRICS_RAW.ez_base_stablecoin_balances
 where 1=1
 {% if is_incremental_unity_catalog() %}
     and "DATE" >= (

@@ -8,8 +8,11 @@
 }}
 
 WITH source_data AS (
+    -- Externally-produced SUI transactions table (not a dbt model). Repointed
+    -- at new RESULTS.EZ_METRICS_RAW location during the <DB>.PROD_RAW
+    -- retirement; requires a Snowflake clone of the legacy table to the new path.
     SELECT sender, package, block_timestamp as last_updated
-    FROM sui.prod_raw.ez_transactions
+    FROM RESULTS.EZ_METRICS_RAW.ez_sui_transactions
     {% if is_incremental() %}
         WHERE block_timestamp > (SELECT MAX(last_updated) FROM {{ this }})
     {% endif %}

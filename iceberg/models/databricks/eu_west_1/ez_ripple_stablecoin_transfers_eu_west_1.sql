@@ -12,7 +12,7 @@
 
 {% set backfill_date = var('backfill_date', none) %}
 
-select * from ripple.prod_raw.ez_stablecoin_transfers
+select * from RESULTS.EZ_METRICS_RAW.ez_ripple_stablecoin_transfers
 where 1=1
 {% if is_incremental_unity_catalog() %}
     and "DATE" >= (

@@ -22,8 +22,11 @@ with base as (
         UNION ALL
         SELECT * FROM {{ref("fact_aave_v3_ethereum_deposits_borrows_lender_revenue")}}
         UNION ALL
-        -- Preserving history after deprecating Gnosis on 2/17/26
-        SELECT * FROM AAVE.PROD_RAW.fact_v3_gnosis_deposits_borrows_lender_revenue
+        -- Preserving history after deprecating Gnosis on 2/17/26.
+        -- Repointed at new RESULTS.EZ_METRICS_RAW location during the
+        -- <DB>.PROD_RAW retirement; requires a Snowflake clone of the legacy
+        -- frozen table (enabled=false dbt model).
+        SELECT * FROM RESULTS.EZ_METRICS_RAW.FACT_AAVE_V3_GNOSIS_DEPOSITS_BORROWS_LENDER_REVENUE
         UNION ALL
         SELECT * FROM {{ref("fact_aave_v3_optimism_deposits_borrows_lender_revenue")}}
         UNION ALL

@@ -12,10 +12,10 @@ sources:
       - name: dim_polygon_contract_addresses
 
   - name: ETHEREUM
-    schema: PROD_RAW
-    database: ETHEREUM
+    schema: EZ_METRICS_RAW
+    database: RESULTS
     tables:
-      - name: dim_contract_addresses
+      - name: dim_ethereum_contract_addresses
 
   - name: PROD_LANDING
     schema: PROD_LANDING
