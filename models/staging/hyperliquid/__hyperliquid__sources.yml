@@ -54,6 +54,12 @@ sources:
     tables:
       - name: RAW_HL_DAILY_OI_FUNDING
 
+  - name: HYPERLIQUID_HIP3
+    schema: HYPERLIQUID_HIP3
+    database: DLT_LANDING
+    tables:
+      - name: DAILY_MARKET_METRICS
+
   - name: PC_DBT_DB
     schema: PROD
     database: PC_DBT_DB
