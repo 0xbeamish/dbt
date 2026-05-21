@@ -157,6 +157,7 @@ with enriched_intervals as (
         ab.contract_address,
         ab.token_symbol,
         ab.token_asset_class,
+        ab.peg_currency,
         ab.balance_native,
         ab.balance_usd,
         ab.is_bridged_for_this_token        as is_bridged,
@@ -196,7 +197,13 @@ stablecoin_balances as (
         ei.token_symbol,
         ei.token_asset_class,
         ei.balance_native,
-        ei.balance_usd,
+        -- USD fallback gated to 1:1-USD-pegged stablecoins (PR #5015 + claude[bot] review).
+        -- CG-absent USD-pegged stablecoins (M, USDS/USDL pre-CG-listing) recover via
+        -- balance_native ≈ $1. Non-USD-pegged stablecoins (agEUR/EURT/EURS/XCHF/GYEN/JPYC)
+        -- fall through to NULL — prevents silent FX overstatement until per-currency FX
+        -- classification lands (#5014). THIS IS A 1:1 USD-PEG APPROXIMATION THAT NEEDS
+        -- REVISITING; these models MUST ONLY run for stablecoins while this is in effect.
+        coalesce(ei.balance_usd, case when ei.peg_currency = 'USD' then ei.balance_native end) as balance_usd,
         ei.is_bridged,
         ei.is_treasury,
         ei.is_premint,
@@ -240,8 +247,11 @@ daily_supply as (
         token_asset_class,
         max(token_symbol) as token_symbol,  -- tie-break across SCD2 token_symbol churn
 
+        -- balance_usd carries the upstream peg_currency='USD'-gated fallback from
+        -- stablecoin_balances (see comment there). SUMs are bare here.
+
         -- TOTAL — full universe; every holder counted (rename of prior _raw).
-        sum(balance_usd)                                                                 as total_supply_usd,
+        sum(balance_usd)                                       as total_supply_usd,
         sum(balance_native)::float                                                       as total_supply_native,
         count(distinct address)                                                          as total_holders,
 

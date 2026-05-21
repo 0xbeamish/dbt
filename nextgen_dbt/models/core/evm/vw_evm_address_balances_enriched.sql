@@ -70,6 +70,10 @@ select
     pc_token.contract_type as token_contract_type,
     pc_token.contract_subtype as token_contract_subtype,
     pc_token.asset_class as token_asset_class,
+    -- peg_currency surfaced for downstream guards (PR #5015): stablecoin supply cubes
+    -- gate a balance_native → USD fallback on `peg_currency = 'USD'` so CG-absent non-USD-
+    -- pegged stablecoins (agEUR/EURT/EURS/XCHF/GYEN/JPYC) don't silently overstate USD.
+    pc_token.peg_currency,
 
     -- ADDRESS DIM FLAG — circulating vs reserve for this specific token.
     -- Phase 3 emits per-flavor flags via Option B two-filter NOT EXISTS anti-join
