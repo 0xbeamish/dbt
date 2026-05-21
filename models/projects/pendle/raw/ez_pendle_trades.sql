@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="PENDLE",
-        database="pendle",
-        schema="raw",
-        alias="ez_pendle_trades",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

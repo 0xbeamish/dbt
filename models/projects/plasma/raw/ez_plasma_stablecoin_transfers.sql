@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="PLASMA",
-        database="plasma",
-        schema="raw",
-        alias="ez_stablecoin_transfers",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

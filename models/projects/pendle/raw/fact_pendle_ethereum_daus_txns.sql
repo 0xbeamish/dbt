@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="PENDLE",
-        database="pendle",
-        schema="raw",
-        alias="fact_ethereum_daus_txns",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

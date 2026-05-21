@@ -4,9 +4,8 @@
         materialized="incremental",
         unique_key=["date", "category", "sub_category"],
         snowflake_warehouse="optimism_md",
-        database="optimism",
-        schema="core",
-        alias="ez_metrics_by_subcategory",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         incremental_predicates = [
             "DBT_INTERNAL_DEST.date >= dateadd(day, -5, sysdate())"
         ],

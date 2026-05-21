@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="PENDLE",
-        database="pendle",
-        schema="raw",
-        alias="fact_token_incentives_by_chain",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="OPTIMISM",
-        database="optimism",
-        schema="raw",
-        alias="fact_optimism_govgrants_emissions",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

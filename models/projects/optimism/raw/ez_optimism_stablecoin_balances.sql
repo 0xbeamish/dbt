@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="OPTIMISM",
-        database="optimism",
-        schema="raw",
-        alias="ez_stablecoin_balances",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

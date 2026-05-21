@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="PANCAKESWAP_SM",
-        database="pancakeswap",
-        schema="raw",
-        alias="ez_dex_swaps",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

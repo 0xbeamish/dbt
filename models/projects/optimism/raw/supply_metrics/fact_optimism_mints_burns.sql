@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="OPTIMISM",
-        database="optimism",
-        schema="raw",
-        alias="fact_optimism_mints_burns",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

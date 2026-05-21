@@ -8,9 +8,8 @@
         on_schema_change="append_new_columns",
         full_refresh=var("full_refresh", false),
         snowflake_warehouse="PANCAKESWAP_SM",
-        database="pancakeswap",
-        schema="core",
-        alias="ez_metrics",
+        database="RESULTS",
+        schema="EZ_METRICS",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"]
     )

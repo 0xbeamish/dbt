@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="OPTIMISM",
-        database="optimism",
-        schema="raw",
-        alias="dim_optimism_owned_addresses",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

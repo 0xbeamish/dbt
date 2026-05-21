@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="OPTIMISM",
-        database="optimism",
-        schema="raw",
-        alias="fact_optimism_insider_unlocks",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 WITH date_spine AS (

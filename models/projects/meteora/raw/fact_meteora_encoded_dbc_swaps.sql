@@ -3,8 +3,8 @@
     config(
         materialized='incremental',
         snowflake_warehouse='METEORA',
-        database='METEORA',
-        schema='raw',
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
         unique_key=['block_timestamp', '_log_id'],
         event_time='block_timestamp'
     )

@@ -2,10 +2,9 @@
     config(
         materialized = 'incremental',
         incremental_strategy = 'merge',
-        database = 'plasma',
-        schema = 'core',
+        database = 'RESULTS',
+        schema = 'EZ_METRICS',
         snowflake_warehouse = 'PLASMA',
-        alias = 'ez_metrics',
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
         unique_key = ["date"],
