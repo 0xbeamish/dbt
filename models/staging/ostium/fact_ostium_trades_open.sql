@@ -157,7 +157,7 @@ WITH opening_fees AS (
         decoded_log:"t":index AS trade_index,
         'open' AS trade_type,
         CASE WHEN event_name = 'LimitOpenExecuted' THEN 'limit' ELSE 'market' END AS order_type,
-        decoded_log:"orderId" AS trade_id,
+        decoded_log:"orderId"::string AS trade_id,
         decoded_log:"t":"pairIndex" AS pair_index,
         mp.market_pair,
         CASE WHEN decoded_log:"t":buy = TRUE THEN 'buy / long' ELSE 'sell / short' END AS side,
@@ -212,7 +212,15 @@ WITH opening_fees AS (
         'open' AS trade_type,
         CASE WHEN TRY_TO_NUMBER(decoded_log:"t":"tradeType"::string) = 1
              THEN 'limit' ELSE 'market' END AS order_type,
-        decoded_log:"t":index AS trade_id,
+        -- V2 trade identifier: (t.user, t.pairIndex, t.index) composite.
+        -- t.index alone is NOT unique — it's a per-(user, pair) counter, so
+        -- t.index=0 appears 11K+ times across different trades. Verified empirically:
+        --   WITHIN opens-only: composite is unique 1:1 (7-day sample)
+        --   ACROSS opens+closes: composite repeats once per trade (open + close share it)
+        -- This composite is what links V2 open events to their close events.
+        decoded_log:"t":"user"::string || ':' ||
+            decoded_log:"t":"pairIndex"::string || ':' ||
+            decoded_log:"t":index::string AS trade_id,
         decoded_log:"t":"pairIndex" AS pair_index,
         mp.market_pair,
         CASE WHEN decoded_log:"t":long = TRUE THEN 'buy / long' ELSE 'sell / short' END AS side,

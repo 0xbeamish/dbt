@@ -64,7 +64,12 @@ WITH closure_fees AS (
             WHEN decoded_log:orderType = 3 THEN 'limit'
             ELSE NULL
         END AS order_type,
-        TRY_TO_NUMERIC(decoded_log:"tradeId"::string) AS trade_id,
+        -- V1 close-side trade_id: cast to ::string for V1/V2 UNION type
+        -- consistency. Previously TRY_TO_NUMERIC; the behavior change is that
+        -- a malformed tradeId now flows through as a string (and would simply
+        -- fail to back-join to an open) instead of being NULL-dropped. Low
+        -- risk in practice — tradeId is a numeric event field by contract.
+        decoded_log:"tradeId"::string AS trade_id,
         TRY_TO_NUMERIC(decoded_log:percentProfit::string) / 1e6 AS profit_percent,
         TRY_TO_NUMERIC(decoded_log:price::string) / 1e18 AS close_price,
         TRY_TO_NUMERIC(decoded_log:priceImpactP::string) / 1e18 AS closing_price_impact_perc,
@@ -96,7 +101,9 @@ WITH closure_fees AS (
         tx_hash,
         'close' AS trade_type,
         'market' AS order_type,
-        TRY_TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(TOPIC_2)::string) AS trade_id,
+        -- See note on the prior block. HEX_TO_INT returns a numeric string from
+        -- a uint256 hex topic; ::string is a no-op shape cast for UNION typing.
+        PC_DBT_DB.PROD.HEX_TO_INT(TOPIC_2)::string AS trade_id,
         TRY_TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT_WITH_ENCODING('s2c', segmented_data[2])::string) / 1e6 AS profit_percent,
         TRY_TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[0])::string) / 1e18 AS close_price,
         TRY_TO_NUMERIC(PC_DBT_DB.PROD.HEX_TO_INT(segmented_data[1])::string) / 1e18 AS closing_price_impact_perc,
@@ -136,7 +143,12 @@ WITH closure_fees AS (
         l.tx_hash,
         'close' AS trade_type,
         CASE WHEN decoded_log:"t":"tradeType"::number = 1 THEN 'limit' ELSE 'market' END AS order_type,
-        decoded_log:"t":index::number AS trade_id, -- V2 trade_id is t.index
+        -- V2 trade identifier: same composite as the open side
+        -- (t.user, t.pairIndex, t.index) — so close events back-link to their
+        -- open by trade_id alone. See fact_ostium_trades_open for the rationale.
+        decoded_log:"t":"user"::string || ':' ||
+            decoded_log:"t":"pairIndex"::string || ':' ||
+            decoded_log:"t":index::string AS trade_id,
         decoded_log:"percentProfit"::number / 1e10 AS profit_percent,
         decoded_log:"marketPrice"::number / 1e10 AS close_price,
         decoded_log:"priceImpact":"totalPriceImpactP"::number / 1e10 AS closing_price_impact_perc,

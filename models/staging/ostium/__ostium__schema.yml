@@ -1,0 +1,92 @@
+version: 2
+
+# Staging-level tests for Ostium trade facts. The composite trade_id was the
+# subject of PR #4588 (V2 cartesian-explode fix); these tests pin the invariant
+# so the 1700x volume bomb cannot recur silently.
+#
+# Both fact_ostium_trades_open and fact_ostium_trades_closures share the same
+# (tx_hash, trade_id, pairs_version) merge key. That tuple is unique-per-event
+# (one open or close event = one row). trade_id alone is NOT unique — V1 emits
+# numeric IDs per pairs_version, V2 emits composite strings per (user, pair, idx),
+# and the SAME trade_id appears in BOTH opens AND closures (that's the point —
+# it's what powers the downstream open↔close JOIN).
+#
+# Therefore:
+#   - On staging facts: enforce uniqueness on (tx_hash, trade_id, pairs_version)
+#     within each fact (event-grain).
+#   - On (trade_id, pairs_version) WITHIN the opens-only fact: should also be 1:1
+#     unique. If the V2 composite ever degenerates (e.g. t.index reuses after a
+#     position closes and a new one indexes the same value within the same
+#     (user, pair)), this test fires before downstream JOINs explode.
+
+models:
+  - name: fact_ostium_trades_open
+    description: >
+      Ostium trade-open fact. One row per MarketOpenExecuted / LimitOpenExecuted (V1)
+      or MarketExecuted{open:true} (V2) event. trade_id is a string composite for V2
+      (`user:pairIndex:t.index`) and a numeric string for V1.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - tx_hash
+            - trade_id
+            - pairs_version
+          severity: error
+      # Catches the underlying V2 reuse-after-close scenario flagged in the
+      # PR review. If this test ever fires, the (user, pairIndex, t.index)
+      # composite has degenerated and the downstream open↔close JOIN will
+      # cartesian-explode again. Scoped to V2 because V1's TO_NUMERIC path
+      # has different uniqueness semantics.
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - trade_id
+            - pairs_version
+          config:
+            where: "pairs_version = 'v2'"
+          severity: warn
+    columns:
+      - name: trade_id
+        description: >
+          V1: numeric tradeId from MarketOpenExecuted / LimitOpenExecuted, cast to string.
+          V2: composite `user:pairIndex:t.index` so V2 t.index (a per-(user, pair) counter)
+          doesn't collide across different traders or different markets.
+        tests:
+          - not_null:
+              severity: error
+      - name: pairs_version
+        description: "'v1' (pre-2026-04-28 trading contract) or 'v2' (storage contract). Required for JOIN against fact_ostium_market_pairs since V1/V2 use different pair_index → symbol maps."
+        tests:
+          - not_null:
+              severity: error
+          - accepted_values:
+              values: ['v1', 'v2']
+              severity: error
+
+  - name: fact_ostium_trades_closures
+    description: >
+      Ostium trade-close fact. One row per close event. Joins back to fact_ostium_trades_open
+      on (trade_id, pairs_version) — V1 numeric IDs and V2 composite strings flow through both
+      facts so the JOIN is type-consistent.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - tx_hash
+            - trade_id
+            - pairs_version
+          severity: error
+    columns:
+      - name: trade_id
+        description: >
+          Same encoding as fact_ostium_trades_open.trade_id. V2 uses the composite
+          `user:pairIndex:t.index` so a close event back-links to exactly one open.
+        tests:
+          - not_null:
+              severity: error
+      - name: pairs_version
+        description: "'v1' or 'v2'. Discriminator for pair_index → symbol lookups."
+        tests:
+          - not_null:
+              severity: error
+          - accepted_values:
+              values: ['v1', 'v2']
+              severity: error
