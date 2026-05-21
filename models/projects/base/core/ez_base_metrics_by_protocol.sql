@@ -1,10 +1,9 @@
 {{ 
     config(
         materialized='table',
-        database='base',
-        schema='core',
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         snowflake_warehouse='BASE',
-        alias='ez_metrics_by_protocol',
         tags=["ai_agent_enabled", "production"]
     )
 }}

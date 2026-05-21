@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="CELO",
-        database="celo",
-        schema="raw",
-        alias="ez_token_transfers",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="BASE_MD",
-        database="base",
-        schema="core",
-        alias="ez_address",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
 }}
 

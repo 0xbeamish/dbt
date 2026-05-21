@@ -3,9 +3,8 @@
         materialized="incremental",
         unique_key=["address", "contract_address", "block_timestamp"],
         snowflake_warehouse="BASE",
-        database="base",
-        schema="core",
-        alias="ez_balances",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
 }}
 
