@@ -1,8 +1,8 @@
 {{
     config(
         materialized="view",
-        database="common",
-        schema="core",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         snowflake_warehouse="COMMON",
     )
 }}

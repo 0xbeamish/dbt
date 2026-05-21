@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='SYNTHETIX',
-        database='SYNTHETIX',
-        schema='raw',
-        alias='fact_synthetix_treasury_by_token'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 
