@@ -278,6 +278,35 @@ modules:
         direction: bidirectional
         parity_status: parity_warn
 
+      # ---------- chain×transfer_type-grain (Phase 4 of 4-PR flavor-pair initiative) ----------
+      # Comparison views consume agg_daily_evm_token_metrics_chain_transfer_type paired
+      # `_raw` + `_scrubbed` columns. Bands mirror the per-metric all-grain siblings 1:1
+      # (transfer_volume_chain_transfer_type ← transfer_volume_all bands; etc.) since the
+      # underlying invariants are identical — only the source-grain differs. Legacy lacks
+      # transfer_type decomposition so legacy_value is always NULL; the bands are wired
+      # for forward-compatibility (per-transfer-type legacy backfill if a future legacy
+      # surface gains the dimension) and for the diagnostic status_scrubbed_vs_raw axis.
+      stablecoin_transfer_volume_chain_transfer_type:
+        warn_relative: 0.001              # mirrors stablecoin_transfer_volume_all
+        fail_relative: 0.005
+        absolute_floor: 1000000000        # USD
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_transfer_count_chain_transfer_type:
+        # Mirrors stablecoin_transfer_count (parity_index metric_name=stablecoin_daily_txns).
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 1                 # discrete-count floor (transfers)
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_dau_chain_transfer_type:
+        # Mirrors stablecoin_dau — same ~3% empirical substrate floor per Joanna v2 decomp.
+        warn_relative: 0.01
+        fail_relative: 0.03
+        absolute_floor: 1                 # discrete-count floor (addresses)
+        direction: bidirectional
+        parity_status: parity_warn
+
   external_pegs:
 
     # Source registry per master plan §11 A1 reshape.

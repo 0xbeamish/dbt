@@ -1873,6 +1873,29 @@ vars:
             absolute_floor: 1
             direction: bidirectional
             parity_status: parity_warn
+          # chain×transfer_type-grain (Phase 4 of 4-PR flavor-pair initiative).
+          # Bands mirror the all-grain siblings 1:1 — see contracts/validation_thresholds.yml
+          # for the authoring rationale. Legacy lacks transfer_type decomposition so bands
+          # are wired for forward-compatibility + the diagnostic status_scrubbed_vs_raw axis
+          # (status_legacy_vs_* is always 'info' since legacy_value is NULL).
+          stablecoin_transfer_volume_chain_transfer_type:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 1000000000
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_transfer_count_chain_transfer_type:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_dau_chain_transfer_type:
+            warn_relative: 0.01
+            fail_relative: 0.03
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
       external_pegs:
         sources:
           coingecko:

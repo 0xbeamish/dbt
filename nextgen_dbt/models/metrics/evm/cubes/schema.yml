@@ -843,6 +843,15 @@ models:
       Chain + transfer-type grain stablecoin cube — "Ethereum cex_deposit DAU across all
       in-scope asset classes" shape. unique_senders is grain-correct at this grain.
 
+      **WIDE-CUBE design (post 2026-05-20 Phase 4 flavor-pair extension):** emits paired
+      `_raw` + `_scrubbed` columns for the 3 metrics consumed by QH chain×transfer_type
+      comparison views (transfer_volume_usd, transfer_count, unique_senders). Other measures
+      (transactions, receivers, mint/burn/release/deposit volumes) stay bare at this grain;
+      extend if downstream demand emerges. `_scrubbed` semantic at chain+transfer_type grain
+      is `amount_usd_legacy > 0` only — NO mint/burn carve-out because transfer_type IS in
+      the grain (consumers filter mint/burn at query time). Same shape as the symbol +
+      transfer_type sibling cube + SSOT agg_daily_evm_token_transfer_metrics.
+
       **Display grain** (3 dims, unique_combination_of_columns test):
         (block_date, artemis_chain_id, labeled_transfer_type)
 
@@ -863,7 +872,8 @@ models:
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh
       (gated by allow_full_refresh_token_metrics_chain_transfer_type).
 
-      See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
+      See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3; Phase 4 flavor-pair
+      extension synthesis: 2026-05-20-dbt-metrics-evm-multilens-synthesis.md.
     config:
       contract:
         enforced: true
@@ -875,7 +885,15 @@ models:
             - artemis_chain_id
             - labeled_transfer_type
       - dbt_utils.expression_is_true:
-          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      # Mutation-resistance invariants: _scrubbed is a strict subset of _raw for count
+      # metrics by construction (filters can only exclude, never include). Mutation tested:
+      # flipping `amount_usd_legacy > 0` to `amount_usd_legacy < 0` in the _scrubbed
+      # CASE-WHEN inverts the filter — count invariants break, restore-test passes.
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
+      - dbt_utils.expression_is_true:
+          expression: "unique_senders_scrubbed <= unique_senders_raw"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -941,20 +959,33 @@ models:
                 - uncategorized
               config:
                 severity: warn
-      - name: transfer_volume_usd
-        description: "USD-denominated sum of transfer amounts at this grain."
+      # _raw flavor — full universe; NULL amount_usd propagates (nextgen-honest pricing-gap).
+      - name: transfer_volume_usd_raw
+        description: "USD-denominated sum of transfer amounts at this grain — `_raw` flavor (full universe, no filters). NULL `amount_usd` propagates from the source row; consumers see honest pricing-gap signals via `NULL` aggregates."
         data_type: float
-      - name: transfer_count
-        description: "Count of transfers at this grain."
+      - name: transfer_count_raw
+        description: "Count of transfers at this grain — `_raw` flavor (full universe, no filters)."
         data_type: number(38,0)
       - name: unique_transactions
         description: "Count of distinct transaction_hash values at this grain."
         data_type: number(38,0)
-      - name: unique_senders
-        description: "Count of distinct from_address values at this grain. Grain-correct: per-chain per-transfer-type DAU."
+      - name: unique_senders_raw
+        description: "Count of distinct from_address values at this grain — `_raw` flavor. Grain-correct: per-chain per-transfer-type DAU."
         data_type: number(38,0)
       - name: unique_receivers
         description: "Count of distinct to_address values at this grain."
+        data_type: number(38,0)
+      # _scrubbed flavor — legacy `_all` filter set (amount_usd_legacy > 0). NO mint/burn
+      # carve-out at this grain (transfer_type IS in grain; consumers filter at query time).
+      # Mirrors agg_daily_evm_token_metrics_symbol_transfer_type pattern.
+      - name: transfer_volume_usd_scrubbed
+        description: "USD-denominated sum of transfer amounts at this grain — `_scrubbed` flavor (legacy `_all` filter set: `amount_usd_legacy > 0`, COALESCE-to-1 pricing fallback per legacy `waterfall_stablecoin_prices.sql:39`). NO mint/burn carve-out — transfer_type is in the grain; consumers filter mint/burn at query time."
+        data_type: float
+      - name: transfer_count_scrubbed
+        description: "Count of transfers at this grain — `_scrubbed` flavor (`amount_usd_legacy > 0` filter). NO mint/burn carve-out (transfer_type in grain)."
+        data_type: number(38,0)
+      - name: unique_senders_scrubbed
+        description: "Count of distinct from_address values at this grain — `_scrubbed` flavor (`amount_usd_legacy > 0` filter applied via CASE-WHEN). Grain-correct per-chain per-transfer-type DAU on the legacy `_all`-mirrored universe."
         data_type: number(38,0)
       - name: mint_volume_usd
         description: '{{ doc("mint_volume_doc") }}'
@@ -1889,7 +1920,11 @@ models:
             - artemis_chain_id
             - labeled_transfer_type
       - dbt_utils.expression_is_true:
-          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      # Mutation-resistance invariants: _scrubbed is a strict subset of _raw for count
+      # metrics by construction (filters can only exclude, never include).
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -1932,20 +1967,29 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: transfer_volume_usd
-        description: "USD sum at this grain (additive)."
+      # _raw flavor — full universe (additive SUMs from the daily sibling cube).
+      - name: transfer_volume_usd_raw
+        description: "USD sum at this grain — `_raw` flavor (additive SUM from daily sibling)."
         data_type: float
-      - name: transfer_count
-        description: "Count of transfers (additive)."
+      - name: transfer_count_raw
+        description: "Count of transfers — `_raw` flavor (additive SUM from daily sibling)."
         data_type: number(38,0)
       - name: unique_transactions
         description: "Distinct transaction_hash count (additive)."
         data_type: number(38,0)
-      - name: unique_senders
-        description: "Distinct from_address count, recomputed fresh — per-chain per-transfer-type weekly DAU."
+      - name: unique_senders_raw
+        description: "Distinct from_address count, recomputed fresh at weekly grain (NOT additive across days) — per-chain per-transfer-type weekly DAU. `_raw` flavor (no `_scrubbed` weekly counterpart at this layer; deferred until QH demand)."
         data_type: number(38,0)
       - name: unique_receivers
         description: "Distinct to_address count, recomputed fresh."
+        data_type: number(38,0)
+      # _scrubbed flavor — legacy `_all` filter set baked at the daily cube; weekly SUM
+      # is additive for transfer_volume + transfer_count (both pre-filtered at daily).
+      - name: transfer_volume_usd_scrubbed
+        description: "USD sum at this grain — `_scrubbed` flavor (additive SUM of daily `_scrubbed`; daily filter is `amount_usd_legacy > 0`)."
+        data_type: float
+      - name: transfer_count_scrubbed
+        description: "Count of transfers — `_scrubbed` flavor (additive SUM of daily `_scrubbed`; daily filter is `amount_usd_legacy > 0`)."
         data_type: number(38,0)
       - name: mint_volume_usd
         description: '{{ doc("mint_volume_doc") }}'
@@ -2731,7 +2775,11 @@ models:
             - artemis_chain_id
             - labeled_transfer_type
       - dbt_utils.expression_is_true:
-          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      # Mutation-resistance invariants: _scrubbed is a strict subset of _raw for count
+      # metrics by construction (filters can only exclude, never include).
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -2774,20 +2822,29 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: transfer_volume_usd
-        description: "USD sum at this grain (additive)."
+      # _raw flavor — full universe (additive SUMs from the daily sibling cube).
+      - name: transfer_volume_usd_raw
+        description: "USD sum at this grain — `_raw` flavor (additive SUM from daily sibling)."
         data_type: float
-      - name: transfer_count
-        description: "Count of transfers (additive)."
+      - name: transfer_count_raw
+        description: "Count of transfers — `_raw` flavor (additive SUM from daily sibling)."
         data_type: number(38,0)
       - name: unique_transactions
         description: "Distinct transaction_hash count (additive)."
         data_type: number(38,0)
-      - name: unique_senders
-        description: "Distinct from_address count, recomputed fresh — per-chain per-transfer-type monthly DAU."
+      - name: unique_senders_raw
+        description: "Distinct from_address count, recomputed fresh at monthly grain (NOT additive across days) — per-chain per-transfer-type monthly DAU. `_raw` flavor (no `_scrubbed` monthly counterpart at this layer; deferred until QH demand)."
         data_type: number(38,0)
       - name: unique_receivers
         description: "Distinct to_address count, recomputed fresh."
+        data_type: number(38,0)
+      # _scrubbed flavor — legacy `_all` filter set baked at the daily cube; monthly SUM
+      # is additive for transfer_volume + transfer_count (both pre-filtered at daily).
+      - name: transfer_volume_usd_scrubbed
+        description: "USD sum at this grain — `_scrubbed` flavor (additive SUM of daily `_scrubbed`; daily filter is `amount_usd_legacy > 0`)."
+        data_type: float
+      - name: transfer_count_scrubbed
+        description: "Count of transfers — `_scrubbed` flavor (additive SUM of daily `_scrubbed`; daily filter is `amount_usd_legacy > 0`)."
         data_type: number(38,0)
       - name: mint_volume_usd
         description: '{{ doc("mint_volume_doc") }}'

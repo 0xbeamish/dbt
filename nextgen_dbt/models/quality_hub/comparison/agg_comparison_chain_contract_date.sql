@@ -68,6 +68,12 @@ with all_sources as (
     select * from {{ ref('vw_comparison_stablecoin_transfer_count_symbol') }}
     union all
     select * from {{ ref('vw_comparison_stablecoin_dau_symbol') }}
+    -- Phase 4 (chain×transfer_type) views are STANDALONE per Chris ratify tg 6036 —
+    -- the cube's natural grain (labeled_transfer_type) doesn't fit the SSOT's
+    -- (block_date, chain, contract_address, metric) uniqueness contract without an
+    -- encoding workaround that would conflate dimensions + commit future SSOT pivots
+    -- to a coupling they'd have to unwind. Tracked at issue #5012 (SSOT-design
+    -- followup). Same Option C precedent as Phase 3 by_entity (#4991) + issue #4990.
 ),
 
 -- Restrict the daily incremental to a small window. The views internally cap at

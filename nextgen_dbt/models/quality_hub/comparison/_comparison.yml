@@ -487,6 +487,126 @@ models:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
 
+  # ---------- Phase 4 chain×transfer_type-grain comparison views (STANDALONE) ----------
+  # Consume agg_daily_evm_token_metrics_chain_transfer_type paired `_raw` + `_scrubbed`
+  # columns directly. Natural-key grain (block_date, chain, labeled_transfer_type) is
+  # preserved — NO sentinel encoding into contract_address. Views are STANDALONE per
+  # Chris ratify tg 6036 — not pivoted into agg_comparison_chain_contract_date SSOT
+  # since the (labeled_transfer_type) dimension doesn't fit the SSOT's (block_date,
+  # chain, contract_address, metric) uniqueness contract without an encoding that
+  # would conflate dimensions + commit future SSOT pivots to a coupling they'd have
+  # to unwind. SSOT-integration design is a deliberate follow-up; tracked at the
+  # SSOT-design GitHub issue. Same Option C precedent as Phase 3 by_entity (#4991)
+  # + parallel question at issue #4990 (by_entity-grain SSOT design).
+  #
+  # Legacy lacks transfer_type decomposition; legacy_value is always NULL → per-row
+  # status is always 'info'. Useful diagnostic: `_scrubbed` vs `_raw` per (chain,
+  # transfer_type) — surfaces internal-nextgen drift from the cube's filter shape.
+
+  - name: vw_comparison_stablecoin_transfer_volume_chain_transfer_type
+    description: |
+      Stablecoin transfer volume per (block_date, chain, labeled_transfer_type) sourced
+      from the chain×transfer_type-grain cube. Long-form three-way. Consumes
+      agg_daily_evm_token_metrics_chain_transfer_type.transfer_volume_usd_{raw,scrubbed}.
+      STANDALONE — not in SSOT per Chris ratify tg 6036. Legacy lacks transfer_type
+      decomposition; legacy_value always NULL → status='info'. Useful diagnostic:
+      `_scrubbed` vs `_raw` per (chain, transfer_type).
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: labeled_transfer_type
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+
+  - name: vw_comparison_stablecoin_transfer_count_chain_transfer_type
+    description: |
+      Stablecoin transfer count per (block_date, chain, labeled_transfer_type) sourced
+      from the chain×transfer_type-grain cube. Long-form three-way. Consumes
+      agg_daily_evm_token_metrics_chain_transfer_type.transfer_count_{raw,scrubbed}.
+      STANDALONE — not in SSOT per Chris ratify tg 6036. Legacy NULL → status='info'.
+      Useful diagnostic: `_scrubbed` vs `_raw` per (chain, transfer_type).
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: labeled_transfer_type
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+
+  - name: vw_comparison_stablecoin_dau_chain_transfer_type
+    description: |
+      Stablecoin DAU per (block_date, chain, labeled_transfer_type) sourced from the
+      chain×transfer_type-grain cube. Long-form three-way. Consumes
+      agg_daily_evm_token_metrics_chain_transfer_type.unique_senders_{raw,scrubbed}.
+      STANDALONE — not in SSOT per Chris ratify tg 6036. Legacy NULL → status='info'.
+      Useful diagnostic: `_scrubbed` vs `_raw` per (chain, transfer_type) — surfaces
+      senders dropped by the `amount_usd_legacy > 0` filter.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: labeled_transfer_type
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+
   # ---------- Pivoted cubes ----------
 
   - name: agg_comparison_chain_contract_date

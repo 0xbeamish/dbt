@@ -73,26 +73,36 @@
 ) }}
 
 -- Phase 1.3 of metrics-mart v1 per documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
+-- WIDE-CUBE design — paired `_raw` + `_scrubbed` columns for 3 metrics for diagnostic
+-- B↔C parity at the per-(chain, transfer_type) grain (transfer_volume_usd, transfer_count,
+-- unique_senders). Other measures stay bare at this grain; extend if downstream demand emerges.
+--
 -- Chain + transfer-type grain — "Ethereum cex_deposit DAU across all in-scope asset classes"
 -- shape. Per-chain per-transfer-type unique_senders is fresh at this grain (no cross-token
 -- double-count).
+--
+-- `_scrubbed` semantic (transfer_type IS in grain — consumer filters mint/burn at query time):
+--   - amount_usd_legacy > 0 (mirrors legacy stablecoin_metrics_all.sql:16; COALESCE-to-1
+--     pricing per waterfall_stablecoin_prices.sql:39 `else 1` for stablecoin universe).
+--   - NO labeled_transfer_type carve-out — same shape as the symbol_transfer_type cube
+--     and SSOT agg_daily_evm_token_transfer_metrics; consumers filter mint/burn at query
+--     time using the labeled_transfer_type column in the grain.
+--
+-- Phase 4 of the 4-PR flavor-pair initiative — extends this chain×transfer_type cube to
+-- match Phase 1 (chain×token), Phase 2 (symbol, symbol×transfer_type), Phase 3 (by_entity).
+-- See multi-lens synthesis: 2026-05-20-dbt-metrics-evm-multilens-synthesis.md.
 
-with stablecoin_transfers as (
-    select *
-    from {{ ref("vw_evm_token_transfers_labeled") }}
-    where (
-        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-        {%- if fully_backfill_chains|length > 0 %}
-        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
-        or {{ build_chain_in_clause(fully_backfill_chains) }}
-        {%- endif %}
-    )
-      and token_asset_class = 'stablecoin'
-      {%- if only_run_chains|length > 0 %}
-      -- Path A: only_run_chains AND-wrap restricts staging to the named chains.
-      and {{ build_chain_in_clause(only_run_chains) }}
-      {%- endif %}
-),
+-- Phase 1 enrichment via legacy_all_filter — chain-grain target has NO contract_address,
+-- so §1.4 detection bridge is OMITTED (use_bridge=false). The macro emits the
+-- `stablecoin_transfers_enriched` CTE with `amount_usd_legacy = COALESCE(amount_usd, amount_native)`.
+{{ legacy_all_filter(
+    source_ref=ref('vw_evm_token_transfers_labeled'),
+    source_alias='ttl',
+    lookback_days=lookback_days,
+    fully_backfill_chains=fully_backfill_chains,
+    only_run_chains=only_run_chains,
+    use_bridge=false
+) }}
 
 daily_metrics as (
     select
@@ -102,17 +112,26 @@ daily_metrics as (
         token_asset_class,
         labeled_transfer_type,
 
-        sum(amount_usd) as transfer_volume_usd,
-        count(*) as transfer_count,
-        count(distinct transaction_hash) as unique_transactions,
-        count(distinct from_address) as unique_senders,
-        count(distinct to_address) as unique_receivers,
+        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
+        sum(amount_usd)                                                                       as transfer_volume_usd_raw,
+        count(*)                                                                              as transfer_count_raw,
+        count(distinct transaction_hash)                                                      as unique_transactions,
+        count(distinct from_address)                                                          as unique_senders_raw,
+        count(distinct to_address)                                                            as unique_receivers,
+
+        -- _scrubbed flavor: legacy `_all` filter set only — NO mint/burn carve-out at this
+        -- grain (transfer_type IS in GROUP BY; consumer filters at query time). Same shape
+        -- as agg_daily_evm_token_metrics_symbol_transfer_type and SSOT
+        -- agg_daily_evm_token_transfer_metrics.
+        sum(case when amount_usd_legacy > 0 then amount_usd_legacy else 0 end)                as transfer_volume_usd_scrubbed,
+        count(case when amount_usd_legacy > 0 then 1 end)                                     as transfer_count_scrubbed,
+        count(distinct case when amount_usd_legacy > 0 then from_address end)                 as unique_senders_scrubbed,
 
         sum(case when is_supply_increase_mint then amount_usd else 0 end) as mint_volume_usd,
         sum(case when is_supply_decrease_burn then amount_usd else 0 end) as burn_volume_usd,
         sum(case when is_supply_increase_release then amount_usd else 0 end) as release_volume_usd,
         sum(case when is_supply_decrease_deposit then amount_usd else 0 end) as deposit_volume_usd
-    from stablecoin_transfers
+    from stablecoin_transfers_enriched
     group by 1, 2, 3, 4, 5
 )
 
@@ -123,11 +142,16 @@ select
     token_asset_class,
     labeled_transfer_type,
 
-    transfer_volume_usd,
-    transfer_count,
+    transfer_volume_usd_raw,
+    transfer_count_raw,
     unique_transactions,
-    unique_senders,
+    unique_senders_raw,
     unique_receivers,
+
+    transfer_volume_usd_scrubbed,
+    transfer_count_scrubbed,
+    unique_senders_scrubbed,
+
     mint_volume_usd,
     burn_volume_usd,
     release_volume_usd,
@@ -141,11 +165,14 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd::varchar, '0'),
-        coalesce(transfer_count::varchar, '0'),
+        coalesce(transfer_volume_usd_raw::varchar, '0'),
+        coalesce(transfer_count_raw::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders::varchar, '0'),
+        coalesce(unique_senders_raw::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
+        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
+        coalesce(transfer_count_scrubbed::varchar, '0'),
+        coalesce(unique_senders_scrubbed::varchar, '0'),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),
         coalesce(release_volume_usd::varchar, '0'),
