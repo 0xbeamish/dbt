@@ -10,6 +10,7 @@
         cluster_by='block_date',
         partition_by={'field': 'block_date', 'data_type': 'date'},
         tags=['stellar', 'nextgen-stellar', 'iceberg-replication'],
+        group='stellar',
         incremental_strategy='merge',
         unique_key=['block_date', 'address', 'contract_address'],
         post_hook="{{ export_iceberg_metadata() }}"

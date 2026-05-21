@@ -10,20 +10,13 @@ groups:
       this design) sourced from SDF Hubble (crypto-stellar.crypto_stellar.*
       and hubble-261722.sdf_marts.*). BigQuery-native pipeline.
 
-  - name: stellar_metrics
+  - name: stellar_legacy
     owner:
       name: data-team
       email: data@artemis.xyz
     description: >
-      Nextgen Stellar Layer 2 chain aggregations (ez_stellar_metrics*,
-      dim_stellar_all_addresses) computed from Layer 1 GOLD facts. These
-      replicate slim daily to Snowflake PC_DBT_DB.PROD to feed the existing
-      bam_models/all_chains_* cross-chain leaderboards.
-
-  - name: stellar_core
-    owner:
-      name: data-team
-      email: data@artemis.xyz
-    description: >
-      Nextgen Stellar core / consumer-facing models — fact_stellar_stablecoin_transfers
-      (seed-filtered), labeled / as-of views. Reads Layer 1 GOLD facts.
+      Pre-nextgen Stellar staging models — ez_stellar_metrics*,
+      dim_stellar_all_addresses, fact_stellar_rolling_addresses, fact_stellar_soroban_*,
+      fact_stellar_wisdomtree_rwas*, and the legacy token-transfers iceberg view
+      that the BAM job reads. Routed to daily_stellar_job. Will retire once the
+      nextgen surface ratifies cross-chain parity.

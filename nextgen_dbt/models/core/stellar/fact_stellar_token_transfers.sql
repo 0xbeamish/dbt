@@ -4,7 +4,7 @@
     database='GOLD',
     schema='STELLAR',
     snowflake_warehouse='NEXTGEN_STELLAR_LARGE',
-    group='stellar_core'
+    group='stellar'
 ) }}
 
 {#

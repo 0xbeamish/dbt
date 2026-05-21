@@ -66,10 +66,10 @@
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STELLAR_LARGE', 'NEXTGEN_STELLAR_2XL')],
     snowflake_warehouse='NEXTGEN_STELLAR_LARGE',
     full_refresh=var("allow_full_refresh_stellar_address_balances", false),
-    tags=["stellar_core", "protect_from_full_refresh"],
+    tags=["stellar", "protect_from_full_refresh"],
     database="GOLD",
     schema="STELLAR",
-    group="stellar_core"
+    group="stellar"
 ) }}
 
 with source_transfers as (

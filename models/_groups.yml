@@ -33,3 +33,8 @@ groups:
     owner:
       name: Alex Weseley
       email: alex@artemisanalytics.xyz
+
+  - name: stellar_legacy
+    owner:
+      name: data-team
+      email: data@artemisanalytics.xyz

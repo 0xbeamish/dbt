@@ -403,11 +403,10 @@ groups:
   # =========================================================================
   # STELLAR
   # =========================================================================
+  # Single `stellar` group spans the medallion (chains/stellar/sdf_hubble/*)
+  # and the consumer layer (core/stellar/*). Routed to daily_nextgen_stellar_job
+  # in gokustats nextgen_transform.
   - name: stellar
-    owner:
-      name: Akhil
-      email: akhil@artemisanalytics.xyz
-  - name: stellar_core
     owner:
       name: Akhil
       email: akhil@artemisanalytics.xyz

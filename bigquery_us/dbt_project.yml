@@ -32,6 +32,15 @@ clean-targets:         # directories to be removed by `dbt clean`
 # using the `{{ config(...) }}` macro.
 models:
   artemis_dbt_bigquery_us:
+    staging:
+      stellar:
+        # Legacy ez_stellar_metrics* + dim_stellar_all_addresses + soroban +
+        # wisdomtree + token-transfers iceberg view. Routed to daily_stellar_job
+        # in gokustats primary_jobs/chain_jobs.py via groups("stellar_legacy").
+        # The six gold_stellar_*_iceberg.sql files in this directory belong to
+        # the nextgen pipeline and override this default with an explicit inline
+        # `group='stellar'` to stay in the nextgen Dagster group.
+        +group: stellar_legacy
     chains:
       stellar:
         +group: stellar

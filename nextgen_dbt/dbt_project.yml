@@ -1261,7 +1261,7 @@ models:
         +materialized: view
       stellar:
         +enabled: true
-        +group: stellar_core
+        +group: stellar
         +tags: ["stellar"]
         +database: GOLD
         +schema: STELLAR

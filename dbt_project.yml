@@ -44,6 +44,14 @@ models:
     bam_models:
       +tags: ["production"]
       +snowflake_warehouse: "DAILY_BAM"
+    projects:
+      stellar:
+        # Legacy stellar consumer-facing models (ez_stellar_metrics_by_*,
+        # ez_stellar_stablecoin_*). The cube-level inline `group="chain_ez_metrics"`
+        # / `"ez_metrics"` configs win for the few models that set them; the rest
+        # fall back to this default so daily_stellar_job's groups("stellar_legacy")
+        # selection picks them up.
+        +group: stellar_legacy
     staging:
       acala:
         +snowflake_warehouse: "ACALA"
@@ -160,6 +168,13 @@ models:
       standard_8d737a18:
         +tags: ["standard_8d737a18"]
         +snowflake_warehouse: "STANDARD_8D737A18"
+      stellar:
+        # Legacy staging-tier stellar models (fact_stellar_address_balances,
+        # fact_stellar_token_transfers, fact_stellar_stablecoin_*, etc.).
+        # Routed to daily_stellar_job via groups("stellar_legacy"). The
+        # nextgen surface lives in the bigquery_us + nextgen_dbt projects on
+        # the existing `stellar` group, untouched.
+        +group: stellar_legacy
       stride:
         +snowflake_warehouse: "STRIDE"
       sushiswap:
