@@ -283,6 +283,106 @@ models:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
 
+  # ---------- Symbol-grain views (Phase 2 of 4-PR flavor-pair initiative) ----------
+  # Consume agg_daily_evm_token_metrics_symbol paired `_raw`/`_scrubbed` columns
+  # directly. Emit chain='ethereum' literal + per-contract contract_address to fit
+  # the SSOT (block_date, chain, contract_address, metric) key — v1 ETH-only scope
+  # assumption; cross-chain expansion needs a Phase 3+ key-shape revisit.
+  # Ratified by Chris 2026-05-20 post multi-lens audit of nextgen_dbt/models/metrics/evm/.
+
+  - name: vw_comparison_stablecoin_transfer_volume_symbol
+    description: |
+      Stablecoin transfer volume per (block_date, chain, contract_address) sourced from
+      the symbol-grain cube directly (post-Phase-2 flavor-pair extension). Long-form
+      three-way (legacy + nextgen_scrubbed + nextgen_raw). Companion to the chain×token
+      variant; at v1 ETH-only scope identical to chain×token, would aggregate across
+      chains at cross-chain rollout. parity_status: parity_warn.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+
+  - name: vw_comparison_stablecoin_transfer_count_symbol
+    description: |
+      Stablecoin transfer count per (block_date, chain, contract_address) sourced from
+      the symbol-grain cube directly. Long-form three-way. Consumes
+      agg_daily_evm_token_metrics_symbol.transfer_count_{raw,scrubbed}. Companion to
+      vw_comparison_stablecoin_transfer_count_chain_token.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: vw_comparison_stablecoin_dau_symbol
+    description: |
+      Stablecoin DAU per (block_date, chain, contract_address) sourced from the
+      symbol-grain cube directly. Long-form three-way. Consumes
+      agg_daily_evm_token_metrics_symbol.unique_senders_{raw,scrubbed}. Symbol cube
+      DAU is grain-correct (GROUP BY collapses transfer_type); at ETH-only scope
+      identical to chain×token DAU for single-contract symbols.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: contract_address
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
   # ---------- Pivoted cubes ----------
 
   - name: agg_comparison_chain_contract_date
@@ -318,6 +418,9 @@ models:
                 - stablecoin_transfer_volume_chain_token
                 - stablecoin_transfer_count_chain_token
                 - stablecoin_dau_chain_token
+                - stablecoin_transfer_volume_symbol
+                - stablecoin_transfer_count_symbol
+                - stablecoin_dau_symbol
       - name: parity_status
         tests:
           - accepted_values:

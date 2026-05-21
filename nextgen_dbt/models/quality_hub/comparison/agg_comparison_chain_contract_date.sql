@@ -57,6 +57,17 @@ with all_sources as (
     select * from {{ ref('vw_comparison_stablecoin_transfer_count_chain_token') }}
     union all
     select * from {{ ref('vw_comparison_stablecoin_dau_chain_token') }}
+    -- symbol-grain (Phase 2 of 4-PR flavor-pair initiative). Consumes
+    -- agg_daily_evm_token_metrics_symbol paired `_raw` + `_scrubbed` columns directly.
+    -- Emits chain='ethereum' literal + per-contract contract_address — v1 ETH-only
+    -- scope assumption (each symbol resolves 1:1 to a single (chain, contract)).
+    -- Cross-chain expansion needs a key-shape revisit (Phase 3+ follow-up).
+    union all
+    select * from {{ ref('vw_comparison_stablecoin_transfer_volume_symbol') }}
+    union all
+    select * from {{ ref('vw_comparison_stablecoin_transfer_count_symbol') }}
+    union all
+    select * from {{ ref('vw_comparison_stablecoin_dau_symbol') }}
 ),
 
 -- Restrict the daily incremental to a small window. The views internally cap at
@@ -218,7 +229,8 @@ select
     -- Transfer-side metrics headline A↔B only; A↔C and B↔C are diagnostics.
     -- Keep this metric list in sync with agg_comparison_chain_date status_overall.
     -- Balance/external metrics have no parity arm and keep the old worst-of axes.
-    -- chain×token-grain pilot variants share transfer-side semantic.
+    -- chain×token-grain pilot (Phase 1) + symbol-grain (Phase 2) variants share
+    -- transfer-side semantic.
     case
         when metric in (
             'stablecoin_transfer_volume_all',
@@ -227,7 +239,10 @@ select
             'stablecoin_dau',
             'stablecoin_transfer_volume_chain_token',
             'stablecoin_transfer_count_chain_token',
-            'stablecoin_dau_chain_token'
+            'stablecoin_dau_chain_token',
+            'stablecoin_transfer_volume_symbol',
+            'stablecoin_transfer_count_symbol',
+            'stablecoin_dau_symbol'
         ) then status_legacy_vs_scrubbed
         when status_legacy_vs_raw = 'fail' or status_raw_vs_external = 'fail' then 'fail'
         when status_legacy_vs_raw = 'warn' or status_raw_vs_external = 'warn' then 'warn'

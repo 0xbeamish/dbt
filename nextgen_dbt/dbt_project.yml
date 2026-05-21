@@ -1832,6 +1832,27 @@ vars:
             absolute_floor: 1
             direction: bidirectional
             parity_status: parity_warn
+          # symbol-grain (Phase 2 of 4-PR flavor-pair initiative).
+          # Bands mirror the all-grain siblings 1:1 — see contracts/validation_thresholds.yml
+          # for the authoring rationale.
+          stablecoin_transfer_volume_symbol:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 1000000000
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_transfer_count_symbol:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_dau_symbol:
+            warn_relative: 0.01
+            fail_relative: 0.03
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
       external_pegs:
         sources:
           coingecko:

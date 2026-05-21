@@ -224,6 +224,32 @@ modules:
         direction: bidirectional
         parity_status: parity_warn
 
+      # ---------- symbol-grain (Phase 2 of 4-PR flavor-pair initiative) ----------
+      # Comparison views that consume agg_daily_evm_token_metrics_symbol paired
+      # `_raw` + `_scrubbed` columns directly. Bands mirror the per-metric all-grain
+      # siblings 1:1 (transfer_volume_symbol ← transfer_volume_all bands; etc.)
+      # since the underlying invariants are identical — only the source-grain differs.
+      stablecoin_transfer_volume_symbol:
+        warn_relative: 0.001              # mirrors stablecoin_transfer_volume_all
+        fail_relative: 0.005
+        absolute_floor: 1000000000        # USD
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_transfer_count_symbol:
+        # Mirrors stablecoin_transfer_count (parity_index metric_name=stablecoin_daily_txns).
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 1                 # discrete-count floor (transfers)
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_dau_symbol:
+        # Mirrors stablecoin_dau — same ~3% empirical substrate floor per Joanna v2 decomp.
+        warn_relative: 0.01
+        fail_relative: 0.03
+        absolute_floor: 1                 # discrete-count floor (addresses)
+        direction: bidirectional
+        parity_status: parity_warn
+
   external_pegs:
 
     # Source registry per master plan §11 A1 reshape.
