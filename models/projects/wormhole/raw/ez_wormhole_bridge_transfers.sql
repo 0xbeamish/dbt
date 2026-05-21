@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="WORMHOLE",
-        database="wormhole",
-        schema="raw",
-        alias="ez_bridge_transfers",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

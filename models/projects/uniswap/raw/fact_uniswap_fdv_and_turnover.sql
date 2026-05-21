@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="UNISWAP_SM",
-        database="uniswap",
-        schema="raw",
-        alias="fact_fdv_and_turnover",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 
