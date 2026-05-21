@@ -383,6 +383,110 @@ models:
           - accepted_values:
               values: ['pass', 'warn', 'fail', 'info']
 
+  # ---------- by_entity-grain views (Phase 3 of 4-PR flavor-pair initiative) ----------
+  # Consume agg_daily_evm_token_metrics_by_entity paired `_raw`/`_scrubbed` columns.
+  # Standalone for now per Chris ratify 2026-05-20 (Option C) — NOT pivoted into
+  # agg_comparison_chain_contract_date SSOT because by_entity grain (artemis_protocol_id)
+  # doesn't fit the chain×contract SSOT key shape. SSOT-integration design tracked at #4990.
+
+  - name: vw_comparison_stablecoin_transfer_volume_by_entity
+    description: |
+      Stablecoin transfer volume per (block_date, chain, artemis_protocol_id) sourced
+      from the by_entity-grain cube. Long-form three-way (legacy + nextgen_scrubbed +
+      nextgen_raw). Legacy arm SUMs fact_ethereum_stablecoin_metrics_all rolled up via
+      JOIN to gold_protocol_contracts.artemis_protocol_id. Nextgen arms SUM
+      agg_daily_evm_token_metrics_by_entity.transfer_volume_usd_{raw,scrubbed} across
+      labeled_transfer_type (additive aggregation closed under SUM).
+      parity_status: parity_warn.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: artemis_protocol_id
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+      - name: parity_status
+        tests:
+          - accepted_values:
+              values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only']
+
+  - name: vw_comparison_stablecoin_transfer_count_by_entity
+    description: |
+      Stablecoin transfer count per (block_date, chain, artemis_protocol_id) sourced
+      from the by_entity-grain cube. Long-form three-way. Consumes
+      agg_daily_evm_token_metrics_by_entity.transfer_count_{raw,scrubbed} SUM-across-
+      transfer_type. Legacy arm joins fact_ethereum_stablecoin_metrics_all to
+      gold_protocol_contracts and SUMs stablecoin_daily_txns to entity grain.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: artemis_protocol_id
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
+  - name: vw_comparison_stablecoin_dau_by_entity
+    description: |
+      Stablecoin DAU per (block_date, chain, artemis_protocol_id). Long-form three-way.
+      DAU is non-additive — the by_entity cube's unique_senders_{raw,scrubbed} are at
+      (entity, transfer_type) grain and CANNOT be summed across transfer_type to entity
+      grain. View re-derives DAU via agg_daily_evm_token_address_metrics (which carries
+      from_address in grain) JOIN to gold_protocol_contracts.artemis_protocol_id,
+      COUNT(DISTINCT from_address) GROUP BY entity-day. Legacy arm mirrors via JOIN +
+      COUNT(DISTINCT from_address) on fact_ethereum_stablecoin_metrics_all.
+    columns:
+      - name: block_date
+        tests:
+          - not_null
+      - name: chain
+        tests:
+          - not_null
+      - name: artemis_protocol_id
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['legacy', 'nextgen_scrubbed', 'nextgen_raw']
+      - name: status
+        tests:
+          - accepted_values:
+              values: ['pass', 'warn', 'fail', 'info']
+
   # ---------- Pivoted cubes ----------
 
   - name: agg_comparison_chain_contract_date

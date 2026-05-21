@@ -250,6 +250,34 @@ modules:
         direction: bidirectional
         parity_status: parity_warn
 
+      # ---------- by_entity-grain (Phase 3 of 4-PR flavor-pair initiative) ----------
+      # Comparison views standalone for now per Chris ratify 2026-05-20 (Option C) —
+      # NOT pivoted into agg_comparison_chain_contract_date SSOT because entity-grain
+      # key (artemis_protocol_id) doesn't fit the chain×contract SSOT shape. SSOT
+      # integration design tracked at #4990. Bands mirror the all-grain siblings 1:1
+      # (transfer_volume_by_entity ← transfer_volume_all bands; etc.) — same parity
+      # semantic, only source-grain differs.
+      stablecoin_transfer_volume_by_entity:
+        warn_relative: 0.001              # mirrors stablecoin_transfer_volume_all
+        fail_relative: 0.005
+        absolute_floor: 1000000000        # USD
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_transfer_count_by_entity:
+        # Mirrors stablecoin_transfer_count (parity_index metric_name=stablecoin_daily_txns).
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 1                 # discrete-count floor (transfers)
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_dau_by_entity:
+        # Mirrors stablecoin_dau — same ~3% empirical substrate floor per Joanna v2 decomp.
+        warn_relative: 0.01
+        fail_relative: 0.03
+        absolute_floor: 1                 # discrete-count floor (addresses)
+        direction: bidirectional
+        parity_status: parity_warn
+
   external_pegs:
 
     # Source registry per master plan §11 A1 reshape.

@@ -1,4 +1,5 @@
 -- metric_hash_version: v1
+-- depends_on: {{ ref('gold_protocol_contracts') }}
 {% set lookback_days = get_lookback_days(default_days=7) %}
 {% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
 {% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
@@ -18,26 +19,27 @@
 {{ apply_metrics_chain_presence_detection(only_run_chains, fully_backfill_chains) }}
 
 {# --- Phase 1.10 entity-grain spatial rollup (Joanna B1 closure) ---
-   Aggregates the contract-grain cube (§1.1) up to (chain, protocol-entity, transfer_type)
-   via gold_protocol_contracts.artemis_protocol_id. Source for the §2.5 EZ_*_METRICS
-   generator per §A3 ratification 2026-04-23 (Option 1) — no dim_entity_to_contracts seed
-   required, the join rides gold_protocol_contracts directly.
+   Aggregates upstream labeled view up to (chain, protocol-entity, transfer_type) via
+   gold_protocol_contracts.artemis_protocol_id. Source for the §2.5 EZ_*_METRICS
+   generator per §A3 ratification 2026-04-23 (Option 1) — no dim_entity_to_contracts
+   seed required, the join rides gold_protocol_contracts directly.
 
-   Additive metrics SUM from the daily contract-grain sibling. Distinct-counts
-   (unique_senders / unique_receivers / unique_transactions) recompute fresh against
-   vw_evm_token_transfers_labeled at the entity grain per §A5 (DIRECT, not derivation) —
-   SUM-from-contract-grain would double-count a wallet (or transaction) active in multiple
-   contracts under the same entity (e.g. a wallet holding both USDC and USDP, both under
-   'circle'; or a single transaction transferring both in one batch). unique_transactions
-   was rerouted onto the §A5 path post-rollout per #4004 — it had retained the SUM path
-   because txn_hash distinct counts compose additively across DAYS but NOT across
-   sibling-contract rows on the same day at this grain.
+   POST-2026-05-20 SHAPE (Phase 3 of 4-PR flavor-pair initiative). The cube previously
+   read additive metrics from agg_daily_evm_token_transfer_metrics and recomputed
+   distinct counts from vw_evm_token_transfers_labeled in a separate CTE. That dual-source
+   pattern is replaced with a single legacy_all_filter pass over the labeled view: the
+   SSOT cube no longer exposes bare `transfer_volume_usd` / `transfer_count` columns
+   (only `_raw` + `_scrubbed`), so re-routing through legacy_all_filter at this grain
+   eliminates the by_entity-SSOT shape coupling. Costs are equivalent (one stablecoin-
+   scoped scan of the labeled view, single GROUP BY pass) — chain-grain sibling
+   uses the same shape.
 
    §1.4 detection bridge OMITTED — entity grain has no contract_address column on the
-   target table, so a contract-flavored DELETE pred would parse-fail. The 7-day lookback
-   absorbs in-window asset_class reclassifications; older reclassifications follow the
-   chain-grain operational stance — full-refresh required, gated by
-   allow_full_refresh_token_metrics_by_entity. Bridge plumbing dropped per PR 1.3 lesson.
+   target table, so a contract-flavored DELETE pred would parse-fail at MERGE time.
+   `legacy_all_filter(use_bridge=false)` matches chain-grain operational stance. The
+   7-day lookback absorbs in-window asset_class reclassifications; older
+   reclassifications require full-refresh (gated by
+   allow_full_refresh_token_metrics_by_entity).
 
    SCD2 drift trade-off (documented at schema.yml description level too): artemis_protocol_id
    / protocol_code / protocol_name resolve via gold_protocol_contracts.is_current=TRUE at
@@ -90,10 +92,31 @@
     contract={"enforced": true}
 ) }}
 
--- depends_on: {{ ref('agg_daily_evm_token_transfer_metrics') }}
--- depends_on: {{ ref('vw_evm_token_transfers_labeled') }}
+-- Phase 1.10 + Phase 3 of 4-PR flavor-pair initiative (ratified 2026-05-20).
+-- WIDE-CUBE design — emits paired `_raw` + `_scrubbed` columns for the 3 metrics
+-- targeted by QH by_entity comparison views (transfer_volume_usd, transfer_count,
+-- unique_senders). Other measures stay bare at this grain; extend if downstream demand
+-- emerges.
+--
+-- Entity grain (labeled_transfer_type IS IN grain) — `_scrubbed` filter is JUST
+-- `amount_usd_legacy > 0` (mirrors SSOT agg_daily_evm_token_transfer_metrics pattern).
+-- No mint/burn carve-out is required at this grain because labeled_transfer_type stays
+-- in GROUP BY; consumers filter mint/burn at query time. Differs from chain-grain +
+-- chain×token-grain where labeled_transfer_type is COLLAPSED and the carve-out must be
+-- baked into the CASE-WHEN.
 
-with contract_to_entity as (
+-- Phase 1 enrichment via legacy_all_filter — entity grain has no contract_address in
+-- target schema, so use_bridge=false (chain-grain operational stance).
+{{ legacy_all_filter(
+    source_ref=ref('vw_evm_token_transfers_labeled'),
+    source_alias='ttl',
+    lookback_days=lookback_days,
+    fully_backfill_chains=fully_backfill_chains,
+    only_run_chains=only_run_chains,
+    use_bridge=false
+) }}
+
+contract_to_entity as (
     select
         artemis_chain_id,
         lower(contract_address) as contract_address,
@@ -106,113 +129,46 @@ with contract_to_entity as (
       and artemis_protocol_id is not null
 ),
 
-additive as (
+daily_metrics as (
     select
-        c.block_date,
-        c.artemis_chain_id,
-        c.chain,
+        ste.block_date,
+        ste.artemis_chain_id,
+        ste.chain,
         e.artemis_protocol_id,
         e.protocol_code,
         e.protocol_name,
-        c.labeled_transfer_type,
+        ste.labeled_transfer_type,
 
-        sum(c.transfer_volume_usd) as transfer_volume_usd,
-        sum(c.transfer_volume_native)::float as transfer_volume_native,
-        sum(c.transfer_count) as transfer_count,
-        -- unique_transactions intentionally NOT summed from contract grain — see fresh_dau (§A5, #4004).
-        sum(c.mint_volume_usd) as mint_volume_usd,
-        sum(c.mint_volume_native)::float as mint_volume_native,
-        sum(c.burn_volume_usd) as burn_volume_usd,
-        sum(c.burn_volume_native)::float as burn_volume_native,
-        sum(c.release_volume_usd) as release_volume_usd,
-        sum(c.release_volume_native)::float as release_volume_native,
-        sum(c.deposit_volume_usd) as deposit_volume_usd,
-        sum(c.deposit_volume_native)::float as deposit_volume_native
-    from {{ ref('agg_daily_evm_token_transfer_metrics') }} c
+        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
+        sum(ste.amount_usd)                                                                       as transfer_volume_usd_raw,
+        sum(ste.amount_native)::float                                                             as transfer_volume_native,
+        count(*)                                                                                  as transfer_count_raw,
+        count(distinct ste.transaction_hash)                                                      as unique_transactions,
+        count(distinct ste.from_address)                                                          as unique_senders_raw,
+        count(distinct ste.to_address)                                                            as unique_receivers,
+
+        -- _scrubbed flavor: legacy `_all` filter set baked in via CASE-WHEN. At by_entity grain
+        -- labeled_transfer_type stays in GROUP BY — no mint/burn carve-out needed. Mirrors
+        -- agg_daily_evm_token_transfer_metrics SSOT pattern at the same shape.
+        sum(case when ste.amount_usd_legacy > 0 then ste.amount_usd_legacy else 0 end)             as transfer_volume_usd_scrubbed,
+        count(case when ste.amount_usd_legacy > 0 then 1 end)                                      as transfer_count_scrubbed,
+        count(distinct case when ste.amount_usd_legacy > 0 then ste.from_address end)              as unique_senders_scrubbed,
+
+        -- Supply-impact metrics: transfer_type predicate is itself the row selector; bare
+        -- (no flavor pair) — no current QH by_entity comparison consumer.
+        sum(case when ste.is_supply_increase_mint then ste.amount_usd else 0 end)                  as mint_volume_usd,
+        sum(case when ste.is_supply_increase_mint then ste.amount_native else 0 end)::float        as mint_volume_native,
+        sum(case when ste.is_supply_decrease_burn then ste.amount_usd else 0 end)                  as burn_volume_usd,
+        sum(case when ste.is_supply_decrease_burn then ste.amount_native else 0 end)::float        as burn_volume_native,
+        sum(case when ste.is_supply_increase_release then ste.amount_usd else 0 end)               as release_volume_usd,
+        sum(case when ste.is_supply_increase_release then ste.amount_native else 0 end)::float     as release_volume_native,
+        sum(case when ste.is_supply_decrease_deposit then ste.amount_usd else 0 end)               as deposit_volume_usd,
+        sum(case when ste.is_supply_decrease_deposit then ste.amount_native else 0 end)::float     as deposit_volume_native
+    from stablecoin_transfers_enriched ste
     join contract_to_entity e
-        on c.artemis_chain_id = e.artemis_chain_id
-       and lower(c.contract_address) = e.contract_address
-    where (
-        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-        {%- if fully_backfill_chains|length > 0 %}
-        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
-        or {{ build_chain_in_clause(fully_backfill_chains, table_alias='c') }}
-        {%- endif %}
-    )
-    {%- if only_run_chains|length > 0 %}
-    -- Path A: only_run_chains AND-wrap restricts the additive read to the named chains.
-    -- Mirrors fresh_dau below — both source CTEs see the same chain scope.
-    and {{ build_chain_in_clause(only_run_chains, table_alias='c') }}
-    {%- endif %}
+        on ste.artemis_chain_id = e.artemis_chain_id
+       and lower(ste.contract_address) = e.contract_address
     group by 1, 2, 3, 4, 5, 6, 7
-),
-
-fresh_dau as (
-    -- DIRECT from labeled view per §A5 (ratified 2026-04-23 11:17 UTC). Distinct counts
-    -- must be recomputed at the entity grain — SUM(unique_senders) from the contract-grain
-    -- sibling would double-count wallets active in multiple contracts under the same entity
-    -- (e.g. a wallet holding both USDC and USDP under 'circle'). unique_transactions was
-    -- rerouted onto this same DIRECT path per #4004 — a single transaction touching multiple
-    -- contracts under the same entity (one ABI call moving USDC + USDP) gets SUM-double-counted
-    -- when composed from contract grain.
-    select
-        tt.block_date,
-        tt.artemis_chain_id,
-        e.artemis_protocol_id,
-        tt.labeled_transfer_type,
-
-        count(distinct tt.from_address) as unique_senders,
-        count(distinct tt.to_address) as unique_receivers,
-        count(distinct tt.transaction_hash) as unique_transactions
-    from {{ ref('vw_evm_token_transfers_labeled') }} tt
-    join contract_to_entity e
-        on tt.artemis_chain_id = e.artemis_chain_id
-       and lower(tt.contract_address) = e.contract_address
-    where tt.token_asset_class = 'stablecoin'
-      and (
-          {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-          {%- if fully_backfill_chains|length > 0 %}
-          -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
-          or {{ build_chain_in_clause(fully_backfill_chains, table_alias='tt') }}
-          {%- endif %}
-      )
-      {%- if only_run_chains|length > 0 %}
-      -- Path A: only_run_chains AND-wrap restricts fresh_dau staging — mirrors additive above.
-      and {{ build_chain_in_clause(only_run_chains, table_alias='tt') }}
-      {%- endif %}
-    group by 1, 2, 3, 4
-),
-
-joined as (
-    select
-        a.block_date,
-        a.artemis_chain_id,
-        a.chain,
-        a.artemis_protocol_id,
-        a.protocol_code,
-        a.protocol_name,
-        a.labeled_transfer_type,
-
-        a.transfer_volume_usd,
-        a.transfer_volume_native,
-        a.transfer_count,
-        f.unique_transactions,
-        f.unique_senders,
-        f.unique_receivers,
-        a.mint_volume_usd,
-        a.mint_volume_native,
-        a.burn_volume_usd,
-        a.burn_volume_native,
-        a.release_volume_usd,
-        a.release_volume_native,
-        a.deposit_volume_usd,
-        a.deposit_volume_native
-    from additive a
-    left join fresh_dau f
-        on a.block_date = f.block_date
-       and a.artemis_chain_id = f.artemis_chain_id
-       and a.artemis_protocol_id = f.artemis_protocol_id
-       and a.labeled_transfer_type = f.labeled_transfer_type
 )
 
 select
@@ -224,12 +180,17 @@ select
     protocol_name,
     labeled_transfer_type,
 
-    transfer_volume_usd,
+    transfer_volume_usd_raw,
     transfer_volume_native,
-    transfer_count,
+    transfer_count_raw,
     unique_transactions,
-    unique_senders,
+    unique_senders_raw,
     unique_receivers,
+
+    transfer_volume_usd_scrubbed,
+    transfer_count_scrubbed,
+    unique_senders_scrubbed,
+
     mint_volume_usd,
     mint_volume_native,
     burn_volume_usd,
@@ -251,12 +212,15 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd::varchar, '0'),
+        coalesce(transfer_volume_usd_raw::varchar, '0'),
         coalesce(transfer_volume_native::varchar, '0'),
-        coalesce(transfer_count::varchar, '0'),
+        coalesce(transfer_count_raw::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders::varchar, '0'),
+        coalesce(unique_senders_raw::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
+        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
+        coalesce(transfer_count_scrubbed::varchar, '0'),
+        coalesce(unique_senders_scrubbed::varchar, '0'),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(mint_volume_native::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),
@@ -271,4 +235,4 @@ select
     block_date as data_through_date,
     current_timestamp::timestamp_ntz as last_loaded_at,
     {% if flags.FULL_REFRESH %}true{% else %}false{% endif %} as is_backfill_in_progress
-from joined
+from daily_metrics
