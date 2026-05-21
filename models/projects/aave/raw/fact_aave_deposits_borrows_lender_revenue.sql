@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="AAVE",
-        database="aave",
-        schema="raw",
-        alias="fact_aave_deposits_borrows_lender_revenue",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

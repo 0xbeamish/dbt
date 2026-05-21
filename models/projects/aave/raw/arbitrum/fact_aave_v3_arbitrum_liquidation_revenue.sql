@@ -3,9 +3,8 @@
         materialized="incremental",
         snowflake_warehouse="AAVE",
         unique_key=["tx_hash", "event_index"],
-        database="aave",
-        schema="raw",
-        alias="fact_v3_arbitrum_liquidation_revenue",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -3,9 +3,8 @@
         materialized="incremental",
         unique_key = ["date", "reserve"],
         snowflake_warehouse="AAVE",
-        database="aave",
-        schema="raw",
-        alias="fact_v3_avalanche_deposits_borrows_int",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="AAVE",
-        database="aave",
-        schema="raw",
-        alias="fact_v3_optimism_reserve_factor_revenue",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized = 'table',
         snowflake_warehouse = 'AAVE',
-        database = 'AAVE',
-        schema = 'RAW',
-        alias = 'aave_risk_free_rate'
+        database = 'RESULTS',
+        schema = 'EZ_METRICS_RAW',
     )
 }}
 

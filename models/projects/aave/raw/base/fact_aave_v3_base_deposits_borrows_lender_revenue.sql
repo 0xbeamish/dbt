@@ -1,9 +1,8 @@
 {{
     config(
         materialized="table",
-        database="aave",
-        schema="raw",
-        alias="fact_v3_base_deposits_borrows_lender_revenue",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         snowflake_warehouse="AAVE",
     )
 }}

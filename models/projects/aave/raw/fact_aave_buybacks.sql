@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="AAVE",
-        database="aave",
-        schema="raw",
-        alias="fact_aave_buybacks",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         unique_key="date",
     )
 }}

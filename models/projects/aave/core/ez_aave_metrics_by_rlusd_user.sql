@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="AAVE",
-        database="aave",
-        schema="core",
-        alias="ez_metrics_by_rlusd_user",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         group="ez_metrics",
         tags=["ez_metrics", "production"],
     )

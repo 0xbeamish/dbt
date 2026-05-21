@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="AAVE",
-        database="aave",
-        schema="raw",
-        alias="raw_v2_polygon_rpc_data",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 
