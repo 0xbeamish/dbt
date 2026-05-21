@@ -4,9 +4,8 @@
         materialized="incremental",
         unique_key=["date", "app"],
         snowflake_warehouse="SOLANA_XLG",
-        database="solana",
-        schema="core",
-        alias="ez_metrics_by_application_v2",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         incremental_predicates = [
             "DATE(DBT_INTERNAL_DEST.date) >= dateadd(day, IFF(DAYOFWEEK(CURRENT_DATE) = 6, -95, -35), sysdate())"
         ],

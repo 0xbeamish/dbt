@@ -4,9 +4,8 @@
         materialized="incremental",
         unique_key=["date", "category"],
         snowflake_warehouse="polygon",
-        database="polygon",
-        schema="core",
-        alias="ez_metrics_by_category_v2",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         incremental_predicates = [
             "DBT_INTERNAL_DEST.date >= dateadd(day, -5, sysdate())"
         ],

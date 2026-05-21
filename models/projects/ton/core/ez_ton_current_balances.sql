@@ -1,9 +1,8 @@
 {{
     config(
         materialized="view",
-        database="ton",
-        schema="core",
-        alias="ez_current_balances",
+        database="RESULTS",
+        schema="EZ_METRICS",
         snowflake_warehouse="TON_MD",
     )
 }}

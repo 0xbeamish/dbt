@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="TON",
-        database="ton",
-        schema="raw",
-        alias="ez_p2p_stablecoin_transfers",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

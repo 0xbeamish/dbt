@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="TON",
-        database="ton",
-        schema="core",
-        alias="ez_app_open_league",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
 }}
 SELECT 

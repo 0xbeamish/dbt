@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="solana_xlg",
-        database="solana",
-        schema="core",
-        alias="ez_app_cohort_retention",
+        database="RESULTS",
+        schema="EZ_METRICS",
         tags=["ai_agent_enabled", "production"]
     )
  }}

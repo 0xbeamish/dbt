@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="SUI",
-        database="sui",
-        schema="core",
-        alias="ez_metrics_by_contract_v2",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ai_agent_enabled", "production"]
     )
 }}

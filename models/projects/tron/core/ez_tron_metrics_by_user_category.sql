@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         unique_key=["date", "user_category"],
-        database="tron",
-        schema="core",
-        alias="ez_metrics_by_user_category",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         snowflake_warehouse="TRON_LG",
         tags=["ai_agent_enabled", "production"]
     )

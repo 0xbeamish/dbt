@@ -2,8 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="POLYMARKET",
-        database="polymarket",
-        schema="raw",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         unique_key="trade_id",
         incremental_strategy="delete+insert",
         incremental_predicates=["DBT_INTERNAL_DEST.trade_timestamp >= dateadd(day, -14, sysdate())"],

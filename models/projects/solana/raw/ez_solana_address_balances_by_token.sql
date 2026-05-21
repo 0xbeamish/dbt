@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="SOLANA",
-        database="solana",
-        schema="raw",
-        alias="ez_address_balances_by_token",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

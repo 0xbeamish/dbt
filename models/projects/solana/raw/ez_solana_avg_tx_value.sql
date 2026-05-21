@@ -3,8 +3,8 @@
         materialized='incremental',
         unique_key=['date'],
         snowflake_warehouse="solana",
-        database="solana",
-        schema="raw",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         incremental_strategy="merge"
     ) 
 }}

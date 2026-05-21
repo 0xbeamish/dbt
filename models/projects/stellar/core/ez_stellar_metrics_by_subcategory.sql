@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="STELLAR",
-        database="stellar",
-        schema="core",
-        alias="ez_metrics_by_subcategory",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
     )

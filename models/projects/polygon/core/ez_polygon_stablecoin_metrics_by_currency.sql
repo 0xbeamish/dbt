@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         unique_key=["date", "symbol"],
-        database="polygon",
-        schema="core",
-        alias="ez_stablecoin_metrics_by_currency",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         snowflake_warehouse="STABLECOIN_V2_LG_2",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],

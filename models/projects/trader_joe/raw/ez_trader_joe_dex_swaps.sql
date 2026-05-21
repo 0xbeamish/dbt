@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="TRADER_JOE",
-        database="trader_joe",
-        schema="raw",
-        alias="ez_dex_swaps",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

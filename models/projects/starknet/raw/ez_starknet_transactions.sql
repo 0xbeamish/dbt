@@ -4,9 +4,8 @@
         materialized="incremental",
         unique_key="tx_hash",
         snowflake_warehouse="STARKNET_SM",
-        database="starknet",
-        schema="raw",
-        alias="ez_transactions",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

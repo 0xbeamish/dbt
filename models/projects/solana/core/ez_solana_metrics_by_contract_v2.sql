@@ -4,9 +4,8 @@
         materialized="incremental",
         unique_key=["contract_address", "date"],
         snowflake_warehouse="SOLANA_XLG",
-        database="solana",
-        schema="core",
-        alias="ez_metrics_by_contract_v2",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ai_agent_enabled", "production"]
     )
 }}
