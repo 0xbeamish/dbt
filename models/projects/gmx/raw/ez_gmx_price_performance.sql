@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="GMX",
-        database="gmx",
-        schema="raw",
-        alias="ez_price_performance",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

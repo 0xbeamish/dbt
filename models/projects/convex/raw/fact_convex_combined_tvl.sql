@@ -1,8 +1,7 @@
 {{ config(
     materialized='table',
-    database='CONVEX',
-    schema='raw',
-    alias='fact_convex_combined_tvl',
+    database='RESULTS',
+    schema='EZ_METRICS_RAW',
     snowflake_warehouse='CONVEX'
 ) }}
 

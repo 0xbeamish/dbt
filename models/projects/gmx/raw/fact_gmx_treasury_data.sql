@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="GMX",
-        database="gmx",
-        schema="raw",
-        alias="fact_gmx_treasury_data",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

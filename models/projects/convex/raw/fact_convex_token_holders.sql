@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='CONVEX',
-        database='CONVEX',
-        schema='raw',
-        alias='fact_convex_token_holders'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 

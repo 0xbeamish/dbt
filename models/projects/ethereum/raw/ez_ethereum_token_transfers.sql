@@ -3,9 +3,8 @@
         materialized="incremental",
         unique_key=["tx_hash", "index"],
         snowflake_warehouse="ETHEREUM",
-        database="ethereum",
-        schema="raw",
-        alias="ez_token_transfers",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         incremental_predicates = [
             "DBT_INTERNAL_DEST.block_timestamp >= dateadd(day, -5, sysdate())"
         ]

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="developer",
-        database="developer",
-        schema="core",
-        alias="ez_github_subecosystem_weekly_devs_no_forks",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
 }}
 

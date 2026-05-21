@@ -2,9 +2,8 @@
     config(
         materialized="view",
         snowflake_warehouse="ETHEREUM",
-        database="ethereum",
-        schema="raw",
-        alias="ez_address_balances_by_token",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

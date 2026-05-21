@@ -3,8 +3,8 @@
         materialized='incremental',
         unique_key=['date'],
         snowflake_warehouse="ethereum",
-        database="ethereum",
-        schema="raw",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         incremental_strategy="merge"
     ) 
 }}

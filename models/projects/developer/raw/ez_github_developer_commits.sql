@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="developer",
-        database="developer",
-        schema="raw",
-        alias="ez_github_developer_commits",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="EIGENLAYER",
-        database="EIGENLAYER",
-        schema="raw",
-        alias="fact_eigenlayer_restaked_assets",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

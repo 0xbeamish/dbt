@@ -5,9 +5,8 @@
     config(
         materialized="view",
         snowflake_warehouse="ETHEREUM",
-        database="ethereum",
-        schema="core",
-        alias="ez_etf_metrics",
+        database="RESULTS",
+        schema="EZ_METRICS",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
     )

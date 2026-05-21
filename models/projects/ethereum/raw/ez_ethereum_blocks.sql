@@ -4,9 +4,8 @@
         materialized="incremental",
         unique_key="block_number",
         snowflake_warehouse="CHAIN_BLOCKS_XS",
-        database="ethereum",
-        schema="raw",
-        alias="ez_blocks",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

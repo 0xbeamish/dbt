@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="ETHEREUM",
-        database="ethereum",
-        schema="core",
-        alias="ez_metrics_by_staking_entity",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         group="chain_ez_metrics",
         tags=["chain_ez_metrics", "ai_agent_enabled", "production"],
     )

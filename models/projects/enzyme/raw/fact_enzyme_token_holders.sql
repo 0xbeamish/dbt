@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='ENZYME',
-        database='ENZYME',
-        schema='raw',
-        alias='fact_enzyme_token_holders'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 
