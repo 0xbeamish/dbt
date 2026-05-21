@@ -135,9 +135,24 @@ select
     , revenue_data.revenue as burned_fee_allocation
 
     -- Financial Statements
-    , revenue_data.revenue_native as revenue_native
-    , revenue_data.revenue as revenue -- 70% of txn fees are burned, rest distributed to smart contract devs
-    , revenue_data.revenue as passive_revenue  -- 70% of txn fees are burned, rest distributed to smart contract devs
+    -- Revenue = base fee burn + Intents referral fee buybacks (from 2026-02-23 fee switch, see https://near.org/blog/evolving-near-tokenomics).
+    -- Intents base fees (gas) are NOT added here because they are already captured in the base fee burn.
+    -- The bespoke near_intents_fees column sums BOTH referral + base fees as a volume metric.
+    , coalesce(revenue_data.revenue_native, 0)
+      + case when date_spine.date >= '2026-02-23'
+             then coalesce(near_intent_fees.fee_usd, 0) / nullif(market_metrics.price, 0)
+             else 0 end
+      as revenue_native
+    , coalesce(revenue_data.revenue, 0)
+      + case when date_spine.date >= '2026-02-23'
+             then coalesce(near_intent_fees.fee_usd, 0)
+             else 0 end
+      as revenue
+    , coalesce(revenue_data.revenue, 0)
+      + case when date_spine.date >= '2026-02-23'
+             then coalesce(near_intent_fees.fee_usd, 0)
+             else 0 end
+      as passive_revenue
 
     -- Supply Data
     , near_supply_data.total_supply as total_supply_native
@@ -165,7 +180,7 @@ select
     , da_metrics.avg_cost_per_mib
     , coalesce(chain_fees, 0) + coalesce(blob_fees, 0) + coalesce(p2p_transfer_volume, 0) + coalesce(near_dex_volumes.dex_volumes, 0) + coalesce(application_fees.application_fees, 0) as total_economic_activity
     , near_intents_volume.volume_usd as near_intents_volume
-    , near_intent_fees.fee_usd + near_intents_base_fees.fee_usd as near_intents_fees
+    , coalesce(near_intent_fees.fee_usd, 0) + coalesce(near_intents_base_fees.fee_usd, 0) as near_intents_fees
 
     -- Other Data
     , market_metrics.token_turnover_circulating
