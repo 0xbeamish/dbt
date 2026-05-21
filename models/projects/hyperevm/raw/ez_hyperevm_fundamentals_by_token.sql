@@ -3,9 +3,8 @@
         materialized = 'incremental',
         unique_key = ['date', 'token'],
         incremental_strategy = 'merge',
-        database="hyperevm",
-        schema="raw",
-        alias="ez_fundamentals_by_token",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         snowflake_warehouse="STABLECOIN_V2_LG_2",
     )
 }}

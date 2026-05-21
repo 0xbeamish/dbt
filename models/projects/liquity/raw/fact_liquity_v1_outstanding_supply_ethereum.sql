@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='LIQUITY',
-        database='LIQUITY',
-        schema='raw',
-        alias='fact_liquity_outstanding_supply_ethereum'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 

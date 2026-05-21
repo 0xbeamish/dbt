@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='LIQUITY',
-        database='LIQUITY',
-        schema='raw',
-        alias='fact_liquity_fees_and_revs'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 with agg_fees_and_revs as (

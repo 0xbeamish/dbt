@@ -2,8 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="KALSHI",
-        database="kalshi",
-        schema="raw",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         unique_key="trade_id",
         incremental_strategy="merge",
     )

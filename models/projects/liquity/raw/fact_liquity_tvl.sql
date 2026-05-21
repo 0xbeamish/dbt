@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='LIQUITY',
-        database='LIQUITY',
-        schema='raw',
-        alias='fact_liquity_tvl'
+        database='RESULTS',
+        schema='EZ_METRICS_RAW',
     )
 }}
 

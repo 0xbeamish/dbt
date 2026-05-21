@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="JUPITER",
-        database="jupiter",
-        schema="raw",
-        alias="ez_perps_price_performance",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

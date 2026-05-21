@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="LIDO",
-        database="lido",
-        schema="raw",
-        alias="fact_ldo_tokenholder_count",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 

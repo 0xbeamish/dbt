@@ -1,9 +1,8 @@
 
 {{ config(materialized='table',
     snowflake_warehouse='LIDO',
-    database='lido',
-    schema='raw',
-    alias='fact_lido_fee_split',
+    database='RESULTS',
+    schema='EZ_METRICS_RAW',
 ) }}
 
 select

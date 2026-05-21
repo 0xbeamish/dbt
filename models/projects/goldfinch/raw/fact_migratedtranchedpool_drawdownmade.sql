@@ -2,9 +2,8 @@
     config(
         materialized = 'table',
         snowflake_warehouse = 'GOLDFINCH',
-        database = 'goldfinch',
-        schema = 'raw',
-        alias = 'fact_migratedtranchedpool_drawdownmade'
+        database = 'RESULTS',
+        schema = 'EZ_METRICS_RAW',
     )
 }}
 

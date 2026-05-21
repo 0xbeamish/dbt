@@ -2,9 +2,8 @@
     config(
         materialized="incremental",
         snowflake_warehouse="LIDO",
-        database="lido",
-        schema="raw",
-        alias="fact_fees_revs_expenses",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
         unique_key="date",
     )
 }}
