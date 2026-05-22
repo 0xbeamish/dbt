@@ -106,6 +106,14 @@ with
         FROM {{ ref('fact_lido_dau_txns') }}
         group by 1
     )
+    , ldo_buybacks as (
+        select
+            date
+            , sum(buybacks) as buybacks
+            , sum(buybacks_native) as buybacks_native
+        from {{ ref('fact_lido_ldo_buybacks') }}
+        group by 1
+    )
     , date_spine as (
         SELECT date
         FROM {{ ref('dim_date_spine') }}
@@ -149,7 +157,11 @@ select
     , token_incentives_cte.token_incentives as token_incentives
     , token_incentives_cte.token_incentives as total_expenses
     , fees_revenue_expenses.protocol_revenue - token_incentives_cte.token_incentives as earnings
-    
+
+    -- Buybacks
+    , coalesce(ldo_buybacks.buybacks, 0) as buybacks
+    , coalesce(ldo_buybacks.buybacks_native, 0) as buybacks_native
+
     --Treasury Data
     , treasury_cte.treasury as treasury
     , treasury_cte.net_treasury as net_treasury
@@ -185,6 +197,7 @@ left join tokenholder_cte using(date)
 left join supply_data using(date)
 left join net_emissions_holder_revenue using(date)
 left join dau_txns using(date)
+left join ldo_buybacks using(date)
 where true
 {{ ez_metrics_incremental('ds.date', backfill_date) }}
 and ds.date < to_date(sysdate())
