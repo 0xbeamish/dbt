@@ -82,7 +82,11 @@ SELECT
     , fees_data.taker_fees
     , chain_data.txn_fees
     , fees_data.maker_fees + fees_data.taker_fees + chain_data.txn_fees AS fees
-    , CASE WHEN unique_traders_data.date > '2025-03-25' THEN fees * 0.25 ELSE 0 END AS buybacks
+    , CASE
+        WHEN date_spine.date >= '2025-11-13' THEN fees * 0.75
+        WHEN date_spine.date >= '2025-03-25' THEN fees * 0.25
+        ELSE 0
+    END AS buybacks
     
     -- Turnover Data
     , market_data.token_turnover_circulating

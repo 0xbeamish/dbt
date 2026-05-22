@@ -1,4 +1,4 @@
--- buyback started on March 25th. 25% of all trading fees
+-- buyback: 25% from 2025-03-25 (https://www.dydx.xyz/blog/dydx-buyback-program), raised to 75% from 2025-11-13 per Proposal #313 (https://www.coindesk.com/tech/2025/11/13/dydx-governance-approves-buyback-increase-to-75-of-protocol-revenue)
 {{
     config(
         materialized="incremental",
@@ -100,10 +100,18 @@ SELECT
     , txn_fees as chain_fees
     , coalesce(txn_fees, 0) + coalesce(fees, 0) as fees
 
-    , case when date_spine.date >= '2025-03-25' then fees * 0.25 else 0 end as buybacks
+    , case
+        when date_spine.date >= '2025-11-13' then fees * 0.75
+        when date_spine.date >= '2025-03-25' then fees * 0.25
+        else 0
+    end as buybacks
     , coalesce(dydx_open_interest.open_interest_usd, 0) as open_interest
 
     --Financial Statements
+    -- Revenue = total fees (chain + trading). All fee destinations are tokenholder-controlled:
+    -- buybacks (75%), staker rewards (15%), Treasury SubDAO (5%), MegaVault (5%).
+    -- The buyback % is a capital allocation decision within revenue, not a revenue/non-revenue split.
+    -- See https://dydx.forum/t/drc-revenue-share-on-dydx/4702
     , (coalesce(txn_fees, 0) + coalesce(fees, 0)) / price as revenue_native
     , coalesce(txn_fees, 0) + coalesce(fees, 0) as revenue
     , coalesce(txn_fees, 0) + coalesce(fees, 0) as active_revenue
