@@ -150,11 +150,17 @@
 -- Single scan of token_transfers, then unpivot into credit/debit flows.
 -- FLOAT cast at the aggregation boundary — see TYPING note in header comment.
 with source_transfers as (
+    -- amount_raw IS NOT NULL: per the token-transfer extraction contract
+    -- (macros/config/token_transfer_extraction_config.sql), upstream intentionally
+    -- keeps rows where try_to_number overflows so the extraction_coverage test can
+    -- monitor NULL rates. Downstream consumers doing arithmetic must filter — a
+    -- coalesce-to-0 would silently invent a zero-value transfer that didn't happen.
     select
         artemis_chain_id, chain, vm_type, block_date,
         from_address, to_address, contract_address, amount_raw
     from {{ ref('fact_evm_token_transfers') }}
     where {{ cte_filter_sql }}
+        and amount_raw is not null
 ),
 
 transfer_flows as (
