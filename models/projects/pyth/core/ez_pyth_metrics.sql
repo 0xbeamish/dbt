@@ -44,6 +44,18 @@ with
             circulating_supply_native
         FROM {{ ref('fact_pyth_supply_data') }}
     )
+    , pro_revenue as (
+        SELECT date, pro_revenue
+        FROM {{ ref('fact_pyth_pro_revenue') }}
+    )
+    , express_relay as (
+        SELECT date, express_relay_fees
+        FROM {{ ref('fact_pyth_express_relay_fees') }}
+    )
+    , pyth_buybacks as (
+        SELECT date, buybacks_native, buybacks
+        FROM {{ ref('fact_pyth_buybacks') }}
+    )
 
 SELECT
     date_spine.date
@@ -63,9 +75,14 @@ SELECT
     , dau_txns.dau
     , dfl_tvs.dfl_tvs as tvs
 
-    --Fee Metrics
+    --Fee Metrics (Solana oracle fees are 1 lamport/txn, ~$0.03/day, excluded as immaterial)
     , 0 as oracle_fees
-    , 0 as fees
+    , coalesce(pro_revenue.pro_revenue, 0)
+      + coalesce(express_relay.express_relay_fees, 0) as fees
+    , coalesce(pro_revenue.pro_revenue, 0)
+      + coalesce(express_relay.express_relay_fees, 0) as revenue
+    , coalesce(pyth_buybacks.buybacks, 0) as buybacks
+    , coalesce(pyth_buybacks.buybacks_native, 0) as buybacks_native
 
     --Supply Metrics
     , supply_data.premine_unlocks_native as premine_unlocks_native
@@ -84,6 +101,9 @@ LEFT JOIN dau_txns ON date_spine.date = dau_txns.date
 LEFT JOIN market_metrics ON date_spine.date = market_metrics.date
 LEFT JOIN dfl_tvs ON date_spine.date = dfl_tvs.date
 LEFT JOIN supply_data ON date_spine.date = supply_data.date
+LEFT JOIN pro_revenue ON date_spine.date = pro_revenue.date
+LEFT JOIN express_relay ON date_spine.date = express_relay.date
+LEFT JOIN pyth_buybacks ON date_spine.date = pyth_buybacks.date
 where true
 {{ ez_metrics_incremental('date_spine.date', backfill_date) }}
 and date_spine.date < to_date(sysdate())
