@@ -17,4 +17,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from meteora.prod_core.ez_metrics_by_category
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.EZ_METEORA_METRICS_BY_CATEGORY

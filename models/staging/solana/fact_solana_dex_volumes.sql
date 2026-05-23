@@ -172,7 +172,7 @@ meteora_volume as (
     SELECT
         date,
         spot_volume AS trading_volume
-    FROM meteora.prod_core.ez_metrics
+    FROM {{ ref('ez_meteora_metrics') }}
     ORDER BY 1 ASC
 ),
 
@@ -180,7 +180,7 @@ jupiter_volume as (
     SELECT
         date,
         perp_volume + aggregator_volume_overall AS trading_volume
-    FROM jupiter.prod_core.ez_metrics
+    FROM {{ ref('ez_jupiter_metrics') }}
     ORDER BY 1 ASC
 )
 , date_spine as (

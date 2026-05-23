@@ -6,8 +6,8 @@
 
 WITH daily_dau_txns AS (
     SELECT
-        date, 
-        COUNT(DISTINCT sender) AS daily_dau, 
+        date,
+        COUNT(DISTINCT sender) AS daily_dau,
         COUNT(DISTINCT transaction_digest) AS daily_txns
     FROM {{ ref('fact_raw_momentum_spot_swaps') }}
     GROUP BY 1
@@ -15,14 +15,14 @@ WITH daily_dau_txns AS (
 SELECT
     date,
     pool_address,
-    fee_symbol AS token_sold, 
+    fee_symbol AS token_sold,
     CASE
         WHEN lower(fee_symbol) = lower(symbol_a) THEN symbol_b
         WHEN lower(fee_symbol) = lower(symbol_b) THEN symbol_a
-    END AS token_bought, 
-    daily_dau, 
-    daily_txns, 
-    COUNT(DISTINCT sender) AS pool_dau, 
+    END AS token_bought,
+    daily_dau,
+    daily_txns,
+    COUNT(DISTINCT sender) AS pool_dau,
     COUNT(DISTINCT transaction_digest) AS pool_txns
 FROM {{ ref('fact_raw_momentum_spot_swaps') }}
 INNER JOIN daily_dau_txns USING(date)
