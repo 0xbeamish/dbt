@@ -97,13 +97,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Denormalized asset classification from gold_protocol_contracts (v1 pinned to 'stablecoin' via the cheat filter). IS in the metric_hash; serves as the genuine discriminator when Phase 3+ drops the cheat filter."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: labeled_transfer_type
         description: "Transfer classification from vw_evm_token_transfers_labeled — emitted by classify_labeled_transfer_type macro. 14 possible values: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized (else branch — empty in steady state)."
         data_type: varchar
@@ -384,13 +377,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Denormalized asset classification from gold_protocol_contracts (v1 pinned to 'stablecoin' via the cheat filter). IS in the metric_hash; serves as the genuine discriminator when Phase 3+ drops the cheat filter."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: labeled_transfer_type
         description: "Transfer classification from vw_evm_token_transfers_labeled — emitted by classify_labeled_transfer_type macro. 14 possible values: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized (else branch — empty in steady state)."
         data_type: varchar
@@ -562,16 +548,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Denormalized asset classification from gold_protocol_contracts (v1 pinned to 'stablecoin' via the cheat filter). IS in the metric_hash; serves as the genuine discriminator when Phase 3+ drops the cheat filter."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
-      # _raw flavor — full universe (mint/burn rows INCLUDED). Renamed from bare
-      # `transfer_volume_usd` per the chain×token flavor-pair extension (Phase 1 of the
-      # 4-PR initiative ratified 2026-05-20). Pair with `_scrubbed` column below.
       - name: transfer_volume_usd_raw
         description: "USD-denominated sum of transfer amounts at this grain (across all labeled_transfer_types). `_raw` flavor — no filter; NULL amount_usd propagates."
         data_type: float
@@ -1122,13 +1098,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: labeled_transfer_type
         description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
@@ -1335,16 +1304,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
-      # _raw flavor — full universe (mint/burn rows INCLUDED). Renamed from bare
-      # `transfer_volume_usd` per the Phase 2 symbol flavor-pair extension (Phase 2 of the
-      # 4-PR initiative ratified 2026-05-20). Pair with `_scrubbed` column below.
       - name: transfer_volume_usd_raw
         description: "USD-denominated sum of transfer amounts at this grain (across all transfer types). `_raw` flavor — no filter; NULL amount_usd propagates."
         data_type: float
@@ -1537,13 +1496,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: labeled_transfer_type
         description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
@@ -1692,13 +1644,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: transfer_volume_usd_raw
         description: "USD-denominated sum at this grain (additive from daily `_raw`). `_raw` flavor — no filters."
         data_type: float
@@ -2096,13 +2041,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: labeled_transfer_type
         description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
@@ -2247,13 +2185,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: transfer_volume_usd_raw
         description: "USD sum at this grain across all transfer types (additive from daily `_raw`)."
         data_type: float
@@ -2400,13 +2331,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: labeled_transfer_type
         description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
@@ -2552,13 +2476,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: transfer_volume_usd_raw
         description: "USD-denominated sum at this grain (additive from daily `_raw`)."
         data_type: float
@@ -2949,13 +2866,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: labeled_transfer_type
         description: "Transfer classification — 14 values emitted by classify_labeled_transfer_type macro: p2p, cex_deposit, cex_withdrawal, cex_internal, defi_deposit, defi_withdrawal, defi_internal, bridge_transfer, mint, burn, contract_to_contract, wallet_to_contract, contract_to_wallet, uncategorized."
         data_type: varchar
@@ -3099,13 +3009,6 @@ models:
         data_type: varchar
         tests:
           - not_null
-      - name: token_asset_class
-        description: "Asset classification (v1 pinned to 'stablecoin')."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
       - name: transfer_volume_usd_raw
         description: "USD sum at this grain across all transfer types (additive from daily `_raw`)."
         data_type: float
@@ -4156,14 +4059,6 @@ models:
           - not_null:
               config:
                 severity: warn
-      - name: token_asset_class
-        description: "Denormalized asset classification from gold_protocol_contracts (v1 pinned to 'stablecoin' via the cheat filter). IS in the metric_hash; serves as the genuine discriminator when Phase 3+ drops the cheat filter. accepted_values test at default (error) severity acts as the Phase 3+ forcing function — adding a new asset class triggers a deliberate test update + cube-family review."
-        data_type: varchar
-        tests:
-          - not_null
-          - accepted_values:
-              values: ['stablecoin']
-      # TOTAL — full universe; every holder counted (rename of prior _raw).
       - name: total_supply_usd
         description: "USD-denominated total supply summed across ALL holder addresses (post-2026-05-20: rename of supply_usd_raw). NULL signals an upstream pricing gap (nextgen-honest). Circulating = total - (bridged + treasury + premint + peg_stability + wrap_mint), derived at the comparison-view layer."
         data_type: float
