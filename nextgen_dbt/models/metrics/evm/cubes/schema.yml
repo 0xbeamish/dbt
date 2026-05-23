@@ -1,7 +1,7 @@
 version: 2
 
 models:
-  - name: agg_daily_evm_token_transfer_metrics
+  - name: agg_daily_evm_transfer_metrics_chain_contract_transfer_type
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -29,7 +29,7 @@ models:
       backfill at that time.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh (gated by
-      allow_full_refresh_token_transfer_metrics).
+      allow_full_refresh_evm_daily_metrics).
 
       **Canonical chain column:** filter / group on `artemis_chain_id`. The `chain` column
       holds identical values and is carried as a downstream-join-compat alias; it may be
@@ -234,7 +234,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_address_metrics
+  - name: agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -274,7 +274,7 @@ models:
       cube by row count.
 
       **Warehouse**: NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh (gated by
-      allow_full_refresh_token_address_metrics).
+      allow_full_refresh_evm_daily_metrics).
 
       **MERGE-strategy fallback (Peter I5)**: dbt's merge scales poorly past ~5B target rows.
       Ships with delete+insert per §1.1 amendment (required for bridge compatibility — merge's
@@ -463,7 +463,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_metrics_chain_token
+  - name: agg_daily_evm_transfer_metrics_chain_contract
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -499,7 +499,7 @@ models:
       backfill at that time.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh
-      (gated by allow_full_refresh_token_metrics_chain_token).
+      (gated by allow_full_refresh_evm_daily_metrics).
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3 for the cube family rationale.
     config:
@@ -660,7 +660,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_metrics_chain
+  - name: agg_daily_evm_transfer_metrics_chain_asset_class
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -698,7 +698,7 @@ models:
       **Cheat filter:** v1 ships with WHERE token_asset_class = 'stablecoin' at build time.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh
-      (gated by allow_full_refresh_token_metrics_chain).
+      (gated by allow_full_refresh_evm_daily_metrics).
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
     config:
@@ -830,7 +830,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_metrics_chain_transfer_type
+  - name: agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -870,7 +870,7 @@ models:
       **Cheat filter:** v1 ships with WHERE token_asset_class = 'stablecoin' at build time.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh
-      (gated by allow_full_refresh_token_metrics_chain_transfer_type).
+      (gated by allow_full_refresh_evm_daily_metrics).
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3; Phase 4 flavor-pair
       extension synthesis: 2026-05-20-dbt-metrics-evm-multilens-synthesis.md.
@@ -1031,7 +1031,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_metrics_symbol_transfer_type
+  - name: agg_daily_evm_transfer_metrics_symbol_transfer_type
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -1070,7 +1070,7 @@ models:
       **Cheat filter:** v1 ships with WHERE token_asset_class = 'stablecoin' at build time.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh
-      (gated by allow_full_refresh_token_metrics_symbol_transfer_type).
+      (gated by allow_full_refresh_evm_daily_metrics).
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
     config:
@@ -1247,7 +1247,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_metrics_symbol
+  - name: agg_daily_evm_transfer_metrics_symbol
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -1284,7 +1284,7 @@ models:
       **Cheat filter:** v1 ships with WHERE token_asset_class = 'stablecoin' at build time.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_2XL on --full-refresh
-      (gated by allow_full_refresh_token_metrics_symbol).
+      (gated by allow_full_refresh_evm_daily_metrics).
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
     config:
@@ -1452,7 +1452,7 @@ models:
   # only a fresh-shadow check distinguishes them).
   # ========================================================================
 
-  - name: agg_weekly_evm_token_transfer_metrics
+  - name: agg_weekly_evm_transfer_metrics_chain_contract_transfer_type
     description: |
       METRICS.EVM.WEEKLY_TOKEN_TRANSFER_METRICS — Phase 1.9 of metrics-mart v1.
 
@@ -1623,7 +1623,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_weekly_evm_token_metrics_chain_token
+  - name: agg_weekly_evm_transfer_metrics_chain_contract
     description: |
       METRICS.EVM.WEEKLY_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.9 of metrics-mart v1.
 
@@ -1779,9 +1779,9 @@ models:
         tests:
           - not_null
 
-  - name: agg_weekly_evm_token_metrics_chain
+  - name: agg_weekly_evm_transfer_metrics_chain_asset_class
     description: |
-      METRICS.EVM.WEEKLY_TOKEN_METRICS_CHAIN — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.WEEKLY_TRANSFER_METRICS_CHAIN_ASSET_CLASS — Phase 1.9 of metrics-mart v1.
 
       Weekly rollup of agg_daily_evm_token_metrics_chain (§1.3 sibling). Native-denominated
       metrics OMITTED — chain-grain across multiple stablecoin contracts mixes
@@ -1898,9 +1898,9 @@ models:
         tests:
           - not_null
 
-  - name: agg_weekly_evm_token_metrics_chain_transfer_type
+  - name: agg_weekly_evm_transfer_metrics_chain_asset_class_transfer_type
     description: |
-      METRICS.EVM.WEEKLY_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.WEEKLY_TRANSFER_METRICS_CHAIN_ASSET_CLASS_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
 
       Weekly rollup of agg_daily_evm_token_metrics_chain_transfer_type (§1.3 sibling).
       Native-denominated metrics OMITTED (chain-grain rationale).
@@ -2035,7 +2035,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_weekly_evm_token_metrics_symbol_transfer_type
+  - name: agg_weekly_evm_transfer_metrics_symbol_transfer_type
     description: |
       METRICS.EVM.WEEKLY_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
 
@@ -2188,7 +2188,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_weekly_evm_token_metrics_symbol
+  - name: agg_weekly_evm_transfer_metrics_symbol
     description: |
       METRICS.EVM.WEEKLY_TOKEN_METRICS_SYMBOL — Phase 1.9 of metrics-mart v1.
 
@@ -2334,7 +2334,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_monthly_evm_token_transfer_metrics
+  - name: agg_monthly_evm_transfer_metrics_chain_contract_transfer_type
     description: |
       METRICS.EVM.MONTHLY_TOKEN_TRANSFER_METRICS — Phase 1.9 of metrics-mart v1.
 
@@ -2486,7 +2486,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_monthly_evm_token_metrics_chain_token
+  - name: agg_monthly_evm_transfer_metrics_chain_contract
     description: |
       METRICS.EVM.MONTHLY_TOKEN_METRICS_CHAIN_TOKEN — Phase 1.9 of metrics-mart v1.
 
@@ -2639,9 +2639,9 @@ models:
         tests:
           - not_null
 
-  - name: agg_monthly_evm_token_metrics_chain
+  - name: agg_monthly_evm_transfer_metrics_chain_asset_class
     description: |
-      METRICS.EVM.MONTHLY_TOKEN_METRICS_CHAIN — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.MONTHLY_TRANSFER_METRICS_CHAIN_ASSET_CLASS — Phase 1.9 of metrics-mart v1.
 
       Monthly rollup of agg_daily_evm_token_metrics_chain (§1.3 sibling). Native-denominated
       metrics OMITTED (chain-grain rationale). enabled=false initially.
@@ -2755,9 +2755,9 @@ models:
         tests:
           - not_null
 
-  - name: agg_monthly_evm_token_metrics_chain_transfer_type
+  - name: agg_monthly_evm_transfer_metrics_chain_asset_class_transfer_type
     description: |
-      METRICS.EVM.MONTHLY_TOKEN_METRICS_CHAIN_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
+      METRICS.EVM.MONTHLY_TRANSFER_METRICS_CHAIN_ASSET_CLASS_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
 
       Monthly rollup of agg_daily_evm_token_metrics_chain_transfer_type (§1.3 sibling).
       Native-denominated metrics OMITTED (chain-grain rationale). enabled=false initially.
@@ -2890,7 +2890,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_monthly_evm_token_metrics_symbol_transfer_type
+  - name: agg_monthly_evm_transfer_metrics_symbol_transfer_type
     description: |
       METRICS.EVM.MONTHLY_TOKEN_METRICS_SYMBOL_TRANSFER_TYPE — Phase 1.9 of metrics-mart v1.
 
@@ -3041,7 +3041,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_monthly_evm_token_metrics_symbol
+  - name: agg_monthly_evm_transfer_metrics_symbol
     description: |
       METRICS.EVM.MONTHLY_TOKEN_METRICS_SYMBOL — Phase 1.9 of metrics-mart v1.
 
@@ -3186,7 +3186,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_metrics_by_entity
+  - name: agg_daily_evm_transfer_metrics_chain_protocol_transfer_type
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -3226,7 +3226,7 @@ models:
       **Lookback:** 7-day incremental — captures recent SCD2 reclassifications naturally;
       older asset_class or protocol-entity reclassifications follow the chain-grain
       operational stance (full-refresh required, gated by
-      allow_full_refresh_token_metrics_by_entity).
+      allow_full_refresh_evm_daily_metrics).
 
       **§1.4 detection bridge OMITTED** — entity grain has no contract_address column on
       the target table, so a contract-flavored DELETE pred would parse-fail. Bridge
@@ -3240,7 +3240,7 @@ models:
       full-refresh.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on --full-refresh
-      (gated by allow_full_refresh_token_metrics_by_entity).
+      (gated by allow_full_refresh_evm_daily_metrics).
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §1.10 for the cube spec, §A3
       for the source-table ratification, §A5 for the DIRECT-from-labeled-view rationale.
@@ -3414,7 +3414,504 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_supply
+  - name: agg_daily_evm_transfer_metrics_chain_protocol
+    description: |
+      METRICS.EVM.DAILY_TRANSFER_METRICS_CHAIN_PROTOCOL — Phase 5 entity-family cube.
+
+      Per-(chain × protocol) daily transfer aggregates. Sibling of
+      `agg_daily_evm_transfer_metrics_chain_protocol_transfer_type` minus
+      `labeled_transfer_type` in grain (transfer_type COLLAPSED).
+
+      **WIDE-CUBE design** — emits paired `_raw` + `_scrubbed` columns for the
+      3 QH-consumed metrics (transfer_volume_usd, transfer_count, unique_senders).
+
+      `_scrubbed` semantic (transfer_type COLLAPSED — filter cube-baked):
+      `amount_usd_legacy > 0 AND labeled_transfer_type NOT IN ('mint','burn')`.
+      `_scrubbed` DAU = STRICT-A: mint/burn rows excluded from DISTINCT count.
+
+      **Display grain** (5 dims, unique_combination_of_columns test):
+        (block_date, artemis_chain_id, artemis_protocol_id, protocol_code, protocol_name)
+
+      **Hash-key tuple**: (block_date, artemis_chain_id, artemis_protocol_id).
+      protocol_code / protocol_name excluded — SCD2 display per Bolton I6.
+      chain excluded — 1-to-1 derivative of artemis_chain_id.
+
+      **§1.4 detection bridge OMITTED** — entity grain has no contract_address
+      column on target. legacy_all_filter(use_bridge=false) matches chain-grain
+      operational stance. 7-day lookback absorbs in-window asset_class
+      reclassifications; older reclassifications require full-refresh (gated by
+      allow_full_refresh_evm_daily_metrics).
+
+      **Native-denominated metrics OMITTED** — chain × protocol grain aggregates
+      across all of a protocol's contracts on a chain. A protocol may issue
+      multiple tokens with different native denominations (Tether → USDT 1:1 USD,
+      EURT 1 EUR, XAUT 1 oz gold). Summing native across them would mix
+      denominations meaninglessly. Consumers needing native totals should query
+      the chain × contract grain cube and post-aggregate.
+
+      **SCD2 drift trade-off**: artemis_protocol_id / protocol_code / protocol_name
+      resolve via gold_protocol_contracts.is_current=TRUE at build time. Protocol
+      rebrand re-attributes lookback-window rows; rows outside the lookback retain
+      old attribution until full-refresh.
+
+      **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on
+      --full-refresh.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_chain_id
+            - artemis_protocol_id
+            - protocol_code
+            - protocol_name
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      # Mutation-resistance: `_scrubbed` is a strict subset of `_raw`.
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
+      - dbt_utils.expression_is_true:
+          expression: "unique_senders_scrubbed <= unique_senders_raw"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 2
+          config:
+            severity: warn
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: error
+    columns:
+      - name: block_date
+        description: "UTC date (DATE) at which the day's transfers were aggregated."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_chain_id
+        description: "Deterministic hash of (chain, vm_type) — immutable surrogate FK. Part of metric_hash grain."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: chain
+        description: "Readable chain name. Canonical filter + display column. Carried for build_chain_date_range_pred_filter chain-shard partition pruning."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: artemis_protocol_id
+        description: "Artemis-canonical protocol identifier — the entity grain join key. Resolved via gold_protocol_contracts.is_current=TRUE at build time."
+        data_type: varchar
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_protocol_contracts')
+              field: artemis_protocol_id
+              to_condition: "is_current = true"
+              config:
+                severity: warn
+      - name: protocol_code
+        description: "Denormalized natural-key protocol code (e.g., 'circle', 'tether'). Display column — NOT in metric_hash per Bolton I6."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: protocol_name
+        description: "Denormalized human-readable protocol name. Display column — NOT in metric_hash per Bolton I6."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd_raw
+        description: "USD-denominated sum at chain × protocol grain. `_raw` flavor — no filter; NULL amount_usd propagates."
+        data_type: float
+      - name: transfer_count_raw
+        description: "Count of transfers at chain × protocol grain. `_raw` flavor."
+        data_type: number(38,0)
+      - name: unique_transactions
+        description: "Count of distinct transaction_hash at chain × protocol grain. Bare (no flavor pair)."
+        data_type: number(38,0)
+      - name: unique_senders_raw
+        description: "Count of distinct from_address at chain × protocol grain. `_raw` flavor."
+        data_type: number(38,0)
+      - name: unique_receivers
+        description: "Count of distinct to_address at chain × protocol grain. Bare (no flavor pair)."
+        data_type: number(38,0)
+      - name: transfer_volume_usd_scrubbed
+        description: "USD-denominated sum — `_scrubbed` flavor (`amount_usd_legacy > 0 AND labeled_transfer_type NOT IN ('mint','burn')`). Mint/burn baked into the filter since transfer_type is collapsed at this grain."
+        data_type: float
+      - name: transfer_count_scrubbed
+        description: "Count of transfers — `_scrubbed` flavor (legacy `_all` + mint/burn exclusion). Strict subset of transfer_count_raw."
+        data_type: number(38,0)
+      - name: unique_senders_scrubbed
+        description: "Distinct from_address count — `_scrubbed` flavor (legacy `_all` + STRICT-A mint/burn exclusion). Strict subset of unique_senders_raw."
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        description: '{{ doc("mint_volume_doc") }}'
+        data_type: float
+      - name: burn_volume_usd
+        description: '{{ doc("burn_volume_doc") }}'
+        data_type: float
+      - name: release_volume_usd
+        description: '{{ doc("release_volume_doc") }}'
+        data_type: float
+      - name: deposit_volume_usd
+        description: '{{ doc("deposit_volume_doc") }}'
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_chain_id, artemis_protocol_id). Unique key for delete+insert. metric_hash_version=v1."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of all metric columns."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        description: "Timestamp when this row was last written."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        description: "Max underlying block_date reflected in this row. For daily rows equals block_date."
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        description: "Timestamp of the most recent run that touched this row."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        description: "Parse-time Jinja-resolved flag — TRUE for every row written during --full-refresh."
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: agg_daily_evm_transfer_metrics_protocol
+    description: |
+      METRICS.EVM.DAILY_TRANSFER_METRICS_PROTOCOL — Phase 5 entity-family cube (chainless).
+
+      Pure protocol grain — cross-chain rollup. Aggregates all of a protocol's
+      contracts across all in-scope chains to one row per (block_date, artemis_protocol_id).
+
+      **WIDE-CUBE design** — paired `_raw` + `_scrubbed` columns.
+
+      `_scrubbed` semantic (transfer_type COLLAPSED + chain COLLAPSED):
+      `amount_usd_legacy > 0 AND labeled_transfer_type NOT IN ('mint','burn')`.
+      `_scrubbed` DAU = STRICT-A.
+
+      **Display grain** (3 dims): (block_date, artemis_protocol_id, protocol_code, protocol_name).
+
+      **Hash-key tuple**: (block_date, artemis_protocol_id). protocol_code/name excluded
+      (SCD2 display per Bolton I6).
+
+      **§1.4 detection bridge OMITTED** — entity grain, no contract_address in target.
+      legacy_all_filter(use_bridge=false). Chain column also absent from target —
+      chainless cross-chain rollup; pred filter uses target_has_chain_column=false
+      (date-only DELETE).
+
+      **Native-denominated metrics OMITTED** — mixes denomination (USD vs EUR vs gold-oz)
+      AND chain. No single "native" per protocol.
+
+      **Partial-chain run hazard** — only_run_chains restricted to a subset produces
+      INCOMPLETE cross-chain rollup in the lookback window. The cube's invariant
+      ("each row = one protocol's full activity across all in-scope chains for that
+      date") only holds when ALL enabled chains' data is staged. Full-refresh is the
+      safe re-mat path for cross-chain shape correction.
+
+      **SCD2 drift trade-off** — same as chain × protocol sibling.
+
+      **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on --full-refresh.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_protocol_id
+            - protocol_code
+            - protocol_name
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
+      - dbt_utils.expression_is_true:
+          expression: "unique_senders_scrubbed <= unique_senders_raw"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 2
+          config:
+            severity: warn
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: error
+    columns:
+      - name: block_date
+        description: "UTC date (DATE) at which the day's transfers were aggregated."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_protocol_id
+        description: "Artemis-canonical protocol identifier — the entity grain join key."
+        data_type: varchar
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_protocol_contracts')
+              field: artemis_protocol_id
+              to_condition: "is_current = true"
+              config:
+                severity: warn
+      - name: protocol_code
+        description: "Denormalized natural-key protocol code. Display column — NOT in metric_hash per Bolton I6."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: protocol_name
+        description: "Denormalized human-readable protocol name. Display column — NOT in metric_hash per Bolton I6."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd_raw
+        description: "USD-denominated sum at pure protocol grain (cross-chain). `_raw` flavor."
+        data_type: float
+      - name: transfer_count_raw
+        description: "Count of transfers at pure protocol grain. `_raw` flavor."
+        data_type: number(38,0)
+      - name: unique_transactions
+        description: "Count of distinct transaction_hash. Bare (no flavor pair)."
+        data_type: number(38,0)
+      - name: unique_senders_raw
+        description: "Count of distinct from_address (cross-chain). `_raw` flavor."
+        data_type: number(38,0)
+      - name: unique_receivers
+        description: "Count of distinct to_address. Bare (no flavor pair)."
+        data_type: number(38,0)
+      - name: transfer_volume_usd_scrubbed
+        description: "USD-denominated sum — `_scrubbed` (legacy `_all` + mint/burn exclusion at collapsed grain)."
+        data_type: float
+      - name: transfer_count_scrubbed
+        description: "Count of transfers — `_scrubbed`. Strict subset of transfer_count_raw."
+        data_type: number(38,0)
+      - name: unique_senders_scrubbed
+        description: "Distinct from_address count — `_scrubbed` (STRICT-A mint/burn exclusion). Strict subset of unique_senders_raw."
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        description: '{{ doc("mint_volume_doc") }}'
+        data_type: float
+      - name: burn_volume_usd
+        description: '{{ doc("burn_volume_doc") }}'
+        data_type: float
+      - name: release_volume_usd
+        description: '{{ doc("release_volume_doc") }}'
+        data_type: float
+      - name: deposit_volume_usd
+        description: '{{ doc("deposit_volume_doc") }}'
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_protocol_id). Unique key for delete+insert. metric_hash_version=v1."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of all metric columns."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        description: "Timestamp when this row was last written."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        description: "Max underlying block_date reflected in this row."
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        description: "Timestamp of the most recent run that touched this row."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        description: "Parse-time Jinja-resolved flag — TRUE during --full-refresh."
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: agg_daily_evm_transfer_metrics_protocol_transfer_type
+    description: |
+      METRICS.EVM.DAILY_TRANSFER_METRICS_PROTOCOL_TRANSFER_TYPE — Phase 5 entity-family
+      cube (chainless, nextgen-only).
+
+      Protocol × transfer-type grain. Sibling of `agg_daily_evm_transfer_metrics_protocol`
+      with labeled_transfer_type in grain. No legacy mirror — nextgen-native shape.
+
+      **WIDE-CUBE design** — paired `_raw` + `_scrubbed`.
+
+      `_scrubbed` semantic (transfer_type IS in grain — consumer filters at query time):
+      `amount_usd_legacy > 0` ONLY (no mint/burn carve-out — mirrors SSOT pattern).
+
+      **Display grain** (4 dims): (block_date, artemis_protocol_id, protocol_code,
+      protocol_name, labeled_transfer_type).
+
+      **Hash-key tuple**: (block_date, artemis_protocol_id, labeled_transfer_type).
+      protocol_code/name excluded (SCD2 display per Bolton I6).
+
+      **§1.4 detection bridge OMITTED**. **Native-denominated metrics OMITTED**.
+      **Chainless DELETE pred** (target_has_chain_column=false). **Partial-chain run
+      hazard** — same as sibling protocol cube.
+
+      **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on --full-refresh.
+    config:
+      contract:
+        enforced: true
+      on_schema_change: append_new_columns
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns:
+            - block_date
+            - artemis_protocol_id
+            - protocol_code
+            - protocol_name
+            - labeled_transfer_type
+      - dbt_utils.expression_is_true:
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
+      - dbt_utils.expression_is_true:
+          expression: "transfer_count_scrubbed <= transfer_count_raw"
+      - dbt_utils.expression_is_true:
+          expression: "unique_senders_scrubbed <= unique_senders_raw"
+      - dbt_utils.expression_is_true:
+          expression: "data_through_date <= current_date()"
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 2
+          config:
+            severity: warn
+      - dbt_utils.recency:
+          datepart: day
+          field: data_through_date
+          interval: 3
+          config:
+            severity: error
+    columns:
+      - name: block_date
+        description: "UTC date (DATE) at which the day's transfers were aggregated."
+        data_type: date
+        tests:
+          - not_null
+      - name: artemis_protocol_id
+        description: "Artemis-canonical protocol identifier."
+        data_type: varchar
+        tests:
+          - not_null
+          - dbt_utils.relationships_where:
+              to: ref('gold_protocol_contracts')
+              field: artemis_protocol_id
+              to_condition: "is_current = true"
+              config:
+                severity: warn
+      - name: protocol_code
+        description: "Denormalized protocol code. Display — NOT in metric_hash per Bolton I6."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: protocol_name
+        description: "Denormalized protocol name. Display — NOT in metric_hash per Bolton I6."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: labeled_transfer_type
+        description: "Transfer classification — 14-value enum from classify_labeled_transfer_type macro."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: transfer_volume_usd_raw
+        description: "USD-denominated sum at protocol × transfer-type grain (cross-chain). `_raw` flavor."
+        data_type: float
+      - name: transfer_count_raw
+        description: "Count of transfers. `_raw` flavor."
+        data_type: number(38,0)
+      - name: unique_transactions
+        description: "Count of distinct transaction_hash. Bare (no flavor pair)."
+        data_type: number(38,0)
+      - name: unique_senders_raw
+        description: "Count of distinct from_address. `_raw` flavor."
+        data_type: number(38,0)
+      - name: unique_receivers
+        description: "Count of distinct to_address. Bare (no flavor pair)."
+        data_type: number(38,0)
+      - name: transfer_volume_usd_scrubbed
+        description: "USD-denominated sum — `_scrubbed` (legacy `_all` filter; no mint/burn carve-out since transfer_type IS in grain)."
+        data_type: float
+      - name: transfer_count_scrubbed
+        description: "Count of transfers — `_scrubbed`. Strict subset of transfer_count_raw."
+        data_type: number(38,0)
+      - name: unique_senders_scrubbed
+        description: "Distinct from_address — `_scrubbed`. Strict subset of unique_senders_raw at the same (protocol, transfer_type) grain."
+        data_type: number(38,0)
+      - name: mint_volume_usd
+        description: '{{ doc("mint_volume_doc") }}'
+        data_type: float
+      - name: burn_volume_usd
+        description: '{{ doc("burn_volume_doc") }}'
+        data_type: float
+      - name: release_volume_usd
+        description: '{{ doc("release_volume_doc") }}'
+        data_type: float
+      - name: deposit_volume_usd
+        description: '{{ doc("deposit_volume_doc") }}'
+        data_type: float
+      - name: metric_hash
+        description: "MD5 of (block_date, artemis_protocol_id, labeled_transfer_type). Unique key for delete+insert. metric_hash_version=v1."
+        data_type: varchar
+        tests:
+          - not_null
+          - unique
+      - name: value_hash
+        description: "MD5 of all metric columns."
+        data_type: varchar
+        tests:
+          - not_null
+      - name: computed_at
+        description: "Timestamp when this row was last written."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: data_through_date
+        description: "Max underlying block_date reflected in this row."
+        data_type: date
+        tests:
+          - not_null
+      - name: last_loaded_at
+        description: "Timestamp of the most recent run that touched this row."
+        data_type: timestamp_ntz
+        tests:
+          - not_null
+      - name: is_backfill_in_progress
+        description: "Parse-time Jinja-resolved flag — TRUE during --full-refresh."
+        data_type: boolean
+        tests:
+          - not_null
+
+  - name: agg_daily_evm_supply_metrics_chain_contract
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -3521,7 +4018,7 @@ models:
       §1.2 / §1.3 / §1.10 marts in CORE.REGISTRY.metadata_recency.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on
-      --full-refresh (gated by allow_full_refresh_token_supply). The cube no longer
+      --full-refresh (gated by allow_full_refresh_evm_daily_metrics). The cube no longer
       joins eoa_addresses (p2p_* columns retired), so the historical EOA
       double-join cliff is gone — LARGE is sufficient for the cube body even in
       steady state.
@@ -3796,7 +4293,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_supply_chain
+  - name: agg_daily_evm_supply_metrics_chain_asset_class
     description: |
       METRICS.EVM.DAILY_TOKEN_SUPPLY_CHAIN — chain-grain sibling of agg_daily_evm_token_supply.
 
@@ -3841,7 +4338,7 @@ models:
       source CTE. Phase 3+ drops the filter to expand asset-class coverage.
 
       **Warehouse:** NEXTGEN_EVM_LARGE incremental; NEXTGEN_EVM_4XL on --full-refresh
-      (gated by allow_full_refresh_token_supply_chain).
+      (gated by allow_full_refresh_evm_daily_metrics).
 
       See documentation/plans/2026-04-22-metrics-mart-v1.md §1.3 (chain-grain pattern)
       + §2.2 (supply cube pattern); Chris tg 3631-3635 (audit + parallel-PR ratify).
@@ -3990,7 +4487,7 @@ models:
         tests:
           - not_null
 
-  - name: agg_daily_evm_token_fees
+  - name: agg_daily_evm_fees_metrics_chain_asset_class
     description: |
       **Coverage gaps:** 8 stablecoin tokens have upstream CoinGecko gaps where the gold pricing
       dim emits no row per the NULL-passthrough semantic ratified in #4227. This cube excludes
@@ -4069,7 +4566,7 @@ models:
 
       **Warehouse:** NEXTGEN_EVM_MEDIUM incremental (no distinct-address counts, no EOA
       spill — lighter footprint than the supply / address-grain cubes). NEXTGEN_EVM_2XL
-      on --full-refresh (gated by allow_full_refresh_token_fees) — reflects the 13.8 TB
+      on --full-refresh (gated by allow_full_refresh_evm_daily_metrics) — reflects the 13.8 TB
       FACT_TRANSACTIONS source scan.
 
       **Cost (plan §2.3):** ~0.05 credits/day = ~$37/year incremental. Full-refresh

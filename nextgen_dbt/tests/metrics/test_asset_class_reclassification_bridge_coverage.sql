@@ -45,7 +45,7 @@
 
 with cube_window as (
     select min(block_date) as earliest_cube_date
-    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }}
 ),
 
 recently_classified as (
@@ -92,7 +92,7 @@ cube_coverage as (
         artemis_chain_id,
         contract_address,
         block_date
-    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }}
     where block_date > dateadd(day, -31, current_date)
 )
 

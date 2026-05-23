@@ -54,7 +54,7 @@ with nextgen_scrubbed as (
         chain,
         labeled_transfer_type,
         unique_senders_scrubbed::float                 as value
-    from {{ ref('agg_daily_evm_token_metrics_chain_transfer_type') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)
@@ -66,7 +66,7 @@ nextgen_raw as (
         chain,
         labeled_transfer_type,
         unique_senders_raw::float                      as value
-    from {{ ref('agg_daily_evm_token_metrics_chain_transfer_type') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type') }}
     where chain = 'ethereum'
       and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)

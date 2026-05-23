@@ -307,6 +307,77 @@ modules:
         direction: bidirectional
         parity_status: parity_warn
 
+      # ---------- Row #12 chain × protocol grain (Phase 3 new entity-family cubes) ----------
+      # Comparison views consume agg_daily_evm_transfer_metrics_chain_protocol paired
+      # `_raw` + `_scrubbed` columns directly (no view-time SUM-across-transfer_type;
+      # cube already pre-aggregates). Bands mirror by_entity 1:1 — same parity semantic.
+      stablecoin_transfer_volume_chain_protocol:
+        warn_relative: 0.001              # mirrors stablecoin_transfer_volume_all
+        fail_relative: 0.005
+        absolute_floor: 1000000000        # USD
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_transfer_count_chain_protocol:
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 1                 # discrete-count floor (transfers)
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_dau_chain_protocol:
+        warn_relative: 0.01
+        fail_relative: 0.03
+        absolute_floor: 1                 # discrete-count floor (addresses)
+        direction: bidirectional
+        parity_status: parity_warn
+
+      # ---------- Row #13 protocol grain, chainless (Phase 3 new entity-family cubes) ----------
+      # Comparison views consume agg_daily_evm_transfer_metrics_protocol. Legacy arm
+      # is ETH-only by virtue of legacy fact's per-chain shape; nextgen arm rolls
+      # cross-chain. For Phase 1 (metrics_enabled_chains() = ['ethereum']) comparison
+      # is apples-to-apples; Phase B+ expansion needs UNION-ALL legacy per-chain.
+      stablecoin_transfer_volume_protocol:
+        warn_relative: 0.001
+        fail_relative: 0.005
+        absolute_floor: 1000000000
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_transfer_count_protocol:
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 1
+        direction: bidirectional
+        parity_status: parity_warn
+      stablecoin_dau_protocol:
+        warn_relative: 0.01
+        fail_relative: 0.03
+        absolute_floor: 1
+        direction: bidirectional
+        parity_status: parity_warn
+
+      # ---------- Row #14 protocol × transfer_type, chainless, NEXTGEN-ONLY ----------
+      # Comparison views consume agg_daily_evm_transfer_metrics_protocol_transfer_type
+      # paired `_raw` + `_scrubbed` columns. No legacy mirror — legacy_value is always
+      # NULL; status always 'info'. Bands present for forward-compat shape uniformity
+      # with sibling 3-arm views. parity_status: nextgen_only.
+      stablecoin_transfer_volume_protocol_transfer_type:
+        warn_relative: 0.001
+        fail_relative: 0.005
+        absolute_floor: 1000000000
+        direction: bidirectional
+        parity_status: nextgen_only
+      stablecoin_transfer_count_protocol_transfer_type:
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 1
+        direction: bidirectional
+        parity_status: nextgen_only
+      stablecoin_dau_protocol_transfer_type:
+        warn_relative: 0.01
+        fail_relative: 0.03
+        absolute_floor: 1
+        direction: bidirectional
+        parity_status: nextgen_only
+
   external_pegs:
 
     # Source registry per master plan §11 A1 reshape.

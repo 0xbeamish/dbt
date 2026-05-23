@@ -9,6 +9,8 @@
 
 | If you want... | Read this first |
 |---|---|
+| **Per-cube reference** (alias / FQN / grain / measures / consumers, all 14 daily cubes + dormant rollups) | [`metrics_tables_overview.md`](metrics_tables_overview.md) |
+| **Cube naming + grain conventions** (normative spec: pattern, dim-slot, grain-slot canonical order, asset_class verdict, _raw/_scrubbed discipline) | [`decisions/metrics_naming_and_grain_conventions.md`](decisions/metrics_naming_and_grain_conventions.md) |
 | **Which tables QH actually reads** (per-file input inventory) | [`quality_hub_input_inventory.md`](quality_hub_input_inventory.md) |
 | **Interactive lineage diagram** of EVM metrics + QH | [`data_flow/evm_metrics_data_flow.html`](data_flow/evm_metrics_data_flow.html) (open in browser) — JSON at [`data_flow/evm_metrics_data_flow.json`](data_flow/evm_metrics_data_flow.json) |
 | **Pipeline-arm framework** (legacy 3 arms + nextgen 2 flavors mapping) | [`pipeline_arms.md`](pipeline_arms.md) |
@@ -20,6 +22,7 @@
 | `eoa_addresses` join verdict (PR #4736) | [`legacy_consumption_inventory.md`](legacy_consumption_inventory.md) §"eoa_addresses assessment" |
 | 8 wallet-dependent `labeled_transfer_type` audit | [`wallet_label_utilization_audit.md`](wallet_label_utilization_audit.md) |
 | **Layer-by-layer audit of supply calculation** (silent failure modes, dim-staleness, NULL-cascade paths through L0→L10) | [`nextgen_architecture/supply_methodology_audit.md`](nextgen_architecture/supply_methodology_audit.md) |
+| **How legacy prices stablecoins** (CG-first waterfall + per-CG-id allowlist + `else 1` proxy; non-USD-peg + RWA coverage gap analysis) | [`legacy_methodology/pricing_waterfall.md`](legacy_methodology/pricing_waterfall.md) |
 
 ## Current flavor design (one-line summary)
 
@@ -63,6 +66,8 @@ Full arm-by-arm filter inventory + per-metric mapping table at [`pipeline_arms.m
 
 | Path | Scope | When to read |
 |---|---|---|
+| `metrics_tables_overview.md` | **Per-cube reference** — alias / FQN / grain / measures / consumers for all 14 daily cubes + dormant rollups. Companion to `decisions/metrics_naming_and_grain_conventions.md`. | reference — start here for "what cubes exist" |
+| `decisions/metrics_naming_and_grain_conventions.md` | **Normative naming + grain spec** — naming pattern, dim-slot + grain-slot vocabulary with canonical order, asset_class selective-keep verdict, `_raw`/`_scrubbed` discipline, migration discipline, SSOT integration. | reference — read before authoring any new cube |
 | `quality_hub_input_inventory.md` | **Per-file inventory of QH model inputs** (which nextgen cubes + legacy tables each `models/quality_hub/` SQL reads) | reference — companion to `quality_hub_failure_stack_flavors.md` |
 | `data_flow/` | **EVM metrics + QH data-flow artifacts** — `evm_metrics_data_flow.json` (machine-readable), `evm_metrics_data_flow.html` (interactive viewer), `generate.py` (regenerator). 78 nodes / 138 edges. | reference — open the HTML in a browser to navigate the graph; consume JSON from tooling |
 | `pipeline_arms.md` | **Legacy arms + nextgen flavors canonical mapping** | 1st — framework |

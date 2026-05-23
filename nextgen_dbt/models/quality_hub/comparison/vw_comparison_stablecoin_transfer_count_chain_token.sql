@@ -54,9 +54,8 @@ nextgen_scrubbed as (
         chain,
         lower(contract_address)              as contract_address,
         transfer_count_scrubbed::float       as value
-    from {{ ref('agg_daily_evm_token_metrics_chain_token') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract') }}
     where chain = 'ethereum'
-      and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)
 ),
 
@@ -66,9 +65,8 @@ nextgen_all as (
         chain,
         lower(contract_address)         as contract_address,
         transfer_count_raw::float       as value
-    from {{ ref('agg_daily_evm_token_metrics_chain_token') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract') }}
     where chain = 'ethereum'
-      and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)
 ),
 

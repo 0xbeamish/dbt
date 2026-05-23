@@ -105,7 +105,7 @@ select 'stablecoin_contracts' as dimension_name, '{{ chain.name }}_stablecoin_ad
     Generated over the EVM active chains since the cube reads vw_evm_token_transfers_labeled. -#}
 {%- for chain in active_chains %}
 union all
-select 'stablecoin_contracts' as dimension_name, 'token_transfer_metrics' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+select 'stablecoin_contracts' as dimension_name, 'transfer_metrics_chain_contract_transfer_type' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
 {%- endfor %}
 
 {#- Metrics-mart Phase 1.2 — token_address_metrics consumer rows for stablecoin_contracts.
@@ -114,7 +114,7 @@ select 'stablecoin_contracts' as dimension_name, 'token_transfer_metrics' as con
     semantics (processed_chains=[] in the post-hook). -#}
 {%- for chain in active_chains %}
 union all
-select 'stablecoin_contracts' as dimension_name, 'token_address_metrics' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+select 'stablecoin_contracts' as dimension_name, 'transfer_metrics_chain_contract_address_transfer_type' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
 {%- endfor %}
 
 {#- Metrics-mart Phase 1.3 — five grain-gap cubes consumer rows for stablecoin_contracts.
@@ -122,11 +122,11 @@ select 'stablecoin_contracts' as dimension_name, 'token_address_metrics' as cons
     force backfill on the others. Same EVM-active-chains generation + dim-level semantics
     (processed_chains=[] in the post-hook) as the §1.1 / §1.2 cubes. -#}
 {%- for cube_consumer in [
-    'token_metrics_chain_token',
-    'token_metrics_chain',
-    'token_metrics_chain_transfer_type',
-    'token_metrics_symbol_transfer_type',
-    'token_metrics_symbol'
+    'transfer_metrics_chain_contract',
+    'transfer_metrics_chain_asset_class',
+    'transfer_metrics_chain_asset_class_transfer_type',
+    'transfer_metrics_symbol_transfer_type',
+    'transfer_metrics_symbol'
 ] %}
 {%- for chain in active_chains %}
 union all
@@ -142,18 +142,18 @@ select 'stablecoin_contracts' as dimension_name, '{{ cube_consumer }}' as consum
     is RETAINED for run-health observability — operators need a per-cube anchor in the
     registry to answer "when did this cube last successfully complete." -#}
 {%- for cube_consumer in [
-    'weekly_token_transfer_metrics',
-    'weekly_token_metrics_chain_token',
-    'weekly_token_metrics_chain',
-    'weekly_token_metrics_chain_transfer_type',
-    'weekly_token_metrics_symbol_transfer_type',
-    'weekly_token_metrics_symbol',
-    'monthly_token_transfer_metrics',
-    'monthly_token_metrics_chain_token',
-    'monthly_token_metrics_chain',
-    'monthly_token_metrics_chain_transfer_type',
-    'monthly_token_metrics_symbol_transfer_type',
-    'monthly_token_metrics_symbol'
+    'weekly_transfer_metrics_chain_contract_transfer_type',
+    'weekly_transfer_metrics_chain_contract',
+    'weekly_transfer_metrics_chain_asset_class',
+    'weekly_transfer_metrics_chain_asset_class_transfer_type',
+    'weekly_transfer_metrics_symbol_transfer_type',
+    'weekly_transfer_metrics_symbol',
+    'monthly_transfer_metrics_chain_contract_transfer_type',
+    'monthly_transfer_metrics_chain_contract',
+    'monthly_transfer_metrics_chain_asset_class',
+    'monthly_transfer_metrics_chain_asset_class_transfer_type',
+    'monthly_transfer_metrics_symbol_transfer_type',
+    'monthly_transfer_metrics_symbol'
 ] %}
 {%- for chain in active_chains %}
 union all
@@ -169,7 +169,7 @@ select 'stablecoin_contracts' as dimension_name, '{{ cube_consumer }}' as consum
     run-health observability. -#}
 {%- for chain in active_chains %}
 union all
-select 'stablecoin_contracts' as dimension_name, 'token_metrics_by_entity' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+select 'stablecoin_contracts' as dimension_name, 'transfer_metrics_chain_protocol_transfer_type' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
 {%- endfor %}
 
 {#- Metrics-mart Phase 2.2 — supply cube consumer rows for stablecoin_contracts.
@@ -180,5 +180,26 @@ select 'stablecoin_contracts' as dimension_name, 'token_metrics_by_entity' as co
     rationale (per-cube watermark advances independently). -#}
 {%- for chain in active_chains %}
 union all
-select 'stablecoin_contracts' as dimension_name, 'token_supply' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+select 'stablecoin_contracts' as dimension_name, 'supply_metrics_chain_contract' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+{%- endfor %}
+
+{#- Metrics-mart Phase 5 entity-family cubes (chain × protocol; pure protocol — chainless;
+    protocol × transfer_type — chainless, nextgen-only). 3 daily cubes + 6 dormant
+    weekly/monthly rollups, all advancing watermarks per the §1.10 entity-grain
+    operational stance (no bridge — entity grain has no contract_address). #}
+{%- for cube_consumer in [
+    'transfer_metrics_chain_protocol',
+    'transfer_metrics_protocol',
+    'transfer_metrics_protocol_transfer_type',
+    'weekly_transfer_metrics_chain_protocol',
+    'weekly_transfer_metrics_protocol',
+    'weekly_transfer_metrics_protocol_transfer_type',
+    'monthly_transfer_metrics_chain_protocol',
+    'monthly_transfer_metrics_protocol',
+    'monthly_transfer_metrics_protocol_transfer_type'
+] %}
+{%- for chain in active_chains %}
+union all
+select 'stablecoin_contracts' as dimension_name, '{{ cube_consumer }}' as consumer_model, '{{ chain.name }}' as chain, '1970-01-01'::timestamp_ntz as synced_through_ts, '1970-01-01'::timestamp_ntz as last_synced_at
+{%- endfor %}
 {%- endfor %}

@@ -90,7 +90,7 @@ nextgen_scrubbed as (
         count(distinct case when coalesce(am.transfer_volume_usd, am.transfer_volume_native) > 0
                              and am.labeled_transfer_type not in ('mint','burn')
                             then am.from_address end)::float as value
-    from {{ ref('agg_daily_evm_token_address_metrics') }} am
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type') }} am
     where am.chain = 'ethereum'
       and am.block_date >= dateadd('day', -90, current_date)
       and lower(am.contract_address) in (select contract_address from stablecoin_universe)
@@ -105,7 +105,7 @@ nextgen_raw as (
         am.chain,
         lower(am.contract_address)          as contract_address,
         count(distinct am.from_address)::float as value
-    from {{ ref('agg_daily_evm_token_address_metrics') }} am
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type') }} am
     where am.chain = 'ethereum'
       and am.block_date >= dateadd('day', -90, current_date)
       and lower(am.contract_address) in (select contract_address from stablecoin_universe)

@@ -37,7 +37,7 @@
 
 with cube_window as (
     select min(block_date) as earliest_cube_date
-    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }}
 ),
 
 recently_orphaned as (
@@ -69,7 +69,7 @@ select
     c.artemis_chain_id,
     c.contract_address,
     c.block_date
-from {{ ref('agg_daily_evm_token_transfer_metrics') }} c
+from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }} c
 inner join recently_orphaned ro
     on c.artemis_chain_id = ro.artemis_chain_id
     and c.contract_address = ro.contract_address

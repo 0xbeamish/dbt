@@ -82,7 +82,7 @@ nextgen_scrubbed as (
         count(distinct case when coalesce(am.transfer_volume_usd, am.transfer_volume_native) > 0
                              and am.labeled_transfer_type not in ('mint','burn')
                             then am.from_address end)::float as value
-    from {{ ref('agg_daily_evm_token_address_metrics') }} am
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type') }} am
     join stablecoin_entities e
         on am.artemis_chain_id = e.artemis_chain_id
        and lower(am.contract_address) = e.contract_address
@@ -99,7 +99,7 @@ nextgen_raw as (
         am.chain,
         e.artemis_protocol_id,
         count(distinct am.from_address)::float as value
-    from {{ ref('agg_daily_evm_token_address_metrics') }} am
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type') }} am
     join stablecoin_entities e
         on am.artemis_chain_id = e.artemis_chain_id
        and lower(am.contract_address) = e.contract_address

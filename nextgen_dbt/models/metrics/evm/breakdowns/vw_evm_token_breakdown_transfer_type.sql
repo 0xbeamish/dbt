@@ -10,21 +10,24 @@
 -- Thin-slice breakdown by transfer type per chain × symbol × labeled_transfer_type.
 -- Caveat: SUMming unique_senders/unique_receivers across contracts within a symbol
 -- over-counts senders who transact on multiple contracts for that symbol. Consumers
--- needing chain-level or symbol-level DAU should use the §1.3 grain-gap cubes.
+-- needing chain-level or symbol-level DAU should use the grain-gap cubes (per the
+-- naming-conventions doc — `agg_daily_evm_transfer_metrics_chain_asset_class` for
+-- chain-level, `agg_daily_evm_transfer_metrics_symbol` for symbol-level).
 --
--- v1 stablecoin-scoped via the explicit WHERE below.
+-- v1 stablecoin universe scope is baked into the upstream cube via legacy_all_filter;
+-- post-rename the cube no longer carries token_asset_class as a grain column.
+-- Surfaces `_raw` flavor.
 
 select
     block_date,
     artemis_chain_id,
     token_symbol,
     labeled_transfer_type,
-    sum(transfer_volume_usd) as transfer_volume_usd,
-    sum(transfer_volume_native) as transfer_volume_native,
-    sum(transfer_count) as transfer_count,
-    sum(unique_transactions) as unique_transactions,
-    sum(unique_senders) as unique_senders,
-    sum(unique_receivers) as unique_receivers
-from {{ ref("agg_daily_evm_token_transfer_metrics") }}
-where token_asset_class = 'stablecoin'
+    sum(transfer_volume_usd_raw) as transfer_volume_usd,
+    sum(transfer_volume_native_raw) as transfer_volume_native,
+    sum(transfer_count_raw) as transfer_count,
+    sum(unique_transactions_raw) as unique_transactions,
+    sum(unique_senders_raw) as unique_senders,
+    sum(unique_receivers_raw) as unique_receivers
+from {{ ref("agg_daily_evm_transfer_metrics_chain_contract_transfer_type") }}
 group by 1, 2, 3, 4

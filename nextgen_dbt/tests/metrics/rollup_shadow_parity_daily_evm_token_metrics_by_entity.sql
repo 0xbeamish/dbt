@@ -58,7 +58,7 @@ select
     s.shadow_unique_senders,
     c.unique_receivers,
     s.shadow_unique_receivers
-from {{ ref('agg_daily_evm_token_metrics_by_entity') }} c
+from {{ ref('agg_daily_evm_transfer_metrics_chain_protocol_transfer_type') }} c
 left join shadow s
   on c.block_date = s.block_date
  and c.artemis_chain_id = s.artemis_chain_id

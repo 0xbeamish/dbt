@@ -81,9 +81,8 @@ nextgen_scrubbed as (
         chain,
         lower(contract_address)              as contract_address,
         {{ circulating_residual('holders') }}::float as value
-    from {{ ref('agg_daily_evm_token_supply') }}
+    from {{ ref('agg_daily_evm_supply_metrics_chain_contract') }}
     where chain = 'ethereum'
-      and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)
       and lower(contract_address) in (select contract_address from stablecoin_universe)
 ),
@@ -96,9 +95,8 @@ nextgen_raw as (
         chain,
         lower(contract_address)         as contract_address,
         total_holders::float            as value
-    from {{ ref('agg_daily_evm_token_supply') }}
+    from {{ ref('agg_daily_evm_supply_metrics_chain_contract') }}
     where chain = 'ethereum'
-      and token_asset_class = 'stablecoin'
       and block_date >= dateadd('day', -90, current_date)
       and lower(contract_address) in (select contract_address from stablecoin_universe)
 ),

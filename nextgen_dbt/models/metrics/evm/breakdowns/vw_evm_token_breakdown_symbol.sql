@@ -7,22 +7,22 @@
     snowflake_warehouse='NEXTGEN_EVM_XS'
 ) }}
 
--- Thin-slice breakdown by token symbol — rolled up from agg_daily_evm_token_transfer_metrics.
--- v1 stablecoin-scoped via the explicit WHERE below (redundant with cube cheat filter
--- today; explicit so view scope holds when cube widens post-Phase 3+).
+-- Thin-slice breakdown by token symbol — rolled up from
+-- agg_daily_evm_transfer_metrics_chain_contract_transfer_type. v1 stablecoin universe
+-- scope is baked into the upstream cube via legacy_all_filter; post-rename the cube
+-- no longer carries token_asset_class as a grain column. Surfaces `_raw` flavor.
 
 select
     block_date,
     artemis_chain_id,
     token_symbol,
-    sum(transfer_volume_usd) as transfer_volume_usd,
-    sum(transfer_volume_native) as transfer_volume_native,
-    sum(transfer_count) as transfer_count,
-    sum(unique_transactions) as unique_transactions,
-    sum(mint_volume_usd) as mint_volume_usd,
-    sum(burn_volume_usd) as burn_volume_usd,
-    sum(release_volume_usd) as release_volume_usd,
-    sum(deposit_volume_usd) as deposit_volume_usd
-from {{ ref("agg_daily_evm_token_transfer_metrics") }}
-where token_asset_class = 'stablecoin'
+    sum(transfer_volume_usd_raw) as transfer_volume_usd,
+    sum(transfer_volume_native_raw) as transfer_volume_native,
+    sum(transfer_count_raw) as transfer_count,
+    sum(unique_transactions_raw) as unique_transactions,
+    sum(mint_volume_usd_raw) as mint_volume_usd,
+    sum(burn_volume_usd_raw) as burn_volume_usd,
+    sum(release_volume_usd_raw) as release_volume_usd,
+    sum(deposit_volume_usd_raw) as deposit_volume_usd
+from {{ ref("agg_daily_evm_transfer_metrics_chain_contract_transfer_type") }}
 group by 1, 2, 3

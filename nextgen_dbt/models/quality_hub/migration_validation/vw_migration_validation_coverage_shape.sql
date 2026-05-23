@@ -60,9 +60,8 @@ c_path as (
         chain,
         contract_address,
         sum(transfer_count_raw) as row_count
-    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }}
     where block_date >= dateadd('day', -30, current_date)
-      and token_asset_class = 'stablecoin'
       and labeled_transfer_type not in ('mint', 'burn')
       and chain = 'ethereum'
     group by 1, 2, 3

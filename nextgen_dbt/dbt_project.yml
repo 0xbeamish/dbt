@@ -1570,56 +1570,35 @@ vars:
   allow_full_refresh_ripple_transactions: false
   allow_full_refresh_ripple_token_transfers: false
   allow_full_refresh_ripple_address_balances: false
-  # Metrics-mart Phase 1.1: full-refresh gate for agg_daily_evm_token_transfer_metrics.
-  # Pair with --full-refresh to actually drop+rebuild; otherwise the protect_from_full_refresh
-  # tag + this var together fall back to a normal incremental even when --full-refresh is passed.
+  # Non-EVM cube full-refresh gate — 6 per-VM cubes (xrpl, tvm, svm, stellar, nearvm,
+  # movevm) still read this OLD var name pending their own per-VM rename refactor.
+  # Kept here so those cubes' var() lookup hits a real default (vs falling back
+  # to false implicitly). Remove this declaration when per-VM rename refactors flip
+  # those cubes to <vm>_transfer_metrics_<grain> shape.
   allow_full_refresh_token_transfer_metrics: false
-  # Metrics-mart Phase 1.2: full-refresh gate for agg_daily_evm_token_address_metrics.
-  # Largest Phase 1 cube by row count (10–30B rows / 2–6 TB over 5 years on stablecoin subset);
-  # full-refresh estimated ~15–25 credits on 2XL. Flag Slydell for empirical validation before
-  # the first FR run.
-  allow_full_refresh_token_address_metrics: false
-  # Metrics-mart Phase 1.3: per-cube full-refresh gates for the five grain-gap cubes.
-  # Each cube is independently lockable so a full-refresh on one doesn't blast-radius the others.
-  # Same protect_from_full_refresh tag pattern as 1.1 / 1.2 — must be paired with --full-refresh.
-  allow_full_refresh_token_metrics_chain_token: false
-  allow_full_refresh_token_metrics_chain: false
-  allow_full_refresh_token_metrics_chain_transfer_type: false
-  allow_full_refresh_token_metrics_symbol_transfer_type: false
-  allow_full_refresh_token_metrics_symbol: false
-  # Metrics-mart Phase 1.9: per-cube full-refresh gates for the twelve weekly + monthly rollup cubes.
-  # Each cube is independently lockable. Same protect_from_full_refresh tag pattern as 1.1 / 1.2 / 1.3.
-  # Companion vars wired in gokustats-back-end NextgenDbtConfig + vars_dict per /add-nextgen-variable.
-  allow_full_refresh_weekly_token_transfer_metrics: false
-  allow_full_refresh_weekly_token_metrics_chain_token: false
-  allow_full_refresh_weekly_token_metrics_chain: false
-  allow_full_refresh_weekly_token_metrics_chain_transfer_type: false
-  allow_full_refresh_weekly_token_metrics_symbol_transfer_type: false
-  allow_full_refresh_weekly_token_metrics_symbol: false
-  allow_full_refresh_monthly_token_transfer_metrics: false
-  allow_full_refresh_monthly_token_metrics_chain_token: false
-  allow_full_refresh_monthly_token_metrics_chain: false
-  allow_full_refresh_monthly_token_metrics_chain_transfer_type: false
-  allow_full_refresh_monthly_token_metrics_symbol_transfer_type: false
-  allow_full_refresh_monthly_token_metrics_symbol: false
-  # Metrics-mart Phase 1.10: full-refresh gate for the entity-grain spatial rollup cube.
-  # Same protect_from_full_refresh tag pattern as 1.1 / 1.2 / 1.3 / 1.9 — must be paired with --full-refresh.
-  # Companion var wired in gokustats-back-end NextgenDbtConfig + vars_dict per /add-nextgen-variable.
-  allow_full_refresh_token_metrics_by_entity: false
-  # Metrics-mart Phase 2.2: full-refresh gate for the contract-grain supply cube
-  # (agg_daily_evm_token_supply). Same protect_from_full_refresh tag pattern. Cube ships
-  # enabled=false initially; the matching var lives here so production operators can
-  # flip without unlocking the whole family once the enable-PR ratifies it for prod
-  # scheduling. Companion var wired in gokustats-back-end NextgenDbtConfig + vars_dict
-  # per /add-nextgen-variable.
-  allow_full_refresh_token_supply: false
-  # Metrics-mart Phase 2.3: full-refresh gate for the chain-grain fees cube
-  # (agg_daily_evm_token_fees). Same protect_from_full_refresh tag pattern. Cube ships
-  # enabled=false initially; the matching var lives here so production operators can
-  # flip without unlocking the whole family once the enable-PR ratifies it for prod
-  # scheduling. Companion var wired in gokustats-back-end NextgenDbtConfig + vars_dict
-  # per /add-nextgen-variable.
-  allow_full_refresh_token_fees: false
+
+  # ---------- Metrics-mart EVM full-refresh umbrella vars (Chris ratify tg 6277) ----------
+  # Replaces the prior 27 per-cube `allow_full_refresh_*` vars with 3 umbrella gates by
+  # cadence. Pair with --full-refresh + --select <cube> to scope which cubes execute
+  # — the umbrella gates WHETHER the full-refresh is HONORED at that cadence; `--select`
+  # narrows WHICH cubes participate.
+  #
+  # Examples:
+  #   # Full-refresh just one daily cube:
+  #   dbt run --select agg_daily_evm_supply_metrics_chain_contract \
+  #     --target prod --full-refresh \
+  #     --vars '{"allow_full_refresh_evm_daily_metrics": true}'
+  #
+  #   # Full-refresh entire daily family (14 cubes):
+  #   dbt run --select group:metrics_evm --target prod --full-refresh \
+  #     --vars '{"allow_full_refresh_evm_daily_metrics": true}'
+  #
+  # Daily family (14 cubes): agg_daily_evm_transfer_metrics_*, agg_daily_evm_supply_metrics_*,
+  # agg_daily_evm_fees_metrics_*. Weekly + monthly rollups (18 cubes — 12 existing + 6 new
+  # entity-family) gated independently by the cadence-matched umbrella.
+  allow_full_refresh_evm_daily_metrics: false
+  allow_full_refresh_evm_weekly_metrics: false
+  allow_full_refresh_evm_monthly_metrics: false
 
   # Metrics-mart Parity (PR 1 of 3): per-cube full-refresh gates for the 3 sibling parity
   # cubes that mirror Phase 1.1 / 1.2 / 1.3 production cubes but read the OLD gold path
@@ -1630,7 +1609,7 @@ vars:
   # gokustats-back-end NextgenDbtConfig + vars_dict per /add-nextgen-variable.
   # _parity full-refresh vars retired (wide-cube cutover) — paired _all/_scrubbed columns
   # on the production cubes replace the separate parity_* siblings; per-cube full-refresh
-  # protection is now wholly via the production cube's allow_full_refresh_token_* var.
+  # protection is now wholly via the production cube's allow_full_refresh_<dim>_metrics_<grain>_* var.
 
   # Metrics-mart Phase 1.0 backfill date-range controls (consumed by build_chain_date_range_pred_filter).
   # H1 retirement (2026-04-28, PR #4081): `backfill_chains` was retired in favor of the existing
@@ -1896,6 +1875,63 @@ vars:
             absolute_floor: 1
             direction: bidirectional
             parity_status: parity_warn
+          # Row #12 chain × protocol — Phase 3 new entity-family cubes
+          stablecoin_transfer_volume_chain_protocol:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 1000000000
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_transfer_count_chain_protocol:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_dau_chain_protocol:
+            warn_relative: 0.01
+            fail_relative: 0.03
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
+          # Row #13 protocol grain, chainless — ETH-only Phase 1 (legacy fact per-chain)
+          stablecoin_transfer_volume_protocol:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 1000000000
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_transfer_count_protocol:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
+          stablecoin_dau_protocol:
+            warn_relative: 0.01
+            fail_relative: 0.03
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: parity_warn
+          # Row #14 protocol × transfer_type, chainless, NEXTGEN-ONLY
+          stablecoin_transfer_volume_protocol_transfer_type:
+            warn_relative: 0.001
+            fail_relative: 0.005
+            absolute_floor: 1000000000
+            direction: bidirectional
+            parity_status: nextgen_only
+          stablecoin_transfer_count_protocol_transfer_type:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: nextgen_only
+          stablecoin_dau_protocol_transfer_type:
+            warn_relative: 0.01
+            fail_relative: 0.03
+            absolute_floor: 1
+            direction: bidirectional
+            parity_status: nextgen_only
       external_pegs:
         sources:
           coingecko:

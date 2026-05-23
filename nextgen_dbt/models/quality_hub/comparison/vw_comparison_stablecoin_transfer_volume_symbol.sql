@@ -74,9 +74,8 @@ nextgen_scrubbed as (
         'ethereum'                               as chain,
         lower(contract_address)                  as contract_address,
         transfer_volume_usd_scrubbed::float      as value
-    from {{ ref('agg_daily_evm_token_metrics_symbol') }}
-    where token_asset_class = 'stablecoin'
-      and block_date >= dateadd('day', -90, current_date)
+    from {{ ref('agg_daily_evm_transfer_metrics_symbol') }}
+    where block_date >= dateadd('day', -90, current_date)
 ),
 
 nextgen_all as (
@@ -86,9 +85,8 @@ nextgen_all as (
         'ethereum'                          as chain,
         lower(contract_address)             as contract_address,
         transfer_volume_usd_raw::float      as value
-    from {{ ref('agg_daily_evm_token_metrics_symbol') }}
-    where token_asset_class = 'stablecoin'
-      and block_date >= dateadd('day', -90, current_date)
+    from {{ ref('agg_daily_evm_transfer_metrics_symbol') }}
+    where block_date >= dateadd('day', -90, current_date)
 ),
 
 keys as (

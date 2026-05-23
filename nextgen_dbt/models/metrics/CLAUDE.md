@@ -38,7 +38,7 @@ dbt run --select <your_metrics_models> --target prod \
 
 Three triggers — all share the same shape:
 
-1. **Post-merge full-rebuild after a metrics-touching PR.** Cube logic change, dim schema change feeding cubes, pricing-view change, or any edit under `models/metrics/evm/{cubes,parity,breakdowns}/` that doesn't naturally backfill via the standard 3-day incremental lookback.
+1. **Post-merge full-rebuild after a metrics-touching PR.** Cube logic change, dim schema change feeding cubes, pricing-view change, or any edit under `models/metrics/evm/{cubes,breakdowns}/` that doesn't naturally backfill via the standard 3-day incremental lookback.
 2. **Dagster image staleness recovery.** Dagster Cloud's compiled manifest cache lags reality (typical when `compile.yml` breaks on `main`, or when sensors paused during an incident). The local catch-up bypasses Dagster + materializes from the latest `main` SHA directly.
 3. **On-demand catch-up.** Operator wants a fresh ETH-stablecoin surface without waiting for the next daily cron.
 
@@ -55,31 +55,18 @@ cd ~/dbt/nextgen_dbt
 source ../syncenv
 
 dbt run \
-  --select group:metrics_evm group:metrics_evm_parity group:metrics_shared \
+  --select group:metrics_evm group:metrics_shared \
   --target prod \
   --full-refresh \
   --vars '{
-    # Flip ALL per-cube lock switches in the EVM family to true.
-    # Each entry below corresponds 1:1 to a `full_refresh=var("allow_full_refresh_<x>", false)`
-    # config in the cube SQL. Cubes lacking a lock switch (e.g. _parity siblings without a
-    # dedicated var) fall through to dbt-native --full-refresh behavior; gated cubes use
-    # the per-cube switch to participate. See "Cube list" below for the full mapping.
-    "allow_full_refresh_token_transfer_metrics": true,
-    "allow_full_refresh_token_address_metrics": true,
-    "allow_full_refresh_token_metrics_chain": true,
-    "allow_full_refresh_token_metrics_chain_token": true,
-    "allow_full_refresh_token_metrics_chain_transfer_type": true,
-    "allow_full_refresh_token_metrics_symbol": true,
-    "allow_full_refresh_token_metrics_symbol_transfer_type": true,
-    "allow_full_refresh_token_metrics_by_entity": true,
-    "allow_full_refresh_token_supply": true,
-    "allow_full_refresh_token_supply_chain": true,
-    "allow_full_refresh_token_fees": true,
-    "allow_full_refresh_token_transfer_metrics_parity": true,
-    "allow_full_refresh_token_address_metrics_parity": true,
-    "allow_full_refresh_token_metrics_chain_token_parity": true,
-    "allow_full_refresh_token_metrics_chain_parity": true,
-    "allow_full_refresh_token_supply_parity": true
+    # Umbrella full-refresh gate by cadence (Chris ratify tg 6277).
+    # Set to true → all cubes at that cadence honor --full-refresh.
+    # Set to false (or omit) → those cubes fall back to incremental even with
+    # --full-refresh present. `--select` still narrows which cubes execute;
+    # the umbrella controls WHETHER --full-refresh applies at that cadence.
+    "allow_full_refresh_evm_daily_metrics": true
+    # "allow_full_refresh_evm_weekly_metrics": true,    # uncomment when enabling weekly rollups
+    # "allow_full_refresh_evm_monthly_metrics": true,   # uncomment when enabling monthly rollups
   }'
 ```
 
@@ -112,40 +99,32 @@ pre_hook=[dynamic_warehouse_prehook('NEXTGEN_EVM_LARGE', 'NEXTGEN_EVM_4XL')]
 
 ### Cube list
 
-The 16 lock-switch vars above cover the daily EVM cube family. Weekly + monthly cubes (12 total) ship `enabled: false` at the dbt-project level and are auto-skipped by `dbt run`. Views (5 breakdowns + the p2p view + `dim_metric_catalog` under `metrics_shared`) materialize as views and regenerate atomically with no lock-switch involvement.
+The 3 umbrella lock-switch vars above cover the entire EVM cube family (post Chris tg 6277 ratify). Per-cube vars retired — the umbrella gates whether `--full-refresh` is HONORED at that cadence; `--select` narrows WHICH cubes execute. Example: `dbt run --select agg_daily_evm_supply_metrics_chain_contract --full-refresh --vars '{"allow_full_refresh_evm_daily_metrics": true}'` full-refreshes only that cube. Views (5 breakdowns + the p2p view + `dim_metric_catalog` under `metrics_shared`) materialize as views and regenerate atomically with no lock-switch involvement. The legacy `parity_*` siblings were retired in the wide-cube cutover.
 
-| Cube | dbt group | Lock-switch var |
-|------|-----------|-----------------|
-| `agg_daily_evm_token_transfer_metrics` | `metrics_evm` | `allow_full_refresh_token_transfer_metrics` |
-| `agg_daily_evm_token_address_metrics` | `metrics_evm` | `allow_full_refresh_token_address_metrics` |
-| `agg_daily_evm_token_metrics_chain` | `metrics_evm` | `allow_full_refresh_token_metrics_chain` |
-| `agg_daily_evm_token_metrics_chain_token` | `metrics_evm` | `allow_full_refresh_token_metrics_chain_token` |
-| `agg_daily_evm_token_metrics_chain_transfer_type` | `metrics_evm` | `allow_full_refresh_token_metrics_chain_transfer_type` |
-| `agg_daily_evm_token_metrics_symbol` | `metrics_evm` | `allow_full_refresh_token_metrics_symbol` |
-| `agg_daily_evm_token_metrics_symbol_transfer_type` | `metrics_evm` | `allow_full_refresh_token_metrics_symbol_transfer_type` |
-| `agg_daily_evm_token_metrics_by_entity` | `metrics_evm` | `allow_full_refresh_token_metrics_by_entity` |
-| `agg_daily_evm_token_supply` | `metrics_evm` | `allow_full_refresh_token_supply` |
-| `agg_daily_evm_token_supply_chain` | `metrics_evm` | `allow_full_refresh_token_supply_chain` |
-| `agg_daily_evm_token_fees` | `metrics_evm` | `allow_full_refresh_token_fees` |
-| `parity_agg_daily_evm_token_transfer_metrics` | `metrics_evm_parity` | `allow_full_refresh_token_transfer_metrics_parity` |
-| `parity_agg_daily_evm_token_address_metrics` | `metrics_evm_parity` | `allow_full_refresh_token_address_metrics_parity` |
-| `parity_agg_daily_evm_token_metrics_chain` | `metrics_evm_parity` | `allow_full_refresh_token_metrics_chain_parity` |
-| `parity_agg_daily_evm_token_metrics_chain_token` | `metrics_evm_parity` | `allow_full_refresh_token_metrics_chain_token_parity` |
-| `parity_agg_daily_evm_token_supply` | `metrics_evm_parity` | `allow_full_refresh_token_supply_parity` |
+| Cadence | dbt group | Umbrella var | Cubes covered |
+|------|-----------|-----------------|---------------|
+| daily | `metrics_evm` | `allow_full_refresh_evm_daily_metrics` | 14 daily cubes (transfer / supply / fees families) |
+| weekly | `metrics_evm` | `allow_full_refresh_evm_weekly_metrics` | 9 dormant weekly rollups (`enabled: false` until Phase 1.9 enable-PR) |
+| monthly | `metrics_evm` | `allow_full_refresh_evm_monthly_metrics` | 9 dormant monthly rollups (`enabled: false` until Phase 1.9 enable-PR) |
+
+**Daily cube enumeration** (14):
+- Transfer family (11): `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` (SSOT), `_chain_contract`, `_chain_contract_address_transfer_type`, `_chain_asset_class`, `_chain_asset_class_transfer_type`, `_symbol`, `_symbol_transfer_type`, `_chain_protocol`, `_chain_protocol_transfer_type`, `_protocol`, `_protocol_transfer_type`
+- Supply family (2): `agg_daily_evm_supply_metrics_chain_contract`, `_chain_asset_class`
+- Fees family (1): `agg_daily_evm_fees_metrics_chain_asset_class`
 
 ### Lock-switch naming convention
 
-`allow_full_refresh_<cube_short_name>`, where `<cube_short_name>` is the cube's `alias=` value with the `daily_` prefix stripped. So `agg_daily_evm_token_supply` (alias `daily_token_supply`) → `allow_full_refresh_token_supply`. Parity siblings append `_parity` (e.g. `allow_full_refresh_token_supply_parity`). This is the load-bearing convention — keep it consistent so the catch-up vars dict scales mechanically.
+`allow_full_refresh_evm_<cadence>_metrics`, with `<cadence>` ∈ `{daily, weekly, monthly}`. The 3 umbrella vars apply uniformly across the EVM cube family at each cadence — operators no longer need to enumerate per-cube vars to scope a full-refresh; combine the umbrella with `--select <cube>` to scope which cubes participate.
 
-The dbt-side var name DOES NOT carry the `_evm_` infix (predates the metrics-database graduation). Don't rename to `allow_full_refresh_evm_token_*` — every cube SQL + every Dagster config field + this runbook would have to be swept simultaneously. The bare `token_*` form is the convention.
+Pre-Chris-tg-6277 the runbook listed 27 per-cube lock-switches; the umbrella consolidation collapses that surface area + the gokustats-back-end NextgenDbtConfig fields to a 3-field shape. The legacy `allow_full_refresh_token_transfer_metrics` var is RETAINED in dbt_project.yml (with inline comment) for 6 non-EVM cubes (xrpl, tvm, svm, stellar, nearvm, movevm) pending their per-VM rename refactor — those cubes still read the OLD per-cube var name; remove the declaration when per-VM refactor flips them.
 
 ### Maintenance: adding a new EVM cube
 
-When a new cube lands in `models/metrics/evm/cubes/` or `models/metrics/evm/parity/`:
+When a new cube lands in `models/metrics/evm/cubes/`:
 
-1. **Author the cube** with `protect_from_full_refresh` tag + `full_refresh=var("allow_full_refresh_<short_name>", false)` in its `config()` block (per `nextgen_dbt/models/metrics/evm/cubes/CLAUDE.md`).
-2. **Add the default** to `nextgen_dbt/dbt_project.yml` under `vars:` — `allow_full_refresh_<short_name>: false`.
-3. **Append the lock-switch to this runbook's vars dict** (above) and to the cube table in this file.
+1. **Author the cube** with `protect_from_full_refresh` tag + `full_refresh=var("allow_full_refresh_evm_<cadence>_metrics", false)` in its `config()` block (per `nextgen_dbt/models/metrics/evm/cubes/CLAUDE.md`). Choose `<cadence>` to match the cube's materialization cadence (daily / weekly / monthly).
+2. **No new var declaration needed** — the umbrella default in `dbt_project.yml` already covers the cadence.
+3. **No runbook surgery needed** — the cube auto-participates in the umbrella's gate at its cadence. Update the "Daily cube enumeration" list above when adding to the daily family for discoverability.
 4. **Wire the Dagster companion** per `nextgen_dbt/CLAUDE.md` `/add-nextgen-variable` invocation (NextgenDbtConfig field + vars_dict passthrough in `gokustats-back-end/artemis_dagster/dbt_assets/snowflake_nextgen.py`).
 
 If steps 1-2 are skipped (no protect_from_full_refresh tag, or no var lookup), the cube full-refreshes unconditionally on `--full-refresh` — fine if the table is small but dangerous on a 10B-row supply cube. Always couple the tag + var pattern for any incremental ≥1B rows.
@@ -188,7 +167,7 @@ Reach for the chain-wide catch-up (Phase 1 + Phase 2 above) when the fix spans m
 
 ### How it works (one paragraph)
 
-Of the 11 daily EVM cubes under `models/metrics/evm/cubes/`, **6 are contract-grain** (`agg_daily_evm_token_transfer_metrics`, `agg_daily_evm_token_supply`, `agg_daily_evm_token_address_metrics`, `agg_daily_evm_token_metrics_chain_token`, `agg_daily_evm_token_metrics_symbol`, `agg_daily_evm_token_metrics_symbol_transfer_type`) — they consume the `fully_backfill_contracts` var via `run_stablecoin_detection` into the `_sc_detected_contracts` session bridge, which widens both the source CTE OR-clause and the DELETE predicate's OR-clause via `build_stablecoin_contract_date_pred_filter`. The other **5 cubes are chain-grain or entity-grain rollups** (`agg_daily_evm_token_metrics_chain`, `agg_daily_evm_token_supply_chain`, `agg_daily_evm_token_metrics_chain_transfer_type`, `agg_daily_evm_token_metrics_by_entity`, `agg_daily_evm_token_fees`) — they intentionally omit the bridge because the target table has no `contract_address` column, so the bridge DELETE predicate would parse-fail. They recover via the standard 7-day incremental lookback, which re-aggregates every (chain, date) tuple in the window — any upstream contract-level change auto-propagates. The core/evm fact layer (`fact_evm_token_transfers`, `fact_evm_address_balances`) consumes `fully_backfill_contracts` directly. The QH SSOT (`agg_comparison_chain_contract_date`) has a `pre_hook` that wipes today's `run_date` snapshot on every incremental run, so re-running it regenerates today's comparison output atomically over the freshly-rebuilt cubes.
+Of the 14 daily EVM cubes under `models/metrics/evm/cubes/`, **6 are contract-grain** (`agg_daily_evm_transfer_metrics_chain_contract_transfer_type`, `agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type`, `agg_daily_evm_transfer_metrics_chain_contract`, `agg_daily_evm_supply_metrics_chain_contract`, `agg_daily_evm_transfer_metrics_symbol`, `agg_daily_evm_transfer_metrics_symbol_transfer_type`) — they consume the `fully_backfill_contracts` var via `run_stablecoin_detection` into the `_sc_detected_contracts` session bridge, which widens both the source CTE OR-clause and the DELETE predicate's OR-clause via `build_stablecoin_contract_date_pred_filter`. The symbol-grain pair is chainless (chain disambiguated via `contract_address`) but still bridge-users because `contract_address` lives in the target schema. The other **8 cubes are chain-grain or entity-grain rollups** (`agg_daily_evm_transfer_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type`, `agg_daily_evm_supply_metrics_chain_asset_class`, `agg_daily_evm_fees_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_protocol_transfer_type`, `agg_daily_evm_transfer_metrics_chain_protocol`, `agg_daily_evm_transfer_metrics_protocol`, `agg_daily_evm_transfer_metrics_protocol_transfer_type`) — they intentionally omit the bridge because the target table has no `contract_address` column, so the bridge DELETE predicate would parse-fail. They recover via the standard 7-day incremental lookback, which re-aggregates every (chain, date) tuple in the window — any upstream contract-level change auto-propagates. The 3 new entity-family cubes (`chain_protocol`, `protocol`, `protocol_transfer_type`) follow the same bridge-omitted stance — the entity grain rolls up across contracts. The core/evm fact layer (`fact_evm_token_transfers`, `fact_evm_address_balances`) consumes `fully_backfill_contracts` directly. The QH SSOT (`agg_comparison_chain_contract_date`) has a `pre_hook` that wipes today's `run_date` snapshot on every incremental run, so re-running it regenerates today's comparison output atomically over the freshly-rebuilt cubes.
 
 ### Worked example — M/eth
 
@@ -216,17 +195,19 @@ dbt run \
   }'
 
 # 4. Refresh the metric cubes upstream of the QH comparison surface.
-#    Selection rationale: 4 contract-grain bridge users (transfer_metrics, supply,
-#    address_metrics, metrics_chain_token) cover the per-contract QH cubes;
-#    2 chain-grain rollups (metrics_chain, supply_chain) cover chain-aggregate
-#    QH signals. The other 5 EVM cubes (metrics_symbol[_transfer_type],
-#    metrics_chain_transfer_type, metrics_by_entity, fees) are not load-bearing
-#    for a per-contract slim slice — add them only if their breakdowns matter
-#    to your investigation.
+#    Selection rationale: 4 contract-grain bridge users (transfer_metrics_chain_contract_transfer_type,
+#    supply_metrics_chain_contract, transfer_metrics_chain_contract_address_transfer_type,
+#    transfer_metrics_chain_contract) cover the per-contract QH cubes; 2 chain-grain rollups
+#    (transfer_metrics_chain_asset_class, supply_metrics_chain_asset_class) cover chain-aggregate
+#    QH signals. The other 8 EVM cubes (transfer_metrics_symbol[_transfer_type],
+#    transfer_metrics_chain_asset_class_transfer_type, fees_metrics_chain_asset_class,
+#    and the 4 entity-family cubes chain_protocol[_transfer_type] + protocol[_transfer_type])
+#    are not load-bearing for a per-contract slim slice — add them only if their breakdowns
+#    matter to your investigation.
 dbt run \
-  --select agg_daily_evm_token_transfer_metrics agg_daily_evm_token_supply \
-           agg_daily_evm_token_address_metrics agg_daily_evm_token_metrics_chain \
-           agg_daily_evm_token_metrics_chain_token agg_daily_evm_token_supply_chain \
+  --select agg_daily_evm_transfer_metrics_chain_contract_transfer_type agg_daily_evm_supply_metrics_chain_contract \
+           agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type agg_daily_evm_transfer_metrics_chain_asset_class \
+           agg_daily_evm_transfer_metrics_chain_contract agg_daily_evm_supply_metrics_chain_asset_class \
   --target prod \
   --vars '{
     "only_run_chains": ["ethereum"],
@@ -265,7 +246,7 @@ Per-step transparency; totals + the chain-wide comparison live in the decision t
 
 ### Gotchas — read before running
 
-1. **Chain-grain and entity-grain cubes cannot be contract-scoped.** The 5 cubes listed in "How it works" above (`agg_daily_evm_token_metrics_chain`, `agg_daily_evm_token_supply_chain`, `agg_daily_evm_token_metrics_chain_transfer_type`, `agg_daily_evm_token_metrics_by_entity`, `agg_daily_evm_token_fees`) aggregate across contracts at GROUP BY time; the target table has no `contract_address` column, so the bridge DELETE predicate would parse-fail. They recover via the 7-day lookback for recent issues. For dates older than 7 days, either use `backfill_start_date` + `backfill_end_date` + `fully_backfill_chains` (Mode C, still chain-scope), or escalate to the chain-wide catch-up.
+1. **Chain-grain and entity-grain cubes cannot be contract-scoped.** The 8 cubes listed in "How it works" above (`agg_daily_evm_transfer_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type`, `agg_daily_evm_supply_metrics_chain_asset_class`, `agg_daily_evm_fees_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_protocol_transfer_type`, `agg_daily_evm_transfer_metrics_chain_protocol`, `agg_daily_evm_transfer_metrics_protocol`, `agg_daily_evm_transfer_metrics_protocol_transfer_type`) aggregate across contracts at GROUP BY time; the target table has no `contract_address` column, so the bridge DELETE predicate would parse-fail. They recover via the 7-day lookback for recent issues. For dates older than 7 days, either use `backfill_start_date` + `backfill_end_date` + `fully_backfill_chains` (Mode C, still chain-scope), or escalate to the chain-wide catch-up.
 
 2. **`only_run_chains` is load-bearing.** Without it, every chain in `metrics_enabled_chains()` participates. Today that's `['ethereum']` only, so omitting is benign — but as the gate macro expands (see `nextgen_dbt/CLAUDE.md` "gate-macro lifecycle"), unscoped runs widen. Always pass `only_run_chains` for slim-slice iteration.
 
@@ -274,7 +255,7 @@ Per-step transparency; totals + the chain-wide comparison live in the decision t
     ```bash
     # Step 4 variant — auto-detection off, manual list is the only contributor to the bridge
     dbt run \
-      --select agg_daily_evm_token_transfer_metrics agg_daily_evm_token_supply ... \
+      --select agg_daily_evm_transfer_metrics_chain_contract_transfer_type agg_daily_evm_supply_metrics_chain_contract ... \
       --target prod \
       --vars '{
         "only_run_chains": ["ethereum"],
@@ -297,9 +278,9 @@ Per-step transparency; totals + the chain-wide comparison live in the decision t
 
 If anything below is renamed or removed, the slim-slice claim has to be re-validated:
 
-- **Cube path:** `run_stablecoin_detection.sql:35` (`fully_backfill_contracts` var read), `create_stablecoin_detection_bridge.sql` (bridge populated from manual + auto-detected), `build_stablecoin_contract_date_pred_filter.sql:125` (bridge OR-clause emit). Default `enable_stablecoin_detection: true` in `nextgen_dbt/dbt_project.yml:1548`.
+- **Cube path:** `run_stablecoin_detection.sql` (`fully_backfill_contracts` var read), `create_stablecoin_detection_bridge.sql` (bridge populated from manual + auto-detected), `build_stablecoin_contract_date_pred_filter.sql` (bridge OR-clause emit, see "BRIDGE TABLE" header). Default `enable_stablecoin_detection: true` in `nextgen_dbt/dbt_project.yml`.
 - **Core/evm path:** `build_chain_contract_date_{cte,pred}_filter.sql` (direct Jinja-list path on `fact_evm_token_transfers`), `build_ab_{cte,pred}_filter.sql` + `create_backfill_targets_bridge.sql` (bridge path on `fact_evm_address_balances`).
-- **Chain-grain bridge-omission rationale:** `agg_daily_evm_token_supply_chain.sql:40-45` (in-source comment explaining why the bridge is intentionally absent at chain-grain).
+- **Chain-grain bridge-omission rationale:** `agg_daily_evm_transfer_metrics_chain_asset_class.sql` (in-source `--- Phase 1.4 detection bridge: OMITTED at chain-grain ---` comment block — canonical explanation of why the bridge is intentionally absent at chain-grain; entity-grain cubes carry the same stance via `legacy_all_filter(use_bridge=false)`).
 
 ---
 
@@ -308,8 +289,8 @@ If anything below is renamed or removed, the slim-slice claim has to be re-valid
 - **Pre-auth Snowflake** for long runs. Phase 1's 2-5h wall time can exceed the external-browser auth window — run `snowsql -c artemis -q "SELECT 1;"` immediately before kickoff to refresh the session.
 - **Safe to retry on auth expiry.** dbt's CTAS staging is the first thing every cube does; if auth dies mid-staging, the target table is untouched. Re-run the same command — dbt picks up cleanly.
 - **DO NOT run Phase 1 + Phase 2 in parallel.** Phase 2 depends on Phase 1's outputs. The dispatch sequence (Phase 1 → success → Phase 2) is load-bearing.
-- **Per-cube row-count check post-Phase-1.** Spot-check `SELECT COUNT(*) FROM METRICS.EVM.daily_token_transfer_metrics` (and siblings) against the pre-rebuild table snapshot. Drift > a few % warrants Slydell + Bolton triage before downstream consumers reload.
-- **Compute consumed.** Approximate Phase 1 budget: $40-$80 on 4XL for the 16-cube full-refresh, dominated by `token_address_metrics` (10-30B rows, ~15-25 credits on 2XL → faster but more credits on 4XL) and the two supply cubes (`token_supply` + `token_supply_chain`). Phase 2 is single-digit credits.
+- **Per-cube row-count check post-Phase-1.** Spot-check `SELECT COUNT(*) FROM METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type` (and siblings) against the pre-rebuild table snapshot. Drift > a few % warrants Slydell + Bolton triage before downstream consumers reload.
+- **Compute consumed.** Approximate Phase 1 budget: $40-$80 on 4XL for the 14-cube full-refresh, dominated by `daily_transfer_metrics_chain_contract_address_transfer_type` (10-30B rows, ~15-25 credits on 2XL → faster but more credits on 4XL) and the two supply cubes (`daily_supply_metrics_chain_contract` + `daily_supply_metrics_chain_asset_class`). Phase 2 is single-digit credits.
 - **Catch-up frequency.** This procedure is for on-demand or post-incident runs. Steady-state Dagster picks up daily; if you're firing this more than ~once a week, root-cause why the daily job is missing instead.
 
 ---

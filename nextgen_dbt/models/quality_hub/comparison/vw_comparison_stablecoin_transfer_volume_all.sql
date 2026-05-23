@@ -62,9 +62,8 @@ nextgen_scrubbed as (
         chain,
         lower(contract_address)                  as contract_address,
         sum(transfer_volume_usd_scrubbed)::float as value
-    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }}
     where chain = 'ethereum'
-      and token_asset_class = 'stablecoin'
       and labeled_transfer_type not in ('mint', 'burn')
       and block_date >= dateadd('day', -90, current_date)
     group by 1, 2, 3
@@ -77,9 +76,8 @@ nextgen_all as (
         chain,
         lower(contract_address)             as contract_address,
         sum(transfer_volume_usd_raw)::float as value
-    from {{ ref('agg_daily_evm_token_transfer_metrics') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }}
     where chain = 'ethereum'
-      and token_asset_class = 'stablecoin'
       and labeled_transfer_type not in ('mint', 'burn')
       and block_date >= dateadd('day', -90, current_date)
     group by 1, 2, 3

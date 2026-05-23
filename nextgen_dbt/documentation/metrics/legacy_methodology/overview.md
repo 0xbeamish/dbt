@@ -31,7 +31,7 @@ Per-chain participation is non-uniform — ETH/tron apply BOTH bridge + premint,
 | [`../../macros/stablecoins/stablecoin_metrics_automatic_labels.sql`](../../../../macros/stablecoins/stablecoin_metrics_automatic_labels.sql) | 12-39 | CASE-WHEN zeros `stablecoin_supply` for premint+bridge addresses (per-chain dispatch). | Chain `ez_<chain>_stablecoin_metrics_by_address_with_labels.sql` (27 chain consumers) → `agg_daily_stablecoin_breakdown_with_labels_silver` |
 | [`../../macros/stablecoins/agg_chain_stablecoin_transfers.sql`](../../../../macros/stablecoins/agg_chain_stablecoin_transfers.sql) | 379-425 (ETH branch); per-chain branches at lines 7 / 40 / 72 / 124 / 165 / 290 / 329 / 356 | Tags `is_mint` / `is_burn` / `is_bridge_mint` / `is_bridge_burn`; zeros `transfer_volume` on mint/burn. | `fact_<chain>_stablecoin_transfers` → `fact_<chain>_stablecoin_metrics_all` / `_artemis` / (p2p has separate upstream) |
 
-Full verbatim snippets in [`supply_zeroing.md`](supply_zeroing.md) + [`transfer_tagging.md`](transfer_tagging.md).
+Full verbatim snippets in [`supply_zeroing.md`](supply_zeroing.md) + [`transfer_tagging.md`](transfer_tagging.md). Pricing layer (shared across both supply + transfer paths via the CoinGecko-first waterfall) lives at [`pricing_waterfall.md`](pricing_waterfall.md) — covers the per-CG-id allowlist + `else 1` proxy + non-USD-peg / RWA coverage gaps.
 
 ---
 

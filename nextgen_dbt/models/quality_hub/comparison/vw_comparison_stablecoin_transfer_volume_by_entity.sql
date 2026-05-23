@@ -78,7 +78,7 @@ nextgen_scrubbed as (
         chain,
         artemis_protocol_id,
         sum(transfer_volume_usd_scrubbed)::float as value
-    from {{ ref('agg_daily_evm_token_metrics_by_entity') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_protocol_transfer_type') }}
     where chain = 'ethereum'
       and block_date >= dateadd('day', -90, current_date)
     group by 1, 2, 3
@@ -91,7 +91,7 @@ nextgen_raw as (
         chain,
         artemis_protocol_id,
         sum(transfer_volume_usd_raw)::float as value
-    from {{ ref('agg_daily_evm_token_metrics_by_entity') }}
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_protocol_transfer_type') }}
     where chain = 'ethereum'
       and block_date >= dateadd('day', -90, current_date)
     group by 1, 2, 3
