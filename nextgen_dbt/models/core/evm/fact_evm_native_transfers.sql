@@ -136,8 +136,8 @@ native_transfers_from_transactions as (
         t.value::float as amount_raw,
         t.value::float / pow(10, c.native_token_decimals) as amount_native,
         t.artemis_chain_id,
-        c.vm_type,
-        'evm'::varchar as source_system,  -- fact_evm_transactions doesn't carry source_system; tag origin pipeline
+        t.vm_type,
+        t.source_system,
         t.ingested_at,
         t.source_row_hash,
         c.native_token_contract_address as contract_address,
@@ -178,8 +178,8 @@ gas_fees as (
         (t.gas_used * t.gas_price::float) as amount_raw,
         (t.gas_used * t.gas_price::float) / pow(10, c.native_token_decimals) as amount_native,
         t.artemis_chain_id,
-        c.vm_type,
-        'evm'::varchar as source_system,  -- fact_evm_transactions doesn't carry source_system; tag origin pipeline
+        t.vm_type,
+        t.source_system,
         t.ingested_at,
         t.source_row_hash,
         c.native_token_contract_address as contract_address,

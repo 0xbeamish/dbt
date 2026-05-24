@@ -45,6 +45,8 @@
         'value_precise_raw',
         'additional_chain_metadata',
         'input_data',
+        'vm_type',
+        'source_system',
         'ingested_at',
         'source_row_hash'
       ],
