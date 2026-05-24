@@ -165,7 +165,12 @@ native_transfers_from_transactions as (
         -- value, different path. Source: 2026-05-24 Dagster run 44711983
         -- failed with `invalid identifier 'T.VM_TYPE'` post-#5088 merge.
         'evm'::varchar as vm_type,
-        t.source_system,
+        -- source_system also added to gold_schema in #5088 but the deployed
+        -- fact_evm_transactions table doesn't carry it yet. NULL'd here
+        -- (column is informational provenance; no NOT NULL contract in
+        -- schema.yml). Upgrades to a real value once the upstream per-chain
+        -- transactions tables get cascade FR'd to add source_system.
+        null::varchar as source_system,
         t.ingested_at,
         t.source_row_hash,
         c.native_token_contract_address as contract_address,
@@ -214,7 +219,8 @@ gas_fees as (
         t.artemis_chain_id,
         -- Hardcoded 'evm' literal — same rationale as native_transfers_from_transactions CTE.
         'evm'::varchar as vm_type,
-        t.source_system,
+        -- source_system NULL'd — same rationale as the from_transactions CTE.
+        null::varchar as source_system,
         t.ingested_at,
         t.source_row_hash,
         c.native_token_contract_address as contract_address,
