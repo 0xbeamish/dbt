@@ -156,7 +156,15 @@ native_transfers_from_transactions as (
         t.value::float as amount_raw,
         t.value::float / pow(10, c.native_token_decimals) as amount_native,
         t.artemis_chain_id,
-        t.vm_type,
+        -- Hardcoded 'evm' literal: fact_evm_transactions deployed schema
+        -- pre-#5088 does not carry vm_type yet. Every row in this CTE is
+        -- EVM-only (filtered to native_transfers_enabled_chains() which is
+        -- EVM-exclusive). Hardcode avoids a cascade FR across 23 per-chain
+        -- transactions tables. Sibling native_transfers_from_traces CTE
+        -- gets vm_type via c.vm_type from chain_metadata — same effective
+        -- value, different path. Source: 2026-05-24 Dagster run 44711983
+        -- failed with `invalid identifier 'T.VM_TYPE'` post-#5088 merge.
+        'evm'::varchar as vm_type,
         t.source_system,
         t.ingested_at,
         t.source_row_hash,
@@ -204,7 +212,8 @@ gas_fees as (
         (t.gas_used * t.gas_price::float) as amount_raw,
         (t.gas_used * t.gas_price::float) / pow(10, c.native_token_decimals) as amount_native,
         t.artemis_chain_id,
-        t.vm_type,
+        -- Hardcoded 'evm' literal — same rationale as native_transfers_from_transactions CTE.
+        'evm'::varchar as vm_type,
         t.source_system,
         t.ingested_at,
         t.source_row_hash,
