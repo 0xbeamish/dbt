@@ -191,6 +191,8 @@ A normal incremental run produces this query chain:
 
 **This is the most important timing concept in this codebase.** Getting it wrong causes silent data corruption (duplicates or missed deletes). Every detection pattern must be designed around this constraint.
 
+> **Related "looks-right-but-isn't" failure mode**: macros emitting boolean expressions for use in `WHERE` clauses must wrap their emit in outer parens, or caller-side `AND` clauses silently bind only to the last `OR` branch per SQL operator precedence. The 2026-05-24 NULL `amount_raw` write-through incident traces to this. See `documentation/metrics/legacy_methodology/extraction_null_contract.md` §3-§5.
+
 ### dbt's two rendering passes
 
 dbt renders each model file **twice**:

@@ -48,9 +48,17 @@
     {%- else -%}
 
         {%- set has_bridge = backfill_targets_table is not none -%}
-        {%- if only_run_chains | length > 0 and has_bridge %}
+        {#- Always wrap the OR-clause group in outer parens so callers can safely
+            append additional AND clauses (e.g. `WHERE {{ macro }} AND amount_raw IS NOT NULL`).
+            Without these outer parens, `A OR B OR C AND D` parses as `A OR B OR (C AND D)`
+            per SQL operator precedence — any caller-side AND filter would silently apply
+            only to the last OR branch and let unfiltered rows through every other branch.
+            Surfaced 2026-05-24 via persistent NULL accumulation in fact_evm_address_balances
+            despite #5029's `AND amount_raw IS NOT NULL` filter (which was parsing as
+            `OR (to_address IN backfill AND amount_raw IS NOT NULL)` — ineffective on the
+            primary date-lookback branch). Outer parens here make the macro's emit
+            self-contained for caller composition. -#}
     (
-        {%- endif %}
     (
         {{ prefix }}{{ date_column }} >= dateadd(day, -{{ lookback_days }}, sysdate()::date)
     )
@@ -60,9 +68,7 @@
     OR {{ prefix }}from_address IN (SELECT backfill_value FROM {{ backfill_targets_table }} WHERE backfill_type = 'address')
     OR {{ prefix }}to_address IN (SELECT backfill_value FROM {{ backfill_targets_table }} WHERE backfill_type = 'address')
         {%- endif %}
-        {%- if only_run_chains | length > 0 and has_bridge %}
     )
-        {%- endif %}
         {%- if only_run_chains | length > 0 %}
     AND {{ prefix }}chain IN ({{ "'" ~ (only_run_chains | map('lower') | list | join("', '")) ~ "'" }})
         {%- endif %}

@@ -23,6 +23,7 @@
 | 8 wallet-dependent `labeled_transfer_type` audit | [`wallet_label_utilization_audit.md`](wallet_label_utilization_audit.md) |
 | **Layer-by-layer audit of supply calculation** (silent failure modes, dim-staleness, NULL-cascade paths through L0→L10) | [`nextgen_architecture/supply_methodology_audit.md`](nextgen_architecture/supply_methodology_audit.md) |
 | **How legacy prices stablecoins** (CG-first waterfall + per-CG-id allowlist + `else 1` proxy; non-USD-peg + RWA coverage gap analysis) | [`legacy_methodology/pricing_waterfall.md`](legacy_methodology/pricing_waterfall.md) |
+| **Why `amount_raw` is intentionally NULL upstream + filter precedence requirement for downstream consumers** (2026-05-24 NULL write-through incident root cause) | [`legacy_methodology/extraction_null_contract.md`](legacy_methodology/extraction_null_contract.md) |
 
 ## Current flavor design (one-line summary)
 
