@@ -245,6 +245,25 @@ sources:
           - name: unique_id
             data_type: varchar
             description: "Row-level surrogate id used by some downstream comparisons."
+      - name: fact_ethereum_stablecoin_fees
+        description: "Legacy Ethereum stablecoin fees (chain-date grain) — QH comparison source for stablecoin_fees comparison view (issue #4958)."
+        freshness:
+          warn_after: {count: 36, period: hour}
+          error_after: {count: 72, period: hour}
+        loaded_at_field: date::timestamp
+        columns:
+          - name: date
+            data_type: date
+            description: "UTC date of the metric."
+          - name: stablecoin_fees
+            data_type: float
+            description: "Total USD gas fees paid on transactions containing at least one stablecoin transfer (chain-day aggregate). Maps to nextgen agg_daily_evm_token_fees.fees_usd."
+          - name: avg_stablecoin_fees
+            data_type: float
+            description: "Mean USD gas fee per stablecoin-transferring transaction. Maps to nextgen avg_fee_usd."
+          - name: median_stablecoin_fees
+            data_type: float
+            description: "Median USD gas fee per stablecoin-transferring transaction. Maps to nextgen median_fee_usd."
       # HyperEVM
       - name: fact_hyperevm_token_transfers
         description: "Legacy HyperEVM token transfers table"

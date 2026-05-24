@@ -74,6 +74,11 @@ with all_sources as (
     -- encoding workaround that would conflate dimensions + commit future SSOT pivots
     -- to a coupling they'd have to unwind. Tracked at issue #5012 (SSOT-design
     -- followup). Same Option C precedent as Phase 3 by_entity (#4991) + issue #4990.
+    --
+    -- fees (chain-grain) is STANDALONE per the same Option C precedent (issue #4958).
+    -- agg_daily_evm_fees_metrics_chain_asset_class has no contract_address column (gas fees are transaction-
+    -- level, not contract-level); the SSOT key requires contract_address. A sentinel
+    -- value would conflate the contract dimension. See vw_comparison_stablecoin_fees.sql.
 ),
 
 -- Restrict the daily incremental to a small window. The views internally cap at

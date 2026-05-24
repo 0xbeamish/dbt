@@ -1790,6 +1790,15 @@ vars:
             absolute_floor: 100
             direction: bidirectional
             parity_status: pending_phase_2
+          # fees (standalone chain-grain, issue #4958) — NOT in agg_comparison_chain_contract_date
+          # SSOT. Bands from parity_index stablecoin_fees_usd. warn × 5 = fail constitutional.
+          # Mirror of contracts/validation_thresholds.yml modules.comparison.metrics.stablecoin_fees.
+          stablecoin_fees:
+            warn_relative: 0.001              # parity_index.tolerance.relative
+            fail_relative: 0.005              # warn × 5
+            absolute_floor: 100000            # USD; parity_index.tolerance.absolute_usd
+            direction: bidirectional
+            parity_status: pending_phase_2
           # chain×token-grain pilot (Phase 1 of 4-PR flavor-pair initiative).
           # Bands mirror the all-grain siblings 1:1 — see contracts/validation_thresholds.yml
           # for the authoring rationale.

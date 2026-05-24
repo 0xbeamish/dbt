@@ -198,6 +198,18 @@ modules:
         direction: bidirectional
         parity_status: pending_phase_2
 
+      # ---------- fees (standalone chain-grain, issue #4958) ----------
+      # Comparison view: vw_comparison_stablecoin_fees.sql — chain-date grain, NOT in SSOT cube.
+      # Bands from metrics_parity_index.yml stablecoin_fees_usd tolerance.relative=0.001 /
+      # absolute_usd=100000. warn × 5 = fail per constitutional derivation (master plan §8 lock #4).
+      # parity_status=pending_phase_2 mirrors parity index.
+      stablecoin_fees:
+        warn_relative: 0.001              # parity_index.tolerance.relative
+        fail_relative: 0.005              # warn × 5
+        absolute_floor: 100000            # USD; parity_index.tolerance.absolute_usd
+        direction: bidirectional
+        parity_status: pending_phase_2
+
       # ---------- chain×token-grain pilot (Phase 1 of 4-PR flavor-pair initiative) ----------
       # Comparison views that consume agg_daily_evm_token_metrics_chain_token paired
       # `_raw` + `_scrubbed` columns directly. Bands mirror the per-metric all-grain

@@ -179,6 +179,9 @@ Wiring a new metric class (e.g., fees) into QH requires three things:
 ## Open items as of 2026-05-20
 
 - **SVM / MoveVM / NEARVM / TVM / XRPL not wired.** QH only covers EVM today. `agg_daily_svm_token_transfer_metrics` exists but has no comparison view + no `agg_comparison_*` row.
-- **`fees` metric class not wired.** `agg_daily_evm_token_fees` exists in the cube family but no QH comparison view exists yet.
 - **Migration-validation views are scaffolding** and should retire when token-transfers parity stabilizes (tracked in `flavors/migration_from_legacy.md`).
 - **`agg_quality_hub_summary` only carries external-pegs today** — does not roll up `agg_comparison_homepage`. Either intentional (separate concerns) or an oversight; verify with the QH UI team before extending.
+
+## Additions as of 2026-05-23
+
+- **`fees` metric class — standalone view added (issue #4958).** `vw_comparison_stablecoin_fees.sql` compares `legacy: fact_ethereum_stablecoin_fees.stablecoin_fees` vs `nextgen: agg_daily_evm_fees_metrics_chain_asset_class.fees_usd` at chain-date grain, Ethereum only, 90-day trailing. The view is **standalone** (Option C per Phase 4 precedent) — NOT pivoted into `agg_comparison_chain_contract_date` SSOT because fees have no `contract_address` (gas fees are transaction-level, not token-contract-level). Threshold entry `comparison.metrics.stablecoin_fees` added to `contracts/validation_thresholds.yml` + `dbt_project.yml` mirror (warn=0.001, fail=0.005, absolute_floor=$100K, pending_phase_2). No `_scrubbed` variant — gas fees have no mint/burn carve-out concept.
