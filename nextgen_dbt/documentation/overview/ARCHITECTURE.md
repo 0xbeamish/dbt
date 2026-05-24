@@ -497,7 +497,7 @@ Pattern across all models:
 |-------|---------|----------|
 | `evm_chains_config` | Chain registry (source of truth for unified models) | `macros/config/` |
 | `gold_schema` | Gold layer column definitions | `macros/config/` |
-| `gold_columns` | SELECT column list from gold_schema | `macros/sql_operations/` |
+| `gold_columns` | SELECT column list from gold_schema | `macros/evm/` |
 | `build_chain_date_pred_filter` | MERGE predicate for unified tables | `macros/incremental/` |
 | `build_chain_date_cte_filter` | CTE WHERE clause for unified tables | `macros/incremental/` |
 | `build_chain_contract_date_pred_filter` | MERGE predicate with contract filtering | `macros/incremental/` |
@@ -507,8 +507,8 @@ Pattern across all models:
 | `build_date_pred_filter` | Simple date predicate | `macros/incremental/` |
 | `build_date_cte_filter` | Simple date CTE filter | `macros/incremental/` |
 | `build_hash_based_filter` | Hash-based change detection | `macros/incremental/` |
-| `build_evm_union_all_sql` | Chain UNION ALL with new chain detection | `macros/sql_operations/` |
-| `build_token_transfer_extraction` | CASE SQL for token transfer field extraction | `macros/sql_operations/` |
+| `build_evm_union_all_sql` | Chain UNION ALL with new chain detection | `macros/evm/` |
+| `build_token_transfer_extraction` | CASE SQL for token transfer field extraction | `macros/evm/` |
 | `dynamic_warehouse_prehook` | Dynamic warehouse selection | `macros/warehouse/` |
 | `set_clustering_key` | Post-hook clustering key assignment | `macros/warehouse/` |
 
