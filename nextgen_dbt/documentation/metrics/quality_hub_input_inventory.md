@@ -55,11 +55,11 @@ Each per-shape view stages two arms — `legacy_*` from `LEGACY_PROD.*` and `nex
 
 | Model | Nextgen source | Legacy source | Other |
 |---|---|---|---|
-| `vw_comparison_stablecoin_transfer_volume_all` | `agg_daily_evm_token_transfer_metrics` (→ `METRICS.EVM.daily_token_transfer_metrics`) | `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` | — |
-| `vw_comparison_stablecoin_transfer_count` | `agg_daily_evm_token_transfer_metrics` | `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` | — |
-| `vw_comparison_stablecoin_supply` | `agg_daily_evm_token_supply` (→ `METRICS.EVM.daily_token_supply`) | `LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver` | `vw_coingecko_daily_token_observations_by_chain` (CG anchor arm) |
-| `vw_comparison_stablecoin_tokenholder_count` | `agg_daily_evm_token_supply` | `LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver` | — |
-| `vw_comparison_stablecoin_dau` | `agg_daily_evm_token_address_metrics` (→ `METRICS.EVM.daily_token_address_metrics`) | `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` | — |
+| `vw_comparison_stablecoin_transfer_volume_all` | `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` (→ `METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type`) | `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` | — |
+| `vw_comparison_stablecoin_transfer_count` | `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` | `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` | — |
+| `vw_comparison_stablecoin_supply` | `agg_daily_evm_supply_metrics_chain_contract` (→ `METRICS.EVM.daily_supply_metrics_chain_contract`) | `LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver` | `vw_coingecko_daily_token_observations_by_chain` (CG anchor arm) |
+| `vw_comparison_stablecoin_tokenholder_count` | `agg_daily_evm_supply_metrics_chain_contract` | `LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver` | — |
+| `vw_comparison_stablecoin_dau` | `agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type` (→ `METRICS.EVM.daily_transfer_metrics_chain_contract_address_transfer_type`) | `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` | — |
 
 Roll-ups:
 
@@ -67,7 +67,7 @@ Roll-ups:
 |---|---|---|
 | `agg_comparison_chain_contract_date` | the five `vw_comparison_stablecoin_*` views above | Per-(chain, contract, date, shape) status cube. The QH SSOT — every downstream consumer routes through here. |
 | `vw_comparison_chain_contract_date_enriched` | `agg_comparison_chain_contract_date` + `gold_protocol_contracts` | Adds dim-enriched contract metadata (protocol, peg-stability mechanism, etc.) for UI/analyst surfacing. |
-| `agg_comparison_chain_date` | `agg_comparison_chain_contract_date` + `agg_daily_evm_token_metrics_chain` (→ `METRICS.EVM.daily_token_metrics_chain`) + `agg_daily_evm_token_supply_chain` (→ `METRICS.EVM.daily_token_supply_chain`) + `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` + `LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver` | Chain-grain rollup. Re-anchors the contract-level comparison at the chain grain so QH can flag chain-level drift independent of any single contract. |
+| `agg_comparison_chain_date` | `agg_comparison_chain_contract_date` + `agg_daily_evm_transfer_metrics_chain_asset_class` (→ `METRICS.EVM.daily_transfer_metrics_chain_asset_class`) + `agg_daily_evm_supply_metrics_chain_asset_class` (→ `METRICS.EVM.daily_supply_metrics_chain_asset_class`) + `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` + `LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver` | Chain-grain rollup. Re-anchors the contract-level comparison at the chain grain so QH can flag chain-level drift independent of any single contract. |
 | `agg_comparison_homepage` | `agg_comparison_chain_date` | Top-level tile rollup powering the QH homepage. |
 
 ### `external_pegs/` — nextgen ↔ CoinGecko
@@ -94,7 +94,7 @@ These views audit the `_raw` ↔ legacy agreement of `fact_evm_token_transfers` 
 | Model | Reads |
 |---|---|
 | `vw_migration_validation_audit_findings` | (no refs — surfaces hand-curated findings) |
-| `vw_migration_validation_coverage_shape` | `agg_daily_evm_token_transfer_metrics` + `gold_protocol_contracts` + `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` |
+| `vw_migration_validation_coverage_shape` | `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` + `gold_protocol_contracts` + `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` |
 | `vw_migration_validation_legacy_vs_raw_agreement` | `agg_comparison_chain_contract_date` |
 | `vw_migration_validation_null_rates` | `vw_evm_token_transfers_labeled` |
 | `vw_migration_validation_watermarks` | `int_metadata_recency` |
@@ -109,11 +109,11 @@ Five cubes carry the QH-comparable signal. All five emit paired `_raw` + `_scrub
 
 | Model name (dbt) | Snowflake FQN | Used by | Metric class |
 |---|---|---|---|
-| `agg_daily_evm_token_transfer_metrics` | `METRICS.EVM.daily_token_transfer_metrics` | `vw_comparison_stablecoin_transfer_volume_all`, `vw_comparison_stablecoin_transfer_count`, `vw_migration_validation_coverage_shape` | Transfer volume + count |
-| `agg_daily_evm_token_supply` | `METRICS.EVM.daily_token_supply` | `vw_comparison_stablecoin_supply`, `vw_comparison_stablecoin_tokenholder_count` | Supply + holder count |
-| `agg_daily_evm_token_address_metrics` | `METRICS.EVM.daily_token_address_metrics` | `vw_comparison_stablecoin_dau` | DAU |
-| `agg_daily_evm_token_metrics_chain` | `METRICS.EVM.daily_token_metrics_chain` | `agg_comparison_chain_date` | Chain-grain transfer + DAU |
-| `agg_daily_evm_token_supply_chain` | `METRICS.EVM.daily_token_supply_chain` | `agg_comparison_chain_date` | Chain-grain supply |
+| `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` | `METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type` | `vw_comparison_stablecoin_transfer_volume_all`, `vw_comparison_stablecoin_transfer_count`, `vw_migration_validation_coverage_shape` | Transfer volume + count |
+| `agg_daily_evm_supply_metrics_chain_contract` | `METRICS.EVM.daily_supply_metrics_chain_contract` | `vw_comparison_stablecoin_supply`, `vw_comparison_stablecoin_tokenholder_count` | Supply + holder count |
+| `agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type` | `METRICS.EVM.daily_transfer_metrics_chain_contract_address_transfer_type` | `vw_comparison_stablecoin_dau` | DAU |
+| `agg_daily_evm_transfer_metrics_chain_asset_class` | `METRICS.EVM.daily_transfer_metrics_chain_asset_class` | `agg_comparison_chain_date` | Chain-grain transfer + DAU |
+| `agg_daily_evm_supply_metrics_chain_asset_class` | `METRICS.EVM.daily_supply_metrics_chain_asset_class` | `agg_comparison_chain_date` | Chain-grain supply |
 
 ### Other nextgen refs
 
@@ -141,14 +141,14 @@ Note: the legacy table name (`fact_ethereum_stablecoin_metrics_all`) is misleadi
 LEGACY_PROD.fact_ethereum_stablecoin_metrics_all ─┐
 LEGACY_PROD.agg_daily_stablecoin_breakdown_…silver ┤
                                                   │
-METRICS.EVM.daily_token_transfer_metrics ─────────┼──▶ 5x vw_comparison_stablecoin_* ──▶ agg_comparison_chain_contract_date
-METRICS.EVM.daily_token_supply ───────────────────┤                                                │
-METRICS.EVM.daily_token_address_metrics ──────────┤                                                ├─▶ vw_comparison_chain_contract_date_enriched
+METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type ─────────┼──▶ 5x vw_comparison_stablecoin_* ──▶ agg_comparison_chain_contract_date
+METRICS.EVM.daily_supply_metrics_chain_contract ───────────────────┤                                                │
+METRICS.EVM.daily_transfer_metrics_chain_contract_address_transfer_type ──────────┤                                                ├─▶ vw_comparison_chain_contract_date_enriched
                                                   │                                                │
 vw_coingecko_daily_token_observations_by_chain ───┘                                                │
                                                                                                    ├─▶ agg_comparison_chain_date ──▶ agg_comparison_homepage
-METRICS.EVM.daily_token_metrics_chain ─────────────────────────────────────────────────────────────┤
-METRICS.EVM.daily_token_supply_chain ──────────────────────────────────────────────────────────────┘
+METRICS.EVM.daily_transfer_metrics_chain_asset_class ─────────────────────────────────────────────────────────────┤
+METRICS.EVM.daily_supply_metrics_chain_asset_class ──────────────────────────────────────────────────────────────┘
 
 vw_coingecko_daily_token_observations_by_chain ──▶ vw_external_peg_stablecoin_supply ──▶ agg_external_peg_summary ──▶ agg_quality_hub_summary
 ```
@@ -156,7 +156,7 @@ vw_coingecko_daily_token_observations_by_chain ──▶ vw_external_peg_stablec
 Migration-validation lane (parallel, scaffolding only):
 
 ```
-METRICS.EVM.daily_token_transfer_metrics ──▶ vw_migration_validation_coverage_shape
+METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type ──▶ vw_migration_validation_coverage_shape
 agg_comparison_chain_contract_date ────────▶ vw_migration_validation_legacy_vs_raw_agreement
 vw_evm_token_transfers_labeled ────────────▶ vw_migration_validation_null_rates
 int_metadata_recency ──────────────────────▶ vw_migration_validation_watermarks
@@ -168,7 +168,7 @@ int_metadata_recency ───────────────────�
 
 Wiring a new metric class (e.g., fees) into QH requires three things:
 
-1. **A nextgen cube** in `METRICS.EVM.*` carrying the new metric with paired `_raw` + `_scrubbed` columns. Today the candidates are `agg_daily_evm_token_fees`, `agg_daily_evm_token_metrics_chain_transfer_type`, `agg_daily_evm_token_metrics_chain_token`, `agg_daily_evm_token_metrics_symbol*`, `agg_daily_evm_token_metrics_by_entity` — none are currently wired into QH.
+1. **A nextgen cube** in `METRICS.EVM.*` carrying the new metric with paired `_raw` + `_scrubbed` columns. Today the candidates are `agg_daily_evm_fees_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type`, `agg_daily_evm_transfer_metrics_chain_contract`, `agg_daily_evm_transfer_metrics_symbol*`, `agg_daily_evm_transfer_metrics_chain_protocol_transfer_type` — none are currently wired into QH.
 2. **A per-shape comparison view** `vw_comparison_<shape>.sql` that stages `legacy_<metric>` and `nextgen_<metric>_raw` / `_scrubbed`, aligned on `(chain, contract_address, date)`.
 3. **Inclusion in `agg_comparison_chain_contract_date.sql`** via an additional `UNION ALL` clause tagged with the new `comparison_shape`.
 

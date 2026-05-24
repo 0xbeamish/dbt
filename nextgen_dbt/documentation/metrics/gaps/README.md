@@ -6,9 +6,9 @@
 
 Architectural gaps and superseded gap investigations in the nextgen metrics-mart.
 
-**Route forward:** the ratified flavor plan is `_raw` + `_scrubbed`. `_scrubbed` mirrors legacy `_all`; `_p2p` and `_artemis` are **not** active nextgen build targets and should sunset from QH / production metric consumption. The `_p2p` and `_artemis` pages remain in this folder as historical methodology references: they explain what those legacy arms were, where they lived, and what a rebuild would have required if that path were ever re-ratified.
+**Route forward:** the ratified flavor plan is `_raw` + `_scrubbed`. `_scrubbed` mirrors legacy `_all`; `_p2p` and `_artemis` are **not** active nextgen build targets and have sunset from QH / production metric consumption. The sunset rationale is recorded in [`../sunset_decisions_log.md`](../sunset_decisions_log.md); the prior historical-methodology reference pages have been removed from this index (see "Removed reference pages" below).
 
-Active gaps are known holes in the `_raw` / `_scrubbed` route. Superseded gaps are intentionally preserved for context but are not part of the planned implementation path. Per-chain data quality issues live elsewhere (in `../legacy_methodology/asymmetries_verified.md` for legacy-side; in `../nextgen_architecture/data_coverage_gaps.md` for nextgen-side; in GitHub issues for fix-tracking).
+Active gaps are known holes in the `_raw` / `_scrubbed` route. Per-chain data quality issues live elsewhere (in `../legacy_methodology/asymmetries_verified.md` for legacy-side; in `../nextgen_architecture/data_coverage_gaps.md` for nextgen-side; in GitHub issues for fix-tracking).
 
 ## Convention
 
@@ -20,20 +20,21 @@ Active gap pages follow this shape:
 4. **Tracking** — GitHub issue link if one exists, or "tracking-only" if scoped but not actioned. Phase 3 candidates should reference the Phase 3 planning doc when it lands.
 5. **Cross-refs** — affected metric definition pages in `../definitions/`, related planning docs, related decision-log entries.
 
-Superseded gap pages must instead say so at the top, preserve the historical methodology, and state explicitly that the current plan is no nextgen `_p2p` / `_artemis` cube unless a future ratify reverses the sunset decision.
+Sunset / superseded routes are recorded in `../sunset_decisions_log.md`; per-page historical references are not retained in this index.
 
 ## Pages
 
 | Status | Entry | File |
 |---|---|---|
-| Superseded reference | Historical no-nextgen-p2p-cube investigation | [nextgen_p2p_cube.md](nextgen_p2p_cube.md) |
-| Superseded reference | Historical no-nextgen-artemis-cube investigation | [nextgen_artemis_cube.md](nextgen_artemis_cube.md) |
 | Active / evaluate against `_raw` + `_scrubbed` | No dedicated tokenholder_count cube | [dedicated_tokenholder_count_cube.md](dedicated_tokenholder_count_cube.md) |
-| Superseded reference | Historical chain-grain p2p / artemis rollup investigation | [chain_grain_p2p_artemis_rollups.md](chain_grain_p2p_artemis_rollups.md) |
 | Active / paused | Non-ETH active-window investigation paused | [non_eth_active_window_investigation.md](non_eth_active_window_investigation.md) |
 | Active / legacy cleanup | Open legacy bug fixes (#4567 / #4568 / #4569) | [legacy_bug_fixes_open.md](legacy_bug_fixes_open.md) |
 | Active / methodology | Legacy balance source visibility — parity-debug traceability per chain | [legacy_balance_source_visibility.md](legacy_balance_source_visibility.md) |
 | Active / finding | EURT/IDRT/USDX holder count parity — crosswalk gap on EURT (fix scoped) | [qh_shape1_holder_count_investigation.md](qh_shape1_holder_count_investigation.md) |
+
+## Removed reference pages (2026-05-24)
+
+The three historical "superseded reference" pages for the `_p2p` and `_artemis` flavor sunsets were removed: `nextgen_p2p_cube.md`, `nextgen_artemis_cube.md`, `chain_grain_p2p_artemis_rollups.md`. The non-additivity reasoning the chain-grain page preserved (COUNT(DISTINCT) doesn't compose under SUM at chain grain) is captured durably in [`../nextgen_architecture/supply_methodology_audit.md`](../nextgen_architecture/supply_methodology_audit.md) and the chain-grain cubes' inline comments; sunset rationale lives in [`../sunset_decisions_log.md`](../sunset_decisions_log.md). Recover the deleted pages via `git log --diff-filter=D -- nextgen_dbt/documentation/metrics/gaps/` if a re-ratify scenario needs the historical sketch.
 
 ## How to add a new gap entry
 
