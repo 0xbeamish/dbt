@@ -27,7 +27,7 @@
 {%- endfor -%}
 
 {# Warehouse selection must be outside config() to avoid recursion #}
-{%- set target_relation = adapter.get_relation(database='CORE', schema='EVM', identifier='native_transfers') -%}
+{%- set target_relation = adapter.get_relation(database='GOLD', schema='EVM', identifier='native_transfers') -%}
 {%- set warehouse_size = 'NEXTGEN_EVM_MEDIUM' if (target_relation is not none and not flags.FULL_REFRESH) else 'NEXTGEN_EVM_2XL' -%}
 
 {{ config(
@@ -40,7 +40,7 @@
     ],
     cluster_by=["artemis_chain_id", "block_date"],
     snowflake_warehouse=warehouse_size,
-    database="CORE",
+    database="GOLD",
     schema="EVM",
     tags=["protect_from_full_refresh"],
     full_refresh=var("allow_full_refresh_evm_native_transfers", false),
