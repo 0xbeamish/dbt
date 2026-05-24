@@ -9,6 +9,12 @@
     {%- set only_run_chains = native_transfers_enabled_chains() -%}
 {%- endif -%}
 
+{# Force-backfill var — OR-widens the CTE and DELETE predicate to include all history for
+   named chains (e.g. when a chain switches from tx_value → traces source and requires a
+   full-history rewrite). Mirrors the fully_backfill_chains pattern in fact_evm_token_transfers. #}
+{%- set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') -%}
+{%- do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') -%}
+
 {# Derive the list of trace-enabled chain names from evm_chains_config(). Same idiom as
    build_evm_union_all_sql — Jinja is the single source of truth for which chains are in
    which fact tables. Eventually this should move to a control/config table so it's SQL-
@@ -30,7 +36,7 @@
     unique_key=["artemis_chain_id", "block_date"],
     incremental_strategy="delete+insert",
     incremental_predicates=[
-        build_date_pred_filter(lookback_days, 'block_date')
+        build_chain_date_pred_filter(lookback_days, fully_backfill_chains=fully_backfill_chains, only_run_chains=only_run_chains, date_column='block_date')
     ],
     cluster_by=["artemis_chain_id", "block_date"],
     snowflake_warehouse=warehouse_size,
@@ -68,6 +74,14 @@
 -- lookback covers the corrected date. Aligns with fact_evm_token_transfers — cheaper than
 -- MERGE for date-partitioned EVM facts, and the partition DELETE trivially subsumes the
 -- multiple source rows (trace / tx_value / gas_fee) that can coexist per transaction.
+--
+-- BACKFILL
+-- When a chain switches source (tx_value → traces), its entire history must be rewritten.
+-- Pass fully_backfill_chains to OR-widen both the CTE staging window and the DELETE predicate
+-- to cover all historical dates for the named chains:
+--   dbt run -s fact_evm_native_transfers --vars '{"only_run_chains": ["<chain>"], "fully_backfill_chains": ["<chain>"]}'
+-- The schema change (adding `chain` column) requires a one-time full-refresh:
+--   dbt run -s fact_evm_native_transfers --vars '{"allow_full_refresh_evm_native_transfers": true}' --full-refresh
 
 with chain_metadata as (
     select
@@ -108,13 +122,19 @@ native_transfers_from_traces as (
         c.native_token_contract_address as contract_address,
         c.native_token_symbol,
         c.coingecko_id_for_pricing,
-        'trace' as native_transfer_source
+        'trace' as native_transfer_source,
+        c.chain as chain
     from {{ ref("fact_evm_traces") }} t
     inner join chain_metadata c
         on t.artemis_chain_id = c.artemis_chain_id
     where t.is_native_transfer_from_trace = true
         and c.chain in ({% for n in only_run_chains %}'{{ n }}'{% if not loop.last %}, {% endif %}{% endfor %})
-        and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        and (
+            {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+            {%- if fully_backfill_chains | length > 0 %}
+            or lower(c.chain) in ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
+            {%- endif %}
+        )
 ),
 
 native_transfers_from_transactions as (
@@ -143,7 +163,8 @@ native_transfers_from_transactions as (
         c.native_token_contract_address as contract_address,
         c.native_token_symbol,
         c.coingecko_id_for_pricing,
-        'tx_value' as native_transfer_source
+        'tx_value' as native_transfer_source,
+        c.chain as chain
     from {{ ref("fact_evm_transactions") }} t
     inner join chain_metadata c
         on t.artemis_chain_id = c.artemis_chain_id
@@ -156,7 +177,12 @@ native_transfers_from_transactions as (
         and t.to_address is not null
         and t.to_address != '0x0000000000000000000000000000000000000000'
         and t.from_address != t.to_address
-        and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        and (
+            {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+            {%- if fully_backfill_chains | length > 0 %}
+            or lower(c.chain) in ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
+            {%- endif %}
+        )
 ),
 
 gas_fees as (
@@ -185,13 +211,19 @@ gas_fees as (
         c.native_token_contract_address as contract_address,
         c.native_token_symbol,
         c.coingecko_id_for_pricing,
-        'gas_fee' as native_transfer_source
+        'gas_fee' as native_transfer_source,
+        c.chain as chain
     from {{ ref("fact_evm_transactions") }} t
     inner join chain_metadata c
         on t.artemis_chain_id = c.artemis_chain_id
     where t.is_gas_fee = true
         and c.chain in ({% for n in only_run_chains %}'{{ n }}'{% if not loop.last %}, {% endif %}{% endfor %})
-        and {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        and (
+            {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+            {%- if fully_backfill_chains | length > 0 %}
+            or lower(c.chain) in ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
+            {%- endif %}
+        )
 ),
 
 native_prices as (
@@ -236,6 +268,7 @@ native_transfers_with_pricing as (
         false as is_mint,
         false as is_burn,
         nt.native_transfer_source,
+        nt.chain,
         nt.artemis_chain_id,
         nt.vm_type,
         nt.source_system,
@@ -251,7 +284,12 @@ native_transfers_with_pricing as (
         and nt.coingecko_id_for_pricing = np.coingecko_id
     where nt.block_date < to_date(sysdate())
         and nt.amount_raw > 0
-        and {{ build_date_cte_filter(date_column='nt.block_date', lookback_days=lookback_days) }}
+        and (
+            {{ build_date_cte_filter(date_column='nt.block_date', lookback_days=lookback_days) }}
+            {%- if fully_backfill_chains | length > 0 %}
+            or lower(nt.chain) in ({{ "'" ~ (fully_backfill_chains | map('lower') | list | join("', '")) ~ "'" }})
+            {%- endif %}
+        )
 )
 
 select
@@ -274,6 +312,7 @@ select
     is_mint,
     is_burn,
     native_transfer_source,
+    chain,
     -- Classification columns (NULL for native transfers — apply to token transfers only,
     -- included for UNION compatibility with fact_evm_enriched_token_transfers).
     -- is_circulating semantics are computed at-join in enriched views (the codebase-wide
