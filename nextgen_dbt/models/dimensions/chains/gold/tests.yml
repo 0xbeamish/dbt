@@ -41,18 +41,18 @@ models:
               config:
                 where: "is_current = true"
 
-      - name: chain_id_number
-        description: "CAIP-2 reference portion of the chain identifier. For EVM chains: numeric string (e.g., '1', '8453'). For Cosmos chains: string ID (e.g., 'pio-mainnet-1'). Empty for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP). Column name is a misnomer tracked in #3751."
+      - name: chain_id_reference
+        description: "CAIP-2 reference portion of the chain identifier. For EVM chains: numeric string (e.g., '1', '8453'). For Cosmos chains: string ID (e.g., 'pio-mainnet-1'). Empty for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP)."
         tests:
           - not_null:
               where: "chain_id_format IS NOT NULL AND chain_id_format != ''"
 
       - name: settlement_chain_id
-        description: "Chain ID (VARCHAR) of the network this chain settles to (NULL for L1s, chain_id_number for L2s/L3s)"
+        description: "Chain ID (VARCHAR) of the network this chain settles to (NULL for L1s, chain_id_reference for L2s/L3s)"
         # TODO: Fix this test - expression_is_true doesn't support nested {{ this }} references
         # tests:
         #   - dbt_utils.expression_is_true:
-        #       expression: "settlement_chain_id IS NULL OR EXISTS (SELECT 1 FROM {{ this }} parent WHERE parent.chain_id_number = {{ this }}.settlement_chain_id AND parent.is_current = true)"
+        #       expression: "settlement_chain_id IS NULL OR EXISTS (SELECT 1 FROM {{ this }} parent WHERE parent.chain_id_reference = {{ this }}.settlement_chain_id AND parent.is_current = true)"
         #       config:
         #         severity: warn
         #         where: "is_current = true AND settlement_chain_id IS NOT NULL"
@@ -60,7 +60,7 @@ models:
         #         description: "Ensures settlement_chain_id references a valid chain. Warns if invalid reference found."
 
       - name: chain_id_format
-        description: "Chain ID format prefix (e.g., 'eip155' for EVM chains). Legitimately nullable for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP); the conditional not_null tests on chain_id_number / legacy_chain_agnostic_id / native_token_contract_address gate on this column being populated."
+        description: "Chain ID format prefix (e.g., 'eip155' for EVM chains). Legitimately nullable for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP); the conditional not_null tests on chain_id_reference / legacy_chain_agnostic_id / native_token_contract_address gate on this column being populated."
 
       - name: legacy_chain_agnostic_id
         description: "Legacy chain agnostic ID (e.g., 'eip155:1'). Controlled in seed file, not computed. Empty for price-only coins on chains without a registered CAIP-2 namespace (BCH, DASH, ZEC, XMR, TON, ICP)."

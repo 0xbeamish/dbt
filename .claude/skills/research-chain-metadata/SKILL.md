@@ -19,7 +19,7 @@ Use web search to discover:
 
 | Field | Source | Example |
 |-------|--------|---------|
-| `chain_id_number` | ChainList.org, block explorer | `130` |
+| `chain_id_reference` | ChainList.org, block explorer (numeric for EVM, string ID for Cosmos/other) | `130` |
 | `chain_id_format` | Always `eip155` for EVM | `eip155` |
 | `native_token_symbol` | CoinGecko, block explorer | `ETH` |
 | `native_token_decimals` | Token contract, CoinGecko (usually 18) | `18` |

@@ -64,7 +64,7 @@ Add row to `models/dimensions/chains/seeds/chains_seed.csv`. See `DIM_CHAINS_SET
 - `chain` (lowercase identifier)
 - `vm_type` (typically "evm")
 - `chain_id_format` (typically "eip155")
-- `chain_id_number` (EIP-155 chain ID as VARCHAR)
+- `chain_id_reference` (EIP-155 chain ID as VARCHAR)
 - `legacy_chain_agnostic_id` (format: "eip155:123")
 
 **Native Token:**
@@ -108,7 +108,7 @@ dbt run --select +gold_chains_metadata
 **Verification Query:**
 
 ```sql
-SELECT artemis_chain_id, chain, vm_type, chain_id_number,
+SELECT artemis_chain_id, chain, vm_type, chain_id_reference,
        native_token_symbol, gas_token_symbol, settlement_chain_id, is_current
 FROM GOLD.CHAINS_METADATA.chains
 WHERE chain = '{chain_name}' AND is_current = true;

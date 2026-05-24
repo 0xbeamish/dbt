@@ -42,7 +42,7 @@ select
     chain,
     vm_type,
     chain_id_format,
-    chain_id_number,
+    chain_id_reference,
     legacy_chain_agnostic_id,
     native_token_contract_address,  -- Constructed: {legacy_chain_agnostic_id}:native
     native_token_symbol,

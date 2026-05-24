@@ -84,7 +84,7 @@ models/dimensions/
 - `chain` (VARCHAR) - Human-readable chain name (e.g., 'ethereum', 'base')
 - `vm_type` (VARCHAR) - Virtual machine type ('evm', 'movevm', 'svm', etc.)
 - `chain_id_format` (VARCHAR) - Format standard (e.g., 'eip155')
-- `chain_id_number` (INTEGER) - Numeric chain ID (e.g., 1 for Ethereum)
+- `chain_id_reference` (VARCHAR) - CAIP-2 reference portion of the chain identifier (e.g., '1' for Ethereum, 'pio-mainnet-1' for Provenance)
 - `legacy_chain_agnostic_id` (VARCHAR) - Legacy identifier (e.g., 'eip155:1')
 - `native_token_contract_address` (VARCHAR) - Synthetic address for native token (e.g., 'eip155:1:native')
 - `native_token_symbol` (VARCHAR) - Native token symbol (e.g., 'ETH')

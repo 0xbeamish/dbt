@@ -15,7 +15,7 @@ Before implementing any chain pipeline, the chain must be added to the `gold_cha
 Add a new row to `chains_seed.csv` with the following format:
 
 ```csv
-<chain>,<vm_type>,<chain_id_format>,<chain_id_number>,<legacy_chain_agnostic_id>,<native_token_symbol>,<native_token_decimals>,<chain_type>,<chain_category>,<coingecko_id>,<wormhole_id>,<gas_token_symbol>,<gas_token_decimals>,<gas_token_coingecko_id>,<settlement_chain_id>,<tech_stack>,<da_layer>,<display_name>,<block_explorer_url>,<is_stablecoin_supported>,<is_bam_supported>,<is_expensive>,<is_testnet>,<is_active>,<added_by>,<enforced_token_decimals>
+<chain>,<vm_type>,<chain_id_format>,<chain_id_reference>,<legacy_chain_agnostic_id>,<native_token_symbol>,<native_token_decimals>,<chain_type>,<chain_category>,<coingecko_id>,<wormhole_id>,<gas_token_symbol>,<gas_token_decimals>,<gas_token_coingecko_id>,<settlement_chain_id>,<tech_stack>,<da_layer>,<display_name>,<block_explorer_url>,<is_stablecoin_supported>,<is_bam_supported>,<is_expensive>,<is_testnet>,<is_active>,<added_by>,<enforced_token_decimals>
 ```
 
 ### Example: Kaia (Layer 1)
@@ -45,7 +45,7 @@ abstract,evm,eip155,2741,eip155:2741,ETH,18,layer-2,smart-contracts,ethereum,,ET
 | `chain` | `kaia` | `abstract` | Lowercase chain identifier | Must match chain name used throughout codebase |
 | `vm_type` | `evm` | `evm` | Virtual machine type | `evm`, `movevm`, `hypercore`, etc. |
 | `chain_id_format` | `eip155` | `eip155` | Chain ID format | Usually `eip155` for EVM chains |
-| `chain_id_number` | `8217` | `2741` | Chain ID number (VARCHAR) | EIP-155 format number, stored as VARCHAR |
+| `chain_id_reference` | `8217` | `2741` | CAIP-2 reference (VARCHAR) | EIP-155 number for EVM chains; string ID for Cosmos (e.g., 'pio-mainnet-1') |
 | `legacy_chain_agnostic_id` | `eip155:8217` | `eip155:2741` | Legacy format | `{format}:{number}` |
 | `native_token_symbol` | `KLAY` | `ETH` | Chain identity token symbol | Governance/identity token (uppercase) |
 | `native_token_decimals` | `18` | `18` | Token decimals | Usually 18 for EVM chains |
@@ -125,7 +125,7 @@ select
     artemis_chain_id,
     vm_type,
     chain_id_format,
-    chain_id_number,
+    chain_id_reference,
     legacy_chain_agnostic_id,
     native_token_symbol,
     gas_token_symbol,

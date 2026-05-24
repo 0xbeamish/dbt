@@ -2,7 +2,7 @@
 
 ## Overview
 
-Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical changes to chain information including chain_id_format, chain_id_number, and native token details.
+Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical changes to chain information including chain_id_format, chain_id_reference, and native token details.
 
 **Key Design Decisions:**
 - **`legacy_chain_agnostic_id`** controlled directly in seed file (e.g., "eip155:1") - not computed
@@ -62,7 +62,7 @@ Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical cha
 | `chain` | VARCHAR | Chain identifier | `ethereum` |
 | `vm_type` | VARCHAR | VM type identifier | `evm` |
 | `chain_id_format` | VARCHAR | Chain ID format prefix | `eip155` |
-| `chain_id_number` | INTEGER | Chain ID number | `1` |
+| `chain_id_reference` | VARCHAR | CAIP-2 reference (numeric string for EVM, e.g. `1`, `8453`; string ID for Cosmos, e.g. `pio-mainnet-1`) | `1` |
 | `legacy_chain_agnostic_id` | VARCHAR | Legacy chain agnostic ID | `eip155:1` |
 | `native_token_symbol` | VARCHAR | Native token symbol | `ETH` |
 | `native_token_decimals` | INTEGER | Native token decimals | `18` |
@@ -93,7 +93,7 @@ Type 2 Slowly Changing Dimension (SCD) for chain metadata. Tracks historical cha
 - `attribute_hash`: Hash of all attribute columns for change detection (computed in silver layer)
 
 **All Attribute Columns:**
-- `chain`, `vm_type`, `chain_id_format`, `chain_id_number`, `legacy_chain_agnostic_id`
+- `chain`, `vm_type`, `chain_id_format`, `chain_id_reference`, `legacy_chain_agnostic_id`
 - `native_token_symbol`, `native_token_decimals`, `native_token_contract_address`
 - `chain_type`, `chain_category`, `coingecko_id`, `wormhole_id`
 - `is_stablecoin_supported`, `is_bam_supported`, `is_expensive`, `is_testnet`, `is_active`
@@ -314,7 +314,7 @@ dbt run --select "core.*+" --exclude "tag:protect_from_full_refresh" --full-refr
 
 ## Key Principles
 
-1. **Separation of Concerns**: Chain ID components (`chain_id_format`, `chain_id_number`) stored separately in seed; combined in dbt models
+1. **Separation of Concerns**: Chain ID components (`chain_id_format`, `chain_id_reference`) stored separately in seed; combined in dbt models
 2. **Single Source of Truth**: All chain metadata flows through dimension table
 3. **Historical Tracking**: Type 2 SCD preserves all changes for audit and analysis
 4. **Extensibility**: Structure supports future sources (manual updates, API feeds) via silver layer pattern

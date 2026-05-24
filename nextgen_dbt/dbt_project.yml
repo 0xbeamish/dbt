@@ -2019,7 +2019,7 @@ seeds:
       +database: RAW
       +schema: CHAINS_METADATA
       +column_types:
-        chain_id_number: varchar  # Cosmos chains use string IDs (e.g., 'pio-mainnet-1')
+        chain_id_reference: varchar  # Cosmos chains use string IDs (e.g., 'pio-mainnet-1')
     # CoinGecko contract address seed — manually-curated (cg_id, chain, contract) rows
     # supplementing CG's detail_platforms JSON. Feeds bronze_chain_contract_addresses_seed
     # → silver_chain_contract_addresses_map + silver_coingecko_token_contracts.

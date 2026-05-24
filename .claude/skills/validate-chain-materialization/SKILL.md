@@ -509,7 +509,7 @@ grep "<chain>" nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv
 
 | Field | Validation Source |
 |-------|-------------------|
-| `chain_id_number` | ChainList.org, block explorer |
+| `chain_id_reference` | ChainList.org, block explorer (numeric for EVM, string ID for non-EVM) |
 | `native_token_symbol` | CoinGecko, block explorer |
 | `native_token_decimals` | Token contract, CoinGecko |
 | `coingecko_id` | CoinGecko API |

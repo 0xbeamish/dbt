@@ -20,8 +20,8 @@ select
     lower(nullif(chain, '')) as chain,
     lower(nullif(vm_type, '')) as vm_type,
     nullif(chain_id_format, '') as chain_id_format,
-    -- chain_id_number: VARCHAR for consistency with settlement_chain_id and easier topology joins
-    nullif(trim(chain_id_number), '')::varchar as chain_id_number,
+    -- chain_id_reference: VARCHAR for consistency with settlement_chain_id and easier topology joins
+    nullif(trim(chain_id_reference), '')::varchar as chain_id_reference,
     nullif(legacy_chain_agnostic_id, '') as legacy_chain_agnostic_id,
     nullif(native_token_symbol, '') as native_token_symbol,
     try_to_number(nullif(trim(native_token_decimals), '')) as native_token_decimals,

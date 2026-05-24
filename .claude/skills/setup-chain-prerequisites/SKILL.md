@@ -23,7 +23,7 @@ Add a row to `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv`.
 See `nextgen_dbt/documentation/agents/DIM_CHAINS_SETUP.md` for the 26-field reference.
 
 Key fields — use values from `/research-chain-metadata` output:
-- **Identity:** chain, vm_type (evm), chain_id_format (eip155), chain_id_number, legacy_chain_agnostic_id (eip155:N)
+- **Identity:** chain, vm_type (evm), chain_id_format (eip155), chain_id_reference, legacy_chain_agnostic_id (eip155:N)
 - **Token:** native_token_symbol, native_token_decimals (18), gas_token_symbol, gas_token_decimals, coingecko_id, gas_token_coingecko_id
 - **Architecture:** chain_type (layer-1/layer-2), chain_category (smart-contracts), tech_stack, da_layer, settlement_chain_id
 - **Flags:** is_stablecoin_supported, is_bam_supported, is_expensive, is_testnet, is_active

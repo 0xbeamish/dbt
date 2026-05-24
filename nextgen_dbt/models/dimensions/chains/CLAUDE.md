@@ -70,14 +70,14 @@ The detective test naturally extends to retire-aware HYBRID shape per the dimens
 
 ### sei
 
-- Row A: `(sei, evm)` — Sei EVM execution layer; `chain_id_number=1329`, `eip155` format, `native_token_decimals=18`.
-- Row B: `(sei, cosmos)` — Sei Cosmos-SDK base layer; `chain_id_number=pacific-1`, `cosmos` format, `native_token_decimals=6`.
+- Row A: `(sei, evm)` — Sei EVM execution layer; `chain_id_reference=1329`, `eip155` format, `native_token_decimals=18`.
+- Row B: `(sei, cosmos)` — Sei Cosmos-SDK base layer; `chain_id_reference=pacific-1`, `cosmos` format, `native_token_decimals=6`.
 
 Sei runs both layers natively. The chains_seed treats each as its own SCD2 partition; bronze callers pin per-VM via `chain_assignment('sei', 'evm')` (EVM-shaped staging) vs `chain_assignment('sei', 'cosmos')` (Cosmos-shaped staging). Protocol_contracts rows reference one or the other depending on whether the contract is EVM-deployed or IBC-denom.
 
 ### tron
 
-- Row A: `(tron, evm)` — TRON's EVM-compatible smart-contract surface (TRC-20 ≈ ERC-20); `chain_id_number=728126428`, `eip155` format. Bronze tron models live under `nextgen_dbt/models/chains/evm/tron/` and call `chain_assignment('tron', 'evm')`.
+- Row A: `(tron, evm)` — TRON's EVM-compatible smart-contract surface (TRC-20 ≈ ERC-20); `chain_id_reference=728126428`, `eip155` format. Bronze tron models live under `nextgen_dbt/models/chains/evm/tron/` and call `chain_assignment('tron', 'evm')`.
 - Row B: `(tron, tvm)` — TRON's underlying VM (TRON Virtual Machine) as the canonical chain-VM identity. Protocol_contracts rows for TRC-20 tokens use this row (legacy classification mirrors the historical `fact_tron_*` tables).
 
 Both rows are load-bearing — dropping either breaks a live caller. Bronze pipeline reads (tron, evm); protocol_contracts dim references (tron, tvm).
