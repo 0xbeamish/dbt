@@ -26,9 +26,9 @@ The `case when stablecoin_supply > 0` predicate is load-bearing — it propagate
 
 The `WHERE stablecoin_supply > 0` predicate is not an intentional analytical threshold — it is a side effect of `agg_daily_stablecoin_breakdown_with_labels_silver` storing the USD-denominated `stablecoin_supply` column at **2-decimal precision** (cent-rounded). Empirically, `MIN(stablecoin_supply WHERE stablecoin_supply > 0) = $0.01` on every stablecoin tested (USDT / DAI / DOLA) — addresses whose true on-chain USD balance is between $0 and ~$0.005 round to `$0.00` and silently fall out of the filter.
 
-The cube's full address universe (legacy `COUNT(DISTINCT address)` with no predicate) is comparable to the nextgen `holder_count_raw` column — the gap between legacy's `> 0` count and nextgen's raw count is therefore almost entirely the cent-rounding artifact, not a real semantic disagreement about who is a "holder."
+The cube's full address universe (legacy `COUNT(DISTINCT address)` with no predicate) is comparable to the nextgen `total_holders` column — the gap between legacy's `> 0` count and nextgen's raw count is therefore almost entirely the cent-rounding artifact, not a real semantic disagreement about who is a "holder."
 
-**Empirical breakdown** of nextgen-exclusive addresses (addresses present in `holder_count_raw` but missing from legacy's `> 0` set) on the sampled-token cut:
+**Empirical breakdown** of nextgen-exclusive addresses (addresses present in `total_holders` but missing from legacy's `> 0` set) on the sampled-token cut:
 
 | USD-balance bucket | Pct of extras |
 |---|---:|
@@ -43,59 +43,61 @@ The cube's full address universe (legacy `COUNT(DISTINCT address)` with no predi
 
 The deep-dive cross-section (sample queries, per-token reproducers, decision-path framing) is anchored to a single point-in-time investigation; the dust-floor mechanism itself is structural and does not depend on the snapshot date.
 
-## Nextgen (post PR #4736)
+## Nextgen
 
-Production: column [`holder_count` on `agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql) — `COUNT(DISTINCT address)` taken at the cube's contract-day grain over the forward-filled snapshot:
+Production columns on [`agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql): `total_holders` plus five named component columns, each capturing a specific issuer-controlled or reserve category (component-enumeration redesign):
 
-```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql (post PR #4736 — p2p_holder_count column dropped)
--- Distinct-count discipline: holder counts are recomputed fresh at this grain
--- against the per-address forward-filled source. balance_native > 0 is already
--- filtered above, so `count(distinct address)` suffices.
-count(distinct address) as holder_count
+| Column | Counts | Classification |
+|---|---|---|
+| `total_holders` | All addresses with `balance_native > 0` | No filter |
+| `bridged_holders` | Bridge-locked addresses | `contract_type='bridge'` + `relationship_type='token_bridge_lock'` |
+| `treasury_holders` | Issuer treasury addresses | `contract_type='treasury'` + `relationship_type='token_issuer_held'` |
+| `premint_holders` | Premint addresses | `contract_type='premint'` + `relationship_type='token_issuer_held'` |
+| `peg_stability_holders` | Peg-stability-mechanism addresses | `contract_type='peg_stability_mechanism'` + `relationship_type='token_issuer_held'` |
+| `wrap_mint_holders` | Wrapper mint addresses | `contract_type='wrapper'` + `relationship_type='token_wrap_mint'` |
+
+Circulating holder count is **not a column on the cube** — it is derived at the comparison-view layer:
+
+```
+circulating_holders = total_holders
+    - coalesce(bridged_holders, 0)
+    - coalesce(treasury_holders, 0)
+    - coalesce(premint_holders, 0)
+    - coalesce(peg_stability_holders, 0)
+    - coalesce(wrap_mint_holders, 0)
 ```
 
-The `balance_native > 0` filter is applied earlier in the `stablecoin_balances` CTE, so by the time the COUNT(DISTINCT) runs every row already meets the positive-balance requirement.
+via `{{ circulating_residual('holders') }}` (`macros/comparison/circulating_residual.sql`). The prior `holder_count_raw` / `holder_count_scrubbed` / `holder_count_dust_filtered` paired-column approach is retired.
 
-**PR #4736 update:** the `p2p_holder_count` column (which was `COUNT(DISTINCT address) WHERE is_wallet`) has been DROPPED. The `is_wallet` flag came from the `eoa_addresses` LEFT JOIN, which was a `_p2p` arm mirror. With `_p2p` sunset, both the column and the join retire. Canonical verdict: [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment".
+Chain-grain holder count: `total_holders` + the same five component columns on [`agg_daily_evm_token_supply_chain.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply_chain.sql) at chain-grain. The non-additive computation (SUM of contract-grain would double-count cross-token wallets) motivated the chain-grain cube's existence.
 
-Chain-grain holder count: column `holder_count` on [`agg_daily_evm_token_supply_chain.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply_chain.sql) — `COUNT(DISTINCT address)` at chain-grain. This is the non-additive computation that motivated the chain-grain cube's existence (SUM-of-contract-grain rollup would double-count cross-token wallets). Similarly `p2p_holder_count` chain-grain column dropped per PR #4736.
+**Parity sibling retired.** `parity_agg_daily_evm_token_supply` was sunset in the single-cube refactor. The production cube's component-enumeration shape (see `models/metrics/evm/cubes/__supply_holders_component_enumeration.md`) supersedes both the prior parity sibling and the prior paired-column approach.
 
-**Parity sibling retired.** `parity_agg_daily_evm_token_supply` was sunset during the single-cube refactor — the production `agg_daily_evm_token_supply` cube now emits paired `_raw` + `_scrubbed` + `_dust_filtered` columns from a single GROUP BY pass. The `holder_count_scrubbed` column on the production cube is the canonical `reserve_address_exclusion`-mirror surface; the legacy-comparability surface lives on `holder_count_dust_filtered` (added per Chris ratify tg 5620). Both replace the prior production+parity sibling architecture.
+## QH comparison arms (component-enumeration)
 
-## Compositional holder_count semantic — `_raw` → `_scrubbed` → `_dust_filtered`
+The `nextgen_dust_filtered` arm from the prior architecture is retired. The QH comparison view now exposes two nextgen arms alongside legacy:
 
-Three nextgen arms stack additively. Each suffix ADDS a filter to the prior arm:
-
-- **`holder_count_raw`** — every address with `balance_native > 0`. The on-chain truth, no filter applied.
-- **`holder_count_scrubbed`** — `_raw` PLUS `reserve_address_exclusion` umbrella. Reserve / bridge / peg-stability-mechanism / premint addresses zero out via the `is_circulating_for_this_token` flag. Mirrors the legacy `_scrubbed`/circulating semantic from `stablecoin_metrics_automatic_labels.sql:12-39` but applied SYMMETRICALLY across all chains (legacy applies asymmetrically — see `supply.md` "Legacy chain-asymmetric vs nextgen symmetric").
-- **`holder_count_dust_filtered`** — `_scrubbed` PLUS `balance_usd >= 0.005`. The compositional shape: addresses that survive the `reserve_address_exclusion` umbrella AND clear the $0.005 USD floor. A reserve address with $1M USD is EXCLUDED here (`reserve_address_exclusion` zeros it via `_scrubbed`); a circulating address holding $0.001 USD is EXCLUDED here (dust floor); a circulating address holding $10 is INCLUDED. This composition matches legacy `stablecoin_supply > 0` effective filter exactly — legacy zeros `reserve_address_exclusion` contributions upstream + has 2-decimal storage precision floor; both jointly applied.
-
-The QH comparison view emits all three nextgen arms in long form alongside legacy. Four QH arms:
-
-| Arm | Source | Aggregation | Parity question |
+| Arm | Source | Derivation | Parity question |
 |---|---|---|---|
-| `legacy` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `COUNT(DISTINCT address WHERE stablecoin_supply > 0)` — cent-rounded, with chain-asymmetric premint(/bridge) zeroing baked in | (reference) |
-| `nextgen_scrubbed` | `agg_daily_evm_token_supply.holder_count_scrubbed` | `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token THEN address END)` — `reserve_address_exclusion` umbrella symmetric | Drift driven by chain-asymmetric vs symmetric reserve treatment |
-| `nextgen_all` | `agg_daily_evm_token_supply.holder_count_raw` | `COUNT(DISTINCT address)` over positive-balance addresses — no `reserve_balance_zeroing` | Canonical raw; drift vs legacy is mostly the cent-rounding artifact |
-| `nextgen_dust_filtered` | `agg_daily_evm_token_supply.holder_count_dust_filtered` | `COUNT(DISTINCT CASE WHEN is_circulating_for_this_token AND balance_usd >= 0.005 THEN address END)` — `reserve_address_exclusion` umbrella + $0.005 USD floor, compositional | Tightest legacy parity surface — matches legacy's effective filter (`reserve_address_exclusion` zeroed upstream + cent-rounding floor) |
+| `legacy` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `COUNT(DISTINCT address WHERE stablecoin_supply > 0)` — cent-rounded, chain-asymmetric premint(/bridge) zeroing baked in | (reference) |
+| `nextgen_scrubbed` | `circulating_residual('holders')` macro | `total_holders - (bridged + treasury + premint + peg_stability + wrap_mint)` — explicit 5-component subtraction at the view layer | Primary parity arm; replaces prior `holder_count_dust_filtered` read — the five components reproduce the reserve-address exclusion that legacy's `stablecoin_supply > 0` predicate achieves implicitly |
+| `nextgen_raw` | `total_holders` | `COUNT(DISTINCT address)` over all positive-balance addresses | Canonical raw; drift vs legacy is mostly the cent-rounding artifact (see "Legacy `> 0` predicate" above) |
 
-The current parity_index entry for `stablecoin_tokenholder_count` reads `GOLD.EVM.VW_ADDRESS_BALANCES_LABELED` directly (labeled-view direct read). Per the architectural principle "QH consumes ONLY from `METRICS.<VM>.<table>` surfaces," this entry MUST migrate to read from `METRICS.EVM.DAILY_TOKEN_SUPPLY.holder_count_dust_filtered` (for legacy-mirror) or `holder_count_scrubbed` (for `reserve_address_exclusion` mirror) post-cutover. Documented in `metrics_parity_index.yml` as a cutover task.
+The `nextgen_scrubbed_value` wire column in the comparison view carries the circulating-residual value — not the prior `holder_count_scrubbed` (umbrella-only, no dust floor). The column NAME is preserved for zero-churn FE consumption; the CONTENT is now the 5-component residual, which is the tightest legacy-parity surface.
 
-**Tolerance band per-chain calibration**: the published tolerance (`0.001 relative / 100 absolute / bidirectional`) is ETH-calibrated. On chains where legacy applies no zeroing but nextgen `_scrubbed` zeroes the full `reserve_address_exclusion` umbrella (Avalanche, Sei, Plume, etc.), structural delta may exceed the band. Recommendation: downgrade these chains to `parity_drift_known` with documented expected-delta notes, mirroring the supply-class `Drift expectation` pattern in [`supply.md`](supply.md).
+**Tolerance band per-chain calibration**: the published tolerance (`0.001 relative / 100 absolute / bidirectional`) is ETH-calibrated. On chains where legacy applies no zeroing but the nextgen circulating residual excludes the full 5-component set (Avalanche, Sei, Plume, etc.), structural delta may exceed the band. Recommendation: downgrade these chains to `parity_drift_known` with documented expected-delta notes, mirroring the `Drift expectation` pattern in [`supply.md`](supply.md).
 
-### Comparison view column-name nuance
+### Comparison view column-name note
 
-The QH comparison view [`vw_comparison_stablecoin_tokenholder_count.sql`](../../models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql) exposes a `nextgen_scrubbed_value` column whose NAME is preserved across the compositional rollout, while the COLUMN CONTENT shifts to the compositional `holder_count_dust_filtered` semantic. The historical `_scrubbed` label remains on the wire so the SSOT pivot ([`agg_comparison_chain_contract_date.sql`](../../models/quality_hub/comparison/agg_comparison_chain_contract_date.sql)) and downstream FE consumers do not need coordinated edits to consume the corrected parity value.
+The QH comparison view [`vw_comparison_stablecoin_tokenholder_count.sql`](../../models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql) exposes `nextgen_scrubbed_value` as the primary parity arm column. The column NAME is preserved from the prior architecture for zero-churn FE consumption; the CONTENT is now the 5-component circulating residual (`circulating_residual('holders')`) rather than the prior `holder_count_dust_filtered` cube column.
 
 | Aspect | Value |
 |---|---|
 | Column NAME | `nextgen_scrubbed_value` |
-| Column CONTENT (post compositional rollout) | nextgen `holder_count_dust_filtered` = `reserve_address_exclusion` + `$0.005` USD floor (compositional per the ladder above) |
-| Effective parity mirror of | legacy `stablecoin_supply > 0` (`reserve_address_exclusion`-equivalent zeroing baked in upstream + 2-decimal storage precision floor; both jointly applied) |
-| Pure `reserve_address_exclusion`-only-no-dust surface | `agg_daily_evm_token_supply.holder_count_scrubbed` (cube column, available as analyst diagnostic — NOT surfaced via this comparison view) |
+| Column CONTENT | `circulating_residual('holders')` = `total_holders - (bridged + treasury + premint + peg_stability + wrap_mint)` |
+| Effective parity mirror of | legacy `stablecoin_supply > 0` — both exclude the reserve-address set via different mechanisms |
 
-Future readers should know: `"scrubbed"` in this comparison view's column name is a HISTORICAL label from the four-arm intent, not a literal `reserve_address_exclusion`-only semantic. The view returns the COMPOSITIONAL value via the legacy-named column for zero-churn FE consumption.
+Future readers: `"scrubbed"` in this column name is a historical label, not a literal `reserve_address_exclusion`-only semantic. The view returns the 5-component circulating residual.
 
 ### Naming-vs-semantic convention
 
@@ -104,15 +106,14 @@ When a column's CONTENT semantic evolves but downstream consumers depend on the 
 1. **Preserve the column name.** Renaming forces coordinated edits across every consumer in lockstep — high churn, high regression risk.
 2. **Update the column CONTENT to the corrected semantic** at the materialization layer.
 3. **Document the name-vs-content drift explicitly** at the canonical metric definition (this doc + the model docstring) so future readers do not assume the column name accurately describes its content.
-4. **Keep the historical-name semantic available via a sibling column** (here: `holder_count_scrubbed` directly on the cube) for the rare analyst who needs the pre-evolution view.
+4. **Keep the historical-name semantic available via a sibling column or diagnostic query** for the rare analyst who needs the pre-evolution view.
 
 This pattern surfaces wherever a semantic refinement (compositional ladder, threshold change, methodology fix) lands on a column whose name was set at an earlier point in the design. The trade is intentional: zero-churn FE consumption beats wire-schema purity.
 
 ## Drift expectation
 
-- **`legacy ↔ nextgen_all`**: nextgen counts EVERY address with `balance_native > 0`; legacy applies the cent-rounding `> 0` predicate. Drift is dominated by sub-cent dust (~64% of extras on the sampled tokens). Expect nextgen > legacy by ~1.4–1.9x on high-volume tokens; up to 100x+ on small-cap tokens with high dust accumulation. NOT a real semantic disagreement — both pipelines agree on the underlying address universe; the gap is the legacy storage-precision artifact.
-- **`legacy ↔ nextgen_scrubbed`**: nextgen `reserve_address_exclusion` umbrella applies symmetrically; legacy applies premint(/bridge) zeroing chain-asymmetrically. On ETH/Tron, both apply premint+bridge → similar magnitudes; on chains where legacy zeros nothing, `nextgen_scrubbed` < legacy by the umbrella size; on small-cap tokens, the cent-rounding effect dominates over the umbrella delta in either direction.
-- **`legacy ↔ nextgen_dust_filtered`**: tightest legacy parity surface. Both apply `reserve_address_exclusion` + $0.005 floor jointly (legacy via upstream zeroing + cent-rounding; nextgen via the compositional CASE-WHEN). Residual drift is the second-order coverage gap (legacy missing addresses with above-floor balances for non-dust reasons unrelated to either filter) — the floor for genuine legacy coverage quality.
+- **`legacy ↔ nextgen_raw`**: nextgen counts EVERY address with `balance_native > 0`; legacy applies the cent-rounding `> 0` predicate. Drift is dominated by sub-cent dust (~64% of extras on the sampled tokens). Expect nextgen > legacy by ~1.4–1.9x on high-volume tokens; up to 100x+ on small-cap tokens with high dust accumulation. NOT a real semantic disagreement — both pipelines agree on the underlying address universe; the gap is the legacy storage-precision artifact.
+- **`legacy ↔ nextgen_scrubbed`** (circulating residual): nextgen excludes the five reserve-address components symmetrically across all chains; legacy applies premint(/bridge) zeroing chain-asymmetrically. On ETH/Tron, both apply premint+bridge → similar magnitudes; on chains where legacy zeros nothing, `nextgen_scrubbed` < legacy by the 5-component exclusion size; on small-cap tokens, the cent-rounding effect may dominate over the component delta in either direction. This is the primary parity arm — the 5-component subtraction approximates legacy's effective holder-exclusion filter.
 
 ## Status
 
@@ -122,8 +123,8 @@ This pattern surfaces wherever a semantic refinement (compositional ladder, thre
 
 - Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
 - EOA partial drop verdict: [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" (canonical, PR #4736)
-- Production columns: `agg_daily_evm_token_supply.{holder_count_raw, holder_count_scrubbed, holder_count_dust_filtered}` (paired-column architecture; `p2p_holder_count` dropped per PR #4736; parity sibling retired in the single-cube refactor)
-- Chain-grain columns: `agg_daily_evm_token_supply_chain.{holder_count_raw, holder_count_scrubbed, holder_count_dust_filtered}`
+- Production columns: `agg_daily_evm_token_supply.{total_holders, bridged_holders, treasury_holders, premint_holders, peg_stability_holders, wrap_mint_holders}` (component-enumeration shape; see `models/metrics/evm/cubes/__supply_holders_component_enumeration.md`)
+- Chain-grain columns: `agg_daily_evm_token_supply_chain.{total_holders, bridged_holders, treasury_holders, premint_holders, peg_stability_holders, wrap_mint_holders}`
 - Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql` (four-arm shape)
 - Gap entry: [`../gaps/dedicated_tokenholder_count_cube.md`](../gaps/dedicated_tokenholder_count_cube.md)
 - Supply definition (sibling): [`supply.md`](supply.md)

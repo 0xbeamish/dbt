@@ -42,20 +42,47 @@ The chain-asymmetric umbrella here is the core Lens 1 archaeology finding — se
 
 Production cube: [`nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql).
 
-Post-PR #4559 (ART-7631), the cube reads `vw_evm_address_balances_enriched` directly (not the labeled view) and constructs forward-filled snapshots inline via LEAD over `(artemis_chain_id, address, contract_address)`. Post-PR #4736, the `p2p_supply_*` + `p2p_holder_count` columns + `eoa_addresses` LEFT JOIN have been dropped (those were `_p2p` arm mirrors, sunset with the broader `_p2p` retirement per ratified design). The wide-cube refactor has since landed paired `_raw` + `_scrubbed` columns directly on the production cube:
+Post-PR #4559 (ART-7631), the cube reads `vw_evm_address_balances_enriched` directly (not the labeled view) and constructs forward-filled snapshots inline via LEAD over `(artemis_chain_id, address, contract_address)`. The `p2p_supply_*` + `p2p_holder_count` columns + `eoa_addresses` LEFT JOIN have been dropped (those were `_p2p` arm mirrors, sunset with the broader `_p2p` retirement per ratified design). The component-enumeration redesign replaced the prior paired `_raw` / `_scrubbed` columns with named component columns:
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql (paired-column shape)
-sum(case when is_circulating_for_this_token then balance_usd_legacy else 0 end) as supply_usd_scrubbed,
-sum(case when is_circulating_for_this_token then balance_native else 0 end)::float as supply_native_scrubbed,
-sum(balance_usd) as supply_usd_raw,
-sum(balance_native)::float as supply_native_raw,
-count(distinct address) as holder_count_raw,
-count(distinct case when is_circulating_for_this_token then address end) as holder_count_scrubbed,
-count(distinct case when balance_native > 0.01 then address end) as holder_count_dust_filtered
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql (component-enumeration shape)
+sum(balance_usd)                                                               as total_supply_usd,
+sum(balance_native)::float                                                     as total_supply_native,
+count(distinct address)                                                        as total_holders,
+
+sum(case when is_bridged       then balance_usd    else 0 end)                 as bridged_supply_usd,
+sum(case when is_bridged       then balance_native else 0 end)::float          as bridged_supply_native,
+count(distinct case when is_bridged       then address end)                    as bridged_holders,
+
+sum(case when is_treasury      then balance_usd    else 0 end)                 as treasury_supply_usd,
+sum(case when is_treasury      then balance_native else 0 end)::float          as treasury_supply_native,
+count(distinct case when is_treasury      then address end)                    as treasury_holders,
+
+sum(case when is_premint       then balance_usd    else 0 end)                 as premint_supply_usd,
+sum(case when is_premint       then balance_native else 0 end)::float          as premint_supply_native,
+count(distinct case when is_premint       then address end)                    as premint_holders,
+
+sum(case when is_peg_stability then balance_usd    else 0 end)                 as peg_stability_supply_usd,
+sum(case when is_peg_stability then balance_native else 0 end)::float          as peg_stability_supply_native,
+count(distinct case when is_peg_stability then address end)                    as peg_stability_holders,
+
+sum(case when is_wrap_mint     then balance_usd    else 0 end)                 as wrap_mint_supply_usd,
+sum(case when is_wrap_mint     then balance_native else 0 end)::float          as wrap_mint_supply_native,
+count(distinct case when is_wrap_mint     then address end)                    as wrap_mint_holders
 ```
 
-(Schema reference — see the live file for the exact CASE-WHEN ladder.)
+Circulating supply is **not a column on the cube** — it is derived at the comparison-view layer via `{{ circulating_residual('supply_usd') }}` (`macros/comparison/circulating_residual.sql`):
+
+```
+circulating_supply_usd = total_supply_usd
+    - coalesce(bridged_supply_usd, 0)
+    - coalesce(treasury_supply_usd, 0)
+    - coalesce(premint_supply_usd, 0)
+    - coalesce(peg_stability_supply_usd, 0)
+    - coalesce(wrap_mint_supply_usd, 0)
+```
+
+See `models/metrics/evm/cubes/__supply_holders_component_enumeration.md` for the full architecture narrative, component classification rules, and extension runbook.
 
 **Why p2p columns dropped:** the `p2p_supply_*` + `p2p_holder_count` columns depended on the `is_wallet` flag from the `eoa_addresses` join. They were a `_p2p` arm mirror (not a `_scrubbed` mirror as initially mis-classified in my earlier verdict per ratified design). With `_p2p` sunset, these columns retire and the supporting EOA join drops. See [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical PARTIAL DROP verdict (PR #4736 author).
 
@@ -63,19 +90,19 @@ The forward-fill addresses the pre-ART-7631 bug where the event-driven enriched 
 
 **A1 spine fix (PR #4734 — internal label from the supply-pipeline iteration sequence; distinct from the QH taxonomy `pricing_feed_daily_lag` formerly also called A1):** Peter's fix to `ROW_NUMBER` partition-by-chain causes supply rows to expand 34x post-merge. Expected; pre-merge cube row counts were under-reporting due to the spine bug. Query plans may shift; warehouse-size adjustment may be needed.
 
-**Production cube applies `reserve_balance_zeroing` on the `_scrubbed` half of each pair**, not on `_raw`. The `reserve_address_exclusion` umbrella `('treasury', 'bridge', 'peg_stability_mechanism', 'premint', 'wrapper')` flows through `is_circulating_for_this_token` on the upstream `vw_evm_address_balances_enriched` view via `scrubbed_exclusion_contract_types()`. `_raw` keeps the unfiltered SUM; `_scrubbed` zeros the `reserve_address_exclusion` umbrella balances.
+**Component classification lives on the enriched view.** The five per-component `is_<component>_for_this_token` booleans are computed on `vw_evm_address_balances_enriched` (next to `is_circulating_for_this_token__scrubbed`) via EXISTS subqueries against `gold_protocol_contracts` + `gold_protocol_contracts_token_relationships`. The cube aggregates these booleans directly. `total_supply_usd` / `total_holders` are the unfiltered universe; each named component holds the reserve-address subset; circulating is the residual.
 
-## Nextgen — `_scrubbed` semantic (LANDED)
+## Nextgen — component-enumeration semantic (LANDED)
 
-Per the ratified single-cube architecture, the supply cube has paired `_raw` + `_scrubbed` columns. `_scrubbed` applies the `reserve_address_exclusion` umbrella zeroing via the upstream `is_*_circulating` flags + `legacy_all_filter()`. The standalone parity sibling has been retired in favor of the paired-column shape. See [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md) for the per-phase status.
+The supply cube emits a `total_*` family plus five named components (`bridged_*`, `treasury_*`, `premint_*`, `peg_stability_*`, `wrap_mint_*`) across USD, native, and holders axes. The standalone parity sibling and the prior `_raw` / `_scrubbed` paired-column architecture have been retired. Circulating supply is derived at the comparison-view layer as the residual — see the SQL snippet above and `macros/comparison/circulating_residual.sql`.
 
-The umbrella `('treasury', 'bridge', 'peg_stability_mechanism', 'premint', 'wrapper')` per `reserve_address_exclusion` + Phase 4 captures more than just premint addresses — this is the deliberate parity-vs-legacy delta documented in the rollout playbook.
+The five components match `scrubbed_exclusion_contract_types()` canonical pairs — their union is exactly `NOT is_circulating_for_this_token__scrubbed` for canonical-pair dim rows. This captures more than just premint addresses — the deliberate parity-vs-legacy delta documented in the rollout playbook.
 
 ### Legacy chain-asymmetric vs nextgen symmetric — explicit framing
 
 The two-tier divergence is intentional and durable. To make it scannable for engineers reading without external context:
 
-| Chain category | Legacy zeroes (per `automatic_labels.sql:12-39`) | Nextgen `_scrubbed` zeroes (per `reserve_address_exclusion`) |
+| Chain category | Legacy zeroes (per `automatic_labels.sql:12-39`) | Nextgen circulating residual excludes (per component classification) |
 |---|---|---|
 | **ETH + TRON** | premint + bridge addresses (chain-level address-list lookup) | full `reserve_address_exclusion` umbrella: `('treasury', 'bridge', 'peg_stability_mechanism', 'premint')` |
 | **SOL / CELO / TON / SUI / POLYGON / AVALANCHE / APTOS / KAIA / KATANA / NEAR** | premint only | full `reserve_address_exclusion` umbrella |
@@ -98,7 +125,7 @@ The QH three-arm comparison surface (`legacy | nextgen_scrubbed | nextgen_all`) 
 
 `supply_usd_*` derives from `supply_native × token_price`. The price half comes from CoinGecko via [`vw_coingecko_daily_token_observations_by_chain`](../../models/dimensions/coingecko/token_prices/gold/vw_coingecko_daily_token_observations_by_chain.sql), whose daily-grain row for date D finalizes at T+1 (vendor-side rollup over intraday observations).
 
-The supply cube `LEFT JOIN`s the pricing view. When the daily row is absent or partial, `balance_usd` is NULL and `sum(balance_usd) AS supply_usd_raw` skips NULLs from the aggregate — under-stating `supply_usd_*` on the current date. `supply_native_*` and `holder_count_*` are unaffected (no pricing dependency).
+The supply cube `LEFT JOIN`s the pricing view. When the daily row is absent or partial, `balance_usd` is NULL and `sum(balance_usd) AS total_supply_usd` skips NULLs from the aggregate — under-stating `*_supply_usd` on the current date. `*_supply_native` and `*_holders` columns are unaffected (no pricing dependency).
 
 **Self-heal:** the cube's `lookback_days = 7` causes every standard daily Dagster run to re-materialize the prior 7 days via `delete+insert` on `metric_hash`. The next cron pass after date D closes overwrites D's row with finalized prices — intraday-snapshot artifacts resolve one cron cycle later.
 
@@ -108,7 +135,7 @@ The supply cube `LEFT JOIN`s the pricing view. When the daily row is absent or p
 
 ## Status
 
-**Wide-cube refactor LANDED.** Paired `_raw` + `_scrubbed` columns ship on `agg_daily_evm_token_supply` and `agg_daily_evm_token_supply_chain`. Parity sibling source files retired. See [`../flavors/migration_from_legacy.md`](../flavors/migration_from_legacy.md) for the per-phase status.
+**Component-enumeration redesign LANDED.** `agg_daily_evm_token_supply` and `agg_daily_evm_token_supply_chain` emit `total_*` + five named components; circulating supply is derived at the comparison-view layer via `circulating_residual()`. The prior `_raw` / `_scrubbed` paired-column architecture and the standalone parity sibling are retired. Canonical architecture doc: `models/metrics/evm/cubes/__supply_holders_component_enumeration.md`.
 
 ## Cross-refs
 
