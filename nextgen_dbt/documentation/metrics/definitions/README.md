@@ -27,12 +27,12 @@ Every metric page follows the same shape:
 | Metric | File |
 |---|---|
 | `stablecoin_transfer_volume_all` | [transfer_volume_all.md](transfer_volume_all.md) |
-| `stablecoin_transfer_volume_p2p` | [transfer_volume_p2p.md](transfer_volume_p2p.md) |
-| `stablecoin_transfer_volume_artemis` | [transfer_volume_artemis.md](transfer_volume_artemis.md) |
 | `stablecoin_supply` | [supply.md](supply.md) |
 | `stablecoin_tokenholder_count` | [tokenholder_count.md](tokenholder_count.md) |
 | `stablecoin_dau` | [dau.md](dau.md) |
 | `stablecoin_daily_txns` | [daily_txns.md](daily_txns.md) |
+
+> **Note:** the `stablecoin_transfer_volume_p2p` and `stablecoin_transfer_volume_artemis` per-metric definition pages were removed during the post-#5066 / #5051 metrics-refactor cleanup. The `_p2p` and `_artemis` pipeline arms are sunset entirely from nextgen consumption per Erlich synthesis C1.1 — the `_raw` + `_scrubbed` flavor pair on the wide-cube design supersedes both. The metric-name strings remain active as keys in `contracts/metrics_parity_index.yml` + `contracts/validation_thresholds.yml` for legacy comparison. Sunset rationale: [`../sunset_decisions_log.md`](../sunset_decisions_log.md). 3-arm framework: [`../pipeline_arms.md`](../pipeline_arms.md).
 
 ## How to add a new metric definition
 

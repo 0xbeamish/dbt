@@ -86,6 +86,39 @@ Build out per-metric + per-pipeline definitions across all of `documentation/met
 
 ---
 
+## Post-#5066 / #5051 metrics-refactor cleanup — superseded reference docs removed
+
+Five "superseded reference" pages for the `_p2p` and `_artemis` flavor sunsets removed across two cleanup sweeps tied to the metrics naming + Phase-3 entity-family work. Topic and rationale below; this entry is the durable archaeology pointer.
+
+### Files removed
+
+`gaps/` (removed during the post-#5066 docs sweep — see PR #5104):
+- `gaps/chain_grain_p2p_artemis_rollups.md`
+- `gaps/nextgen_p2p_cube.md`
+- `gaps/nextgen_artemis_cube.md`
+
+`definitions/` (removed during this cleanup sweep):
+- `definitions/transfer_volume_p2p.md`
+- `definitions/transfer_volume_artemis.md`
+
+### Topic sunset
+
+- The `_p2p` pipeline arm — sunset entirely in nextgen consumption. Legacy `fact_<chain>_stablecoin_metrics_p2p` tables remain on disk for historical reference; no nextgen mirror planned. `vw_evm_p2p_transfer_metrics` already removed.
+- The `_artemis` pipeline arm — sunset entirely in nextgen consumption. `_artemis`-distinguishing methodology (MEV exclusion + intra-CEX/MM same-app exclusion + rank-1 transfer collapse) NOT inherited into `_scrubbed`.
+
+### Why
+
+- Ratified via Erlich synthesis C1.1: the `_raw` + `_scrubbed` flavor pair on the wide-cube design supersedes both legacy arms for production / QH consumption.
+- The non-additivity reasoning the `chain_grain_p2p_artemis_rollups.md` page preserved (COUNT(DISTINCT) doesn't compose under SUM at chain grain) is captured durably in [`nextgen_architecture/supply_methodology_audit.md`](nextgen_architecture/supply_methodology_audit.md) and inline in the chain-grain cubes themselves.
+
+### Archaeology
+
+- Pre-deletion content recoverable via `git log --diff-filter=D -- <path>` against the file paths above.
+- The chronological sunset rationale is preserved in the 2026-05-17 / 2026-05-18 entries above in this log + [`flavors/decisions_log.md`](flavors/decisions_log.md).
+- The metric-name strings `stablecoin_transfer_volume_p2p` and `stablecoin_transfer_volume_artemis` remain active as keys in `contracts/metrics_parity_index.yml` + `contracts/validation_thresholds.yml` for legacy comparison — the metric identifiers persist even though the per-metric definition docs are gone.
+
+---
+
 ## Decision summary table
 
 | Decision | Ratified by | Status |
@@ -107,6 +140,7 @@ Build out per-metric + per-pipeline definitions across all of `documentation/met
 | Canonical comprehensive reference at PR #4733 | Chris | DONE (PR #4733) |
 | `_artemis` IS separate pipeline arm; `_scrubbed` mirrors `_all` only | Chris | DOCUMENTED ([`pipeline_arms.md`](pipeline_arms.md)) |
 | Expand metric + pipeline definitions across all docs | Chris | DONE (this PR + PR #4733) |
+| Remove 5 superseded `_p2p` / `_artemis` reference pages (3 `gaps/` + 2 `definitions/`) | Chris (ratify tg 6369) | DONE (PRs #5104 + this PR) |
 
 ## Open items still pending Chris ratify
 
