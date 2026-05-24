@@ -5,15 +5,25 @@
 
 {#
     Row #13 comparison view — stablecoin DAU per (block_date, artemis_protocol_id).
-    Chainless. ETH-only Phase 1 caveat applies. Legacy arm's per-contract SUM is a
-    known APPROXIMATION for cross-contract address overlap inside the protocol;
-    parity baseline carries it.
+    Chainless. ETH-only Phase 1 caveat applies (legacy fact is per-chain; nextgen arm
+    rolls cross-chain — apples-to-apples while metrics_enabled_chains() = ['ethereum']).
 
     Sources:
-      - legacy:           fact_ethereum_stablecoin_metrics_all + JOIN →
-                          SUM(stablecoin_daily_addresses) per protocol-day.
+      - legacy:           fact_ethereum_stablecoin_metrics_all (per-address grain) + JOIN to
+                          gold_protocol_contracts → COUNT(DISTINCT from_address) per
+                          protocol-day. Mirrors all-grain DAU view's derivation — fact table
+                          has no pre-aggregated DAU column (see column documentation in
+                          legacy_sources.yml for the canonical column list).
       - nextgen_scrubbed: agg_daily_evm_transfer_metrics_protocol.unique_senders_scrubbed
       - nextgen_raw:      same cube, .unique_senders_raw
+
+    Semantic note — COUNT(DISTINCT from_address) at protocol grain dedupes a user
+    active on multiple contracts within a single protocol-day; they're counted ONCE.
+    A naive cross-contract SUM of per-contract counts would over-count such users.
+    The COUNT(DISTINCT) baseline is the accurate one; parity thresholds (parity_warn +
+    warn_relative / fail_relative in validation_thresholds.yml) were calibrated against
+    the original specification — review threshold values once both arms populate
+    against real data and surface drift if the empirical band differs.
 
     parity_status: parity_warn.
 #}
@@ -38,10 +48,17 @@ with stablecoin_entities as (
 ),
 
 legacy as (
+    -- Recurrence-prevention: fact_ethereum_stablecoin_metrics_all is at
+    -- per-(from_address, contract, date) grain. It has NO pre-aggregated DAU column;
+    -- DAU must be derived via COUNT(DISTINCT from_address). Mirrors the all-grain
+    -- DAU view's canonical pattern. Before SUMming any *_daily_* or *_addresses
+    -- column on this fact table, verify against the column documentation in
+    -- legacy_sources.yml — those names are hub-facing output aliases on aggregated
+    -- views, not source-table columns.
     select
-        l.date::date                              as block_date,
-        e.artemis_protocol_id                     as artemis_protocol_id,
-        sum(l.stablecoin_daily_addresses)::float  as value
+        l.date::date                                  as block_date,
+        e.artemis_protocol_id                         as artemis_protocol_id,
+        count(distinct l.from_address)::float         as value
     from {{ source('LEGACY_PROD', 'fact_ethereum_stablecoin_metrics_all') }} l
     join stablecoin_entities e
         on lower(l.contract_address) = e.contract_address
