@@ -5,7 +5,7 @@ Operator guidance for `nextgen_dbt/models/metrics/`. Read alongside the parent `
 **Two runbooks live here.** Pick the right one for the scope of your fix:
 
 | Runbook | Scope | Wall clock | Cost | Use when |
-|---|---|---|---|---|
+|---|---|---|---|
 | **Chain-wide catch-up** (Phase 1 + Phase 2 below) | All cubes, all dates, chain-wide | 2–5h | $40–$80 (~600–1200 credits) | Post-merge rebuild after a metrics-touching PR; Dagster staleness recovery; on-demand fresh surface |
 | **Slim slice** (further down) | Single contract × single chain, end-to-end (dim → core/evm → cubes → QH) | 15–20 min | ~10–20 credits | Per-token investigation iteration (dim fix → re-verify in QH); single-contract upstream data correction |
 
@@ -27,6 +27,10 @@ dbt run --select <your_metrics_models>+ group:quality_hub --target prod
 dbt run --select <your_metrics_models> --target prod \
   && dbt run --select group:quality_hub --target prod
 ```
+
+**`--full-refresh` restriction.** If the metrics step needs `--full-refresh`, use the **sequential form only** — pass `--full-refresh` exclusively to the metrics invocation, not to `group:quality_hub`. In the single-invocation form, `--full-refresh` propagates to every model in the selection and would drop+recreate `agg_comparison_chain_contract_date`, `agg_comparison_chain_date`, `agg_comparison_homepage`, and `agg_quality_hub_summary`, destroying their historical comparison snapshots. Quality Hub's incremental tables regenerate today's `run_date` snapshot on each run; `--full-refresh` on them adds no value and erases history. See Phase 2 below for the same constraint stated in runbook context.
+
+**`group:quality_hub` scope** (verified 2026-05-22 via static analysis of `dbt_project.yml`): the `quality_hub:` directory block sets `+group: quality_hub` for all models under `models/quality_hub/`, including subdirectories not explicitly listed (e.g. `cross_source_checks/`). Covers the 4 non-view data cubes (`agg_comparison_chain_contract_date`, `agg_comparison_chain_date`, `agg_comparison_homepage`, `agg_quality_hub_summary` — all incremental; `agg_dune_stablecoin_supply` — table), all 20 `vw_comparison_*` views, the `vw_external_peg_*` views, and the 5 `vw_migration_validation_*` views. This is a confirmed superset of any prior explicit slim-slice Step 5 list.
 
 **Why this rule is load-bearing.** The Quality Hub downstream-cube sensor watches per-VM job completion, not asset freshness. A `dbt run` triggered from an operator console does NOT fire the daily metrics job, so the sensor does not see the cubes as "updated" and the Quality Hub comparison surface stays pinned to the previous job's snapshot. Skipping the Quality Hub step leaves Quality Hub cubes stale — comparison Slack alerts and dashboards continue to read pre-refresh numbers, masking the very change the refresh was supposed to surface.
 
