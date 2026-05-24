@@ -78,7 +78,7 @@ nextgen_scrubbed as (
     where block_date >= dateadd('day', -90, current_date)
 ),
 
-nextgen_all as (
+nextgen_raw as (
     -- `_raw` flavor: full universe, no filters. Reads from symbol cube directly.
     select
         block_date,
@@ -94,7 +94,7 @@ keys as (
     union
     select block_date, chain, contract_address from nextgen_scrubbed
     union
-    select block_date, chain, contract_address from nextgen_all
+    select block_date, chain, contract_address from nextgen_raw
 ),
 
 paired as (
@@ -104,7 +104,7 @@ paired as (
         k.contract_address,
         l.value  as legacy_value,
         ns.value as nextgen_scrubbed_value,
-        na.value as nextgen_raw_value
+        nr.value as nextgen_raw_value
     from keys k
     left join legacy l
         on  k.block_date       = l.block_date
@@ -114,10 +114,10 @@ paired as (
         on  k.block_date       = ns.block_date
         and k.chain            = ns.chain
         and k.contract_address = ns.contract_address
-    left join nextgen_all na
-        on  k.block_date       = na.block_date
-        and k.chain            = na.chain
-        and k.contract_address = na.contract_address
+    left join nextgen_raw nr
+        on  k.block_date       = nr.block_date
+        and k.chain            = nr.chain
+        and k.contract_address = nr.contract_address
 )
 
 select

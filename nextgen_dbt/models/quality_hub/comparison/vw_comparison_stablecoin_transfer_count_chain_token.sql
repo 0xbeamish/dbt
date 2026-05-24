@@ -1,10 +1,6 @@
 {{ config(
     alias="vw_comparison_stablecoin_transfer_count_chain_token",
-    materialized="view",
-    database="CORE",
-    schema="QUALITY_HUB",
-    snowflake_warehouse="NEXTGEN_EVM_XL",
-    tags=["quality_hub", "comparison"]
+    materialized="view"
 ) }}
 
 {#
