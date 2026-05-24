@@ -44,7 +44,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -77,7 +77,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -114,7 +114,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -150,7 +150,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -194,7 +194,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -234,7 +234,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -267,7 +267,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -301,7 +301,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -342,7 +342,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -375,7 +375,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -409,7 +409,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -451,7 +451,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -485,7 +485,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -521,7 +521,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -539,8 +539,9 @@ models:
   # SSOT-design GitHub issue. Same Option C precedent as Phase 3 by_entity (#4991)
   # + parallel question at issue #4990 (by_entity-grain SSOT design).
   #
-  # Legacy lacks transfer_type decomposition; legacy_value is always NULL → per-row
-  # status is always 'info'. Useful diagnostic: `_scrubbed` vs `_raw` per (chain,
+  # Legacy lacks transfer_type decomposition; legacy_value is always NULL → legacy arm
+  # emits 'unavailable'; nextgen arms emit 'legacy_missing' (or 'unavailable' when
+  # nextgen is also null). Useful diagnostic: `_scrubbed` vs `_raw` per (chain,
   # transfer_type) — surfaces internal-nextgen drift from the cube's filter shape.
 
   - name: vw_comparison_stablecoin_transfer_volume_chain_transfer_type
@@ -549,7 +550,8 @@ models:
       from the chain×transfer_type-grain cube. Long-form three-way. Consumes
       agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type.transfer_volume_usd_{raw,scrubbed}.
       STANDALONE — not in SSOT per Chris ratify tg 6036. Legacy lacks transfer_type
-      decomposition; legacy_value always NULL → status='info'. Useful diagnostic:
+      decomposition; legacy_value always NULL → legacy arm 'unavailable'; nextgen arms
+      'legacy_missing' (or 'unavailable' when nextgen also null). Useful diagnostic:
       `_scrubbed` vs `_raw` per (chain, transfer_type).
     columns:
       - name: block_date
@@ -572,7 +574,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -583,8 +585,9 @@ models:
       Stablecoin transfer count per (block_date, chain, labeled_transfer_type) sourced
       from the chain×transfer_type-grain cube. Long-form three-way. Consumes
       agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type.transfer_count_{raw,scrubbed}.
-      STANDALONE — not in SSOT per Chris ratify tg 6036. Legacy NULL → status='info'.
-      Useful diagnostic: `_scrubbed` vs `_raw` per (chain, transfer_type).
+      STANDALONE — not in SSOT per Chris ratify tg 6036. Legacy NULL → legacy arm
+      'unavailable'; nextgen arms 'legacy_missing' (or 'unavailable' when nextgen also
+      null). Useful diagnostic: `_scrubbed` vs `_raw` per (chain, transfer_type).
     columns:
       - name: block_date
         tests:
@@ -606,7 +609,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -617,9 +620,10 @@ models:
       Stablecoin DAU per (block_date, chain, labeled_transfer_type) sourced from the
       chain×transfer_type-grain cube. Long-form three-way. Consumes
       agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type.unique_senders_{raw,scrubbed}.
-      STANDALONE — not in SSOT per Chris ratify tg 6036. Legacy NULL → status='info'.
-      Useful diagnostic: `_scrubbed` vs `_raw` per (chain, transfer_type) — surfaces
-      senders dropped by the `amount_usd_legacy > 0` filter.
+      STANDALONE — not in SSOT per Chris ratify tg 6036. Legacy NULL → legacy arm
+      'unavailable'; nextgen arms 'legacy_missing' (or 'unavailable' when nextgen also
+      null). Useful diagnostic: `_scrubbed` vs `_raw` per (chain, transfer_type) —
+      surfaces senders dropped by the `amount_usd_legacy > 0` filter.
     columns:
       - name: block_date
         tests:
@@ -641,7 +645,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -683,7 +687,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -716,7 +720,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
 
   - name: vw_comparison_stablecoin_dau_chain_protocol
     description: |
@@ -746,7 +750,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
 
   # ---------- Row #13 protocol grain, chainless (Phase 3 new entity-family cubes) ----------
   # Consume agg_daily_evm_transfer_metrics_protocol. Chainless cross-chain rollup. Legacy
@@ -778,7 +782,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -806,7 +810,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
 
   - name: vw_comparison_stablecoin_dau_protocol
     description: |
@@ -832,17 +836,19 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
 
   # ---------- Row #14 protocol × transfer_type, chainless, NEXTGEN-ONLY ----------
   # Consume agg_daily_evm_transfer_metrics_protocol_transfer_type paired `_raw` + `_scrubbed`
-  # columns. No legacy mirror — legacy_value always NULL; status always 'info'. Bands
+  # columns. No legacy mirror — legacy_value always NULL → legacy arm 'unavailable';
+  # nextgen arms 'legacy_missing' (or 'unavailable' when nextgen also null). Bands
   # forward-compat for parity-shape uniformity. parity_status: nextgen_only.
 
   - name: vw_comparison_stablecoin_transfer_volume_protocol_transfer_type
     description: |
       Stablecoin transfer volume per (block_date, artemis_protocol_id, labeled_transfer_type).
-      NEXTGEN-ONLY. No legacy precedent. Legacy NULL → status='info'. Useful diagnostic:
+      NEXTGEN-ONLY. No legacy precedent. Legacy NULL → legacy arm 'unavailable'; nextgen
+      arms 'legacy_missing' (or 'unavailable' when nextgen also null). Useful diagnostic:
       `_scrubbed` vs `_raw` per (protocol, transfer_type).
       parity_status: nextgen_only.
     columns:
@@ -866,7 +872,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: parity_status
         tests:
           - accepted_values:
@@ -897,7 +903,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
 
   - name: vw_comparison_stablecoin_dau_protocol_transfer_type
     description: |
@@ -924,7 +930,7 @@ models:
       - name: status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
 
   # ---------- Pivoted cubes ----------
 
@@ -977,29 +983,29 @@ models:
       - name: status_legacy_vs_scrubbed
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: abs_diff_legacy_vs_raw
       - name: rel_diff_legacy_vs_raw
       - name: status_legacy_vs_raw
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: abs_diff_scrubbed_vs_raw
       - name: rel_diff_scrubbed_vs_raw
       - name: status_scrubbed_vs_raw
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: abs_diff_raw_vs_external
       - name: rel_diff_raw_vs_external
       - name: status_raw_vs_external
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: status_overall
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
 
   - name: agg_comparison_chain_date
     description: |
@@ -1038,19 +1044,19 @@ models:
       - name: status_legacy_vs_scrubbed
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: status_legacy_vs_raw
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: status_scrubbed_vs_raw
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: status_overall
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
 
   - name: vw_comparison_chain_contract_date_enriched
     description: |
@@ -1120,5 +1126,5 @@ models:
       - name: latest_status
         tests:
           - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+              values: ['pass', 'warn', 'fail', 'unavailable', 'legacy_missing', 'parity_missing', 'external_missing']
       - name: days_in_breach_30d

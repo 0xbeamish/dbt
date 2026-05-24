@@ -83,7 +83,7 @@ select
     0::float                                                     as abs_diff_vs_lg,
     0::float                                                     as rel_diff_vs_lg,
     '{{ direction }}'::varchar                                   as direction,
-    'info'::varchar                                              as status,
+    'unavailable'::varchar                       as status,
     '{{ parity_status }}'::varchar                               as parity_status
 from paired
 
@@ -105,7 +105,7 @@ select
         0
     )::float                                                        as rel_diff_vs_lg,
     '{{ direction }}'::varchar                                      as direction,
-    'info'::varchar                                                 as status,
+    case when nextgen_scrubbed_value is null then 'unavailable' else 'legacy_missing' end::varchar as status,
     '{{ parity_status }}'::varchar                                  as parity_status
 from paired
 
@@ -127,6 +127,6 @@ select
         0
     )::float                                                     as rel_diff_vs_lg,
     '{{ direction }}'::varchar                                   as direction,
-    'info'::varchar                                              as status,
+    case when nextgen_raw_value is null then 'unavailable' else 'legacy_missing' end::varchar as status,
     '{{ parity_status }}'::varchar                               as parity_status
 from paired

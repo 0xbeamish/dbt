@@ -143,7 +143,7 @@ select
     0::float                        as abs_diff_vs_lg,
     0::float                        as rel_diff_vs_lg,
     '{{ direction }}'::varchar      as direction,
-    case when legacy_value is null then 'info' else 'pass' end::varchar as status,
+    case when legacy_value is null then 'unavailable' else 'pass' end::varchar as status,
     '{{ parity_status }}'::varchar  as parity_status
 from paired
 
@@ -164,7 +164,9 @@ select
     )::float                         as rel_diff_vs_lg,
     '{{ direction }}'::varchar      as direction,
     case
-        when legacy_value is null or nextgen_raw_value is null then 'info'
+        when legacy_value is null and nextgen_raw_value is null then 'unavailable'
+        when legacy_value is null then 'legacy_missing'
+        when nextgen_raw_value is null then 'parity_missing'
         when abs(nextgen_raw_value - legacy_value) < {{ absolute_floor }} then 'pass'
         when abs(nextgen_raw_value - legacy_value)
              / nullif(greatest(abs(legacy_value), abs(nextgen_raw_value)), 0)
@@ -197,7 +199,9 @@ select
     )::float                         as rel_diff_vs_lg,
     '{{ direction }}'::varchar      as direction,
     case
-        when legacy_value is null or nextgen_scrubbed_value is null then 'info'
+        when legacy_value is null and nextgen_scrubbed_value is null then 'unavailable'
+        when legacy_value is null then 'legacy_missing'
+        when nextgen_scrubbed_value is null then 'parity_missing'
         when abs(nextgen_scrubbed_value - legacy_value) < {{ absolute_floor }} then 'pass'
         when abs(nextgen_scrubbed_value - legacy_value)
              / nullif(greatest(abs(legacy_value), abs(nextgen_scrubbed_value)), 0)
@@ -228,7 +232,9 @@ select
     )::float                         as rel_diff_vs_lg,
     '{{ direction }}'::varchar      as direction,
     case
-        when legacy_value is null or external_value is null then 'info'
+        when legacy_value is null and external_value is null then 'unavailable'
+        when legacy_value is null then 'legacy_missing'
+        when external_value is null then 'external_missing'
         when abs(external_value - legacy_value) < {{ absolute_floor }} then 'pass'
         when abs(external_value - legacy_value)
              / nullif(greatest(abs(legacy_value), abs(external_value)), 0)
