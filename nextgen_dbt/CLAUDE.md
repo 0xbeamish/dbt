@@ -327,6 +327,49 @@ Models tagged `protect_from_full_refresh` will NOT full-refresh unless the model
 
 If someone passes `--full-refresh` without the var, the model runs as a normal 3-day incremental instead of dropping and recreating.
 
+## `--vars` shell-quoting pitfalls
+
+dbt parses `--vars` values with PyYAML (a superset of JSON). Payload shape errors — bare strings instead of lists, mapping instead of list, unknown chain names — are caught at compile time by `require_chain_list` / `validate_chain_names` (see "Validation — fail-loud on misuse" above). The pitfalls below happen at the **shell layer**, before dbt sees the value.
+
+### Always single-quote the `--vars` payload
+
+Single quotes prevent the shell from interpreting `{`, `}`, `[`, `]`, `$`, and `*` inside the JSON string.
+
+```bash
+# CORRECT
+dbt run -s <model> --vars '{"only_run_chains": ["ethereum"]}'
+
+# WRONG — shell sees unmatched braces/quotes, errors before dbt starts
+dbt run -s <model> --vars "{"only_run_chains": ["ethereum"]}"
+
+# VERBOSE but valid — every inner quote must be escaped
+dbt run -s <model> --vars "{\"only_run_chains\": [\"ethereum\"]}"
+```
+
+### Pack multiple vars into one JSON object
+
+```bash
+# CORRECT — one --vars flag, one JSON object
+dbt run -s <model> --vars '{"only_run_chains": ["ethereum"], "fully_backfill_chains": ["ethereum"]}'
+
+# WRONG — always pack all vars into a single --vars JSON object
+dbt run -s <model> --vars '{"only_run_chains": ["ethereum"]}' \
+                   --vars '{"fully_backfill_chains": ["ethereum"]}'
+```
+
+### Env-var expansion does NOT work inside single quotes
+
+```bash
+CHAIN=ethereum
+
+# WRONG — $CHAIN stays as a literal string inside single quotes
+dbt run -s <model> --vars '{"only_run_chains": ["$CHAIN"]}'   # sends ["$CHAIN"]
+
+# CORRECT — build the payload first, then pass in double quotes
+VARS="{\"only_run_chains\": [\"${CHAIN}\"]}"
+dbt run -s <model> --vars "$VARS"
+```
+
 ## Common Operations
 
 ### Enable a New Chain for Decoded Events
