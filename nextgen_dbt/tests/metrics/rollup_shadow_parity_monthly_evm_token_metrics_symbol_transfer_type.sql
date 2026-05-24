@@ -33,7 +33,7 @@ select
     s.shadow_unique_senders,
     c.unique_receivers,
     s.shadow_unique_receivers
-from {{ ref('agg_monthly_evm_token_metrics_symbol_transfer_type') }} c
+from {{ ref('agg_monthly_evm_transfer_metrics_symbol_transfer_type') }} c
 left join shadow s
   on c.month_start_date = s.month_start_date
  and c.contract_address = s.contract_address

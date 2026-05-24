@@ -18,9 +18,9 @@ Transfer-side comparison views emit long-form rows for
 `source in ('legacy', 'parity', 'nextgen')`.
 
 The old comparison-view `nextgen` source was semantically the parity cube: it
-read `parity_agg_daily_evm_token_transfer_metrics`, not raw new-flow metrics. dbt
+read `parity_agg_daily_evm_transfer_metrics_chain_contract_transfer_type`, not raw new-flow metrics. dbt
 #4469 renames that source to `parity` and reserves `nextgen` for the raw
-`agg_daily_evm_token_transfer_metrics` / raw labeled-view path.
+`agg_daily_evm_transfer_metrics_chain_contract_transfer_type` / raw labeled-view path.
 
 Aggregate comparison cubes pivot those rows into:
 

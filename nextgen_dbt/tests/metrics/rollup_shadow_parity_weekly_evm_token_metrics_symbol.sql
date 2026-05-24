@@ -31,7 +31,7 @@ select
     s.shadow_unique_senders,
     c.unique_receivers,
     s.shadow_unique_receivers
-from {{ ref('agg_weekly_evm_token_metrics_symbol') }} c
+from {{ ref('agg_weekly_evm_transfer_metrics_symbol') }} c
 left join shadow s
   on c.week_start_date = s.week_start_date
  and c.contract_address = s.contract_address

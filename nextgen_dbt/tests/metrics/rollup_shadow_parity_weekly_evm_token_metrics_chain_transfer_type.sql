@@ -31,7 +31,7 @@ select
     s.shadow_unique_senders,
     c.unique_receivers,
     s.shadow_unique_receivers
-from {{ ref('agg_weekly_evm_token_metrics_chain_transfer_type') }} c
+from {{ ref('agg_weekly_evm_transfer_metrics_chain_asset_class_transfer_type') }} c
 left join shadow s
   on c.week_start_date = s.week_start_date
  and c.artemis_chain_id = s.artemis_chain_id
