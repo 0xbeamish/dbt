@@ -85,7 +85,7 @@ The external-peg arm doesn't pair nextgen against legacy; it pairs nextgen-bound
 |---|---|
 | `agg_quality_hub_summary` | `agg_external_peg_summary` |
 
-This is the cross-subtree summary surfaced to consumers. Note: as of 2026-05-20 it reads `agg_external_peg_summary` only, not the comparison stack — consumers wanting the comparison rollup go directly to `agg_comparison_homepage`.
+This is the cross-subtree summary surfaced to consumers. It reads `agg_external_peg_summary` only — the two models have incompatible schemas (generic signal-grain vs metric-specific strip), so the comparison rollup is not included here. Consumers wanting the comparison rollup go directly to `agg_comparison_homepage`.
 
 ### `migration_validation/` — token-transfers parity scaffolding
 
@@ -180,7 +180,7 @@ Wiring a new metric class (e.g., fees) into QH requires three things:
 
 - **SVM / MoveVM / NEARVM / TVM / XRPL not wired.** QH only covers EVM today. `agg_daily_svm_token_transfer_metrics` exists but has no comparison view + no `agg_comparison_*` row.
 - **Migration-validation views are scaffolding** and should retire when token-transfers parity stabilizes (tracked in `flavors/migration_from_legacy.md`).
-- **`agg_quality_hub_summary` only carries external-pegs today** — does not roll up `agg_comparison_homepage`. Either intentional (separate concerns) or an oversight; verify with the QH UI team before extending.
+- **`agg_quality_hub_summary` only carries external-pegs today** — does not roll up `agg_comparison_homepage`. Intentional: the two models have incompatible schemas. `agg_quality_hub_summary` uses a generic signal-grain shape `(signal_key, grain_keys, value, threshold_warn, threshold_fail, status)`; `agg_comparison_homepage` uses a metric-specific shape `(metric, chain, latest_status, rel_diff_*, days_in_breach_30d, trend)`. The comparison rollup is served directly from `agg_comparison_homepage` to comparison-UI consumers. Extending `agg_quality_hub_summary` to include the comparison lane would require a normalization layer mapping the metric-specific shape to the generic signal shape — a separate design decision outside the scope of this inventory.
 
 ## Additions as of 2026-05-23
 

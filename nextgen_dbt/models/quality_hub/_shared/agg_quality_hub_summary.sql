@@ -12,10 +12,21 @@
 ) }}
 
 {#
-    Quality Hub summary — UNION roll-up across all module summaries. Single feed for
-    the hub-app homepage tile-row.
+    Quality Hub summary — UNION roll-up across module summaries that share the
+    generic signal-grain shape. Current scope: external_pegs module only.
 
-    Grain: (run_date, module, signal_key, grain_keys_hash, value, threshold_*, status).
+    Scope note: this model does NOT roll up agg_comparison_homepage (the legacy-vs-nextgen
+    parity comparison strip). The two have incompatible schemas:
+      - this model: (run_date, module, signal_key, grain_keys, grain_keys_hash,
+                     value, threshold_warn, threshold_fail, status)
+      - agg_comparison_homepage: (run_date, metric, chain, parity_status,
+                                  latest_status, rel_diff_*, days_in_breach_30d, trend)
+    Comparison-UI consumers read agg_comparison_homepage directly. Extending this
+    model to include the comparison lane would require a normalization layer that
+    projects the metric-specific shape into the generic signal shape.
+
+    Grain: (run_date, module, signal_key, grain_keys_hash, value, threshold_warn,
+    threshold_fail, status).
     Modules union together — adding a module = adding a CTE branch.
 
     Cross-ref: Lens B §1.4 + master plan §1.4.
