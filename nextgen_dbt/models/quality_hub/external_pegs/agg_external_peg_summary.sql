@@ -7,7 +7,7 @@
     pre_hook="{% if is_incremental() %}delete from {{ this }} where run_date = current_date{% endif %}",
     database="CORE",
     schema="QUALITY_HUB",
-    snowflake_warehouse="ANALYTICS_XL",
+    snowflake_warehouse="NEXTGEN_EVM_XL",
     tags=["quality_hub", "external_pegs"]
 ) }}
 

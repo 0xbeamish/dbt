@@ -3,7 +3,7 @@
     materialized="table",
     database="CORE",
     schema="QUALITY_HUB",
-    snowflake_warehouse="ANALYTICS_XL",
+    snowflake_warehouse="NEXTGEN_EVM_XL",
     tags=["quality_hub", "cross_source_checks"]
 ) }}
 

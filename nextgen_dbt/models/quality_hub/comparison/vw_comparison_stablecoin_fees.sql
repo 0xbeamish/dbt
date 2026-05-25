@@ -1,7 +1,7 @@
 {{ config(
     alias="vw_comparison_stablecoin_fees",
     materialized="view",
-    snowflake_warehouse="ANALYTICS_XL",
+    snowflake_warehouse="NEXTGEN_EVM_XL",
     tags=["quality_hub", "comparison"]
 ) }}
 
