@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "1.0.0",
-  "generated_at": "2026-05-22",
+  "generated_at": "2026-05-24",
   "sectors": [
     {
       "id": "evm_core",
@@ -96,8 +96,8 @@
       "label": "QH summary"
     }
   ],
-  "node_count": 108,
-  "edge_count": 211,
+  "node_count": 110,
+  "edge_count": 213,
   "nodes": [
     {
       "id": "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver",
@@ -106,6 +106,14 @@
       "kind": "legacy",
       "external": true,
       "fqn": "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver"
+    },
+    {
+      "id": "LEGACY_PROD.fact_ethereum_stablecoin_fees",
+      "label": "LEGACY_PROD.fact_ethereum_stablecoin_fees",
+      "category": "raw_sources",
+      "kind": "legacy",
+      "external": true,
+      "fqn": "LEGACY_PROD.fact_ethereum_stablecoin_fees"
     },
     {
       "id": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
@@ -323,7 +331,7 @@
       "sources": [],
       "materialized": "incremental",
       "warehouse": null,
-      "fqn": "CORE.EVM.native_transfers"
+      "fqn": "GOLD.EVM.native_transfers"
     },
     {
       "id": "fact_evm_token_transfers",
@@ -1280,6 +1288,23 @@
       "fqn": null
     },
     {
+      "id": "vw_comparison_stablecoin_fees",
+      "label": "vw_comparison_stablecoin_fees",
+      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_fees.sql",
+      "category": "qh_comparison_view",
+      "sector": "quality_hub",
+      "subsector": "Comparison views",
+      "refs": [
+        "agg_daily_evm_fees_metrics_chain_asset_class"
+      ],
+      "sources": [
+        "LEGACY_PROD.fact_ethereum_stablecoin_fees"
+      ],
+      "materialized": "view",
+      "warehouse": "ANALYTICS_XL",
+      "fqn": null
+    },
+    {
       "id": "vw_comparison_stablecoin_supply",
       "label": "vw_comparison_stablecoin_supply",
       "path": "models/quality_hub/comparison/vw_comparison_stablecoin_supply.sql",
@@ -1328,7 +1353,7 @@
         "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
       ],
       "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
+      "warehouse": "NEXTGEN_EVM_XL",
       "fqn": "CORE.QUALITY_HUB.vw_comparison_stablecoin_transfer_count"
     },
     {
@@ -1381,8 +1406,8 @@
         "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
       ],
       "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_comparison_stablecoin_transfer_count_chain_token"
+      "warehouse": null,
+      "fqn": null
     },
     {
       "id": "vw_comparison_stablecoin_transfer_count_chain_transfer_type",
@@ -1446,8 +1471,8 @@
         "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
       ],
       "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_comparison_stablecoin_transfer_count_symbol"
+      "warehouse": null,
+      "fqn": null
     },
     {
       "id": "vw_comparison_stablecoin_transfer_volume_all",
@@ -1783,6 +1808,11 @@
       "kind": "source"
     },
     {
+      "from": "LEGACY_PROD.fact_ethereum_stablecoin_fees",
+      "to": "vw_comparison_stablecoin_fees",
+      "kind": "source"
+    },
+    {
       "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
       "to": "agg_comparison_chain_date",
       "kind": "source"
@@ -1900,6 +1930,11 @@
     {
       "from": "agg_comparison_chain_date",
       "to": "agg_comparison_homepage",
+      "kind": "ref"
+    },
+    {
+      "from": "agg_daily_evm_fees_metrics_chain_asset_class",
+      "to": "vw_comparison_stablecoin_fees",
       "kind": "ref"
     },
     {
