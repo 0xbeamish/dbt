@@ -1,8 +1,3 @@
----
-name: materialize-address-balances-for-chain
-description: Use when running fact_evm_address_balances for a newly configured chain — runs both strategy variants with --threads 1, analyzes Snowflake query chains, compares merge vs delete+insert performance, writes enablement report.
----
-
 # Materialize Address Balances for Chain
 
 Run `fact_evm_address_balances` and `fact_evm_address_balances_merge` for a chain after it has been configured via `/configure-address-balances-for-chain`.

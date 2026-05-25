@@ -1,9 +1,3 @@
----
-name: validate-address-balances-for-chain
-description: Validate address balances for a chain — checks balance correctness against token_transfers, enriched view quality, supply aggregation sanity, and legacy comparison
-argument-hint: "<chain_name> (e.g., tempo, ethereum, arbitrum)"
----
-
 # Validate Address Balances for Chain
 
 Run after `/enable-address-balances-for-chain <chain>` to validate data correctness.

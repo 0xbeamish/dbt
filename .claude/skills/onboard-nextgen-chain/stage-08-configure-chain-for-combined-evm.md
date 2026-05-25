@@ -1,8 +1,3 @@
----
-name: configure-chain-for-combined-evm
-description: Use when enabling a chain in the unified GOLD.EVM.FACT_* tables — validates Gold tables have data, updates enabled_facts in evm_chains_config.sql, shows preflight report and diff.
----
-
 # Configure Chain for Combined EVM
 
 Update `evm_chains_config.sql` to enable a chain's fact types in the unified `GOLD.EVM.FACT_*` tables. This is the config-change step — run `/materialize-combined-evm-for-chain` afterward to build.

@@ -1,8 +1,3 @@
----
-name: audit-chain-metadata-cgids
-description: Use when you want to audit chains_seed.csv coingecko_id and gas_token_coingecko_id slugs against the live CoinGecko /coins/list snapshot, optionally filing a GitHub issue per mismatch under the chain-metadata-validation initiative (parent #4318). Designed for weekly Milton cron sweeps; also runnable on-demand.
----
-
 # Audit Chain Metadata CoinGecko Slugs
 
 Sweep `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv` for CoinGecko slugs that no longer resolve. The same failure shape that #4250 (provenance-blockchain → hash-2) revealed: the slug typoed at onboarding or got renamed by CoinGecko later, silently zero-coverage'ing the chain's USD pricing across all three pricing paths until someone runs a non-stablecoin scan.

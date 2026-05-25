@@ -5,46 +5,58 @@ description: Use when onboarding a new EVM chain end-to-end — orchestrates 20 
 
 # Onboard NextGen Chain
 
-End-to-end orchestrator for EVM chain onboarding. Detects current state, presents a dashboard, and invokes stage skills in sequence.
+End-to-end orchestrator for EVM chain onboarding. Detects current state, presents a dashboard, and executes stage runbooks in sequence. Most stages are inline runbook docs (`stage-NN-*.md` in this same directory); stage 4 invokes the standalone `update-schema-files` skill via the Skill tool because that skill is generic across non-chain models as well.
 
 ## Arguments
 
 - `chain` (required): Chain name (lowercase, e.g., `monad`)
-- `--from <description>` (optional): Start from a specific stage. Accepts fuzzy matching against stage names, skill names, or descriptions. Examples:
-  - `--from "decoded events"` → Stage 11 (materialize-decoded-events-for-chain)
-  - `--from "combined evm"` → Stage 8 (configure-chain-for-combined-evm)
-  - `--from validate-token` → Stage 14 (validate-token-transfers-for-chain)
-  - `--from "address balances"` → Stage 15 (configure-address-balances-for-chain)
-  - `--from "native transfers"` → Stage 18 (configure-native-transfers-for-chain)
-  - `--from 11` → Stage 11 (numeric still works)
+- `--stage <N | descriptor>` (optional): Start execution at a specific stage. Two invocation modes; both accepted by the same flag:
+  - **Explicit stage number** — `--stage 11` → Stage 11 (materialize-decoded-events-for-chain)
+  - **Semantic descriptor** — fuzzy match against stage names, skill names, or short descriptions. Examples:
+    - `--stage "decoded events"` → Stage 11
+    - `--stage "combined evm"` → Stage 8 (configure-chain-for-combined-evm)
+    - `--stage validate-token` → Stage 14 (validate-token-transfers-for-chain)
+    - `--stage "address balances"` → Stage 15 (configure-address-balances-for-chain)
+    - `--stage "native transfers"` → Stage 18 (configure-native-transfers-for-chain)
 
-  When matching, confirm with the user: "Starting from Stage 11: Materialize decoded events. Correct?"
+  When the descriptor form matches, confirm with the user before continuing: `"Starting from Stage 11: Materialize decoded events. Correct? (y/n)"`. Treat all stages BEFORE the matched stage as DONE regardless of actual state.
+
+  `--from <descriptor>` is accepted as a back-compat alias for `--stage` (older runbook docs may use the old name); behavior is identical.
 
 ## Stage Map
 
-| #  | Skill                                    | Action                                            |
-|----|------------------------------------------|---------------------------------------------------|
-| 1  | `/research-chain-metadata`               | Web research for chain identity, tokens, contracts |
-| 2  | `/setup-chain-prerequisites`             | Seeds, config, dbt_project.yml, groups, warehouses |
-| 3  | `/add-chain-to-medallion`                | Write RAW, Bronze, Silver, Gold SQL files          |
-| 4  | `/update-schema-files`                   | Generate schema.yml from models                    |
-| 5  | `/size-chain-warehouses`                 | Recommend warehouse sizes from source row counts   |
-| 6  | `/materialize-chain`                     | Run dbt for per-chain models                       |
-| 7  | `/validate-chain-materialization`        | Compile check, UNION ALL compat, consistency       |
-|    | **--- PR boundary ---**                  | **Merge code, Dagster picks up Gold models**       |
-| 8  | `/configure-chain-for-combined-evm`      | Update `enabled_facts` in config                   |
-| 9  | `/materialize-combined-evm-for-chain`    | Run unified `fact_evm_*` models                    |
-| 10 | `/validate-combined-evm-for-chain`       | Gold vs unified row count comparison               |
-| 11 | `/materialize-decoded-events-for-chain`  | Run `fact_evm_decoded_events`                      |
-| 12 | `/validate-decoded-events-for-chain`     | Validate decoded events output                     |
-| 13 | `/materialize-token-transfers-for-chain` | Run `fact_evm_token_transfers`                     |
-| 14 | `/validate-token-transfers-for-chain`    | Validate token transfers output                    |
-| 15 | `/configure-address-balances-for-chain`  | Update gate macro in config                        |
-| 16 | `/materialize-address-balances-for-chain`| Run `fact_evm_address_balances`                    |
-| 17 | `/validate-address-balances-for-chain`   | Validate address balances output                   |
-| 18 | `/configure-native-transfers-for-chain`  | Update `native_transfers_enabled_chains()` gate     |
-| 19 | `/materialize-native-transfers-for-chain`| Run `fact_evm_native_transfers`                    |
-| 20 | `/validate-native-transfers-for-chain`   | Base + P2P validation (pricing, sources, EOA, legacy) |
+Each stage's guidance lives in a sibling `stage-NN-*.md` doc in this same skill directory, EXCEPT stage 4 which delegates to the standalone `update-schema-files` skill via the Skill tool (that skill is generic across non-chain models and stays standalone per Chris ratify in tg 6682). The orchestrator reads the relevant stage doc inline for folded stages, and invokes the external skill for stage 4.
+
+| #  | Stage doc | Action |
+|----|---|---|
+| 1  | [`stage-01-research-chain-metadata.md`](stage-01-research-chain-metadata.md) | Web research for chain identity, tokens, contracts |
+| 2  | [`stage-02-setup-chain-prerequisites.md`](stage-02-setup-chain-prerequisites.md) | Seeds, config, dbt_project.yml, groups, warehouses |
+| 3  | [`stage-03-add-chain-to-medallion.md`](stage-03-add-chain-to-medallion.md) | Write RAW, Bronze, Silver, Gold SQL files |
+| 4  | external skill — invoke `update-schema-files` via Skill tool | Generate schema.yml from models (generic; not chain-specific) |
+| 5  | [`stage-05-size-chain-warehouses.md`](stage-05-size-chain-warehouses.md) | Recommend warehouse sizes from source row counts |
+| 6  | [`stage-06-materialize-chain.md`](stage-06-materialize-chain.md) | Run dbt for per-chain models |
+| 7  | [`stage-07-validate-chain-materialization.md`](stage-07-validate-chain-materialization.md) | Compile check, UNION ALL compat, consistency |
+|    | **--- PR boundary ---** | **Merge code, Dagster picks up Gold models** |
+| 8  | [`stage-08-configure-chain-for-combined-evm.md`](stage-08-configure-chain-for-combined-evm.md) | Update `enabled_facts` in config |
+| 9  | [`stage-09-materialize-combined-evm-for-chain.md`](stage-09-materialize-combined-evm-for-chain.md) | Run unified `fact_evm_*` models |
+| 10 | [`stage-10-validate-combined-evm-for-chain.md`](stage-10-validate-combined-evm-for-chain.md) | Gold vs unified row count comparison |
+| 11 | [`stage-11-materialize-decoded-events-for-chain.md`](stage-11-materialize-decoded-events-for-chain.md) | Run `fact_evm_decoded_events` |
+| 12 | [`stage-12-validate-decoded-events-for-chain.md`](stage-12-validate-decoded-events-for-chain.md) | Validate decoded events output |
+| 13 | [`stage-13-materialize-token-transfers-for-chain.md`](stage-13-materialize-token-transfers-for-chain.md) | Run `fact_evm_token_transfers` |
+| 14 | [`stage-14-validate-token-transfers-for-chain.md`](stage-14-validate-token-transfers-for-chain.md) | Validate token transfers output |
+| 15 | [`stage-15-configure-address-balances-for-chain.md`](stage-15-configure-address-balances-for-chain.md) | Update gate macro in config |
+| 16 | [`stage-16-materialize-address-balances-for-chain.md`](stage-16-materialize-address-balances-for-chain.md) | Run `fact_evm_address_balances` |
+| 17 | [`stage-17-validate-address-balances-for-chain.md`](stage-17-validate-address-balances-for-chain.md) | Validate address balances output |
+| 18 | [`stage-18-configure-native-transfers-for-chain.md`](stage-18-configure-native-transfers-for-chain.md) | Update `native_transfers_enabled_chains()` gate |
+| 19 | [`stage-19-materialize-native-transfers-for-chain.md`](stage-19-materialize-native-transfers-for-chain.md) | Run `fact_evm_native_transfers` |
+| 20 | [`stage-20-validate-native-transfers-for-chain.md`](stage-20-validate-native-transfers-for-chain.md) | Base + P2P validation (pricing, sources, EOA, legacy) |
+
+### Cross-cutting utility docs
+
+Two recovery/audit docs in this same directory, referenced from multiple stages:
+
+- [`utility-audit-chain-metadata-cgids.md`](utility-audit-chain-metadata-cgids.md) — audit CoinGecko cgid mappings for a chain
+- [`utility-reset-metadata-recency-chains.md`](utility-reset-metadata-recency-chains.md) — reset metadata-recency watermarks (recovery)
 
 ## Workflow
 
@@ -173,17 +185,19 @@ Status values:
 - **BLOCKED** — predecessor not done
 - **SKIPPED** — user chose to skip
 
-If `--from` was passed, fuzzy-match the input against stage numbers, skill names, and action descriptions. Confirm the match with the user, then treat all stages before the matched stage as DONE regardless of actual state.
+If `--stage` (or `--from`) was passed, fuzzy-match the input against stage numbers, skill names, and action descriptions. Confirm the match with the user, then treat all stages before the matched stage as DONE regardless of actual state.
 
 ### Step 3: Execute Stages
 
 Starting from the first READY stage:
 
 1. Announce: `Starting Stage N: <description>`
-2. Invoke the stage skill with the chain name as argument
-3. After skill completes, re-check the DONE condition for this stage
+2. Execute the stage:
+   - **For folded stages** (1-3, 5-20): read the matching `stage-NN-*.md` doc in this same skill directory and execute the commands described there with the chain name interpolated. No sub-Skill invocation.
+   - **For external-skill stages** (stage 4 only): invoke the external skill via the Skill tool — `Skill(skill="update-schema-files", args="<chain>")`. The external skill runs in its own context; the orchestrator surfaces its result.
+3. After execution completes, re-check the DONE condition for this stage
 4. **PR boundary check:** If completing stage 7, flag:
-   > "Stages 1-7 complete. This is a natural PR boundary — the code changes should be committed, pushed, and merged before continuing. Stages 8+ operate on production Snowflake tables. Continue now, or exit and resume later with `/onboard-nextgen-chain <chain> --from 8`?"
+   > "Stages 1-7 complete. This is a natural PR boundary — the code changes should be committed, pushed, and merged before continuing. Stages 8+ operate on production Snowflake tables. Continue now, or exit and resume later with `/onboard-nextgen-chain <chain> --stage 8`?"
 5. Ask: `Continue to Stage N+1: <description>? (y/n/skip)`
    - **y**: proceed to next stage
    - **n**: exit orchestrator, report progress
@@ -199,15 +213,17 @@ When the user exits or all stages complete:
 Completed: Stages 1-10
 Next: Stage 11 (Materialize decoded events)
 
-To resume: /onboard-nextgen-chain <chain> --from "decoded events"
+To resume: /onboard-nextgen-chain <chain> --stage "decoded events"
 ```
 
 ## Key Rules
 
-- The orchestrator does NOT contain business logic — each stage skill handles its own logic
+- The orchestrator does NOT contain business logic — each stage runbook (`stage-NN-*.md`) or external skill (stage 4) carries its own logic
 - State detection queries should be fast (metadata/information_schema, grep on files)
 - Always ask before proceeding to the next stage
 - Flag the PR boundary between stages 7 and 8
-- If a stage skill fails, report the error and ask the user how to proceed (retry, skip, exit)
+- For folded stages (1-3, 5-20): read the matching `stage-NN-*.md` doc inline; do NOT use the Skill tool
+- For external-skill stages (stage 4): invoke `update-schema-files` via the Skill tool — generic skills that serve non-onboarding flows stay standalone
+- If a stage execution fails, report the error and ask the user how to proceed (retry, skip, exit)
 - Use `/snowflake-query` skill for all SQL queries
 - Use `/dbt` skill for all dbt commands

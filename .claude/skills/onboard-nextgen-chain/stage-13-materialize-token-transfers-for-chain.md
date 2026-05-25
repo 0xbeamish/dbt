@@ -1,8 +1,3 @@
----
-name: materialize-token-transfers-for-chain
-description: Use when running fact_evm_token_transfers for a specific chain — checks prerequisites (decoded events exist with token_transfer classifications), runs the model with only_run_chains, reports transfer results.
----
-
 # Materialize Token Transfers for Chain
 
 Run `fact_evm_token_transfers` for a specific chain after decoded events have been materialized.

@@ -1,8 +1,3 @@
----
-name: validate-chain-materialization
-description: Use when validating a chain's nextgen materialization — checks RAW/Bronze/Silver/Gold layers, additional_chain_metadata packing, cross-chain schema compatibility, UNION ALL alignment, protocol contracts, and functional correctness.
----
-
 # Validate Chain Materialization
 
 Comprehensive validation of a chain's NextGen migration. Focused on the current architecture: `additional_chain_metadata` VARIANT pattern, no override columns, slim Gold schemas via `gold_columns` macro.

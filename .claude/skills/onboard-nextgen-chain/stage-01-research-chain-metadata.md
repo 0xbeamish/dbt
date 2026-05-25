@@ -1,8 +1,3 @@
----
-name: research-chain-metadata
-description: Use when onboarding a new chain and you need to discover chain identity (chain_id, native token, coingecko_id), gas token details, protocol contracts, and validate seed data before setup.
----
-
 # Research Chain Metadata
 
 Discover and validate chain metadata required for onboarding. Produces a research summary that `/setup-chain-prerequisites` consumes to write seed rows.

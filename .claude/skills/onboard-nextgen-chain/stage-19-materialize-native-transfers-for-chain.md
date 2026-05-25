@@ -1,8 +1,3 @@
----
-name: materialize-native-transfers-for-chain
-description: Use when running fact_evm_native_transfers for a newly configured chain — runs the model with only_run_chains, pulls query chain from Snowflake, analyzes source distribution, writes enablement report.
----
-
 # Materialize Native Transfers for Chain
 
 Run `fact_evm_native_transfers` for a chain after it has been configured via `/configure-native-transfers-for-chain`.

@@ -1,8 +1,3 @@
----
-name: size-chain-warehouses
-description: Use when a chain needs warehouse sizing — analyzes source row counts, compares against heuristics, recommends Snowflake warehouse sizes for models and tests, optionally applies changes.
----
-
 # Size Chain Warehouses
 
 Analyze source row counts, compare against production heuristics, recommend warehouse sizes for both **models and tests**, and optionally apply changes + create a PR. Covers all nextgen EVM chain fact types (blocks, events, transactions, traces).

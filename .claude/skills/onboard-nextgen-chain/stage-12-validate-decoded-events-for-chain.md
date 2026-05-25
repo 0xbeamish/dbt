@@ -1,8 +1,3 @@
----
-name: validate-decoded-events-for-chain
-description: Use when validating fact_evm_decoded_events output for a chain — checks coverage, join completeness, decode quality, data integrity, duplicates, pipeline health, and watermark status.
----
-
 # Validate Decoded Events for Chain
 
 Validates `fact_evm_decoded_events` output for a specific chain after onboarding or full refresh. Run this after enabling a chain in `decoded_events_enabled_chains()` and running the model.

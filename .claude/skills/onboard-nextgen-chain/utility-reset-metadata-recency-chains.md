@@ -1,8 +1,3 @@
----
-name: reset-metadata-recency-chains
-description: "Use when resetting per-chain watermarks in CORE.REGISTRY.METADATA_RECENCY back to the epoch sentinel ('1970-01-01') ahead of a per-chain rebuild, or when recovering from a botched manual UPDATE that left last_synced_at = NULL. Calls the canonical `reset_metadata_recency` macro."
----
-
 # Reset Metadata Recency Chains
 
 Operational skill for resetting watermarks in `CORE.REGISTRY.METADATA_RECENCY` to the canonical epoch sentinel. Use this whenever a per-chain rebuild needs the post-hook's "always advance new/epoch chains" branch to fire on the next consumer run, or when recovering from a deviation that wrote `NULL` to `last_synced_at`.

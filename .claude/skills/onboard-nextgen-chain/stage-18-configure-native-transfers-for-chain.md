@@ -1,8 +1,3 @@
----
-name: configure-native-transfers-for-chain
-description: Use when enabling a chain for native_transfers — validates prerequisites (fact_evm_transactions data exists, chain in evm_chains_config), determines trace-enabled vs tx_value source path, and expands the native_transfers_enabled_chains() gate macro in evm_chains_config.sql.
----
-
 # Configure Native Transfers for Chain
 
 Add a chain to the `native_transfers_enabled_chains()` gate macro after validating prerequisites. Run `/materialize-native-transfers-for-chain` afterward to build.

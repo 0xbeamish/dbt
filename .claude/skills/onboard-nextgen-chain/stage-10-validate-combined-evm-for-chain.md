@@ -1,8 +1,3 @@
----
-name: validate-combined-evm-for-chain
-description: Use when verifying that a chain's data in unified GOLD.EVM.FACT_* tables matches its per-chain Gold tables — row count comparison, date range check, anomaly detection.
----
-
 # Validate Combined EVM for Chain
 
 Verify that a chain's data in the unified `GOLD.EVM.FACT_*` tables matches its per-chain Gold tables after materialization.

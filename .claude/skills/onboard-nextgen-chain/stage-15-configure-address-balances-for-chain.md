@@ -1,8 +1,3 @@
----
-name: configure-address-balances-for-chain
-description: Use when enabling a chain for address_balances — validates prerequisites (token_transfers data exists), estimates size, expands the address_balances_enabled_chains() gate macro in evm_chains_config.sql.
----
-
 # Configure Address Balances for Chain
 
 Add a chain to the `address_balances_enabled_chains()` gate macro after validating it has token_transfers data. Run `/materialize-address-balances-for-chain` afterward to build.

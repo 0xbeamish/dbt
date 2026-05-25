@@ -1,8 +1,3 @@
----
-name: add-chain-to-medallion
-description: Use when creating RAW, Bronze, Silver, and Gold dbt model files for a new EVM chain, or migrating a legacy chain from models/staging/ to the medallion architecture. Assumes prerequisites (seeds, config, warehouses) are already set up.
----
-
 # Add Chain to Medallion Architecture
 
 Create RAW, Bronze, Silver, and Gold dbt model files for an EVM chain at `nextgen_dbt/models/chains/evm/<chain>/<provider>/`.

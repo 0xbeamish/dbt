@@ -1,8 +1,3 @@
----
-name: validate-native-transfers-for-chain
-description: Use when validating fact_evm_native_transfers output for a chain — checks row count and freshness, source distribution (trace vs tx_value vs gas_fee), pricing coverage, amount_usd sanity, ethereum genesis, P2P classification, EOA coverage, and legacy comparison.
----
-
 # Validate Native Transfers for Chain
 
 Validates `fact_evm_native_transfers` output for a specific chain after onboarding or full refresh. Covers both the base table and the P2P labeled layer in one pass.

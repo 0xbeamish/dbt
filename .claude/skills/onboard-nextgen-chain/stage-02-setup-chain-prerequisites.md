@@ -1,8 +1,3 @@
----
-name: setup-chain-prerequisites
-description: Use when setting up seeds, config, dbt_project.yml, group definitions, and warehouse DDL for a new EVM chain before creating medallion models. Assumes chain metadata has been researched via /research-chain-metadata.
----
-
 # Setup Chain Prerequisites
 
 Set up all configuration and seed files required before creating medallion model files.

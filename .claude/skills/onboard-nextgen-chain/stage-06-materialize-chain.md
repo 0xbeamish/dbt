@@ -1,8 +1,3 @@
----
-name: materialize-chain
-description: Use when running dbt to materialize a chain's per-chain models (RAW through Gold) in Snowflake — handles execution order, warehouse selection, full-refresh for first runs, and verifies data lands correctly.
----
-
 # Materialize Chain
 
 Run dbt to create per-chain tables and views in Snowflake after model files have been written.

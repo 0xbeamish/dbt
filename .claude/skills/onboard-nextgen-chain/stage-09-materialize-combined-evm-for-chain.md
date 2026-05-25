@@ -1,8 +1,3 @@
----
-name: materialize-combined-evm-for-chain
-description: Use when running the unified FACT_EVM_* models after enabling a chain in config — builds fact_evm_blocks/events/traces/transactions for newly enabled fact types.
----
-
 # Materialize Combined EVM for Chain
 
 Run the unified `GOLD.EVM.FACT_*` models after a chain has been configured via `/configure-chain-for-combined-evm`.

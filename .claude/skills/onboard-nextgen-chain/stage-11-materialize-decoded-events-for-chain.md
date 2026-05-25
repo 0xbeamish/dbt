@@ -1,8 +1,3 @@
----
-name: materialize-decoded-events-for-chain
-description: Use when running fact_evm_decoded_events for a specific chain — checks prerequisites (events in unified table, metadata dim matches), ensures watermark rows exist, runs the model with only_run_chains, reports decode results.
----
-
 # Materialize Decoded Events for Chain
 
 Run `fact_evm_decoded_events` for a specific chain after it has been enabled in the unified `GOLD.EVM.FACT_EVENTS` table.
