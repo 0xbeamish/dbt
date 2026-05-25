@@ -27,21 +27,22 @@
 
     Args:
         consumer_model:           Consumer-row id in CORE.REGISTRY.metadata_recency
-                                  (e.g., 'token_transfer_metrics', 'token_metrics_symbol').
+                                  (e.g., 'transfer_metrics_chain_contract_transfer_type',
+                                  'transfer_metrics_symbol').
         target_fqn:               Fully qualified name of the cube to clean
-                                  (e.g., 'METRICS.EVM.daily_token_transfer_metrics').
+                                  (e.g., 'METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type').
                                   Hardcoded because ref() does not resolve inside
                                   EXECUTE IMMEDIATE.
         processed_chains:         List of chain names processed in this run (for watermark
                                   lookup AND DELETE scoping).
         target_has_chain_column:  bool, default true. Set to false on the chainless symbol-
-                                  grain cubes (daily_token_metrics_symbol[_transfer_type])
+                                  grain cubes (daily_transfer_metrics_symbol[_transfer_type])
                                   whose grain drops chain at GROUP BY because contract_address
                                   uniquely identifies a token cross-chain. The dim-side
                                   prev.chain filter still scopes the orphan candidate set,
                                   so chainless targets remain chain-correct.
         target_has_contract_address: bool, default true. Set to false on chain-grain cubes
-                                  (daily_token_metrics_chain[_transfer_type]) whose target
+                                  (daily_transfer_metrics_chain_asset_class[_transfer_type]) whose target
                                   schema has no contract_address column — the cube aggregates
                                   across all stablecoin contracts on a chain. When false, the
                                   macro emits a no-op SELECT and the DELETE is skipped

@@ -59,7 +59,7 @@
             target_has_chain_column: bool — defaults True. Forwarded to
                                       build_chain_date_range_pred_filter. Set to False
                                       on the 2 chainless symbol-grain cubes
-                                      (daily_token_metrics_symbol[_transfer_type]) whose
+                                      (daily_transfer_metrics_symbol[_transfer_type]) whose
                                       grain drops chain at GROUP BY because contract_address
                                       uniquely identifies a token cross-chain. The bridge
                                       contract_address OR-clause is unaffected — it works on

@@ -14,11 +14,11 @@ Each of the five QH comparison views reads two arms: a LEGACY arm against `PC_DB
 
 | View | LEGACY arm | Nextgen arm |
 |---|---|---|
-| `vw_comparison_stablecoin_transfer_volume_all` | `fact_ethereum_stablecoin_metrics_all` | `daily_token_transfer_metrics` |
-| `vw_comparison_stablecoin_transfer_count` | `fact_ethereum_stablecoin_metrics_all` | `daily_token_transfer_metrics` |
-| `vw_comparison_stablecoin_supply` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `daily_token_supply` |
-| `vw_comparison_stablecoin_dau` | `fact_ethereum_stablecoin_metrics_all` | `daily_token_address_metrics` |
-| `vw_comparison_stablecoin_tokenholder_count` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `daily_token_supply` |
+| `vw_comparison_stablecoin_transfer_volume_all` | `fact_ethereum_stablecoin_metrics_all` | `daily_transfer_metrics_chain_contract_transfer_type` |
+| `vw_comparison_stablecoin_transfer_count` | `fact_ethereum_stablecoin_metrics_all` | `daily_transfer_metrics_chain_contract_transfer_type` |
+| `vw_comparison_stablecoin_supply` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `daily_supply_metrics_chain_contract` |
+| `vw_comparison_stablecoin_dau` | `fact_ethereum_stablecoin_metrics_all` | `daily_transfer_metrics_chain_contract_address_transfer_type` |
+| `vw_comparison_stablecoin_tokenholder_count` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `daily_supply_metrics_chain_contract` |
 
 Read multiplicity when the cube CTAS evaluates all five views in a single UNION ALL:
 - `fact_ethereum_stablecoin_metrics_all`: **3×** (transfer_volume, transfer_count, dau)
@@ -38,7 +38,7 @@ The nextgen arms already read pre-aggregated `METRICS.EVM` cubes. All scan cost 
 |---|---|---|---|
 | Legacy arm 1 | `fact_ethereum_stablecoin_metrics_all` | 1.4s | 5.2 GB |
 | Legacy arm 2 | `agg_daily_stablecoin_breakdown_with_labels_silver` | 36s | 1,634 GB |
-| Nextgen (3 cubes combined) | `daily_token_transfer_metrics` + `daily_token_supply` + `daily_token_address_metrics` | 12s | 7.4 GB |
+| Nextgen (3 cubes combined) | `daily_transfer_metrics_chain_contract_transfer_type` + `daily_supply_metrics_chain_contract` + `daily_transfer_metrics_chain_contract_address_transfer_type` | 12s | 7.4 GB |
 
 `agg_daily_stablecoin_breakdown_with_labels_silver` is the dominant cost. Read twice under the cube CTAS: ~3,270 GB from that table alone. The 90-day stablecoin-universe filter does not effectively prune its micro-partitions.
 

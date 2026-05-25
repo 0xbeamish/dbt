@@ -4,7 +4,7 @@ Guidance for cube authors under `nextgen_dbt/models/metrics/evm/cubes/`. Read al
 
 ## FQN convention (post-#4663 + Chris ratify Option C tg 4182)
 
-Every cube in this directory materializes to `METRICS.EVM.<table>`. dbt model NAMES retain the `_evm_` infix for dbt-side uniqueness (e.g. `agg_daily_evm_token_supply`); the operator-facing Snowflake table name strips the infix via `alias=` (so the model resolves to `METRICS.EVM.daily_token_supply`). When authoring a new EVM cube:
+Every cube in this directory materializes to `METRICS.EVM.<table>`. dbt model NAMES retain the `_evm_` infix for dbt-side uniqueness (e.g. `agg_daily_evm_supply_metrics_chain_contract`); the operator-facing Snowflake table name strips the infix via `alias=` (so the model resolves to `METRICS.EVM.daily_supply_metrics_chain_contract`). When authoring a new EVM cube:
 
 - `database="METRICS"` + `schema="EVM"` in the `config()` block.
 - `alias="<grain>_token_<facet>"` — no `evm_` token; per-VM disambiguation lives in the schema and the dbt model name, not the alias.

@@ -39,15 +39,15 @@ Top-level shape (stable as of `version: 1.0.0`):
   "edge_count": 138,
   "nodes": [
     {
-      "id": "agg_daily_evm_token_transfer_metrics",        // unique key
-      "label": "agg_daily_evm_token_transfer_metrics",
+      "id": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",        // unique key
+      "label": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
       "category": "cube_daily",                            // one of `layers[].id`
       "path": "models/metrics/evm/cubes/...sql",           // repo-relative
       "refs": ["vw_evm_token_transfers_labeled", ...],     // dbt ref() targets
       "sources": [],                                       // dbt source() targets, as "src.tbl"
       "materialized": "incremental",
       "warehouse": "NEXTGEN_EVM_LARGE",
-      "fqn": "METRICS.EVM.daily_token_transfer_metrics"    // Snowflake FQN (if database+schema+alias set)
+      "fqn": "METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type"    // Snowflake FQN (if database+schema+alias set)
     },
     {
       "id": "gold_ethereum_events",
@@ -57,7 +57,7 @@ Top-level shape (stable as of `version: 1.0.0`):
     }
   ],
   "edges": [
-    { "from": "vw_evm_token_transfers_labeled", "to": "agg_daily_evm_token_transfer_metrics", "kind": "ref" },
+    { "from": "vw_evm_token_transfers_labeled", "to": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type", "kind": "ref" },
     { "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all", "to": "vw_comparison_stablecoin_transfer_volume_all", "kind": "source" }
   ]
 }

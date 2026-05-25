@@ -102,8 +102,9 @@
                                Forwarded to build_chain_date_pred_filter in Mode A.
                                Closes the chainless predicate footgun surfaced by the
                                2026-04-30 ETH first-build (Database Error 904 'invalid
-                               identifier DBT_INTERNAL_DEST.CHAIN' on
-                               daily_token_metrics_symbol[_transfer_type]).
+                               identifier DBT_INTERNAL_DEST.CHAIN' on the symbol-grain
+                               cubes — now `daily_transfer_metrics_symbol[_transfer_type]`
+                               post-#5066 rename).
 
         Reversed-range validation:
             If both start_date and end_date are provided with start_date > end_date (ISO string

@@ -5,15 +5,17 @@
 
 One cube per VM family writes to its own per-VM schema in the `METRICS` database (post-#4674 graduation — table-name infix dropped, VM lifted into the schema):
 
-| VM      | Cube model                                  | Output table                                       |
-|---------|---------------------------------------------|----------------------------------------------------|
-| EVM     | agg_daily_evm_token_transfer_metrics        | METRICS.EVM.daily_token_transfer_metrics           |
-| SVM     | agg_daily_svm_token_transfer_metrics        | METRICS.SVM.daily_token_transfer_metrics           |
-| MoveVM  | agg_daily_movevm_token_transfer_metrics     | METRICS.MOVEVM.daily_token_transfer_metrics        |
-| NearVM  | agg_daily_nearvm_token_transfer_metrics     | METRICS.NEARVM.daily_token_transfer_metrics        |
-| TVM     | agg_daily_tvm_token_transfer_metrics        | METRICS.TVM.daily_token_transfer_metrics           |
-| XRPL    | agg_daily_xrpl_token_transfer_metrics       | METRICS.XRPL.daily_token_transfer_metrics          |
-| Stellar | agg_daily_stellar_token_transfer_metrics    | METRICS.STELLAR.daily_token_transfer_metrics       |
+| VM      | Cube model                                                      | Output table                                                                  |
+|---------|-----------------------------------------------------------------|-------------------------------------------------------------------------------|
+| EVM     | agg_daily_evm_transfer_metrics_chain_contract_transfer_type     | METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type               |
+| SVM     | agg_daily_svm_token_transfer_metrics                            | METRICS.SVM.daily_token_transfer_metrics                                      |
+| MoveVM  | agg_daily_movevm_token_transfer_metrics                         | METRICS.MOVEVM.daily_token_transfer_metrics                                   |
+| NearVM  | agg_daily_nearvm_token_transfer_metrics                         | METRICS.NEARVM.daily_token_transfer_metrics                                   |
+| TVM     | agg_daily_tvm_token_transfer_metrics                            | METRICS.TVM.daily_token_transfer_metrics                                      |
+| XRPL    | agg_daily_xrpl_token_transfer_metrics                           | METRICS.XRPL.daily_token_transfer_metrics                                     |
+| Stellar | agg_daily_stellar_token_transfer_metrics                        | METRICS.STELLAR.daily_token_transfer_metrics                                  |
+
+(The EVM cube renamed in #5066 to the post-locked-convention alias; per-VM cubes keep the original `daily_token_transfer_metrics` alias pending their own per-VM rename refactor.)
 
 ## Column-shape parity
 
