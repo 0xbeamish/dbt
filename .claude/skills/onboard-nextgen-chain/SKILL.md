@@ -13,6 +13,7 @@ End-to-end orchestrator for EVM chain onboarding. Detects current state, present
 - `--stage <N | descriptor>` (optional): Start execution at a specific stage. Two invocation modes; both accepted by the same flag:
   - **Explicit stage number** — `--stage 11` → Stage 11 (materialize-decoded-events-for-chain)
   - **Semantic descriptor** — fuzzy match against stage names, skill names, or short descriptions. Examples:
+    - `--stage "stablecoin"` → Stage 2.5 (expand-stablecoin-universe)
     - `--stage "decoded events"` → Stage 11
     - `--stage "combined evm"` → Stage 8 (configure-chain-for-combined-evm)
     - `--stage validate-token` → Stage 14 (validate-token-transfers-for-chain)
@@ -25,12 +26,13 @@ End-to-end orchestrator for EVM chain onboarding. Detects current state, present
 
 ## Stage Map
 
-Each stage's guidance lives in a sibling `stage-NN-*.md` doc in this same skill directory, EXCEPT stage 4 which delegates to the standalone `update-schema-files` skill via the Skill tool (that skill is generic across non-chain models and stays standalone per Chris ratify in tg 6682). The orchestrator reads the relevant stage doc inline for folded stages, and invokes the external skill for stage 4.
+Each stage's guidance lives in a sibling `stage-NN-*.md` doc in this same skill directory. Two stages delegate to external standalone skills via the Skill tool: stage 2.5 (`expand-stablecoin-universe`) and stage 4 (`update-schema-files`). Both of those skills are useful outside the onboarding flow — `expand-stablecoin-universe` is re-runnable retroactively on already-onboarded chains; `update-schema-files` is generic across non-chain models (Chris ratify in tg 6682). The orchestrator reads the relevant stage doc inline for folded stages, and invokes the external skill for 2.5 and 4.
 
 | #  | Stage doc | Action |
 |----|---|---|
 | 1  | [`stage-01-research-chain-metadata.md`](stage-01-research-chain-metadata.md) | Web research for chain identity, tokens, contracts |
 | 2  | [`stage-02-setup-chain-prerequisites.md`](stage-02-setup-chain-prerequisites.md) | Seeds, config, dbt_project.yml, groups, warehouses |
+| 2.5 | [`stage-02_5-expand-stablecoin-universe.md`](stage-02_5-expand-stablecoin-universe.md) — invokes `expand-stablecoin-universe` via Skill tool | Translate legacy stablecoin premint + bridge addresses into nextgen crosswalk rows (skipped when chain has `is_stablecoin_supported=FALSE`) |
 | 3  | [`stage-03-add-chain-to-medallion.md`](stage-03-add-chain-to-medallion.md) | Write RAW, Bronze, Silver, Gold SQL files |
 | 4  | external skill — invoke `update-schema-files` via Skill tool | Generate schema.yml from models (generic; not chain-specific) |
 | 5  | [`stage-05-size-chain-warehouses.md`](stage-05-size-chain-warehouses.md) | Recommend warehouse sizes from source row counts |
@@ -74,6 +76,19 @@ grep "<chain>" nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv
 grep "'<chain>'" nextgen_dbt/macros/config/evm_chains_config.sql
 grep "<chain>:" nextgen_dbt/dbt_project.yml
 grep "name: <chain>" nextgen_dbt/models/_groups.yml
+```
+
+**Stage 2.5 (Stablecoin universe expanded):** Crosswalk has rows for the chain — OR — chain is not stablecoin-supported (auto-SKIP).
+```sql
+-- If is_stablecoin_supported=FALSE in chains_seed.csv for this chain, mark SKIPPED.
+-- Otherwise:
+SELECT COUNT(*) AS n
+FROM GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS_TOKEN_RELATIONSHIPS
+WHERE chain = '<chain>'
+  AND (active_to IS NULL OR active_to > CURRENT_DATE)
+LIMIT 10;
+-- n > 0 → DONE; n = 0 → READY (presence check, not completeness — user can re-invoke for delta refresh)
+-- Note: the crosswalk doesn't carry an is_current flag (no SCD2 here); temporal validity is via active_from/active_to.
 ```
 
 **Stage 3 (Medallion models):** Gold model files exist
@@ -158,6 +173,7 @@ SELECT COUNT(*) as cnt FROM GOLD.EVM.VW_NATIVE_TRANSFERS_LABELED WHERE chain = '
 |----|------------------------------------|---------|
 | 1  | Research chain metadata             | <status>|
 | 2  | Setup prerequisites                 | <status>|
+| 2.5| Expand stablecoin universe          | <status>|
 | 3  | Create medallion models             | <status>|
 | 4  | Generate schema files               | <status>|
 | 5  | Size warehouses                     | <status>|
@@ -193,8 +209,8 @@ Starting from the first READY stage:
 
 1. Announce: `Starting Stage N: <description>`
 2. Execute the stage:
-   - **For folded stages** (1-3, 5-20): read the matching `stage-NN-*.md` doc in this same skill directory and execute the commands described there with the chain name interpolated. No sub-Skill invocation.
-   - **For external-skill stages** (stage 4 only): invoke the external skill via the Skill tool — `Skill(skill="update-schema-files", args="<chain>")`. The external skill runs in its own context; the orchestrator surfaces its result.
+   - **For folded stages** (1, 2, 3, 5-20): read the matching `stage-NN-*.md` doc in this same skill directory and execute the commands described there with the chain name interpolated. No sub-Skill invocation.
+   - **For external-skill stages** (2.5 and 4): invoke the external skill via the Skill tool — `Skill(skill="expand-stablecoin-universe", args="<chain>")` for stage 2.5, or `Skill(skill="update-schema-files", args="<chain>")` for stage 4. The external skill runs in its own context; the orchestrator surfaces its result.
 3. After execution completes, re-check the DONE condition for this stage
 4. **PR boundary check:** If completing stage 7, flag:
    > "Stages 1-7 complete. This is a natural PR boundary — the code changes should be committed, pushed, and merged before continuing. Stages 8+ operate on production Snowflake tables. Continue now, or exit and resume later with `/onboard-nextgen-chain <chain> --stage 8`?"
@@ -218,12 +234,12 @@ To resume: /onboard-nextgen-chain <chain> --stage "decoded events"
 
 ## Key Rules
 
-- The orchestrator does NOT contain business logic — each stage runbook (`stage-NN-*.md`) or external skill (stage 4) carries its own logic
+- The orchestrator does NOT contain business logic — each stage runbook (`stage-NN-*.md`) or external skill (stages 2.5, 4) carries its own logic
 - State detection queries should be fast (metadata/information_schema, grep on files)
 - Always ask before proceeding to the next stage
 - Flag the PR boundary between stages 7 and 8
-- For folded stages (1-3, 5-20): read the matching `stage-NN-*.md` doc inline; do NOT use the Skill tool
-- For external-skill stages (stage 4): invoke `update-schema-files` via the Skill tool — generic skills that serve non-onboarding flows stay standalone
+- For folded stages (1, 2, 3, 5-20): read the matching `stage-NN-*.md` doc inline; do NOT use the Skill tool
+- For external-skill stages (2.5, 4): invoke the standalone skill via the Skill tool — these skills also serve non-onboarding flows (`expand-stablecoin-universe` re-runs retroactively on already-onboarded chains; `update-schema-files` is generic across non-chain models) so they stay standalone
 - If a stage execution fails, report the error and ask the user how to proceed (retry, skip, exit)
 - Use `/snowflake-query` skill for all SQL queries
 - Use `/dbt` skill for all dbt commands

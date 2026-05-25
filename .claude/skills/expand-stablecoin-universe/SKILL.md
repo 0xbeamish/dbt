@@ -1,0 +1,238 @@
+---
+name: expand-stablecoin-universe
+description: Use when expanding a chain's stablecoin universe for nextgen — translates legacy fact_<chain>_stablecoin_premint_addresses + _bridge_addresses + _contracts into protocol_contracts crosswalk rows, greps legacy macros for hardcoded addresses, stages CSV edits, runs the dim seed locally, emits a per-chain inventory doc, and opens a PR. v1 = legacy authority only; on-chain top-holders / web research / bridge-protocol enumeration are forward phases.
+---
+
+# Expand Stablecoin Universe
+
+Proactive hardening skill for stablecoin supply correctness on nextgen. The Ethereum onboarding miss — premint + bridge addresses that gate `Circulating Supply` vs. `Total Supply` were never ported from legacy — is the failure this skill exists to prevent.
+
+Invoked two ways:
+- **From the orchestrator**: `onboard-nextgen-chain` Stage 2.5 calls this skill after seeds + config land and before medallion code is written.
+- **Directly**: `/expand-stablecoin-universe <chain>` for retroactive sweeps on already-onboarded chains. Idempotent — re-runs are cheap and emit a no-op when nothing's missing.
+
+## Arguments
+
+- `chain` (required): Lowercase chain name (e.g., `ethereum`, `arbitrum`).
+- `--dry-run` (optional): Compute proposed rows + show summary, but skip CSV edits + dbt seed + PR creation. Useful for first-pass inspection.
+- `--no-pr` (optional): Stage CSVs and emit the inventory doc, but don't open a PR. User commits and pushes manually.
+
+## Guardrails (MUST / DO NOT)
+
+**MUST**
+- Preserve symmetric application of the `reserve_address_exclusion` umbrella across all chains, per `nextgen_dbt/documentation/metrics/flavors/scrubbed.md`. Do not recreate legacy's per-chain asymmetry.
+- Emit **N crosswalk rows per address** when an address is linked to multiple tokens (multi-token bridges). One crosswalk row per `(contract_address, linked_token_address)` pair. Never deduplicate into a single `protocol_contracts` row that loses linkage cardinality. See `nextgen_dbt/documentation/metrics/protocol_contracts_unified_design.md` §2.A.ii and §2.B (Polygon PoS bridge worked example).
+- Append-only on both seeds. Existing rows are immutable — re-runs add deltas; they never rewrite. SCD2 history is preserved this way (see `expand-scd2-schema` skill's recovery procedure for the column-shape case).
+- Lowercase every address before staging. Both seeds use lowercase; mixed-case in the legacy SQL VALUES literals must be normalized.
+- Flag every row the skill cannot auto-confidence in the PR body. Cases that warrant flagging:
+  - `protocol_code` cannot be resolved from `protocols_seed.csv` (no inference fallback succeeded)
+  - `linked_token_address` doesn't appear in `protocol_contracts_seed.csv` as a `contract_type='token'` row
+  - Address appears in BOTH legacy `_premint_addresses` AND `_bridge_addresses` (ambiguous classification)
+  - Address already exists in `protocol_contracts_seed.csv` with a DIFFERENT `contract_type` than what the legacy table implies
+- Reference the in-flight EVM pipeline hardening initiative (`nextgen_dbt/documentation/planning/2026-05-25-evm-pipeline-hardening-initiative.md`) in the PR body's post-merge checklist — crosswalk row changes propagate through `fact_evm_address_balances` upstream-change detection, which is part of that initiative.
+
+**DO NOT**
+- Edit legacy `models/staging/<chain>/fact_<chain>_stablecoin_*` files or related seeds. Legacy is read-only authority.
+- Delete or modify existing rows in either `protocol_contracts_seed.csv` or `protocol_contracts_token_relationships_seed.csv`. Append-only.
+- Run `dbt run` or `dbt build` against `--target prod`. Nextgen runs default to dev mirrors. Surface the production-rebuild command in the PR description for the user to execute manually post-merge (see CLAUDE.md "Production target safety").
+- Skip dbt parse verification after seed edits. SCD2 churn on the dims is expected; schema errors are not. Per memory `feedback_validate_compiled_sql_not_dbt_logs`: validate the compiled SQL, not just the dbt log message.
+- Invent protocol_codes. If a legacy comment implies a bridge protocol (e.g., `-- Wormhole`) and that protocol isn't in `protocols_seed.csv`, flag for review rather than auto-creating a protocols row.
+
+## Workflow
+
+### Phase 0 — Identify chain + sanity-check inputs
+
+1. Confirm `chain` is a recognized chain in `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv`. If not, abort: "Run `/onboard-nextgen-chain <chain>` Stage 2 first."
+2. Confirm the chain is `is_stablecoin_supported = TRUE` in `chains_seed.csv`. If FALSE, abort with: "Chain `<chain>` has `is_stablecoin_supported=FALSE`; no stablecoin universe to expand. Set the flag in chains_seed.csv if this is wrong."
+3. Probe which legacy tables exist for the chain. Use the `legacy-source-queries.sql` `TABLES_EXIST` query block (via `/snowflake-query`):
+   ```
+   SELECT table_name FROM PC_DBT_DB.INFORMATION_SCHEMA.TABLES
+   WHERE table_schema = 'PROD'
+     AND table_name IN (
+       'FACT_<CHAIN>_STABLECOIN_CONTRACTS',
+       'FACT_<CHAIN>_STABLECOIN_PREMINT_ADDRESSES',
+       'FACT_<CHAIN>_STABLECOIN_BRIDGE_ADDRESSES'
+     )
+   ```
+4. Build a coverage map. Common patterns:
+   - `_contracts` only → chain has a stablecoin universe but no reserve-address coverage in legacy. Forward phases (top-holder analysis) will matter more here.
+   - `_premint_addresses` only → most chains. Bridge-side gaps are expected; flag for forward-phase follow-up.
+   - All three → ethereum, tron. Densest legacy coverage.
+   - None → most likely a brand-new chain. Skill emits an inventory doc anchored on `protocol_contracts_seed.csv` rows only and exits with no proposed crosswalk rows.
+
+### Phase 1 — Snapshot current nextgen state
+
+Read the two seeds and filter to this chain:
+- `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_seed.csv` — rows where `chain=<chain>` AND `asset_class='stablecoin'`. Also pull rows where `chain=<chain>` AND `contract_type IN ('treasury', 'bridge', 'peg_stability_mechanism', 'premint')` — the live `_scrubbed` exclusion umbrella per `nextgen_dbt/documentation/metrics/flavors/scrubbed.md`. (`wrapper`, `pegkeeper`, `psm` are descriptively valid `contract_type` values per the unified design doc but are NOT currently in the live exclusion list; see `references/relationship-type-mapping.md` "Discrepancy note" for the rationale.)
+- `nextgen_dbt/models/dimensions/protocol_contracts/seeds/protocol_contracts_token_relationships_seed.csv` — rows where `chain=<chain>`.
+
+Compute summary counts:
+- N stablecoin token rows (`contract_type='token'` + `asset_class='stablecoin'`)
+- N existing exclusion-eligible rows by `contract_type`
+- N crosswalk rows by `relationship_type`
+- The set of `(contract_address, linked_token_address)` pairs already covered
+
+These counts go into the inventory doc and the PR body.
+
+### Phase 2 — Translate legacy authority into proposed rows
+
+Run the three legacy queries in `references/legacy-source-queries.sql`. For each row:
+
+**A. `_contracts` rows** → propose `protocol_contracts_seed.csv` rows where the stablecoin contract isn't already in nextgen:
+- `chain`, `vm_type` from chain config
+- `contract_address` (lowercased)
+- `contract_type='token'`, `contract_subtype='erc20'` (or per-VM equivalent)
+- `asset_class='stablecoin'`, `peg_currency='USD'` (or inferred — see relationship-type-mapping reference)
+- `protocol_code` inferred via the resolution ladder (see Phase 2.D below)
+- `token_symbol`, `token_name` from the legacy `_contracts` table if present
+- `source_system='legacy_migration'`, `source_identifier='<chain>_<symbol>'`
+- `is_active=True`
+
+**B. `_premint_addresses` rows** → propose:
+1. `protocol_contracts_seed.csv` row for the premint address IF not already present:
+   - `contract_address` = legacy `premint_address` (lowercased)
+   - `contract_type='premint'`
+   - `protocol_code` = inferred (see Phase 2.D)
+   - `description` carries the comment from the legacy SQL (`-- Un-released Supply`, `-- crvUSD pegKeeper`, etc.). Parse comments from the .sql file when available — they're the only semantic context legacy carries.
+2. `protocol_contracts_token_relationships_seed.csv` row:
+   - `chain=<chain>`, `contract_address=<premint_address>`, `linked_chain=<chain>`, `linked_token_address=<stablecoin_contract>`
+   - `relationship_type='token_issuer_held'`
+   - `source_identifier='migrated_from_legacy_premint_addresses'`
+   - `active_from='1970-01-01'`, `active_to=''`
+   - `notes` = the comment from the legacy SQL, or `"Migrated from fact_<chain>_stablecoin_premint_addresses"` as fallback
+
+**C. `_bridge_addresses` rows** → propose same shape as B, except:
+- `contract_type='bridge'` on the `protocol_contracts_seed.csv` side
+- `relationship_type='token_bridge_lock'` on the crosswalk side
+- `source_identifier='migrated_from_legacy_bridge_addresses'`
+
+**D. `protocol_code` resolution ladder** — apply in order, stop at first match:
+1. If `protocols_seed.csv` has a row whose name or alias matches the legacy SQL comment (e.g., `-- Wormhole` → `wormhole`, `-- Polygon` → `polygon_pos`), use it.
+2. If the address is for a stablecoin already in nextgen with a known `protocol_code` (e.g., USDT → `tether`, USDC → `circle`), inherit that.
+3. If the bridge protocol is recognizable from the comment AND in `protocols_seed.csv`, use that.
+4. Otherwise: `protocol_code=<linked_stablecoin_protocol_code>` (e.g., `tether` for USDT bridges) AND flag the row in the PR body for manual review of `protocol_code`.
+
+### Phase 3 — Grep legacy macros for hardcoded address literals
+
+Legacy carries chain-specific exemptions inline in macros — not in the dim tables. These are where the most insidious misses live. The **canonical example** (surfaced by the first dry-run on ethereum): `stablecoin_metrics_automatic_labels.sql:24-27` exempts the pair `(0x47ac0Fb4..., 0xc5f0f7b6...)` from zeroing — the Binance-peg bridge address paired with FDUSD. The address by itself IS already in `protocol_contracts_seed.csv` (as a USDT bridge), but the **pair** (address × FDUSD-contract) carries different semantics that have no crosswalk row. Same shape as the USD1 BSC exemption documented in `legacy_methodology/supply_zeroing.md`.
+
+Grep these files for `0x[0-9a-fA-F]{40}` (EVM address pattern) and equivalent for non-EVM chains:
+- `macros/stablecoins/stablecoin_metrics_automatic_labels.sql` — the canonical zeroing macro
+- `macros/stablecoins/agg_chain_stablecoin_transfers.sql` — UNIONs labeled per-chain
+- `models/staging/<chain>/fact_<chain>_stablecoin_*.sql` — any other stablecoin models for this chain that aren't `_premint_addresses` / `_bridge_addresses` / `_contracts`
+
+For each match, capture file:line plus 3–5 lines of surrounding context — the macro context tells the analyst what the literal is doing.
+
+**Filtering rules — dedupe at the (address, linked_token) pair level, NOT address alone:**
+
+1. **Skip mint/burn sentinels**: Drop the zero address `0x0000000000000000000000000000000000000000`. It's used in `from_address` / `to_address` comparisons to detect mint and burn — never a real custody address.
+2. **Try to parse a paired stablecoin contract**: Look for `AND lower(contract_address) = lower('0x...')` (or similar) within ~5 lines of the address literal. When found, treat the finding as a `(address, linked_token)` pair candidate; otherwise treat as a standalone address candidate.
+3. **Skip if covered by Phase 2's mapping**: If the address was already proposed as a Phase 2 row (from legacy authority `_premint_addresses` / `_bridge_addresses`) AND the inferred `linked_token_address` from step 2 matches, the macro is just referencing the dim table normally — drop it.
+4. **DO surface even when the address is already in `protocol_contracts_seed.csv`**: This is the FDUSD-pattern case. The address's existing `contract_type` may be correct for one token but encode an exception for another. The right granularity to check coverage is the (address, linked_token) pair on the crosswalk seed — NOT the dim row. If `(address, linked_token)` is missing from the crosswalk, surface it.
+5. **Always surface in the PR body under "Inline legacy macro literals — requires analyst classification"**: Include file:line, context excerpt, the parsed pair (if any), and a suggested `(contract_type, relationship_type)` derived from the macro's structural intent (exemption-from-zeroing → likely `token_collateral_circulating`; per-chain hardcoded zeroing → likely the umbrella default for the file's structural role).
+6. **Do not auto-stage rows for any Phase 3 finding.** Analyst judgment is mandatory — the macro context carries pair-specific semantics the skill cannot reliably infer.
+
+### Phase 4 — Deduplicate vs. existing crosswalk + emit deltas
+
+For each proposed row, check against the Phase 1 snapshot:
+- `protocol_contracts_seed.csv` proposal: skip if `(chain, contract_address)` already present
+- `protocol_contracts_token_relationships_seed.csv` proposal: skip if `(chain, contract_address, linked_chain, linked_token_address, relationship_type)` already present
+
+If no new rows after dedup → emit a no-op message and exit cleanly:
+> "Chain `<chain>` is fully covered against legacy authority. 0 new rows proposed. Forward phases (on-chain top-holders, web research) may still find gaps — see SKILL.md Future phases."
+
+If `--dry-run` was passed → print the delta summary table and exit before any file edits.
+
+### Phase 5 — Stage CSV edits + run dbt seed locally
+
+1. Create or check out a feature branch: `expand-stablecoin-universe/<chain>` (use the current branch if it already matches that pattern).
+2. Append proposed rows to both CSVs. Preserve column order exactly as the header line (see existing files for the canonical order).
+3. Run dbt seed via `/dbt` skill:
+   ```
+   dbt seed --project-dir nextgen_dbt --select gold_protocol_contracts gold_protocol_contracts_token_relationships --full-refresh
+   ```
+   Expected: parse succeeds, SCD2 churn shows the new rows landing as `is_current=TRUE` versions. If parse fails on schema drift, route to `expand-scd2-schema` skill's recovery procedure rather than retrying blindly.
+4. Validate the compiled SQL output, not just the dbt log — per memory `feedback_validate_compiled_sql_not_dbt_logs`. Query Snowflake post-seed to confirm row counts match expectations. Local dbt seed lands in the `GOLD_DEV` mirror; after prod merge the table is `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS_TOKEN_RELATIONSHIPS`:
+   ```sql
+   -- Local dev mirror (after local `dbt seed`)
+   SELECT relationship_type, COUNT(*) AS n
+   FROM GOLD_DEV.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS_TOKEN_RELATIONSHIPS
+   WHERE chain = '<chain>'
+   GROUP BY relationship_type ORDER BY n DESC;
+
+   -- Prod (post-merge, after Dagster picks up the seed)
+   SELECT relationship_type, COUNT(*) AS n
+   FROM GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS_TOKEN_RELATIONSHIPS
+   WHERE chain = '<chain>'
+   GROUP BY relationship_type ORDER BY n DESC;
+   ```
+   Note: the seeded table doesn't carry an `is_current` flag — it's already the deduped current state. The `is_current` filter applies to `PROTOCOL_CONTRACTS` (the dim with SCD2 history), not to the relationships crosswalk.
+
+### Phase 6 — Emit per-chain inventory doc
+
+Write or update `nextgen_dbt/documentation/metrics/dim_tables_by_chain/<chain>.md`. Use Ethereum's filled doc as the structural template — see `nextgen_dbt/documentation/metrics/dim_tables_by_chain/ethereum.md`.
+
+Required sections:
+- **Header** with chain name, purpose ("legacy premint/bridge dim-table file references + per-contract breakdown for `<chain>`"), and current status (Lens 1 / Lens 3 fill state).
+- **Per-stablecoin breakdown**: for each stablecoin contract on the chain, list the premint + bridge addresses now staged in the crosswalk, with notes from the source comments.
+- **Legacy source SQL refs** with file paths and line ranges for `_premint_addresses` + `_bridge_addresses` files.
+- **Macro coverage notes**: which macros UNION which legacy tables, plus any inline literals surfaced in Phase 3 (and their disposition).
+- **Drift contribution placeholders**: leave as `<TBD — populate after first Quality Hub round-trip>` — this is the Phase 7 forward-extension to fill in from QH parity tightening.
+
+### Phase 7 — Open PR
+
+Commit, push, and open a PR. Title:
+```
+feat(stablecoins): expand <chain> universe — premint + bridge translation from legacy
+```
+
+PR body structure (use a HEREDOC per CLAUDE.md commit guidance):
+- **Summary** — counts: N new `protocol_contracts` rows, M new crosswalk rows, by `relationship_type`.
+- **Inventory doc** — link to `dim_tables_by_chain/<chain>.md`.
+- **Manual-review queue** — every row flagged in Phase 2.D step 4 or Phase 3, with the specific concern (e.g., "USDT bridges inherited `protocol_code='tether'` — refine to `wormhole` / `polygon_pos` / `axelar` per source comments"). 
+- **Post-merge checklist**:
+  - [ ] User runs production rebuild for the two dims: `dbt seed --project-dir nextgen_dbt --select gold_protocol_contracts gold_protocol_contracts_token_relationships --full-refresh --target prod`
+  - [ ] Dagster re-materializes downstream cubes (`fact_evm_address_balances` + `agg_daily_evm_token_supply` + Quality Hub views) — see `nextgen_dbt/documentation/planning/2026-05-25-evm-pipeline-hardening-initiative.md` for the upstream-change detection plumbing that makes this propagate
+  - [ ] Re-run `/expand-stablecoin-universe <chain>` to confirm idempotent no-op
+  - [ ] Spot-check Quality Hub parity for affected contracts: query `CORE.QUALITY_HUB` for `chain='<chain>'` and the touched stablecoin contracts, confirm `status_legacy_vs_scrubbed` tightens
+
+## Re-entry / Idempotence
+
+On every invocation:
+- Re-read seed state (Phase 1)
+- Re-pull legacy authority (Phase 2)
+- Re-grep macros (Phase 3)
+- Dedupe (Phase 4)
+- If no deltas → no-op exit before touching anything
+- If deltas → continue to Phase 5+, but ONLY for the new rows. Never rewrite existing rows.
+
+The user will invoke this multiple times during a chain rollout. Each invocation must be cheap and side-effect-free when there's nothing to add.
+
+## Future phases (out of scope for v1, tracked as GitHub issues)
+
+Stubbed here so this SKILL.md is honest about what it does *not* do today. Each forward phase is filed as a separate GitHub issue against the dbt repo, linked from this section once filed.
+
+1. **On-chain top-holder analysis** — query nextgen `fact_evm_address_balances` (or per-VM equivalent) for each stablecoin's top N holders by `balance_native`, flag concentration outliers not yet in the crosswalk. Catches addresses legacy never knew about (especially for chains that lack a legacy parity table at all). Issue: [#5154](https://github.com/Artemis-xyz/dbt/issues/5154).
+2. **Web research validation** — fetch issuer transparency docs (Tether, Circle, MakerDAO, Ethena), block-explorer labels (Etherscan and family via API), and bridge protocol docs (Wormhole, LayerZero, Stargate, native bridges). Validates and justifies proposed rows; required when there's no legacy parity table. Issue: [#5155](https://github.com/Artemis-xyz/dbt/issues/5155).
+3. **Bridge protocol enumeration** — sweep known bridge deployments (LayerZero V2, Wormhole, Axelar, Stargate, CCIP) for stablecoin custody contracts. Catches non-obvious bridges that issuer docs don't mention. Issue: [#5156](https://github.com/Artemis-xyz/dbt/issues/5156).
+4. **Quality Hub parity post-check** — auto-run `vw_comparison_stablecoin_supply` for the affected chain after merge and report tightening / regression as a PR comment. Issue: [#5157](https://github.com/Artemis-xyz/dbt/issues/5157).
+5. **Cross-VM consistency audit** — extend beyond EVM (SVM, Cosmos, etc.) to ensure `relationship_type` coverage stays consistent across VMs for multi-chain stablecoins. Issue: [#5158](https://github.com/Artemis-xyz/dbt/issues/5158).
+
+## Reference files (read on every invocation)
+
+- `references/relationship-type-mapping.md` — canonical legacy → nextgen `(contract_type, relationship_type)` mapping table, including edge cases (USD1 BSC exemption, MakerDAO USDC PSM).
+- `references/legacy-source-queries.sql` — parameterized Snowflake queries against `PC_DBT_DB.PROD.FACT_<CHAIN>_STABLECOIN_*`.
+
+## Reference files (read for context, not on every invocation)
+
+- `nextgen_dbt/documentation/metrics/protocol_contracts_unified_design.md` — schema authority for `relationship_type`.
+- `nextgen_dbt/documentation/metrics/flavors/scrubbed.md` — the exclusion umbrella definition (`reserve_address_exclusion`).
+- `nextgen_dbt/documentation/metrics/dim_tables_by_chain/ethereum.md` — template for Phase 6 inventory doc output.
+- `nextgen_dbt/models/dimensions/protocol_contracts/CLAUDE.md` — directionality + vocabulary table.
+- `nextgen_dbt/documentation/planning/2026-05-25-evm-pipeline-hardening-initiative.md` — coordination context for post-merge cube refresh.
+
+## Tooling
+
+- Use `/snowflake-query` for all SQL.
+- Use `/dbt` for `dbt seed` invocations.
+- Use `gh pr create` per CLAUDE.md guidance (HEREDOC body, no `--no-verify`).
