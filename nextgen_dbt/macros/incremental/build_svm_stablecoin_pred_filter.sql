@@ -32,7 +32,7 @@
     {%- else -%}
         {%- do return(
             "(" ~ build_date_pred_filter(lookback_days, date_column)
-            ~ " OR lower(dbt_internal_dest.contract_address) IN (SELECT contract_address FROM " ~ bridge_table ~ "))"
+            ~ " OR dbt_internal_dest.contract_address IN (SELECT contract_address FROM " ~ bridge_table ~ "))"
         ) -%}
     {%- endif -%}
 {% endmacro %}

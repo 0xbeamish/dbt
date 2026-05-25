@@ -53,9 +53,11 @@
 
 {# ADDRESS CASE NOTE: Solana addresses are Base58 and case-sensitive by design.
    from_address, to_address, and contract_address preserve original case from
-   Flipside. Joins to gold_protocol_contracts use lower() on both sides because
-   the dim lowercases addresses (tracked in #3873). This is intentionally
-   different from EVM where all addresses are lowered at Bronze output. #}
+   Flipside. gold_protocol_contracts.contract_address also preserves original
+   case for SVM (fixed in bronze_protocol_contracts.sql, closes #3873), so joins
+   use plain equality — no lower() on either side for the protocol_contracts join.
+   The coingecko pricing join still uses lower() because that pipeline lowercases
+   all addresses including SVM, handled in the enriched view layer. #}
 
 with stablecoin_contracts as (
     select contract_address
@@ -96,7 +98,7 @@ spl_transfers as (
         t.fact_transfers_id as source_unique_id
     from {{ ref("raw_solana_transfers") }} t
     inner join stablecoin_contracts sc
-        on lower(t.mint) = sc.contract_address
+        on t.mint = sc.contract_address
     left join premint_addresses p_from
         on lower(t.tx_from) = lower(p_from.premint_address)
     left join premint_addresses p_to
@@ -105,7 +107,7 @@ spl_transfers as (
         and (
             {{ build_date_cte_filter(date_column='t.block_timestamp', lookback_days=lookback_days) }}
             {% if bridge_has_rows %}
-            OR lower(t.mint) IN (SELECT contract_address FROM _sc_tt_detected_contracts)
+            OR t.mint IN (SELECT contract_address FROM _sc_tt_detected_contracts)
             {% endif %}
         )
 ),
@@ -131,12 +133,12 @@ mint_actions as (
         m.fact_token_mint_actions_id as source_unique_id
     from {{ ref("raw_solana_token_mint_actions") }} m
     inner join stablecoin_contracts sc
-        on lower(m.mint) = sc.contract_address
+        on m.mint = sc.contract_address
     where m.succeeded = true
         and (
             {{ build_date_cte_filter(date_column='m.block_timestamp', lookback_days=lookback_days) }}
             {% if bridge_has_rows %}
-            OR lower(m.mint) IN (SELECT contract_address FROM _sc_tt_detected_contracts)
+            OR m.mint IN (SELECT contract_address FROM _sc_tt_detected_contracts)
             {% endif %}
         )
 ),
@@ -161,7 +163,7 @@ burn_actions as (
         b.fact_token_burn_actions_id as source_unique_id
     from {{ ref("raw_solana_token_burn_actions") }} b
     inner join stablecoin_contracts sc
-        on lower(b.mint) = sc.contract_address
+        on b.mint = sc.contract_address
     left join spl_transfers spl
         on b.tx_id = spl.transaction_hash
         and b.index = spl.event_index
@@ -171,7 +173,7 @@ burn_actions as (
         and (
             {{ build_date_cte_filter(date_column='b.block_timestamp', lookback_days=lookback_days) }}
             {% if bridge_has_rows %}
-            OR lower(b.mint) IN (SELECT contract_address FROM _sc_tt_detected_contracts)
+            OR b.mint IN (SELECT contract_address FROM _sc_tt_detected_contracts)
             {% endif %}
         )
 ),

@@ -69,9 +69,9 @@
    Consumers resolve "balance on date D" via max(block_date) <= D + 1-row pick.
 
    ADDRESS CASE NOTE: Solana addresses are Base58 and case-sensitive. We
-   preserve original case on account_address/mint. Joins to
-   gold_protocol_contracts use lower() on both sides (dim lowercases
-   addresses, #3873). #}
+   preserve original case on account_address/mint. gold_protocol_contracts
+   now also preserves original SVM case (fixed in bronze_protocol_contracts.sql,
+   closes #3873), so the join uses plain equality on both sides. #}
 
 with stablecoin_contracts as (
     select contract_address
@@ -102,14 +102,14 @@ source_rows as (
         r.fact_token_balances_id
     from {{ ref('raw_solana_token_balances') }} r
     inner join stablecoin_contracts sc
-        on lower(r.mint) = sc.contract_address
+        on r.mint = sc.contract_address
     where r.succeeded = true
       and r.account_address != '1nc1nerator11111111111111111111111111111111'
       and r.balance <> r.pre_balance
       and (
           {{ build_date_cte_filter(date_column='r.block_date', lookback_days=lookback_days) }}
           {% if bridge_has_rows %}
-          OR lower(r.mint) IN (SELECT contract_address FROM _sc_ab_detected_contracts)
+          OR r.mint IN (SELECT contract_address FROM _sc_ab_detected_contracts)
           {% endif %}
       )
 ),

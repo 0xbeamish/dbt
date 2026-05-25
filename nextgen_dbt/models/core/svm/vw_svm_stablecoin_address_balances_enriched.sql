@@ -13,9 +13,10 @@
      1. gold_protocol_contracts -> symbol, decimals, asset_class, protocol_code
      2. vw_coingecko_daily_token_observations_by_chain -> price_usd (#4200; was daily_token_prices_by_chain pre-#4200)
 
-   Uses lower() on contract_address for the protocol_contracts join
-   (dim lowercases addresses; #3873). SVM preserves original address case
-   elsewhere (Base58 is case-sensitive).
+   gold_protocol_contracts.contract_address preserves original Base58 case for
+   SVM (fixed in bronze_protocol_contracts.sql, closes #3873), so the
+   protocol_contracts join uses plain equality. The coingecko pricing join
+   still uses lower() because that pipeline lowercases all addresses including SVM.
 
    Column shape mirrors vw_evm_address_balances_enriched:
      - balance, balance_native, balance_usd
@@ -67,7 +68,7 @@ select
 
 from {{ ref("fact_svm_stablecoin_address_balances") }} ab
 left join {{ ref("gold_protocol_contracts") }} pc
-    on lower(ab.contract_address) = pc.contract_address
+    on ab.contract_address = pc.contract_address
     and ab.artemis_chain_id = pc.artemis_chain_id
     and pc.is_current = true
 left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p

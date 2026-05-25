@@ -31,24 +31,26 @@
 
 {% macro create_stablecoin_detection_bridge(table_name, manual_backfill_contracts, detected_contracts) %}
     {#-
-        CASE NORMALIZATION: all contract addresses are lowercased on insert.
+        CASE: addresses are stored as-is (canonical case).
 
-        Auto-detected contracts come from gold_protocol_contracts, which is
-        already lowercased (tracked in #3873). Manual backfill contracts come
-        from the `fully_backfill_contracts` var and may be typed in their
-        canonical Base58 (mixed-case) form — common when operators copy-paste
-        from block explorers.
+        Auto-detected contracts come from gold_protocol_contracts.contract_address,
+        which preserves original case for case-sensitive VMs (SVM/XRPL/TVM/Stellar)
+        and lowercases EVM addresses (already lowercase at dim bronze). Manual
+        backfill contracts from `fully_backfill_contracts` should be provided in
+        canonical case (original Base58 for Solana, lowercase hex for EVM).
 
-        The bronze CTE/pred filters compare `lower(t.mint) IN (bridge)`, so
-        the bridge must hold lowercased addresses or canonical-case manual
-        backfills would silently skip. Lowercasing here is safe for EVM too
-        (hex is case-insensitive) in case this macro is ever reused.
+        Consumer CTE/pred filters use plain `IN (bridge)` — no lower() on either
+        side — so bridge case must match the fact table's contract_address column.
+        EVM fact tables store lowercase addresses; EVM dim addresses are lowercase →
+        no change. SVM fact tables preserve original Base58 case; SVM dim addresses
+        now preserve original case (fixed in bronze_protocol_contracts.sql,
+        closes #3873) → bridge must also store original case.
     -#}
     {% set all_contracts = manual_backfill_contracts + (detected_contracts | list) %}
     {% if all_contracts | length > 0 %}
         {% set values_list = [] %}
         {% for addr in all_contracts %}
-            {% do values_list.append("('" ~ addr | lower | replace("'", "''") ~ "')") %}
+            {% do values_list.append("('" ~ addr | replace("'", "''") ~ "')") %}
         {% endfor %}
         {% do run_query(
             "CREATE OR REPLACE TEMPORARY TABLE " ~ table_name

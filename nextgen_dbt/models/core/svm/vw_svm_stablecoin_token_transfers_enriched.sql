@@ -13,10 +13,10 @@
      1. gold_protocol_contracts -> symbol, decimals, asset_class, protocol_code
      2. vw_coingecko_daily_token_observations_by_chain -> price_usd (#4200; was daily_token_prices_by_chain pre-#4200)
 
-   Uses lower() on contract_address for the protocol_contracts join because
-   that dim lowercases all addresses at Bronze. SVM addresses are Base58
-   case-sensitive, so we preserve original case in our fact tables and
-   lowercase only at the join boundary.
+   gold_protocol_contracts.contract_address preserves original Base58 case for
+   SVM (fixed in bronze_protocol_contracts.sql, closes #3873), so protocol_contracts
+   joins use plain equality. The coingecko pricing join still uses lower() because
+   the coingecko pipeline lowercases all addresses including SVM.
 
    NOTE: Unlike EVM (which stores raw integer amounts), Flipside Solana amounts
    are already decimal-adjusted (human-readable). There is no amount_raw /
@@ -98,7 +98,7 @@ select
 
 from {{ ref("fact_svm_stablecoin_token_transfers") }} tt
 left join {{ ref("gold_protocol_contracts") }} pc
-    on lower(tt.contract_address) = pc.contract_address
+    on tt.contract_address = pc.contract_address
     and tt.artemis_chain_id = pc.artemis_chain_id
     and pc.is_current = true
 left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
@@ -106,10 +106,10 @@ left join {{ ref("vw_coingecko_daily_token_observations_by_chain") }} p
     and tt.chain = p.chain
     and lower(tt.contract_address) = p.contract_address
 left join {{ ref('gold_protocol_contracts') }} pc_from
-    on lower(tt.from_address) = pc_from.contract_address
+    on tt.from_address = pc_from.contract_address
     and tt.artemis_chain_id = pc_from.artemis_chain_id
     and pc_from.is_current = true
 left join {{ ref('gold_protocol_contracts') }} pc_to
-    on lower(tt.to_address) = pc_to.contract_address
+    on tt.to_address = pc_to.contract_address
     and tt.artemis_chain_id = pc_to.artemis_chain_id
     and pc_to.is_current = true
