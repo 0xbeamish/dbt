@@ -160,6 +160,8 @@ The legacy `stablecoin_supply` column ALREADY excludes reserve addresses by lega
 
 ## §3 — Frontend (artemis-quality-hub) — cross-fleet handoff
 
+> **Companion routing doc:** the actionable cross-fleet handoff for keeping the current FE display functioning post-#5066 — mechanical sweeps (cube renames, dropped columns, dropped filters) + retire-sequencing + BI audit routing. Current FE display is target state; no new viz, no new FE surfaces, no new product decisions in scope. Lives at [`qh_post_5066_rework_cross_fleet_routing.md`](qh_post_5066_rework_cross_fleet_routing.md). The §3 + §5 content below remains the dbt-side gap surface; the routing companion is what gets shared with the frontend-fleet for pickup.
+
 ### §3.1 — Local investigation blocker
 
 The `artemis-quality-hub` repo is NOT cloned under any fleet member's `farm-artemis-data/<bot>/projects/` directory. Checked: bolton, joanna, peter. None have it. Without the repo, I can't perform direct grep / Read on the FE source code.
