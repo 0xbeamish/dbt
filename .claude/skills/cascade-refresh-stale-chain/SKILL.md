@@ -11,6 +11,74 @@ This skill is the recovery runbook for that class of failure. It is also the ope
 
 **Persona:** Pipeline engineer or data engineer triaging a failed cross-chain unified `dbt build`. Surgical, one chain at a time, snowflake-side verification before and after.
 
+## Guardrails — MUST / DO NOT (read before running)
+
+These rules bound the blast radius of a cascade recovery to the failing chain's per-chain stack. They are non-negotiable. A recovery that violates these rules will likely cost 10–100× more in warehouse compute than the underlying bug warrants, and may rebuild cross-chain data that was never broken.
+
+### Pre-flight — verify gates BEFORE any `--full-refresh`
+
+Before running any `--full-refresh` invocation in cascade recovery, confirm the unified-consumer full-refresh gate is still `false` in the deployed config:
+
+```bash
+grep "allow_full_refresh_evm_unified" nextgen_dbt/dbt_project.yml
+grep "allow_full_refresh_evm_unified" nextgen_dbt/models/chains/evm/_all/*.sql
+```
+
+Expected: every site references `var('allow_full_refresh_evm_unified', false)` with no override flip elsewhere. If the gate has been set to `true` anywhere (var-flip, run-time CLI override, or an accidental edit to a model config), STOP and investigate — an accidental flip means a `--full-refresh` invocation that includes the unified consumers (even unintentionally via `<model>+` downstream propagation; see DO NOT #5 below) will cross the gate and trigger the cross-chain rebuild this skill exists to prevent. Same check applies to any per-VM analogue (`allow_full_refresh_<vm>_unified`) for non-EVM cascades.
+
+### MUST
+
+1. **MUST `--full-refresh` ONLY the stale chain's per-chain medallion stack** — `raw_<chain>_*`, `bronze_<chain>_*`, `silver_<chain>_*`, `gold_<chain>_*`. Always pass an explicit chain-scoped `--select` (e.g., `--select gold_<chain>_blocks gold_<chain>_events gold_<chain>_transactions` or `--select group:<chain>` when the entire per-chain stack needs to roll forward). NEVER use a bare `--select group:metrics_evm` or `--select group:quality_hub` or unscoped `--select tag:evm_facts` in a cascade recovery — those selectors cross chains and trigger cross-chain rebuilds the recovery does not need.
+
+2. **MUST clean downstream layers via surgical DDL `DELETE` + incremental dbt** — for each downstream physical table that holds the stale chain's rows (the unified cross-chain `fact_<vm>_*` tables, metrics cubes under `metrics_evm` and per-VM siblings, comparison views' underlying materializations, SSOT tables, plus any per-deployment registry / inventory tables holding per-chain rows surfaced during the Step 2 enumeration), issue the DELETE with the canonical chain-predicate shape:
+
+    ```sql
+    -- Concrete example (unified EVM transactions):
+    DELETE FROM GOLD.EVM.fact_transactions WHERE LOWER(chain) = '<chain>';
+
+    -- General shape — apply per target table, always with full FQN:
+    DELETE FROM <database>.<schema>.<table> WHERE LOWER(chain) = '<chain>';
+    ```
+
+    Use the table's real FQN — `<fqn>` is a placeholder for documentation only; do not paste it into a Snowflake session literally. The enumeration step in *Step 2: Enumerate the DELETE list* gathers the FQN list; ratify each FQN with the operator before any DELETE fires.
+
+    Then run the consuming model with `dbt run --select <model>` (NO `--full-refresh`, and NO downstream graph operator — see DO NOT #5). The DELETE re-loaders are wired in by `build_chain_date_pred_filter` on the unified consumers, and analogous chain-presence detection runs in `build_evm_union_all_sql` and `apply_metrics_chain_presence_detection` (per `nextgen_dbt/CLAUDE.md` "Auto-backfill on chain rollout"). The next incremental will detect the chain has zero rows in the target, treat it as new, and full-load its history into the now-empty partition. Other chains' partitions are untouched.
+
+3. **MUST document any downstream layer where auto-detect does NOT pick up the stale chain end-to-end** as a "process to dial in" note in the recovery write-up + open a follow-up issue against the relevant repo so the gap closes for the next recovery. The gap itself is informative — auto-detect is supposed to work; a layer where it doesn't is a defect in the detection wiring at that layer, not a license to escalate the recovery's blast radius.
+
+### DO NOT
+
+1. **DO NOT `--full-refresh` the `metrics_evm` group as part of cascade recovery.** Metrics cubes are configured against the EVM burst warehouses (`NEXTGEN_EVM_4XL` and equivalent per-VM tiers); a group-scope full-refresh rebuilds billions of rows of per-chain aggregations that the surgical-DELETE + incremental path resolves in near-zero time. Cost and blast radius are disproportionate to the bug being fixed.
+
+2. **DO NOT `--full-refresh` the `quality_hub` group as part of cascade recovery.** Quality-hub consumes the metrics cubes and rebuilds its own large materializations on full-refresh. Surgical DELETE + incremental at the upstream layers flows through naturally without rebuilding any cross-chain artifact.
+
+3. **DO NOT `--full-refresh` the unified cross-chain fact tables** (`fact_evm_blocks`, `fact_evm_events`, `fact_evm_traces`, `fact_evm_transactions` and their per-VM siblings). This is already gated by `allow_full_refresh_evm_unified` (default `false`); cascade recovery is not a valid reason to set it `true`. The DELETE + incremental path covers the recovery without crossing the gate. Confirm the gate state via the *Pre-flight* check above before any `--full-refresh` fires.
+
+4. **DO NOT reach for `--full-refresh` as the escape valve when auto-detect appears to misbehave at a downstream layer.** The correct response is: diagnose the auto-detect mechanism at the failing layer, capture the gap per MUST #3, restore that layer with the minimum surgical action (often another targeted DELETE), and open a follow-up issue against the layer's owning code. A schema-drift recovery that escalates into a multi-layer full-refresh sweep is the exact failure mode this skill exists to prevent.
+
+5. **DO NOT use the dbt downstream graph-selector operator (`<model>+`) in any cascade-recovery `dbt run --select` invocation.** Only run explicit, directly-named models.
+
+    **GOOD:** `dbt run --select fact_evm_transactions fact_evm_blocks fact_evm_events --target prod`
+    **BAD:**  `dbt run --select fact_evm_transactions+ --target prod`
+
+    The right-side `+` propagates the run through every downstream model in the graph — sweeping in metrics_evm cubes + quality_hub views that the guardrails above forbid touching during cascade recovery. Even without `--full-refresh`, downstream propagation triggers incremental MERGE behavior on layers the recovery is supposed to leave untouched (surgical DELETE + incremental at the upstream layer is the documented path, per MUST #2 — `<model>+` defeats that by re-running the downstream layer with its own staged delta, on top of the auto-detect that's already going to fire on the next scheduled cadence).
+
+    Same rule applies to the upstream-side `+<model>` operator: only use it for upstream-needed-to-fire models the cascade recovery explicitly requires (rare; the per-chain medallion stack is already named explicitly per MUST #1). When in doubt, list every model name on the `--select` line by hand.
+
+### Why these rules — cost asymmetry
+
+| Action | Scope | Compute | Wall-time |
+|---|---|---|---|
+| Per-chain Gold view refresh (`gold_<chain>_<fact_type>`) | One chain, one fact type, view DDL only | Trivial (metadata) | Seconds |
+| Per-chain medallion full-refresh (`group:<chain>` with `--full-refresh`) | One chain, RAW → Gold | Bounded to chain warehouse (e.g., `NEXTGEN_<CHAIN>_*`) | Minutes to low single-digit hours, chain-size-dependent |
+| Surgical `DELETE WHERE chain = '<chain>'` on a downstream table | One chain's partition on one table | Metadata + partition prune, near-instant | Seconds |
+| Incremental re-load of the missing chain via auto-detect (`dbt run --select <consumer>`) | One chain's partition reloaded, other chains untouched | Bounded to the missing chain | Tens of minutes to a few hours |
+| **`--full-refresh fact_<vm>_<fact_type>`** (forbidden) | Every active chain's history rewritten across the UNION | Cross-chain `NEXTGEN_<VM>_LARGE`/`2XL`/`3XL` burst | Multi-hour, multi-TB scan |
+| **`--full-refresh group:metrics_evm`** (forbidden) | Entire metrics-mart, every cube, every chain | `NEXTGEN_EVM_4XL` and analogous per-VM burst | Multi-hour aggregation rebuild |
+| **`--full-refresh group:quality_hub`** (forbidden) | Quality-hub fan-out across every metrics cube and chain | Compounds metrics-mart cost | Multi-hour rebuild on top of metrics rebuild |
+
+The recovery should never be more expensive than fixing the bug warrants. The MUST rules size each action to the actual broken surface; the DO NOT rules prevent the recovery from sliding into a "rebuild everything to be safe" pattern that is operationally and financially catastrophic.
+
 ## Reconciliation against existing skills
 
 This skill was authored after surveying `.claude/skills/` to confirm it does not reinvent the wheel. The primary candidate for overlap is `/onboard-nextgen-chain` — the 20-stage orchestrator that wraps the entire per-chain authoring + materialization workflow. Boundary check:
@@ -282,7 +350,8 @@ The `fully_backfill_chains` var widens the CTE-side filter to all-time for the n
 
 ## Anti-patterns — do not do these
 
-- **`--full-refresh` the unified consumer to "force a fresh start."** Multi-hour rebuild of every chain to fix one chain's drift. Always recover at the per-chain Gold layer first.
+> **NOTE — the canonical "do not do" list lives in the *Guardrails* section above.** Rules MUST #1 (chain-scoped `--select` only), DO NOT #1–4 (no group-scope full-refresh on `metrics_evm` / `quality_hub` / unified `fact_*`, no full-refresh as escape valve), and DO NOT #5 (no downstream `<model>+` operator) are the canonical statements. The bullets below cover more granular pattern-level don'ts that complement — not replace — the Guardrails.
+
 - **Handcraft an `ALTER TABLE GOLD.<CHAIN>.FACT_<FACT_TYPE> ADD COLUMN …` to backfill the missing column.** Side-steps the dbt model, leaves the model's emitted SQL out of sync with the physical schema on the next normal run. Re-materialize the model and let dbt own the DDL.
 - **Re-edit `gold_schema()` to remove the new column and "unwiden" the schema.** Reverts the change rather than completing the rollover. Investigate which chain is stale; recover that chain.
 - **Skip Step 5 of *Diagnostic* (orchestration-gap check).** Per-chain re-materialization is a one-time unblock if the chain has no scheduled job — the failure recurs on the next gold-schema widening. Always open the companion `gokustats-back-end` PR.
