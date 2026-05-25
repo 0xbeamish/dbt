@@ -569,10 +569,10 @@ SUM(CASE WHEN is_circulating_for_this_token__minimal THEN balance_usd ELSE 0 END
 SUM(CASE WHEN is_circulating_for_this_token__strict THEN balance_usd ELSE 0 END) AS supply_strict_usd
 ```
 
-**Per-cube impact**: 
-- `agg_daily_evm_token_supply` + `_chain` — `supply_scrubbed_usd`, `supply_scrubbed_native`, `holder_count_scrubbed` columns: cube SQL reads `is_circulating_for_this_token__scrubbed` (suffix added). Adding a new flavor = adding new columns; no schema breakage on existing columns.
-- `agg_daily_evm_token_transfer_metrics` + `_chain` — `_scrubbed` columns continue to inherit the mint/burn exclusion + legacy `_all` thin row filter (per `flavors/scrubbed.md`). `reserve_balance_zeroing` (via `is_circulating_for_this_token`) does NOT apply to transfer-grain columns. No change.
-- `nextgen_all` columns — unaffected (they don't apply `reserve_balance_zeroing`; the `_all` flavor skips the anti-join entirely).
+**Per-cube impact** *(post-#4988 supersession note: supply-side shape changed from `_scrubbed` flavor columns to component-enumeration. The `is_circulating_for_this_token` predicate boolean was replaced by 5 explicit component-membership booleans (`is_bridged`, `is_treasury`, etc.) that drive 5 component column families; circulating is derived at the QH layer via the `circulating_residual` macro. The framing below describes the pre-#4988 supply-cube shape; current shape lives at [`nextgen_architecture/quality_hub_data_structure.md`](nextgen_architecture/quality_hub_data_structure.md) §3.)*:
+- `agg_daily_evm_supply_metrics_chain_contract` + `_chain_asset_class` (post-#4988 — renamed from `agg_daily_evm_token_supply` + `_chain`) — historical pre-#4988 design carried `supply_scrubbed_usd`, `supply_scrubbed_native`, `holder_count_scrubbed` columns reading `is_circulating_for_this_token__scrubbed`; current design carries `total_*` + 5 component-family columns (`bridged_*`, `treasury_*`, `premint_*`, `peg_stability_*`, `wrap_mint_*`) driven by per-component EXISTS clauses in the source view.
+- `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` + `_chain_asset_class` (renamed from `agg_daily_evm_token_transfer_metrics` + `_chain`) — `_scrubbed` columns continue to inherit the mint/burn exclusion + legacy `_all` thin row filter (per `flavors/scrubbed.md`). Transfer-side flavor pair preserved per Chris rule (d); `reserve_balance_zeroing` (via `is_circulating_for_this_token`) does NOT apply to transfer-grain columns. No change.
+- `_raw` columns — unaffected (full-universe; component-enumeration applies to the derived circulating arm only).
 
 **Macro consolidation**: each flavor ships TWO macros (one per filter dimension):
 - `scrubbed_exclusion_contract_types()` → `('treasury', 'bridge', 'pegkeeper', 'premint', 'psm', 'wrapper')`

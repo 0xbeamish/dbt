@@ -2,7 +2,13 @@
 
 **Status:** ratified canonical design. Self-contained — all decisions explained inline; no external planning doc references.
 **Supersedes:** the historical `_all` / `_p2p` / `_artemis` flavor convention for nextgen consumption.
-**Scope:** all nextgen stablecoin transfer metrics + the QH migration-validation surface.
+**Scope:** all nextgen **transfer-side** metrics + the QH migration-validation surface. **Supply-side cubes use a different shape (component-enumeration)** — see [Supply-side departure](#supply-side-departure-post-4988) below for the inheritance boundary.
+
+## Supply-side departure (post-#4988)
+
+The `_raw` + `_scrubbed` flavor pair documented here applies to **transfer-side cubes only** (`agg_daily_evm_transfer_metrics_*`, all 11 of them). The supply-side cubes (`agg_daily_evm_supply_metrics_chain_contract` + `agg_daily_evm_supply_metrics_chain_asset_class`) departed from this design in PR #4988 + adopted a **component-enumeration shape**: `total_*` columns + 5 locked component triples (`bridged_*`, `treasury_*`, `premint_*`, `peg_stability_*`, `wrap_mint_*`) × `{supply_usd, supply_native, holders}`. Circulating supply is DERIVED at the comparison-view layer via the [`circulating_residual` macro](../../macros/comparison/circulating_residual.sql) as `total - sum(components)` — there is no `supply_usd_scrubbed` column on the production cubes anymore. See [`../nextgen_architecture/quality_hub_data_structure.md`](../nextgen_architecture/quality_hub_data_structure.md) §3 for the canonical supply architecture.
+
+The fees cube (`agg_daily_evm_fees_metrics_chain_asset_class`) is single-family (no `_raw`/`_scrubbed`) per Bolton I6 — fees are gas-token denominated, not subject to the legacy methodology mirror.
 
 ## TL;DR
 

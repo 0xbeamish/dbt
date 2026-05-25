@@ -1,16 +1,26 @@
 # No dedicated tokenholder_count cube
 
-`stablecoin_tokenholder_count` is currently surfaced as the paired `holder_count_raw` / `holder_count_scrubbed` / `holder_count_dust_filtered` columns on `agg_daily_evm_token_supply` (and the chain-grain sibling `agg_daily_evm_token_supply_chain`) rather than as a dedicated cube. Adequate for Phase 1 access patterns; promotion to a dedicated cube is on the table if cardinality or query patterns shift.
+> **⚠️ Post-#4988 supersession (column shape).** This gap doc describes the pre-component-enumeration shape (`holder_count_raw` / `holder_count_scrubbed` / `holder_count_dust_filtered` triple). PR #4988 replaced the holder-count surface with component-enumeration: `total_holders` + 5 component triples (`bridged_holders`, `treasury_holders`, `premint_holders`, `peg_stability_holders`, `wrap_mint_holders`) on `agg_daily_evm_supply_metrics_chain_contract` (renamed from `agg_daily_evm_token_supply`). The `_dust_filtered` flavor is dropped entirely; circulating-style holders are DERIVED via the `circulating_residual('holders')` macro at the comparison-view layer. The gap framing below ("no dedicated cube, supply cube carries holder columns") still holds — holder counts still ship inside the supply cube — only the column shape changed. See [`../nextgen_architecture/quality_hub_data_structure.md`](../nextgen_architecture/quality_hub_data_structure.md) §3 for the canonical current shape.
+
+`stablecoin_tokenholder_count` is currently surfaced as the holder-related columns on `agg_daily_evm_supply_metrics_chain_contract` (and the chain-grain sibling `agg_daily_evm_supply_metrics_chain_asset_class`) rather than as a dedicated cube. Adequate for Phase 1 access patterns; promotion to a dedicated cube is on the table if cardinality or query patterns shift.
 
 ## Why not yet
 
-The holder count is computed *inside* the supply cube's `daily_supply` aggregate against the same forward-filled snapshot used for `supply_usd_*`. The shape is the three-flavor `_raw` / `_scrubbed` / `_dust_filtered` ladder (PR #4736 retired the `_p2p` mirror columns + the `eoa_addresses` join that backed them):
+The holder count is computed *inside* the supply cube's `daily_supply` aggregate against the same forward-filled snapshot used for the supply totals. The post-#4988 shape is component-enumeration — `total_holders` + 5 component triples — replacing the prior three-flavor `_raw` / `_scrubbed` / `_dust_filtered` ladder (PR #4736 had earlier retired the `_p2p` mirror columns + the `eoa_addresses` join that backed them):
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql (paired-column shape)
-count(distinct address) as holder_count_raw,
-count(distinct case when is_circulating_for_this_token then address end) as holder_count_scrubbed,
-count(distinct case when balance_native > 0.01 then address end) as holder_count_dust_filtered,
+-- pre-#4988 shape (HISTORICAL — no longer current):
+-- count(distinct address) as holder_count_raw,
+-- count(distinct case when is_circulating_for_this_token then address end) as holder_count_scrubbed,
+-- count(distinct case when balance_native > 0.01 then address end) as holder_count_dust_filtered,
+
+-- current shape (post-#4988):
+count(distinct address) as total_holders,
+count(distinct case when is_bridged       then address end) as bridged_holders,
+count(distinct case when is_treasury      then address end) as treasury_holders,
+count(distinct case when is_premint       then address end) as premint_holders,
+count(distinct case when is_peg_stability then address end) as peg_stability_holders,
+count(distinct case when is_wrap_mint     then address end) as wrap_mint_holders,
 ```
 
 Materializing the holder count alongside supply on the same grain is cheap (shares the CTAS staging step), preserves alignment between the two metrics (they're computed against the same row set), and avoids duplicating the forward-fill infrastructure. The chain-grain sibling does the same.

@@ -1,5 +1,9 @@
 # Supply Calculation Methodology — Architectural Audit
 
+> **⚠️ Post-#4988 supersession banner.** This audit describes the pre-component-enumeration supply-cube shape (`supply_usd_raw` + `supply_usd_scrubbed` + `holder_count_dust_filtered` paired columns). PR #4988 replaced that shape with **component-enumeration**: `total_*` columns + 5 locked component triples (`bridged_*`, `treasury_*`, `premint_*`, `peg_stability_*`, `wrap_mint_*`) × `{supply_usd, supply_native, holders}`. The `_dust_filtered` flavor is dropped entirely (no replacement; threshold abandoned as arbitrary legacy-imitation). Circulating supply is DERIVED at the comparison-view layer via the [`circulating_residual` macro](../../../macros/comparison/circulating_residual.sql).
+>
+> The layer-by-layer methodology audit below (failure modes at L0-L10) remains substantially correct as architecture archaeology — the upstream layers L0-L4 + L6-L10 are mostly unchanged. The **L5 cube layer shape is what's superseded** — see [`quality_hub_data_structure.md`](quality_hub_data_structure.md) §3 for the current cube column inventory + circulating-derivation discipline + the `circulating_residual` macro invariant. Inline shape references in this audit (e.g. `supply_usd_scrubbed` on line 60+) are kept as archaeological context — they describe the L5 surface as it existed before #4988.
+
 A layer-by-layer audit of how stablecoin supply is computed in the nextgen EVM pipeline, with focus on **silent failure modes** — places where a filter, JOIN, NULL handling, or dim-staleness can drop rows or distort totals without surfacing as an error.
 
 This is a methodology audit, not a fix plan. Identified gaps are tagged with a recommendation for follow-up. Anchoring document: [`../definitions/supply.md`](../definitions/supply.md).

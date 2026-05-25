@@ -1,5 +1,7 @@
 # `_raw` Flavor
 
+> **⚠️ Post-#4988 supersession (supply-side only).** The transfer-side `_raw` flavor documented below remains the canonical shape for the transfer-metrics cubes. **Supply-side cubes departed from this design in PR #4988** — they now ship `total_*` columns instead of `supply_usd_raw` / `holder_count_raw`. Current canonical supply architecture: [`../nextgen_architecture/quality_hub_data_structure.md`](../nextgen_architecture/quality_hub_data_structure.md) §3.
+
 **Status:** Ratified.
 **One-line definition:** every labeled transfer counted, no methodology filters applied. The honest-flow metric.
 
