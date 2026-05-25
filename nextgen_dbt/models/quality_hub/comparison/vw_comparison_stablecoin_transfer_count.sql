@@ -11,13 +11,15 @@
     Migration-validation comparison view — stablecoin transfer count (all branch)
     per (block_date, chain, contract_address). Long-form: one row per source.
 
-    Source dispatch (dbt#4469 three-way contract):
-      - legacy:  fact_ethereum_stablecoin_metrics_all
-                 (sum stablecoin_daily_txns across address-rows per contract-day)
-      - parity:  parity_agg_daily_evm_token_transfer_metrics
-                 (legacy methodology applied to the nextgen substrate)
-      - nextgen: agg_daily_evm_token_transfer_metrics
-                 (raw new-flow cube; intentional methodology differences live here)
+    Source dispatch (post-wide-cube cutover — parity surface folded into the production
+    cube via paired `_raw` + `_scrubbed` columns; separate parity cube retired):
+      - legacy:           fact_ethereum_stablecoin_metrics_all
+                          (sum stablecoin_daily_txns across address-rows per contract-day)
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_contract_transfer_type
+                          (`transfer_count_scrubbed` column — legacy `_all` methodology
+                          applied at the cube layer; replaces the prior parity-cube arm)
+      - nextgen_raw:      same cube, `transfer_count_raw` column
+                          (full universe; intentional methodology divergences surface here)
 
     The parity-index metric is named stablecoin_daily_txns; the hub-facing metric
     name is stablecoin_transfer_count so the UI vocabulary matches the cube column.

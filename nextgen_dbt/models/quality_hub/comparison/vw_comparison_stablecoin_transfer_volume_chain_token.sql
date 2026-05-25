@@ -10,10 +10,10 @@
     Sources at chain×token grain (post 2026-05-20 flavor-pair pilot):
       - legacy:           fact_ethereum_stablecoin_metrics_all
                           (sum stablecoin_transfer_volume across address-rows per contract-day)
-      - nextgen_scrubbed: agg_daily_evm_token_metrics_chain_token.transfer_volume_usd_scrubbed
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_contract.transfer_volume_usd_scrubbed
                           (legacy `_all` filter set + mint/burn exclusion baked into the cube;
                           no consumer-side filter needed — transfer_type is collapsed in cube grain)
-      - nextgen_raw:      agg_daily_evm_token_metrics_chain_token.transfer_volume_usd_raw
+      - nextgen_raw:      agg_daily_evm_transfer_metrics_chain_contract.transfer_volume_usd_raw
                           (full universe, no filters)
 
     Companion to `vw_comparison_stablecoin_transfer_volume_all` (which reads from the

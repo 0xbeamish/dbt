@@ -959,7 +959,6 @@ models:
           - accepted_values:
               values:
                 - stablecoin_transfer_volume_all
-                - stablecoin_transfer_volume_p2p
                 - stablecoin_transfer_count
                 - stablecoin_supply
                 - stablecoin_dau
@@ -1012,7 +1011,7 @@ models:
       Phase 1.5 chain-grain comparison cube. Wide-form: one row per (run_date,
       block_date, chain, metric) with legacy_value / nextgen_scrubbed_value / nextgen_raw_value /
       external_value + paired diff/status. Sum-additive metrics
-      (transfer_volume_{all,p2p}, transfer_count, supply) roll up from
+      (transfer_volume_all, transfer_count, supply) roll up from
       agg_comparison_chain_contract_date via SUM. Non-additive metrics (dau,
       tokenholder_count) re-derive at chain grain (COUNT(DISTINCT) is not closed under
       SUM). Daily incremental. Chart-feed for the time-series overlay (Lens V1 §4.1).
@@ -1032,7 +1031,6 @@ models:
           - accepted_values:
               values:
                 - stablecoin_transfer_volume_all
-                - stablecoin_transfer_volume_p2p
                 - stablecoin_transfer_count
                 - stablecoin_supply
                 - stablecoin_dau
@@ -1085,7 +1083,7 @@ models:
         tests:
           - not_null:
               config:
-                where: "metric in ('stablecoin_transfer_volume_all', 'stablecoin_transfer_volume_p2p', 'stablecoin_transfer_count', 'stablecoin_supply', 'stablecoin_dau', 'stablecoin_tokenholder_count')"
+                where: "metric in ('stablecoin_transfer_volume_all', 'stablecoin_transfer_count', 'stablecoin_supply', 'stablecoin_dau', 'stablecoin_tokenholder_count')"
       - name: protocol_code
         description: "Natural business key for the protocol issuer (e.g., 'circle', 'tether', 'mento'). Inherits is_current=TRUE."
       - name: protocol_name
@@ -1111,7 +1109,6 @@ models:
           - accepted_values:
               values:
                 - stablecoin_transfer_volume_all
-                - stablecoin_transfer_volume_p2p
                 - stablecoin_transfer_count
                 - stablecoin_supply
                 - stablecoin_dau

@@ -12,7 +12,7 @@
                           transfer_type decomposition; no per-(chain, transfer_type)
                           comparison value can be derived. Emitted explicitly so the
                           three-arm shape matches the rest of the comparison family.)
-      - nextgen_scrubbed: agg_daily_evm_token_metrics_chain_transfer_type
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type
                           .transfer_volume_usd_scrubbed (legacy `_all` filter set
                           `amount_usd_legacy > 0` baked into cube; NO mint/burn carve-out
                           because transfer_type IS in the grain — consumers filter at

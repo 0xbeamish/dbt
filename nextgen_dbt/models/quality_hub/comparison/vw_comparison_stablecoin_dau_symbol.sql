@@ -12,10 +12,10 @@
       - legacy:           fact_ethereum_stablecoin_metrics_all
                           (COUNT(DISTINCT from_address) per (contract, date) — mirrors
                           parity_index legacy DAU query)
-      - nextgen_scrubbed: agg_daily_evm_token_metrics_symbol.unique_senders_scrubbed
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_symbol.unique_senders_scrubbed
                           (STRICT-A: mint/burn rows excluded entirely from DISTINCT count;
                           legacy `_all` filter set + mint/burn carve-out baked into cube)
-      - nextgen_raw:      agg_daily_evm_token_metrics_symbol.unique_senders_raw
+      - nextgen_raw:      agg_daily_evm_transfer_metrics_symbol.unique_senders_raw
                           (full universe — every from_address that appeared on a stablecoin
                           transfer at any labeled_transfer_type)
 

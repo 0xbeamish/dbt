@@ -9,7 +9,7 @@
     one row per source.
 
     THIN — quality_hub principle #1 (compare-only, no re-derivation): per Chris tg 3631
-    audit. Nextgen CTEs pull pre-aggregated columns from `agg_daily_evm_token_supply`,
+    audit. Nextgen CTEs pull pre-aggregated columns from `agg_daily_evm_supply_metrics_chain_contract`,
     which already does the per-contract-per-day COUNT DISTINCT against the forward-filled
     snapshot (Akhil ART-7631). No re-derivation here.
 
@@ -25,7 +25,7 @@
                           prior holder_count_dust_filtered arm (the legacy-imitation
                           $0.005 dust filter is abandoned per Chris's framing as an
                           arbitrary threshold; see ADR).
-      - nextgen_raw:      agg_daily_evm_token_supply.total_holders (post-2026-05-20:
+      - nextgen_raw:      agg_daily_evm_supply_metrics_chain_contract.total_holders (post-2026-05-20:
                           rename of holder_count_raw) — every address with
                           balance_native > 0, canonical raw.
 

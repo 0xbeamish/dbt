@@ -11,7 +11,7 @@
       - legacy:           fact_ethereum_stablecoin_metrics_all + JOIN to
                           gold_protocol_contracts.artemis_protocol_id, then
                           COUNT(DISTINCT from_address) GROUP BY entity-day.
-      - nextgen_scrubbed: agg_daily_evm_token_address_metrics + JOIN to
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type + JOIN to
                           gold_protocol_contracts.artemis_protocol_id, then
                           COUNT(DISTINCT from_address) WHERE volume > 0 AND
                           labeled_transfer_type NOT IN ('mint','burn') — legacy

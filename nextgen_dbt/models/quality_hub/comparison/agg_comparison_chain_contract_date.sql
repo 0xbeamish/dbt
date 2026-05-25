@@ -49,7 +49,7 @@ with all_sources as (
     union all
     select * from {{ ref('vw_comparison_stablecoin_tokenholder_count') }}
     -- chain×token-grain pilot (Phase 1 of 4-PR flavor-pair initiative ratified
-    -- 2026-05-20). Consumes agg_daily_evm_token_metrics_chain_token paired
+    -- 2026-05-20). Consumes agg_daily_evm_transfer_metrics_chain_contract paired
     -- `_raw` + `_scrubbed` columns directly — no consumer-side SUM-across-transfer_type.
     union all
     select * from {{ ref('vw_comparison_stablecoin_transfer_volume_chain_token') }}
@@ -58,7 +58,7 @@ with all_sources as (
     union all
     select * from {{ ref('vw_comparison_stablecoin_dau_chain_token') }}
     -- symbol-grain (Phase 2 of 4-PR flavor-pair initiative). Consumes
-    -- agg_daily_evm_token_metrics_symbol paired `_raw` + `_scrubbed` columns directly.
+    -- agg_daily_evm_transfer_metrics_symbol paired `_raw` + `_scrubbed` columns directly.
     -- Emits chain='ethereum' literal + per-contract contract_address — v1 ETH-only
     -- scope assumption (each symbol resolves 1:1 to a single (chain, contract)).
     -- Cross-chain expansion needs a key-shape revisit (Phase 3+ follow-up).
@@ -245,7 +245,6 @@ select
     case
         when metric in (
             'stablecoin_transfer_volume_all',
-            'stablecoin_transfer_volume_p2p',
             'stablecoin_transfer_count',
             'stablecoin_dau',
             'stablecoin_transfer_volume_chain_token',

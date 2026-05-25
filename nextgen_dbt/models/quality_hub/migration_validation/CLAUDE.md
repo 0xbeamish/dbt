@@ -42,7 +42,7 @@ Aggregate comparison cubes pivot those rows into:
 ## Three-Way Drilldown Views
 
 `vw_migration_validation_three_way_token_transfer` covers transfer_volume_all,
-transfer_volume_p2p, and transfer_count.
+and transfer_count.
 
 `vw_migration_validation_three_way_dau` covers DAU separately because distinct
 sender counts are not closed under SUM.

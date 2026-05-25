@@ -11,7 +11,7 @@
       - legacy:           fact_ethereum_stablecoin_metrics_all (per-(address, contract,
                           date); COUNT(DISTINCT from_address) per contract-day mirrors
                           parity_index legacy DAU query).
-      - nextgen_scrubbed: agg_daily_evm_token_address_metrics cube, COUNT(DISTINCT
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type cube, COUNT(DISTINCT
                           from_address) filtered to labeled_transfer_type NOT IN
                           ('mint','burn') — mirrors the legacy `_all` arm DAU (which
                           drops mint/burn transitively via upstream volume-zeroing).
@@ -51,7 +51,7 @@
 {%- set parity_status   = read_validation_threshold('comparison', 'metrics.stablecoin_dau', 'parity_status') %}
 
 {# DAU is per-(date, contract). The address-grain cube
-   agg_daily_evm_token_address_metrics carries from_address in its grain, so
+   agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type carries from_address in its grain, so
    COUNT(DISTINCT from_address) at (block_date, contract_address) collapses
    correctly across labeled_transfer_type — the cube is the canonical materialized
    source. Re-pointing here aligns with the cube-as-source-of-truth pattern (#4559)

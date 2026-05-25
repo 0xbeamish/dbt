@@ -10,7 +10,7 @@
     Sources at chain×transfer_type grain (post 2026-05-20 Phase 4 flavor-pair extension):
       - legacy:           NULL (legacy `fact_<chain>_stablecoin_metrics_all` has NO
                           transfer_type decomposition).
-      - nextgen_scrubbed: agg_daily_evm_token_metrics_chain_transfer_type.transfer_count_scrubbed
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type.transfer_count_scrubbed
                           (legacy `_all` filter set `amount_usd_legacy > 0` baked into cube;
                           NO mint/burn carve-out — transfer_type IS in the grain).
       - nextgen_raw:      same cube, .transfer_count_raw (full universe, no filters).

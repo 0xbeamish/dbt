@@ -12,7 +12,7 @@
                           transfer_type decomposition; per-transfer-type DAU cannot be
                           derived from per-address legacy rows without ad-hoc per-row
                           classification — out of scope for this view).
-      - nextgen_scrubbed: agg_daily_evm_token_metrics_chain_transfer_type.unique_senders_scrubbed
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type.unique_senders_scrubbed
                           (legacy `_all` filter set `amount_usd_legacy > 0` applied via
                           CASE-WHEN against from_address — DISTINCT count is grain-correct
                           per (chain, transfer_type)).

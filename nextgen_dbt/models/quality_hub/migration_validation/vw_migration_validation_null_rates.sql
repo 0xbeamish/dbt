@@ -12,7 +12,7 @@
     The token_symbol NULL pattern is the #4240 signature.
 
     Source: vw_evm_token_transfers_labeled (row-grain) — has both amount_usd and
-    token_symbol exposed. The cube `agg_daily_evm_token_transfer_metrics` carries
+    token_symbol exposed. The cube `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` carries
     transfer_volume_usd as a SUM, so its NULL signal is non-meaningful at cube grain
     (a partition with a single non-NULL row would mask underlying NULLs); track the
     pre-sum amount_usd column on the labeled view instead.

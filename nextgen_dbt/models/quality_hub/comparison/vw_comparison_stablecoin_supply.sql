@@ -11,19 +11,24 @@
     each source CTE SELECTs from the upstream metrics-mart cube (or LEGACY_PROD / coingecko
     source for the non-nextgen arms). No SUM/COUNT against the labeled view here. The
     re-derivation that lived in the nextgen CTE pre-thinning has been folded into
-    `agg_daily_evm_token_supply` (Akhil's Phase 2.2 supply cube, post-ART-7631).
+    `agg_daily_evm_supply_metrics_chain_contract` (Akhil's Phase 2.2 supply cube, post-ART-7631).
 
-    Source dispatch (master plan §1.6 hybrid; supply has external arm — see Lens V1 §3.3):
-      - legacy:   agg_daily_stablecoin_breakdown_with_labels_silver
-                  (per-(address, contract, chain, date); SUMmed per contract-day at the
-                   source layer — legacy is per-address grain so this rollup is consistent
-                   with how legacy publishes "stablecoin_supply")
-      - nextgen:  agg_daily_evm_token_supply (production cube; supply_usd column at
-                  per-(date, chain, contract, asset_class) grain)
-      - parity:   parity_agg_daily_evm_token_supply (Peter's parallel work on the same PR
-                  branch; will land as a follow-up commit if not present at parse time)
-      - external: vw_coingecko_daily_token_observations_by_chain
-                  (peg value = price_usd × circulating_supply at (date, chain, contract))
+    Source dispatch (post wide-cube cutover + post component-enumeration cutover; supply
+    has external arm — see Lens V1 §3.3):
+      - legacy:           agg_daily_stablecoin_breakdown_with_labels_silver
+                          (per-(address, contract, chain, date); SUMmed per contract-day at
+                          the source layer — legacy is per-address grain so this rollup is
+                          consistent with how legacy publishes "stablecoin_supply" — and
+                          already excludes reserves via the stablecoin_metrics_automatic_labels
+                          macro, so its value IS circulating-style)
+      - nextgen_raw:      agg_daily_evm_supply_metrics_chain_contract.total_supply_usd
+                          (full universe — every holder counted, no component exclusions)
+      - nextgen_scrubbed: same cube — view-derived circulating_supply via the
+                          `circulating_residual` macro (`total - bridged - treasury -
+                          premint - peg_stability - wrap_mint`); replaces the prior
+                          parity-cube arm
+      - external:         vw_coingecko_daily_token_observations_by_chain
+                          (peg value = price_usd × circulating_supply at (date, chain, contract))
 
     Status semantics for source='external' rows: rel_diff_vs_lg comparison vs legacy treats
     legacy as the canonical reference, matching the lg-vs-nx and ext-vs-lg axes; the cube

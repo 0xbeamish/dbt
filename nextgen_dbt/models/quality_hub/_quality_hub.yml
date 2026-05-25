@@ -36,7 +36,7 @@ models:
     description: |
       Row-presence drift per (date, universe, chain) between the legacy A path
       (`fact_<chain>_stablecoin_metrics_all`) and the nextgen C path
-      (`agg_daily_evm_token_transfer_metrics`) over the trailing 30 days. One row per
+      (`agg_daily_evm_transfer_metrics_chain_contract_transfer_type`) over the trailing 30 days. One row per
       (block_date, universe, chain) with breakdown counts as columns. b_only_count
       = legacy-only (A-only) contracts; c_only_count = nextgen-only contracts;
       both_count = present on both sides. b/c key naming follows the threshold YAML
@@ -97,7 +97,7 @@ models:
       Daily roll-up of migration_validation signals — one row per signal-day-grain.
       Status ∈ {pass, warn, fail, info}. Includes the dbt#4469
       actual_legacy_vs_parity_drift A-vs-B rollup across transfer_volume_all,
-      transfer_volume_p2p, transfer_count, and DAU.
+      transfer_count, and DAU.
     columns:
       - name: run_date
         tests:

@@ -14,7 +14,7 @@
                           is stablecoin_daily_txns; stablecoin_transfer_count is the
                           hub-facing metric name — see models/legacy_sources.yml:239-241
                           recurrence-prevention comment from PR #4447.)
-      - nextgen_scrubbed: agg_daily_evm_token_metrics_by_entity.transfer_count_scrubbed
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_protocol_transfer_type.transfer_count_scrubbed
                           SUM-across-transfer_type. Cube column already bakes legacy
                           `_all` filter set (amount_usd_legacy > 0).
       - nextgen_raw:      same cube, transfer_count_raw SUM-across-transfer_type.

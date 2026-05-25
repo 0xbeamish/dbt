@@ -11,7 +11,7 @@
       - legacy:           fact_ethereum_stablecoin_metrics_all + JOIN to
                           gold_protocol_contracts.artemis_protocol_id, then
                           SUM(stablecoin_transfer_volume) GROUP BY entity-day.
-      - nextgen_scrubbed: agg_daily_evm_token_metrics_by_entity.transfer_volume_usd_scrubbed
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_protocol_transfer_type.transfer_volume_usd_scrubbed
                           SUM-across-transfer_type (cube emits per-(entity, transfer_type);
                           entity-grain rollup sums additive columns across transfer_type).
                           Cube column already bakes legacy `_all` filter set

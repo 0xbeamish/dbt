@@ -10,7 +10,7 @@
 {#
     Coverage shape — row-presence drift between the legacy A path
     (`fact_<chain>_stablecoin_metrics_all`) and the nextgen C path
-    (`agg_daily_evm_token_transfer_metrics`) per (block_date, universe, chain) over
+    (`agg_daily_evm_transfer_metrics_chain_contract_transfer_type`) per (block_date, universe, chain) over
     the trailing 30 days.
 
     Surfaces b_only / c_only counts during cube swap windows. Names follow the

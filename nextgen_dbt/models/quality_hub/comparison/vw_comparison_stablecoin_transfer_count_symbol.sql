@@ -11,9 +11,9 @@
     Sources at symbol grain (post 2026-05-20 Phase 2 flavor-pair extension):
       - legacy:           fact_ethereum_stablecoin_metrics_all
                           (sum stablecoin_daily_txns across address-rows per contract-day)
-      - nextgen_scrubbed: agg_daily_evm_token_metrics_symbol.transfer_count_scrubbed
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_symbol.transfer_count_scrubbed
                           (legacy `_all` filter set + mint/burn exclusion baked into the cube)
-      - nextgen_raw:      agg_daily_evm_token_metrics_symbol.transfer_count_raw
+      - nextgen_raw:      agg_daily_evm_transfer_metrics_symbol.transfer_count_raw
                           (full universe, no filters)
 
     Key shape: emits `chain='ethereum'` literal + per-contract `contract_address` to fit

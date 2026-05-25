@@ -20,22 +20,26 @@
     previously re-derived against `vw_evm_token_transfers_labeled` and
     `vw_evm_address_balances_labeled` directly — that re-derivation has been moved to
     the metrics layer:
-      - dau_nextgen → SELECT unique_senders FROM agg_daily_evm_transfer_metrics_chain_asset_class (existing
-        chain-grain transfer cube; unique_senders is COUNT(DISTINCT from_address) at
-        chain grain, deduplicated across contracts)
-      - holders_nextgen → SELECT holder_count FROM agg_daily_evm_supply_metrics_chain_asset_class (new
-        chain-grain supply+holder cube created in this PR; holder_count is
-        COUNT(DISTINCT address) WHERE balance_native > 0 deduplicated across contracts)
-      - dau_parity → SELECT unique_senders FROM parity_agg_daily_evm_transfer_metrics_chain_asset_class
-        (chain-grain parity DAU cube; sibling of agg_daily_evm_transfer_metrics_chain_asset_class — applies
-        legacy `_all` filter chain inside the cube via the legacy_all_filter macro).
+      - dau_nextgen_raw → SELECT unique_senders_raw FROM agg_daily_evm_transfer_metrics_chain_asset_class
+        (existing chain-grain transfer cube; unique_senders_raw is COUNT(DISTINCT from_address) at
+        chain grain across the full universe, deduplicated across contracts)
+      - dau_nextgen_scrubbed → SELECT unique_senders_scrubbed FROM same cube (replaces the
+        prior parity-cube arm — legacy `_all` filter chain applied at cube build time via the
+        legacy_all_filter macro produces the same value the separate parity cube used to ship)
+      - holders_nextgen_raw → SELECT total_holders FROM agg_daily_evm_supply_metrics_chain_asset_class
+        (chain-grain supply cube; total_holders is COUNT(DISTINCT address) WHERE balance_native > 0
+        deduplicated across contracts — full universe)
+      - holders_nextgen_scrubbed → same cube — circulating_residual('holders') macro derives
+        `total_holders - bridged_holders - treasury_holders - premint_holders - peg_stability_holders
+        - wrap_mint_holders` at view time (component-enumeration redesign supersedes the prior
+        `holder_count_scrubbed` flavor column).
       - holders_legacy / dau_legacy → still source legacy facts (LEGACY_PROD) since
         legacy has no chain-grain pre-aggregated table; the COUNT here IS the rollup
         from per-address legacy grain, not a re-computation. Acceptable per quality_hub
         principle (legacy is an external source, not a metric we control).
 
     Per-metric grain dispatch (master plan §1.6 hybrid + Lens V1 §3.2):
-      - sum-additive metrics (transfer_volume_{all,p2p}, transfer_count, supply): roll up
+      - sum-additive metrics (transfer_volume_all, transfer_count, supply): roll up
         contract-grain rows via SUM. Diffs recomputed at chain grain (NOT inherited from
         contract diffs).
       - non-additive metrics (dau, tokenholder_count): COUNT(DISTINCT) at chain grain
@@ -68,7 +72,7 @@ with stablecoin_universe as (
 ),
 
 -- ===========================================================================
--- Sum-additive arm: transfer_volume_{all,p2p}, transfer_count + supply via
+-- Sum-additive arm: transfer_volume_all, transfer_count + supply via
 -- contract-cube rollup
 -- ===========================================================================
 sum_additive as (
@@ -87,7 +91,6 @@ sum_additive as (
     from {{ ref('agg_comparison_chain_contract_date') }}
     where metric in (
         'stablecoin_transfer_volume_all',
-        'stablecoin_transfer_volume_p2p',
         'stablecoin_transfer_count',
         'stablecoin_supply'
     )
@@ -227,8 +230,9 @@ dau_legacy as (
    The pre-thinning CTEs joined `stablecoin_universe` (from get_stablecoin_contracts)
    to restrict to the comparison universe's per-contract scope. The cube-sourced
    CTEs do NOT re-apply that filter — the upstream chain-grain cubes
-   (agg_daily_evm_transfer_metrics_chain_asset_class, parity_agg_daily_evm_transfer_metrics_chain_asset_class,
-   agg_daily_evm_supply_metrics_chain_asset_class) all carry the v1 cheat filter
+   (agg_daily_evm_transfer_metrics_chain_asset_class + agg_daily_evm_supply_metrics_chain_asset_class —
+   parity siblings retired in the wide-cube cutover; their surface is now the `_scrubbed`
+   column on the production cube) all carry the v1 cheat filter
    `WHERE token_asset_class = 'stablecoin'` at build time, and the comparison
    universe is exactly the set of stablecoin contracts. On v1 scope the two
    filters are identical; SELECTing `token_asset_class = 'stablecoin'` from the
@@ -509,7 +513,6 @@ select
     case
         when metric in (
             'stablecoin_transfer_volume_all',
-            'stablecoin_transfer_volume_p2p',
             'stablecoin_transfer_count',
             'stablecoin_dau'
         ) then status_legacy_vs_scrubbed
@@ -535,7 +538,6 @@ select
     case
         when metric in (
             'stablecoin_transfer_volume_all',
-            'stablecoin_transfer_volume_p2p',
             'stablecoin_transfer_count',
             'stablecoin_dau'
         ) then status_legacy_vs_scrubbed

@@ -7,22 +7,25 @@
     Migration-validation comparison view — stablecoin transfer volume (all branch)
     per (block_date, chain, contract_address). Long-form: one row per source.
 
-    Source dispatch (dbt#4469 three-way contract):
-      - legacy:  fact_ethereum_stablecoin_metrics_all
-                 (sum stablecoin_transfer_volume across address-rows per contract-day)
-      - parity:  parity_agg_daily_evm_token_transfer_metrics
-                 (legacy methodology applied to the nextgen substrate)
-      - nextgen: agg_daily_evm_token_transfer_metrics
-                 (raw new-flow cube; intentional methodology differences live here)
+    Source dispatch (post-wide-cube cutover — parity surface folded into the production
+    cube via paired `_raw` + `_scrubbed` columns; separate parity cube retired):
+      - legacy:           fact_ethereum_stablecoin_metrics_all
+                          (sum stablecoin_transfer_volume across address-rows per contract-day)
+      - nextgen_scrubbed: agg_daily_evm_transfer_metrics_chain_contract_transfer_type
+                          (`transfer_volume_usd_scrubbed` column — legacy `_all` methodology
+                          applied at the cube layer; replaces the prior parity-cube arm)
+      - nextgen_raw:      same cube, `transfer_volume_usd_raw` column
+                          (full universe; intentional methodology divergences surface here)
 
     Status semantics — warn × 5 = fail per master plan §F-RECON (Bolton reconciliation):
-      - source='legacy':  rel_diff_vs_lg=0, status='pass' (canonical reference)
-      - source='parity':  rel_diff_vs_lg = |parity-lg| / max(|lg|,|parity|)
-                          status thresholded against warn_relative / fail_relative,
-                          with absolute_floor as the noise-floor short-circuit. This is
-                          the primary A↔B signal.
-      - source='nextgen': rel_diff_vs_lg = |nx-lg| / max(|lg|,|nx|), diagnostic only.
-                          status='info' when either side null (one source missing the day).
+      - source='legacy':           rel_diff_vs_lg=0, status='pass' (canonical reference)
+      - source='nextgen_scrubbed': primary A↔B signal — rel_diff_vs_lg = |scrubbed-lg| /
+                                   max(|lg|,|scrubbed|), thresholded against warn_relative /
+                                   fail_relative, with absolute_floor as the noise-floor
+                                   short-circuit
+      - source='nextgen_raw':      diagnostic only — rel_diff_vs_lg = |raw-lg| /
+                                   max(|lg|,|raw|); status='info' when either side null
+                                   (one source missing the day)
 
     parity_status mirrors metrics_parity_index.yml — UX renders an "unratified" badge
     for pending_phase_2 rows. Phase 1.5 ETH-only.
