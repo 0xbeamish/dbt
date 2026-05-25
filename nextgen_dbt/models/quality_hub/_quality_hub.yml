@@ -63,18 +63,11 @@ models:
       - name: null_count
       - name: null_rate
 
-  - name: vw_migration_validation_watermarks
-    description: |
-      Per-consumer watermark age vs current_timestamp. Sourced from
-      CORE.REGISTRY.metadata_recency.
-    columns:
-      - name: consumer_model
-      - name: chain
-      - name: dimension_name
-      - name: synced_through_ts
-      - name: last_synced_at
-      - name: age_hours
-      - name: consumer_class
+  # vw_migration_validation_watermarks retired alongside the /pipeline page
+  # decom (dbt#5127 + artemis-quality-hub#704). The view sourced CORE.REGISTRY.metadata_recency
+  # for the /pipeline watermarks panel; with /pipeline decomissioned the view has no
+  # consumer. int_metadata_recency itself stays — it has many non-/pipeline consumers
+  # across the core/evm + metrics cube post-hook surfaces.
 
   # parity_cube_diff + three_way_token_transfer + three_way_dau retired alongside
   # parity_* cubes (wide-cube cutover). Comparison surface unified onto
@@ -92,29 +85,13 @@ models:
       - name: severity
       - name: finding_count
 
-  - name: agg_migration_validation_summary
-    description: |
-      Daily roll-up of migration_validation signals — one row per signal-day-grain.
-      Status ∈ {pass, warn, fail, info}. Includes the dbt#4469
-      actual_legacy_vs_parity_drift A-vs-B rollup across transfer_volume_all,
-      transfer_count, and DAU.
-    columns:
-      - name: run_date
-        tests:
-          - not_null
-      - name: signal_key
-        tests:
-          - not_null
-      - name: grain_keys_hash
-        tests:
-          - not_null
-      - name: value
-      - name: threshold_warn
-      - name: threshold_fail
-      - name: status
-        tests:
-          - accepted_values:
-              values: ['pass', 'warn', 'fail', 'info']
+  # agg_migration_validation_summary entry retired alongside the /pipeline page decom
+  # (dbt#5127 + artemis-quality-hub#704). The schema entry was a forward-reference to a
+  # roll-up cube that was never built — Phase 1 scaffolding for a /pipeline-only signal
+  # feed into agg_quality_hub_summary. The migration_validation module value remains in
+  # agg_quality_hub_summary.module accepted_values because the surviving
+  # vw_migration_validation_* views (legacy_vs_raw_agreement, coverage_shape,
+  # null_rates, audit_findings) still emit it.
 
   # ---------- External pegs module ----------
 

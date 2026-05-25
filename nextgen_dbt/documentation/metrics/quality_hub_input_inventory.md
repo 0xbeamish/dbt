@@ -39,8 +39,7 @@ nextgen_dbt/models/quality_hub/
     ├── vw_migration_validation_audit_findings.sql
     ├── vw_migration_validation_coverage_shape.sql
     ├── vw_migration_validation_legacy_vs_raw_agreement.sql
-    ├── vw_migration_validation_null_rates.sql
-    └── vw_migration_validation_watermarks.sql
+    └── vw_migration_validation_null_rates.sql
 ```
 
 Materialized aggregates (`agg_*`) land at `CORE.QUALITY_HUB.*`. Comparison views (`vw_*`) are inlined by Snowflake at compile time, so the partition-pruning and predicate-pushdown of the underlying base table flow through them.
@@ -97,7 +96,6 @@ These views audit the `_raw` ↔ legacy agreement of `fact_evm_token_transfers` 
 | `vw_migration_validation_coverage_shape` | `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` + `gold_protocol_contracts` + `LEGACY_PROD.fact_ethereum_stablecoin_metrics_all` |
 | `vw_migration_validation_legacy_vs_raw_agreement` | `agg_comparison_chain_contract_date` |
 | `vw_migration_validation_null_rates` | `vw_evm_token_transfers_labeled` |
-| `vw_migration_validation_watermarks` | `int_metadata_recency` |
 
 ---
 
@@ -122,7 +120,6 @@ Five cubes carry the QH-comparable signal. All five emit paired `_raw` + `_scrub
 | `vw_coingecko_daily_token_observations_by_chain` | `vw_comparison_stablecoin_supply`, `vw_external_peg_stablecoin_supply` | CoinGecko-by-chain supply observations (external peg anchor). |
 | `vw_evm_token_transfers_labeled` | `vw_migration_validation_null_rates` | Diagnostic labeled view for null-rate auditing of the token-transfers extraction. Not used for the live QH comparisons themselves (which go through the metrics cubes). |
 | `gold_protocol_contracts` | `vw_comparison_chain_contract_date_enriched`, `vw_migration_validation_coverage_shape` | Contract dim enrichment (protocol, peg-stability mechanism, etc.). |
-| `int_metadata_recency` | `vw_migration_validation_watermarks` | Detection-system watermarks for the token-transfers pipeline. |
 
 ### Legacy sources (in `LEGACY_PROD`)
 
@@ -159,7 +156,6 @@ Migration-validation lane (parallel, scaffolding only):
 METRICS.EVM.daily_transfer_metrics_chain_contract_transfer_type ──▶ vw_migration_validation_coverage_shape
 agg_comparison_chain_contract_date ────────▶ vw_migration_validation_legacy_vs_raw_agreement
 vw_evm_token_transfers_labeled ────────────▶ vw_migration_validation_null_rates
-int_metadata_recency ──────────────────────▶ vw_migration_validation_watermarks
 ```
 
 ---

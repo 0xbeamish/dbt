@@ -56,8 +56,8 @@ Decomposed into five testable properties:
 | # | Property | Where implemented | Where validated |
 |---|---|---|---|
 | **P1** | Many blockchains, one core pipeline | `macros/config/evm_chains_config.sql:19` + `macros/evm/build_evm_union_all_sql.sql` | `quality_hub/comparison/vw_comparison_*` |
-| **P2** | Smart detection → conditional incremental / full-refresh per chain | `models/core/evm/fact_evm_decoded_events.sql:80-189` + `:241-280` (Phase 1b execute block) | `vw_migration_validation_watermarks` |
-| **P3** | Dim-change detection + conditional backfill | `macros/incremental/create_detected_events_bridge.sql` + `macros/snowflake/hooks/update_metadata_recency.sql` | `vw_migration_validation_watermarks` + `metadata_recency` table |
+| **P2** | Smart detection → conditional incremental / full-refresh per chain | `models/core/evm/fact_evm_decoded_events.sql:80-189` + `:241-280` (Phase 1b execute block) | `CORE.REGISTRY.metadata_recency` |
+| **P3** | Dim-change detection + conditional backfill | `macros/incremental/create_detected_events_bridge.sql` + `macros/snowflake/hooks/update_metadata_recency.sql` | `metadata_recency` table |
 | **P4** | Robust + efficient metric calculation | `models/metrics/cubes/*.sql` (production) + `models/metrics/parity/*.sql` (legacy methodology) | `tests/metrics/compare_<chain>_stablecoin_volume.sql` + `quality_hub/comparison/` |
 | **P5** | Stablecoin-first | `macros/metrics/get_stablecoin_contracts.sql` + `token_asset_class='stablecoin'` filter | `tests/metrics/stablecoin_universe_drift.sql` |
 
@@ -586,10 +586,8 @@ See `models/quality_hub/migration_validation/CLAUDE.md` for the dispatch.
 | `vw_migration_validation_three_way_token_transfer` | All three axes for token transfers (per contract) |
 | `vw_migration_validation_three_way_dau` | All three axes for DAU |
 | `vw_migration_validation_parity_cube_diff` | B vs C (parity vs nextgen) drilldown |
-| `vw_migration_validation_watermarks` | Reads `CORE.REGISTRY.metadata_recency`; surfaces watermark age |
 | `vw_migration_validation_null_rates` | NULL rates per cube column |
 | `vw_migration_validation_audit_findings` | Pending PR #4088 — currently 0-row scaffold |
-| `agg_migration_validation_summary` | Rolls up signals into (run_date, signal_key, grain_keys_hash, status) |
 
 ### 7.4 What quality hub solves that tests don't
 
@@ -693,7 +691,7 @@ When something goes wrong, start here. Each row points to the deep-dive doc.
 | New chain not showing up in metric cubes | Missing from `metrics_enabled_chains()` (Phase B not yet expanded) | `grep -n <chain> macros/config/evm_chains_config.sql` near line 103 | `nextgen_dbt/CLAUDE.md` "Gate-macro lifecycle" |
 | New event signature decoded but not in `fact_evm_token_transfers` | Either decoded_events hasn't run, or event_detection is off and historical hasn't backfilled | Check `CORE.REGISTRY.metadata_recency` for both consumers' watermarks | `nextgen_dbt/CLAUDE.md` "Detection System" |
 | `unique_senders` doesn't match between cube and labeled view | Expected — sum-additivity violation. Read distinct counts from labeled view, not cube | n/a | §5.4 of this doc |
-| Watermark frozen on existing chain | `enable_event_detection` is off (expected). Watermarks only advance for new chains when detection disabled | Check `vw_migration_validation_watermarks` | §4.4 of this doc |
+| Watermark frozen on existing chain | `enable_event_detection` is off (expected). Watermarks only advance for new chains when detection disabled | Query `CORE.REGISTRY.metadata_recency` directly for per-consumer watermarks | §4.4 of this doc |
 | Detection appears to backfill the entire dim | Dim was full-refreshed; ratio detection should skip. If it didn't skip, that's a bug | Check Phase 1b execute block log output | §4.5 of this doc |
 | `--full-refresh` silently did nothing | `allow_full_refresh_*` var was not set (this is correct behavior — Pattern 5 working as intended) | n/a | §3.5 of this doc |
 | Compile-time error "no such ref" in a per-chain Gold model | Chain not in `evm_chains_config()` with the right `enabled_facts` | `grep <chain> macros/config/evm_chains_config.sql` | `overview/CHAIN_FACT_TABLE_DIRECTORY.md` |
