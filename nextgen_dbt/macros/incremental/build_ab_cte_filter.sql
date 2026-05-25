@@ -29,7 +29,7 @@
     backfill_targets_table=none
 ) %}
     {#- Defensive shape enforcement: fail loud if caller passed a bare string or mapping. -#}
-    {%- set only_run_chains = require_chain_list(only_run_chains, 'only_run_chains') -%}
+    {%- set only_run_chains = require_string_list(only_run_chains, 'only_run_chains') -%}
 
     {%- set prefix = table_alias ~ "." if table_alias else "" -%}
 

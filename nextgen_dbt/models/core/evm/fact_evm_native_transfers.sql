@@ -3,7 +3,7 @@
 {# Rollout gate — default to native_transfers_enabled_chains(); runtime var wins.
    Mirrors the address_balances_enabled_chains() pattern. Remove the macro once all chains
    are validated (same lifecycle as token_transfers_enabled_chains did). #}
-{%- set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') -%}
+{%- set only_run_chains = require_string_list(var('only_run_chains', []), 'only_run_chains') -%}
 {%- do validate_chain_names(only_run_chains, 'only_run_chains') -%}
 {%- if only_run_chains | length == 0 -%}
     {%- set only_run_chains = native_transfers_enabled_chains() -%}
@@ -12,7 +12,7 @@
 {# Force-backfill var — OR-widens the CTE and DELETE predicate to include all history for
    named chains (e.g. when a chain switches from tx_value → traces source and requires a
    full-history rewrite). Mirrors the fully_backfill_chains pattern in fact_evm_token_transfers. #}
-{%- set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') -%}
+{%- set fully_backfill_chains = require_string_list(var('fully_backfill_chains', []), 'fully_backfill_chains') -%}
 {%- do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') -%}
 
 {# Derive the list of trace-enabled chain names from evm_chains_config(). Same idiom as

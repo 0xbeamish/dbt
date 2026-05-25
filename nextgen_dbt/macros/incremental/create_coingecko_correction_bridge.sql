@@ -40,7 +40,7 @@
 
 {% macro create_coingecko_correction_bridge(table_name) %}
     {% set enable_detection = var('enable_coingecko_correction_detection', false) %}
-    {% set manual_backfill = var('fully_backfill_coingecko_ids', []) %}
+    {% set manual_backfill = require_string_list(var('fully_backfill_coingecko_ids', []), 'fully_backfill_coingecko_ids') %}
 
     {% if enable_detection and execute %}
         {#

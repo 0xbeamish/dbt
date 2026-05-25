@@ -24,9 +24,9 @@
 
 {% macro build_chain_contract_date_pred_filter(lookback_days, fully_backfill_chains=[], fully_backfill_contracts=[], only_run_chains=[], detected_events_table=none) %}
     {#- Defensive shape enforcement: fail loud if caller passed a bare string or mapping. -#}
-    {%- set fully_backfill_chains = require_chain_list(fully_backfill_chains, 'fully_backfill_chains') -%}
-    {%- set only_run_chains = require_chain_list(only_run_chains, 'only_run_chains') -%}
-    {%- set fully_backfill_contracts = require_contract_list(fully_backfill_contracts, 'fully_backfill_contracts') -%}
+    {%- set fully_backfill_chains = require_string_list(fully_backfill_chains, 'fully_backfill_chains') -%}
+    {%- set only_run_chains = require_string_list(only_run_chains, 'only_run_chains') -%}
+    {%- set fully_backfill_contracts = require_string_list(fully_backfill_contracts, 'fully_backfill_contracts') -%}
 
     {%- if lookback_days is none -%}
         {%- if only_run_chains|length > 0 -%}

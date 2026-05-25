@@ -25,12 +25,12 @@
 {% set _raw_lookback = get_lookback_days() %}
 {% set _protected = flags.FULL_REFRESH and not var("allow_full_refresh_tvm_address_balances", false) %}
 {% set lookback_days = 3 if (_protected and _raw_lookback is none) else _raw_lookback %}
-{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% set fully_backfill_chains = require_string_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
 {% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
-{% set fully_backfill_contracts = require_contract_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') %}
+{% set fully_backfill_contracts = require_string_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') %}
 {% do validate_contract_addresses(fully_backfill_contracts, 'fully_backfill_contracts') %}
-{% set fully_backfill_addresses = var('fully_backfill_addresses', []) %}
-{%- set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') -%}
+{% set fully_backfill_addresses = require_string_list(var('fully_backfill_addresses', []), 'fully_backfill_addresses') %}
+{%- set only_run_chains = require_string_list(var('only_run_chains', []), 'only_run_chains') -%}
 {%- do validate_chain_names(only_run_chains, 'only_run_chains') -%}
 
 {# --- Phase 1b: New chain detection (execute-time only) --- #}

@@ -6,7 +6,7 @@
 
     Implementation choice: read seed via `ref('protocol_contracts_seed')` at
     execute time. At parse time (config blocks, on-run-start hooks), this
-    macro is a no-op — Layer 1 shape check (require_contract_list) still
+    macro is a no-op — Layer 1 shape check (require_string_list) still
     applies, so bare-string misuse is caught at parse. Enum-typo misuse
     is caught at execute (`dbt run`), not at `dbt compile`.
 
@@ -15,14 +15,14 @@
     which doesn't exist today. Future work tracked separately.
 
     Args:
-      contract_list: list[str] — already shape-validated by require_contract_list.
+      contract_list: list[str] — already shape-validated by require_string_list.
       var_name: str — for error message.
 
     Returns:
       contract_list (pass-through on success); raises compiler_error otherwise.
 
-    Usage immediately after require_contract_list:
-      {% set fully_backfill_contracts = require_contract_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') %}
+    Usage immediately after require_string_list:
+      {% set fully_backfill_contracts = require_string_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') %}
       {% do validate_contract_addresses(fully_backfill_contracts, 'fully_backfill_contracts') %}
 -#}
 {%- if contract_list | length == 0 -%}

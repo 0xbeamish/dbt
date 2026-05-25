@@ -1,11 +1,11 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=7) %}
-{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% set fully_backfill_chains = require_string_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
 {% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
 
 {# Rollout gate — default to metrics_enabled_chains(); runtime var wins.
    Lifecycle parity with native_transfers_enabled_chains; remove macro once all chains validate. #}
-{%- set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') -%}
+{%- set only_run_chains = require_string_list(var('only_run_chains', []), 'only_run_chains') -%}
 {%- do validate_chain_names(only_run_chains, 'only_run_chains') -%}
 {%- if only_run_chains | length == 0 -%}
     {%- set only_run_chains = metrics_enabled_chains() -%}

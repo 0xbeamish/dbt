@@ -5,7 +5,7 @@
     Fails loud on unknown names with the full canonical set in the error
     message.
 
-    Why this exists: even with require_chain_list ensuring a list, an operator
+    Why this exists: even with require_string_list ensuring a list, an operator
     can still pass a typo'd chain name (`['eth']` instead of `['ethereum']`).
     The downstream macros would emit valid-shape SQL that matches zero rows in
     the chain dim — same silent no-op outcome via a different vector. Enum
@@ -18,14 +18,14 @@
     Empty list is the "all chains" sentinel — return immediately.
 
     Args:
-      chain_list: list[str] — already shape-validated by require_chain_list.
+      chain_list: list[str] — already shape-validated by require_string_list.
       var_name: str — for error message.
 
     Returns:
       chain_list (pass-through on success); raises compiler_error otherwise.
 
-    Usage immediately after require_chain_list:
-      {% set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+    Usage immediately after require_string_list:
+      {% set only_run_chains = require_string_list(var('only_run_chains', []), 'only_run_chains') %}
       {% do validate_chain_names(only_run_chains, 'only_run_chains') %}
 -#}
 {%- if chain_list | length == 0 -%}

@@ -7,7 +7,7 @@
    predicate macro doesn't emit the dim ref either, so this hint is the
    single source of truth for the gold_protocol_contracts dependency. #}
 {% set lookback_days = get_lookback_days(default_days=7) %}
-{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% set fully_backfill_chains = require_string_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
 {% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
 
 {# Rollout gate — default to metrics_enabled_chains(); runtime var wins.
@@ -17,7 +17,7 @@
    `contract_address`), so SELECT DISTINCT chain FROM {{ this }} would parse-fail. The gate
    alone restricts the source CTE via build_chain_in_clause on the labeled view's `chain`
    column — sufficient to scope output to ETH at the source. #}
-{%- set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') -%}
+{%- set only_run_chains = require_string_list(var('only_run_chains', []), 'only_run_chains') -%}
 {%- do validate_chain_names(only_run_chains, 'only_run_chains') -%}
 {%- if only_run_chains | length == 0 -%}
     {%- set only_run_chains = metrics_enabled_chains() -%}

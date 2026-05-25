@@ -166,7 +166,7 @@ This convention is consistent with `vw_evm_token_transfers_labeled.chain` and th
 
 The three list-typed chain-scope vars (`only_run_chains`, `fully_backfill_chains`, `fully_backfill_contracts`) are enforced at compile time by two layers of validation. **Bare-string `--vars` payloads, mappings, and typo'd chain names now fail loud at `dbt compile`** rather than silently producing zero-row output via Jinja character-iteration over the bare string.
 
-**Layer 1 — shape (`require_chain_list` / `require_contract_list`):**
+**Layer 1 — shape (`require_string_list` / `require_string_list`):**
 - Empty string / `none` / `[]` → `[]` (the "all chains" sentinel; same as before)
 - list / tuple → identity (still a list)
 - bare string (`"ethereum"`) → **compiler error** with corrective `--vars` hint
@@ -181,17 +181,17 @@ The three list-typed chain-scope vars (`only_run_chains`, `fully_backfill_chains
 **Canonical caller pattern at every model var-read site:**
 
 ```jinja
-{% set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+{% set only_run_chains = require_string_list(var('only_run_chains', []), 'only_run_chains') %}
 {% do validate_chain_names(only_run_chains, 'only_run_chains') %}
 
-{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% set fully_backfill_chains = require_string_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
 {% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
 
-{% set fully_backfill_contracts = require_contract_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') %}
+{% set fully_backfill_contracts = require_string_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') %}
 {% do validate_contract_addresses(fully_backfill_contracts, 'fully_backfill_contracts') %}
 ```
 
-**`apply_metrics_chain_presence_detection` caveat:** this macro mutates `fully_backfill_chains` in place via `.append()` — the canonical parse-time-widening mechanism. Calling `require_chain_list` *inside* the macro would return a new list and break the mutation propagation. Callers normalize at the var-read site BEFORE invoking the macro; the macro itself does NOT normalize. Test lock: `macros/tests/test_apply_metrics_chain_presence_detection.sql`.
+**`apply_metrics_chain_presence_detection` caveat:** this macro mutates `fully_backfill_chains` in place via `.append()` — the canonical parse-time-widening mechanism. Calling `require_string_list` *inside* the macro would return a new list and break the mutation propagation. Callers normalize at the var-read site BEFORE invoking the macro; the macro itself does NOT normalize. Test lock: `macros/tests/test_apply_metrics_chain_presence_detection.sql`.
 
 **Operator misuse → compile error examples:**
 
@@ -206,7 +206,7 @@ The three list-typed chain-scope vars (`only_run_chains`, `fully_backfill_chains
 - `documentation/plans/2026-04-22-metrics-mart-v1.md` §1.0 + §"Phase 1.0 macro" — Path A spec.
 - `macros/tests/test_chain_date_range_pred_filter.sql` — predicate-side unit tests (10 cases).
 - `macros/tests/test_build_chain_in_clause.sql` — CTE-helper unit tests (6 cases).
-- `macros/tests/test_require_chain_list.sql` + `test_require_contract_list.sql` + `test_validate_chain_names.sql` + `test_validate_contract_addresses.sql` — Layer 1/2 validator unit tests (PR #4944).
+- `macros/tests/test_require_string_list.sql` + `test_require_string_list.sql` + `test_validate_chain_names.sql` + `test_validate_contract_addresses.sql` — Layer 1/2 validator unit tests (PR #4944).
 - `macros/tests/test_apply_metrics_chain_presence_detection.sql` — Jinja list-by-reference mutation contract lock (PR #4944).
 - Synthesis doc §B1 + §D1 (Path A reference): `~/farm-artemis-data/lumbergh/planning/2026-04-27-eth-only-rollout-synthesis.md`.
 
@@ -329,7 +329,7 @@ If someone passes `--full-refresh` without the var, the model runs as a normal 3
 
 ## `--vars` shell-quoting pitfalls
 
-dbt parses `--vars` values with PyYAML (a superset of JSON). Payload shape errors — bare strings instead of lists, mapping instead of list, unknown chain names — are caught at compile time by `require_chain_list` / `validate_chain_names` (see "Validation — fail-loud on misuse" above). The pitfalls below happen at the **shell layer**, before dbt sees the value.
+dbt parses `--vars` values with PyYAML (a superset of JSON). Payload shape errors — bare strings instead of lists, mapping instead of list, unknown chain names — are caught at compile time by `require_string_list` / `validate_chain_names` (see "Validation — fail-loud on misuse" above). The pitfalls below happen at the **shell layer**, before dbt sees the value.
 
 ### Always single-quote the `--vars` payload
 

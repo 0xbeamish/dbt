@@ -72,11 +72,11 @@
         {% do results.append({"test": "accumulating_appends", "passed": test2_passed}) %}
         {{ log("", info=true) }}
 
-        {# ----- Test 3: anti-pattern — require_chain_list returns NEW list ----- #}
-        {#- If a future contributor calls require_chain_list inside a macro that
+        {# ----- Test 3: anti-pattern — require_string_list returns NEW list ----- #}
+        {#- If a future contributor calls require_string_list inside a macro that
             relies on in-place mutation, .append() on the returned list will NOT
             propagate to the caller. This test asserts that anti-pattern. -#}
-        {{ log("TEST 3: ANTI-PATTERN — require_chain_list returns NEW list (no propagation)", info=true) }}
+        {{ log("TEST 3: ANTI-PATTERN — require_string_list returns NEW list (no propagation)", info=true) }}
         {{ log("-" * 80, info=true) }}
         {% set fbc3 = ['original'] %}
         {{ log("  before: fbc3 = " ~ fbc3, info=true) }}
@@ -84,12 +84,12 @@
         {{ log("  after:  fbc3 = " ~ fbc3, info=true) }}
         {% set test3_passed = (fbc3 == ['original']) %}
         {% if test3_passed %}
-            {{ log("  PASS — confirmed: calling require_chain_list inside breaks mutation propagation", info=true) }}
+            {{ log("  PASS — confirmed: calling require_string_list inside breaks mutation propagation", info=true) }}
             {{ log("  (this is the bug that apply_metrics_chain_presence_detection avoids)", info=true) }}
         {% else %}
-            {{ log("  FAIL — require_chain_list semantics changed; revisit mutation contract", info=true) }}
+            {{ log("  FAIL — require_string_list semantics changed; revisit mutation contract", info=true) }}
         {% endif %}
-        {% do results.append({"test": "require_chain_list_anti_pattern", "passed": test3_passed}) %}
+        {% do results.append({"test": "require_string_list_anti_pattern", "passed": test3_passed}) %}
         {{ log("", info=true) }}
 
         {# Summary #}
@@ -120,10 +120,10 @@
 
 
 {% macro _test_helper_normalize_then_append(fully_backfill_chains, chain_name) %}
-    {#- ANTI-PATTERN demonstration: require_chain_list returns a NEW list, so
+    {#- ANTI-PATTERN demonstration: require_string_list returns a NEW list, so
         appending to that copy does NOT propagate to the caller. This is the
         exact mistake apply_metrics_chain_presence_detection's docstring +
         in-body DO-NOT comment warns against. -#}
-    {%- set fully_backfill_chains = require_chain_list(fully_backfill_chains, 'fully_backfill_chains') -%}
+    {%- set fully_backfill_chains = require_string_list(fully_backfill_chains, 'fully_backfill_chains') -%}
     {%- do fully_backfill_chains.append(chain_name) -%}
 {% endmacro %}

@@ -69,8 +69,8 @@
             - `flavors/scrubbed.md` — canonical `_scrubbed` semantic
     -#}
 {#- Defensive shape enforcement: fail loud if caller passed a bare string or mapping. -#}
-{%- set fully_backfill_chains = require_chain_list(fully_backfill_chains, 'fully_backfill_chains') -%}
-{%- set only_run_chains = require_chain_list(only_run_chains, 'only_run_chains') -%}
+{%- set fully_backfill_chains = require_string_list(fully_backfill_chains, 'fully_backfill_chains') -%}
+{%- set only_run_chains = require_string_list(only_run_chains, 'only_run_chains') -%}
 -- ===========================================================================
 -- Phase 1 — read labeled view (C-priced) + COALESCE-to-1 enrichment
 -- ===========================================================================

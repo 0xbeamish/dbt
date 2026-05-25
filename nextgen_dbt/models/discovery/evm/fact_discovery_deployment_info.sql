@@ -1,7 +1,7 @@
 {% set lookback_days = get_lookback_days() %}
-{% set only_run_chains_var = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+{% set only_run_chains_var = require_string_list(var('only_run_chains', []), 'only_run_chains') %}
 {% do validate_chain_names(only_run_chains_var, 'only_run_chains') %}
-{% set fully_backfill_chains_var = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% set fully_backfill_chains_var = require_string_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
 {% do validate_chain_names(fully_backfill_chains_var, 'fully_backfill_chains') %}
 {% set factory_deploy_threshold = var('factory_deploy_threshold', 10) %}
 

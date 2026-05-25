@@ -44,7 +44,7 @@
             - Result: Target window is 1 day wider, ensuring edge records can match
     -#}
     {#- Defensive shape enforcement: fail loud if caller passed a bare string or mapping. -#}
-    {%- set fully_backfill_chains = require_chain_list(fully_backfill_chains, 'fully_backfill_chains') -%}
+    {%- set fully_backfill_chains = require_string_list(fully_backfill_chains, 'fully_backfill_chains') -%}
 
     {%- if lookback_days is none -%}
     1=1

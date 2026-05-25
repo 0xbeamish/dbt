@@ -33,7 +33,7 @@
 {% macro run_stablecoin_detection(consumer_model, bridge_table_name, log_header) %}
     {%- set enable_stablecoin_detection = var('enable_stablecoin_detection', false) -%}
     {#- Defensive shape enforcement: fail loud on bare-string / mapping --vars at the var-read. -#}
-    {%- set fully_backfill_contracts = require_contract_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') -%}
+    {%- set fully_backfill_contracts = require_string_list(var('fully_backfill_contracts', []), 'fully_backfill_contracts') -%}
     {%- do validate_contract_addresses(fully_backfill_contracts, 'fully_backfill_contracts') -%}
     {#- only_run_chains scope: the bridge table feeds both the CTE OR-clause AND the DELETE
         OR-clause. SQL precedence parses the DELETE as `((date_range AND chain_filter) OR bridge)`
@@ -48,7 +48,7 @@
         Two aliased variants are emitted: `chain_filter` for unaliased queries (the watermark
         lookup + the dim-rebuild denominator subquery) and `chain_filter_cur` for queries that
         join cur/prev SCD2 versions and must qualify column references against the `cur` alias. -#}
-    {%- set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') -%}
+    {%- set only_run_chains = require_string_list(var('only_run_chains', []), 'only_run_chains') -%}
     {%- do validate_chain_names(only_run_chains, 'only_run_chains') -%}
     {%- set chain_filter = "" -%}
     {%- set chain_filter_cur = "" -%}

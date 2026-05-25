@@ -25,11 +25,11 @@
     {% set actual_lookback_days = lookback_days if lookback_days is not none else get_lookback_days() %}
     {#- Defensive shape enforcement: fail loud on bare-string / mapping inputs at both the
         parameter and the var fallback before the |map('lower') iteration. -#}
-    {% set fully_backfill_chains = require_chain_list(fully_backfill_chains, 'fully_backfill_chains') %}
-    {% set only_run_chains = require_chain_list(only_run_chains, 'only_run_chains') %}
-    {#- Second require_chain_list normalizes the var() fallback path when parameter was passed empty — same shape contract, different source. -#}
-    {% set backfill_chains_raw = fully_backfill_chains if fully_backfill_chains|length > 0 else require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
-    {% set only_chains_raw = only_run_chains if only_run_chains|length > 0 else require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+    {% set fully_backfill_chains = require_string_list(fully_backfill_chains, 'fully_backfill_chains') %}
+    {% set only_run_chains = require_string_list(only_run_chains, 'only_run_chains') %}
+    {#- Second require_string_list normalizes the var() fallback path when parameter was passed empty — same shape contract, different source. -#}
+    {% set backfill_chains_raw = fully_backfill_chains if fully_backfill_chains|length > 0 else require_string_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+    {% set only_chains_raw = only_run_chains if only_run_chains|length > 0 else require_string_list(var('only_run_chains', []), 'only_run_chains') %}
     {% set backfill_chains = backfill_chains_raw | map('lower') | list %}
     {% set only_chains = only_chains_raw | map('lower') | list %}
 

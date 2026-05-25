@@ -1,8 +1,8 @@
 -- metric_hash_version: v1
 {% set lookback_days = get_lookback_days(default_days=92) %}
-{% set fully_backfill_chains = require_chain_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
+{% set fully_backfill_chains = require_string_list(var('fully_backfill_chains', []), 'fully_backfill_chains') %}
 {% do validate_chain_names(fully_backfill_chains, 'fully_backfill_chains') %}
-{% set only_run_chains = require_chain_list(var('only_run_chains', []), 'only_run_chains') %}
+{% set only_run_chains = require_string_list(var('only_run_chains', []), 'only_run_chains') %}
 {% do validate_chain_names(only_run_chains, 'only_run_chains') %}
 
 {# --- Phase 1.9 monthly rollup of agg_daily_evm_transfer_metrics_protocol (Phase 5 entity-family sibling) ---
