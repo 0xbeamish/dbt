@@ -239,7 +239,7 @@ What the FE fleet handles:
 
 - FE Snowflake reader audit against the post-#5066 rename list — see [`../gaps/qh_post_5066_rework.md`](../gaps/qh_post_5066_rework.md) §3.2
 - Two product decisions queued: new entity-cube FE surface (per-protocol drilldown) + component-column breakdown display
-- BI / dashboard / saved-query audit — out of data-fleet scope; Erlich coordinates
+- BI / dashboard / saved-query audit — out of data-fleet scope; frontend fleet coordinates
 
 ---
 
@@ -274,13 +274,13 @@ Open issues that touch this architecture:
 
 ---
 
-## §10 — Multi-lens enrichment (2026-05-24, post-2026-05-21 Erlich-fleet QH-consumption audits)
+## §10 — Multi-lens enrichment
 
-Durable architectural content folded in from the 2026-05-21 multi-lens QH-consumption audit (Erlich synthesis, Gilfoyle L1 cubes, Damodaran L1.5 comparison tables, Jian-Yang L2 frontend, Issey L3 UX). Each chunk references the section it logically extends.
+Durable architectural content folded in from the frontend-fleet multi-lens QH-consumption audit (synthesis + L1 cubes + L1.5 comparison tables + L2 frontend + L3 UX). Each chunk references the section it logically extends.
 
 ### §10.1 — §1.2 extension: ratified LONG-asset emission shape
 
-§1.2 leaves the LONG-asset emission format open. The 2026-05-21 multi-lens ratify locked **metric-vocab extension** as the canonical shape: same WIDE+LONG cubes; new metric values (`stablecoin_supply_circulating`, `_bridged`, `_treasury`, `_premint`, `_peg_stability`, `_wrap_mint` — and the parallel set for `stablecoin_tokenholder_count`) UNION into existing comparison views and SSOT. This avoids both the wide-column explosion (~22 cols added per row) and per-component standalone-view sprawl. Pin as a §1.2.1 sub-section so future readers don't re-debate. Cites `erlich/planning/2026-05-21-qh-consumption-multilens-synthesis.md §2a "What stays vs what changes" + §3 Phase 1`.
+§1.2 leaves the LONG-asset emission format open. The multi-lens ratify locked **metric-vocab extension** as the canonical shape: same WIDE+LONG cubes; new metric values (`stablecoin_supply_circulating`, `_bridged`, `_treasury`, `_premint`, `_peg_stability`, `_wrap_mint` — and the parallel set for `stablecoin_tokenholder_count`) UNION into existing comparison views and SSOT. This avoids both the wide-column explosion (~22 cols added per row) and per-component standalone-view sprawl. Pin as a §1.2.1 sub-section so future readers don't re-debate. Cites `erlich/planning/2026-05-21-qh-consumption-multilens-synthesis.md §2a "What stays vs what changes" + §3 Phase 1`.
 
 ### §10.2 — §2 extension: per-grain SSOT critical-mass framing
 
@@ -296,7 +296,7 @@ Durable architectural content folded in from the 2026-05-21 multi-lens QH-consum
 
 ### §10.5 — §7 extension: cross-fleet reactive-to-dbt-parity absorption discipline
 
-§7 documents the static handoff (what each fleet owns) but not the reactive discipline. The post-#5066 rename cascade (`status_lg_parity` → `status_lg_scrubbed` → `status_legacy_vs_scrubbed`) is the rhythm, not the exception. FE absorbs via a thin per-source/per-metric projection map (one config edit per rename). Document the discipline + name the absorption file paths so future FE work doesn't relearn this. Memory `feedback_frontend_reactive_to_dbt_parity.md` was ratified 2026-05-19 — surface in §7.4 as the durable cross-fleet operating discipline. Cites `jian-yang/planning §6 (Reactive-to-dbt-parity absorption patterns)`, memory `feedback_frontend_reactive_to_dbt_parity.md`.
+§7 documents the static handoff (what each fleet owns) but not the reactive discipline. The post-#5066 rename cascade (`status_lg_parity` → `status_lg_scrubbed` → `status_legacy_vs_scrubbed`) is the rhythm, not the exception. FE absorbs via a thin per-source/per-metric projection map (one config edit per rename). Document the discipline + name the absorption file paths so future FE work doesn't relearn this. Memory `feedback_frontend_reactive_to_dbt_parity.md` captures the durable cross-fleet operating discipline — surface in §7.4. Cites `jian-yang/planning §6 (Reactive-to-dbt-parity absorption patterns)`, memory `feedback_frontend_reactive_to_dbt_parity.md`.
 
 ### §10.6 — §6 extension: display-label retention + metric_hash invariant
 

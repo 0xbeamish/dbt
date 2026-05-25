@@ -1,7 +1,7 @@
 ---
 title: Post-#5066 QH rework — metrics-layer → comparison-view → frontend gap report
 description: Deep trace of the metrics layer ↔ Quality Hub ↔ artemis-quality-hub frontend after the naming-refactor (#5066) + supply component-enumeration (#4988) + COALESCE peg_currency guard (#5015) + vm_type/source_system hardcode (#5119/#5120) shipped. Surfaces gaps + proposes ordered work plan.
-audience: Chris (ratify rework scope) + Erlich (cross-fleet handoff items)
+audience: Chris (ratify rework scope) + frontend fleet (cross-fleet handoff items)
 last_updated: 2026-05-24
 ---
 
@@ -45,7 +45,7 @@ This report traces:
 | `daily_transfer_metrics_protocol_transfer_type` (NEW Row #14) | transfer | (protocol, transfer_type) chainless | `_raw` + `_scrubbed` pair, nextgen-only |
 | `daily_supply_metrics_chain_contract` | supply | (chain, contract) | **component-enumeration** (total + 5 components) × {usd, native, holders} |
 | `daily_supply_metrics_chain_asset_class` | supply | (chain, asset_class) | **component-enumeration** (total + 5 components) × {usd, holders} — no native (multi-token mix) |
-| `daily_fees_metrics_chain_asset_class` | fees | (chain, asset_class) | single-family — no `_raw` / `_scrubbed` (Bolton I6: fees is single-family) |
+| `daily_fees_metrics_chain_asset_class` | fees | (chain, asset_class) | single-family — no `_raw` / `_scrubbed` (per fees-grain design memo I6: fees is single-family) |
 
 ### §1.2 — Comparison view → cube ref map
 
@@ -166,7 +166,7 @@ The legacy `stablecoin_supply` column ALREADY excludes reserve addresses by lega
 
 The `artemis-quality-hub` repo is NOT cloned under any fleet member's `farm-artemis-data/<bot>/projects/` directory. Checked: bolton, joanna, peter. None have it. Without the repo, I can't perform direct grep / Read on the FE source code.
 
-**Cross-fleet handoff to Erlich** — the following checks need to run against the FE repo. They're enumerated by impact severity:
+**Cross-fleet handoff to frontend fleet** — the following checks need to run against the FE repo. They're enumerated by impact severity:
 
 ### §3.2 — High-impact FE checks (likely breakage if missed)
 
@@ -233,7 +233,7 @@ If FE only needs the rolled-up circulating number, read `nextgen_scrubbed_value`
 
 ### §3.4 — Low-impact FE checks (cosmetic)
 
-**L1. Dashboard / saved-query references** — any BI dashboard with hardcoded table names or column names from the old surface will break. Erlich should audit Looker / Tableau / Hex saved queries against the rename list in §3.2.
+**L1. Dashboard / saved-query references** — any BI dashboard with hardcoded table names or column names from the old surface will break. The frontend fleet should audit Looker / Tableau / Hex saved queries against the rename list in §3.2.
 
 **L2. parity_status accepted values** — FE display of parity_status string should handle the existing 4-value set: `{parity_warn, parity_drift_known, pending_phase_2, nextgen_only}` — unchanged.
 
@@ -273,13 +273,13 @@ Several doc files describe OLD column shapes / OLD cube names. Candidates for re
 
 Scope this as a follow-up to A1/A2 — large surface, but no production impact.
 
-### Phase B: Cross-fleet handoff (Erlich)
+### Phase B: Cross-fleet handoff (frontend fleet)
 
 **B1. FE Snowflake reader audit (artemis-quality-hub)**
 
-Erlich runs the §3.2 rename + column-drop checks against the FE codebase. Expected output: a list of FE files needing rename + a list of FE files reading dropped columns that need new derivation logic OR a switch to reading `nextgen_scrubbed_value` from the SSOT cube.
+The frontend fleet runs the §3.2 rename + column-drop checks against the FE codebase. Expected output: a list of FE files needing rename + a list of FE files reading dropped columns that need new derivation logic OR a switch to reading `nextgen_scrubbed_value` from the SSOT cube.
 
-**B2. New entity-family cube + comparison-view exposure decision (Erlich + Chris)**
+**B2. New entity-family cube + comparison-view exposure decision (frontend fleet + Chris)**
 
 Decide whether to:
 - (a) Add FE display surface for per-protocol drilldown (read the 9 new STANDALONE comparison views directly), or
@@ -287,13 +287,13 @@ Decide whether to:
 
 This is a product decision, not a technical one.
 
-**B3. Component-column display decision (Erlich + Chris)**
+**B3. Component-column display decision (frontend fleet + Chris)**
 
 Decide whether the supply-breakdown components (bridged / treasury / premint / peg_stability / wrap_mint) should surface in the FE as a breakdown view. If yes, this is a new FE feature (with data ready). If no, the components stay diagnostic / cube-layer only.
 
 ### Phase C: BI / dashboard / saved-query audit (downstream)
 
-Out of scope for data fleet — Erlich coordinates with whoever owns BI dashboards / saved queries. Use the rename list in §3.2 as the audit checklist.
+Out of scope for data fleet — frontend fleet coordinates with whoever owns BI dashboards / saved queries. Use the rename list in §3.2 as the audit checklist.
 
 ---
 
@@ -301,13 +301,13 @@ Out of scope for data fleet — Erlich coordinates with whoever owns BI dashboar
 
 | Item | Owner | Type |
 |---|---|---|
-| §A1 stale-doc-comment sweep | Joanna (data) | dbt PR — mechanical |
-| §A2 SSOT + whitelist p2p cleanup | Joanna (data) | dbt PR — mechanical |
-| §A3 doc-file shape refresh | Joanna (data) | dbt PR — substantive |
-| §B1 FE Snowflake reader audit | Erlich (FE) | artemis-quality-hub PR |
-| §B2 new entity cube FE surface decision | Erlich + Chris | product decision |
-| §B3 component-column display decision | Erlich + Chris | product decision |
-| §C BI / dashboard audit | Erlich (cross) | non-PR audit |
+| §A1 stale-doc-comment sweep | data fleet | dbt PR — mechanical |
+| §A2 SSOT + whitelist p2p cleanup | data fleet | dbt PR — mechanical |
+| §A3 doc-file shape refresh | data fleet | dbt PR — substantive |
+| §B1 FE Snowflake reader audit | frontend fleet | artemis-quality-hub PR |
+| §B2 new entity cube FE surface decision | frontend fleet + Chris | product decision |
+| §B3 component-column display decision | frontend fleet + Chris | product decision |
+| §C BI / dashboard audit | frontend fleet (cross) | non-PR audit |
 
 **Investigation only — no code changes shipped from this report.** Chris ratify the rework scope (especially §A3 doc refresh + §B2/§B3 product decisions) before any PR fires.
 
@@ -321,13 +321,13 @@ Out of scope for data fleet — Erlich coordinates with whoever owns BI dashboar
 - [`pipeline_arms.md`](pipeline_arms.md) — 3-arm framework
 - [`flavors/README.md`](flavors/README.md) — flavor-pair design (transfer-side only post-#4988)
 - `macros/comparison/circulating_residual.sql` — circulating derivation macro (single source of truth)
-- [`metrics_tables_overview.md`](metrics_tables_overview.md) — Bolton's current cube directory
+- [`metrics_tables_overview.md`](metrics_tables_overview.md) — data-fleet cube directory
 
 ---
 
-## §7 — Multi-lens enrichment (2026-05-24, post-2026-05-21 Erlich-fleet QH-consumption audits)
+## §7 — Multi-lens enrichment
 
-Durable architectural content folded in from the 2026-05-21 multi-lens QH-consumption audit (Erlich synthesis, Gilfoyle L1 cubes, Damodaran L1.5 comparison tables, Jian-Yang L2 frontend, Issey L3 UX). Extends §3 and §4 rather than replacing — Joanna's gap report is correct as far as it goes; these chunks add surface that didn't make her first cut.
+Durable architectural content folded in from the frontend-fleet multi-lens QH-consumption audit (synthesis + L1 cubes + L1.5 comparison tables + L2 frontend + L3 UX). Extends §3 and §4 rather than replacing — the gap report above is correct as far as it goes; these chunks add surface that didn't make the first cut.
 
 ### §7.1 — §3 extension: four-layer FE absorption shape map
 
@@ -335,24 +335,24 @@ Durable architectural content folded in from the 2026-05-21 multi-lens QH-consum
 
 ### §7.2 — §3.3 (M3) extension: long-vs-wide emission preference
 
-§3.3 frames "components ready at cube layer" without naming the long-vs-wide emission question that determines whether B3 (product decision on component display) is mechanical or schema-changing. The metric-vocab extension shape (synthesis §2a) — `'stablecoin_supply_circulating'`, `_bridged`, `_treasury`, etc. as `metric` discriminator values, NOT new columns — was the ratified Erlich-α design. Long-emission absorbs cleanly into existing `ChartItem` shape; wide-emission (~22 columns per row) forces both dbt and FE edits per future component. Surface this fork in §3.3 so B3 decision isn't made by the implementer downstream. Cites `erlich/planning/2026-05-21-qh-consumption-multilens-synthesis.md §2a + §3 Phase 1`, `jian-yang/planning §6 (strongly prefers long)`.
+§3.3 frames "components ready at cube layer" without naming the long-vs-wide emission question that determines whether B3 (product decision on component display) is mechanical or schema-changing. The metric-vocab extension shape (synthesis §2a) — `'stablecoin_supply_circulating'`, `_bridged`, `_treasury`, etc. as `metric` discriminator values, NOT new columns — was the ratified frontend-fleet design. Long-emission absorbs cleanly into existing `ChartItem` shape; wide-emission (~22 columns per row) forces both dbt and FE edits per future component. Surface this fork in §3.3 so B3 decision isn't made by the implementer downstream. Cites `erlich/planning/2026-05-21-qh-consumption-multilens-synthesis.md §2a + §3 Phase 1`, `jian-yang/planning §6 (strongly prefers long)`.
 
 ### §7.3 — NEW §3.5: dbt-side downstream consumer surface beyond comparison views
 
-§3.2 enumerates Snowflake-FQN consumers but only the QH FE. The post-#5066 rename surface also touches: (a) per-cube `schema.yml` `accepted_values` tests and `unique`/`not_null` selectors keyed on column names; (b) `dim_metric_catalog` if it carries cube-name-prefixed entries (out-of-scope here but flag); (c) iceberg / databricks-share exports (per Gilfoyle 2026-05-19 cross-fleet column-rename audit memory + the pre-Arbitrum iceberg consumer repoint PR #5064); (d) Dagster asset definitions if any reference legacy column names in selectors. Add a sweep checklist or explicit "out-of-scope, owner=X" tombstone for each. Cites `damodaran/planning/2026-05-21-qh-consumption-lens1.5-comparison-tables.md §Issue 1`, `gilfoyle/planning/2026-05-21-qh-consumption-lens1-metrics-cubes.md §6 chain-expansion gaps`.
+§3.2 enumerates Snowflake-FQN consumers but only the QH FE. The post-#5066 rename surface also touches: (a) per-cube `schema.yml` `accepted_values` tests and `unique`/`not_null` selectors keyed on column names; (b) `dim_metric_catalog` if it carries cube-name-prefixed entries (out-of-scope here but flag); (c) iceberg / databricks-share exports (per the cross-fleet column-rename audit memory + the pre-Arbitrum iceberg consumer repoint PR #5064); (d) Dagster asset definitions if any reference legacy column names in selectors. Add a sweep checklist or explicit "out-of-scope, owner=X" tombstone for each. Cites `damodaran/planning/2026-05-21-qh-consumption-lens1.5-comparison-tables.md §Issue 1`, `gilfoyle/planning/2026-05-21-qh-consumption-lens1-metrics-cubes.md §6 chain-expansion gaps`.
 
 ### §7.4 — NEW §3.6: pre-Arbitrum symbol-grain key risk
 
-Joanna's gap report is post-#5066-rename-focused but doesn't surface the pre-Arbitrum architectural risk both L1 + L1.5 flagged: the Phase 2 symbol-grain views hardcode `chain='ethereum'` because `agg_daily_evm_transfer_metrics_symbol` is chainless; on Arbitrum onboard, USDC/USDT cross-chain rows collapse to one symbol-row with wrong-chain attribution propagating into SSOT. Add a §3.6 entry referencing followup #5037 + Damodaran's three fix-paths (filter to ETH, drop from SSOT to STANDALONE, redesign key). This belongs in the gap report because it's the SAME post-#5066 surface that QH FE will pull from. Cites `damodaran/planning §Issue 4 + §Cross-Flavor Join Coherence`, `gilfoyle/planning §6c`.
+The gap report above is post-#5066-rename-focused but doesn't surface the pre-Arbitrum architectural risk both L1 + L1.5 flagged: the Phase 2 symbol-grain views hardcode `chain='ethereum'` because `agg_daily_evm_transfer_metrics_symbol` is chainless; on Arbitrum onboard, USDC/USDT cross-chain rows collapse to one symbol-row with wrong-chain attribution propagating into SSOT. Add a §3.6 entry referencing followup #5037 + Lens 1.5's three fix-paths (filter to ETH, drop from SSOT to STANDALONE, redesign key). This belongs in the gap report because it's the SAME post-#5066 surface that QH FE will pull from. Cites `damodaran/planning §Issue 4 + §Cross-Flavor Join Coherence`, `gilfoyle/planning §6c`.
 
 ### §7.5 — §A3 extension: stale-doc inventory beyond the 6 named files
 
-§A3 enumerates 6 doc files for refresh. Multi-lens synthesis §7 + Gilfoyle audit identify additional surfaces that should fold into A3 (or split into A3a-b): `metrics_tables_overview.md` (per-cube directory needs Phase 5 entries with new column shapes); `INDEX.md` "START HERE" needs the new component-enumeration doc cross-link (already added by #5123); `flavors/README.md` should explicitly call out the supply-side departure from `_raw`/`_scrubbed`; `decisions/2026-05-20-supply-holders-component-enumeration.md` ratify framing — extend with the long-vs-wide emission decision boundary. Cites `erlich/planning §7 (Memory + canonical doc updates)`.
+§A3 enumerates 6 doc files for refresh. Multi-lens synthesis §7 + Lens 1 audit identify additional surfaces that should fold into A3 (or split into A3a-b): `metrics_tables_overview.md` (per-cube directory needs Phase 5 entries with new column shapes); `INDEX.md` "START HERE" needs the new component-enumeration doc cross-link (already added by #5123); `flavors/README.md` should explicitly call out the supply-side departure from `_raw`/`_scrubbed`; `decisions/2026-05-20-supply-holders-component-enumeration.md` ratify framing — extend with the long-vs-wide emission decision boundary. Cites `erlich/planning §7 (Memory + canonical doc updates)`.
 
-### §7.6 — Cross-fleet pre-Arbitrum gates Joanna's gap report didn't surface
+### §7.6 — Cross-fleet pre-Arbitrum gates the gap report above didn't surface
 
-Two additional pre-Arbitrum operational gates from Gilfoyle L1 §6 worth pinning in the work plan (not blocking #5121's mechanical sweeps, but blocking the same Arbitrum onboarding window):
-1. **`metrics_enabled_chains()` macro still ETH-only** — 1-line edit at Lumbergh-ratify time. Blocks Arbitrum data from emitting through the multi-chain-ready surface.
-2. **CG canonical-overrides seed coverage for arbitrum stablecoins not audited pre-rollout** — arbitrum analogues to the ETH-side CG-absent stablecoins (M, ANGLE_USD) silently zero `total_supply_usd` if not pre-seeded. The pre-rollout chain coverage gate research issue (dbt#4922, filed 2026-05-20) frames the systemic fix; arbitrum is the empirical first test.
+Two additional pre-Arbitrum operational gates from Lens 1 §6 worth pinning in the work plan (not blocking #5121's mechanical sweeps, but blocking the same Arbitrum onboarding window):
+1. **`metrics_enabled_chains()` macro still ETH-only** — 1-line edit at ratify time. Blocks Arbitrum data from emitting through the multi-chain-ready surface.
+2. **CG canonical-overrides seed coverage for arbitrum stablecoins not audited pre-rollout** — arbitrum analogues to the ETH-side CG-absent stablecoins (M, ANGLE_USD) silently zero `total_supply_usd` if not pre-seeded. The pre-rollout chain coverage gate research issue (dbt#4922) frames the systemic fix; arbitrum is the empirical first test.
 
 Cites `gilfoyle/planning §6a-d`, `dbt#4922`.
