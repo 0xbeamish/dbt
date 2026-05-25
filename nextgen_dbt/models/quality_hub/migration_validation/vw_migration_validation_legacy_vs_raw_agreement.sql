@@ -61,7 +61,7 @@ select
     sum(case when status_legacy_vs_raw = 'warn' then 1 else 0 end)                      as warn_count,
     sum(case when status_legacy_vs_raw = 'fail' then 1 else 0 end)                      as fail_count,
     sum(case when status_legacy_vs_raw = 'info' then 1 else 0 end)                      as info_count,
-    -- Headline agreement_rate: fraction of contracts whose lg-nx comparison is
+    -- Headline agreement_rate: fraction of contracts whose legacy_vs_raw comparison is
     -- within the warn band on the comparison cube. Excludes info rows (NULL
     -- rel_diff_legacy_vs_raw) from both numerator and denominator so missing-data
     -- contracts don't depress the headline. status='pass' = within warn band.

@@ -14,7 +14,7 @@ models:
       universe, chain) summarizing the legacy↔nextgen comparison surface from
       `agg_comparison_chain_contract_date` (Phase 1.5 cube family) on the
       `stablecoin_transfer_volume_all` headline metric. agreement_rate is the
-      fraction of contracts whose lg-nx comparison is within the warn band per
+      fraction of contracts whose legacy_vs_raw comparison is within the warn band per
       validation_thresholds.yml. Status verdict on the rolled-up signal applies
       `migration_validation.a_c_agreement.stablecoin_universe.{warn_below, fail_below}`
       thresholds. Implements LEVERAGE 1 from Bolton's Lens V1 review (PR #38).

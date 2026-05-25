@@ -19,12 +19,12 @@
 
     Source: UNION ALL of the 6 vw_comparison_<metric> views, then pivot by source to
     wide form. Three diff axes:
-      - lg-vs-parity (primary A↔B axis): transfer-side metrics
-      - lg-vs-nx (diagnostic A↔C axis): every metric
-      - parity-vs-nx (diagnostic B↔C axis): transfer-side metrics
-      - nx-vs-ext (external sanity axis): only stablecoin_supply Phase 1.5
-      - status_overall: transfer-side uses lg-parity only; balance/external metrics
-        use worst-of (lg-nx, nx-ext); 'fail' > 'warn' > 'pass' > 'info'
+      - legacy vs scrubbed (primary A↔B axis): transfer-side metrics
+      - legacy vs raw (diagnostic A↔C axis): every metric
+      - scrubbed vs raw (diagnostic B↔C axis): transfer-side metrics
+      - raw vs external (external sanity axis): only stablecoin_supply Phase 1.5
+      - status_overall: transfer-side uses legacy_vs_scrubbed only; balance/external metrics
+        use worst-of (legacy_vs_raw, raw_vs_external); 'fail' > 'warn' > 'pass' > 'info'
 
     Master plan §1.2 cube grain lock + §F-PARITY: parity_status column propagates
     from vw_comparison_<metric> per-row → agg cube row. UX renders unratified badge

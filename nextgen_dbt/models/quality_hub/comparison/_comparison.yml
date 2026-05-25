@@ -938,7 +938,7 @@ models:
     description: |
       Phase 1.5 contract-grain comparison cube. Wide-form: one row per (run_date,
       block_date, chain, contract_address, metric) with legacy_value / nextgen_raw_value /
-      external_value as columns + paired diff/status (lg-nx and nx-ext axes) + worst-of
+      external_value as columns + paired diff/status (legacy_vs_raw and raw_vs_external axes) + worst-of
       status_overall. Daily incremental; delete+insert over the unique key. ETH-only;
       Phase 2 multi-chain reshapes by widening the `chain` filter, no grain change.
       Drill-down query feed (Lens V1 §4.2).

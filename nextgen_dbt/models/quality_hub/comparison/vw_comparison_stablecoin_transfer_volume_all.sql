@@ -19,12 +19,12 @@
 
     Status semantics — warn × 5 = fail per master plan §F-RECON (Bolton reconciliation):
       - source='legacy':           rel_diff_vs_lg=0, status='pass' (canonical reference)
-      - source='nextgen_scrubbed': primary A↔B signal — rel_diff_vs_lg = |scrubbed-lg| /
-                                   max(|lg|,|scrubbed|), thresholded against warn_relative /
+      - source='nextgen_scrubbed': primary A↔B signal — rel_diff_vs_lg = |scrubbed - legacy| /
+                                   max(|legacy|, |scrubbed|), thresholded against warn_relative /
                                    fail_relative, with absolute_floor as the noise-floor
                                    short-circuit
-      - source='nextgen_raw':      diagnostic only — rel_diff_vs_lg = |raw-lg| /
-                                   max(|lg|,|raw|); status='info' when either side null
+      - source='nextgen_raw':      diagnostic only — rel_diff_vs_lg = |raw - legacy| /
+                                   max(|legacy|, |raw|); status='info' when either side null
                                    (one source missing the day)
 
     parity_status mirrors metrics_parity_index.yml — UX renders an "unratified" badge

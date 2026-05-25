@@ -31,8 +31,8 @@
                           (peg value = price_usd × circulating_supply at (date, chain, contract))
 
     Status semantics for source='external' rows: rel_diff_vs_lg comparison vs legacy treats
-    legacy as the canonical reference, matching the lg-vs-nx and ext-vs-lg axes; the cube
-    layer pivots and computes the (nx, ext) pair as well per Lens V1 §3.2.
+    legacy as the canonical reference, matching the legacy_vs_raw and external_vs_legacy axes; the cube
+    layer pivots and computes the (raw, external) pair as well per Lens V1 §3.2.
 
     parity_status mirrors metrics_parity_index.yml — pending_phase_2 here; UX renders
     the unratified badge.
