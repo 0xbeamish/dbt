@@ -112,25 +112,90 @@ Run the three legacy queries in `references/legacy-source-queries.sql`. For each
 3. If the bridge protocol is recognizable from the comment AND in `protocols_seed.csv`, use that.
 4. Otherwise: `protocol_code=<linked_stablecoin_protocol_code>` (e.g., `tether` for USDT bridges) AND flag the row in the PR body for manual review of `protocol_code`.
 
-### Phase 3 — Grep legacy macros for hardcoded address literals
+### Phase 3 — Find inline address literals that apply to the chain (compile-based + semantic review)
 
-Legacy carries chain-specific exemptions inline in macros — not in the dim tables. These are where the most insidious misses live. The **canonical example** (surfaced by the first dry-run on ethereum): `stablecoin_metrics_automatic_labels.sql:24-27` exempts the pair `(0x47ac0Fb4..., 0xc5f0f7b6...)` from zeroing — the Binance-peg bridge address paired with FDUSD. The address by itself IS already in `protocol_contracts_seed.csv` (as a USDT bridge), but the **pair** (address × FDUSD-contract) carries different semantics that have no crosswalk row. Same shape as the USD1 BSC exemption documented in `legacy_methodology/supply_zeroing.md`.
+Legacy carries chain-specific exemptions inline in macros — not in the dim tables. The **canonical example** (surfaced by the first dry-run on ethereum): `stablecoin_metrics_automatic_labels.sql` exempts the pair `(0x47ac0Fb4..., 0xc5f0f7b6...)` from zeroing — the Binance-peg bridge address paired with FDUSD. The address by itself IS already in `protocol_contracts_seed.csv` (as a USDT bridge), but the **pair** (address × FDUSD-contract) carries different semantics that have no crosswalk row.
 
-Grep these files for `0x[0-9a-fA-F]{40}` (EVM address pattern) and equivalent for non-EVM chains:
-- `macros/stablecoins/stablecoin_metrics_automatic_labels.sql` — the canonical zeroing macro
-- `macros/stablecoins/agg_chain_stablecoin_transfers.sql` — UNIONs labeled per-chain
-- `models/staging/<chain>/fact_<chain>_stablecoin_*.sql` — any other stablecoin models for this chain that aren't `_premint_addresses` / `_bridge_addresses` / `_contracts`
+The macro is wrapped in `{% if chain in ('ethereum', 'tron') %}` — meaning the FDUSD literal **only applies to ethereum and tron**. Greping the raw `.sql` file would surface this literal for *every* chain the skill runs against (false positive on arbitrum / polygon / etc.). Don't do that.
 
-For each match, capture file:line plus 3–5 lines of surrounding context — the macro context tells the analyst what the literal is doing.
+**Approach: compile-then-grep, then semantic review.** Render the Jinja with the chain bound (so chain conditionals prune away), grep the *compiled* SQL for literals, then fire a small Agent on each surviving literal to interpret what it's structurally doing.
 
-**Filtering rules — dedupe at the (address, linked_token) pair level, NOT address alone:**
+#### Step 3.1 — Identify per-chain consumer models
+
+For the chain being processed, locate the model(s) that invoke each shared stablecoin macro with `chain='<chain>'` bound:
+
+| Macro | Per-chain consumer model |
+|---|---|
+| `stablecoin_metrics_automatic_labels` | `models/projects/<chain>/core/ez_<chain>_stablecoin_metrics_by_address_with_labels.sql` |
+| `agg_chain_stablecoin_transfers` | `models/staging/<chain>/fact_<chain>_stablecoin_transfers.sql` |
+
+Verify by `grep -l '<macro_name>'`. The chain arg is bound as the first positional argument inside the `{{ macro(...) }}` invocation. If a consumer model doesn't exist for the chain, log "no compile target found for <macro> on <chain>" and skip the compile step for that macro — there's nothing to grep.
+
+#### Step 3.2 — Compile the consumer model
+
+Run `dbt compile` (legacy root project, not nextgen) to render the model with all Jinja resolved:
+
+```bash
+cd ~/Projects/dbt && set -a && source .env.local && set +a
+./venv/bin/dbt compile -s ez_<chain>_stablecoin_metrics_by_address_with_labels
+./venv/bin/dbt compile -s fact_<chain>_stablecoin_transfers
+```
+
+The compiled output lands in `target/compiled/artemis_dbt/models/.../<model>.sql`. Locate by **exact model name**, not a chain-wide glob:
+
+```bash
+find target/compiled -name "ez_<chain>_stablecoin_metrics_by_address_with_labels.sql" | head -1
+find target/compiled -name "fact_<chain>_stablecoin_transfers.sql" | head -1
+```
+
+**Do NOT use a broad pattern like `*<chain>*stablecoin*`** — `dbt compile -s <model>` transitively compiles the model's upstream dependencies, which for these consumers includes the legacy authority models `fact_<chain>_stablecoin_contracts`, `fact_<chain>_stablecoin_premint_addresses`, and `fact_<chain>_stablecoin_bridge_addresses`. A broad glob picks up the compiled versions of those authority models, whose entire payload is hardcoded `0x` address literals (the legacy authority data itself). Grep'ing those would surface every Phase 2 row as a Phase 3 finding — pure noise. Always target the compiled consumer's exact file path.
+
+The compile may emit hundreds of deprecation warnings — that's normal; check for command exit success, not the deprecation count.
+
+#### Step 3.3 — Per-chain models (no compile needed)
+
+Per-chain `models/staging/<chain>/fact_<chain>_stablecoin_*.sql` files (excluding `_premint_addresses` / `_bridge_addresses` / `_contracts` which Phase 2 already consumed) are already chain-scoped by directory — no compile needed. Grep the raw `.sql`.
+
+#### Step 3.4 — Grep + filter
+
+Restrict the grep target set to:
+- The two compiled consumer model paths from Step 3.2 (one per macro consumer; exact filename, not a glob — per Step 3.2's "Do NOT use a broad pattern" note).
+- Per-chain raw `.sql` from Step 3.3 — every `models/staging/<chain>/fact_<chain>_stablecoin_*.sql` EXCEPT `_premint_addresses` / `_bridge_addresses` / `_contracts` (those are Phase 2 sources).
+
+For each match in the restricted target set, grep for `0x[0-9a-fA-F]{40}` and apply these filters:
 
 1. **Skip mint/burn sentinels**: Drop the zero address `0x0000000000000000000000000000000000000000`. It's used in `from_address` / `to_address` comparisons to detect mint and burn — never a real custody address.
 2. **Try to parse a paired stablecoin contract**: Look for `AND lower(contract_address) = lower('0x...')` (or similar) within ~5 lines of the address literal. When found, treat the finding as a `(address, linked_token)` pair candidate; otherwise treat as a standalone address candidate.
 3. **Skip if covered by Phase 2's mapping**: If the address was already proposed as a Phase 2 row (from legacy authority `_premint_addresses` / `_bridge_addresses`) AND the inferred `linked_token_address` from step 2 matches, the macro is just referencing the dim table normally — drop it.
 4. **DO surface even when the address is already in `protocol_contracts_seed.csv`**: This is the FDUSD-pattern case. The address's existing `contract_type` may be correct for one token but encode an exception for another. The right granularity to check coverage is the (address, linked_token) pair on the crosswalk seed — NOT the dim row. If `(address, linked_token)` is missing from the crosswalk, surface it.
-5. **Always surface in the PR body under "Inline legacy macro literals — requires analyst classification"**: Include file:line, context excerpt, the parsed pair (if any), and a suggested `(contract_type, relationship_type)` derived from the macro's structural intent (exemption-from-zeroing → likely `token_collateral_circulating`; per-chain hardcoded zeroing → likely the umbrella default for the file's structural role).
-6. **Do not auto-stage rows for any Phase 3 finding.** Analyst judgment is mandatory — the macro context carries pair-specific semantics the skill cannot reliably infer.
+
+#### Step 3.5 — Semantic review per finding
+
+For each surviving literal, fire an Agent (subagent_type `general-purpose` or `Explore`, ~200 token output) with a self-contained prompt:
+
+> Context: I'm processing chain `<chain>` for the `expand-stablecoin-universe` skill. The following address literal was found in compiled SQL for that chain (so it definitely applies — Jinja already resolved chain conditionals). I need to know what this literal is structurally doing so I can propose a crosswalk `relationship_type`.
+>
+> File: `<path>`. Excerpt (line `<N>` ±5):
+> ```
+> <excerpt>
+> ```
+>
+> Address: `<address>`. Paired stablecoin (if parsed): `<linked_token>`.
+>
+> Tell me, in 3 sentences max: (a) is the SQL structure zeroing/excluding this address from circulating supply, exempting it from zeroing (i.e., counting as circulating), labelling it for joins, or something else? (b) given that intent, what `(contract_type, relationship_type)` should the crosswalk row carry? Use the vocabulary in `references/relationship-type-mapping.md`: `token_issuer_held`, `token_bridge_lock`, `token_wrap_mint` (excluded under `_scrubbed`) or `token_collateral_circulating` (analytics-only, NOT excluded). (c) Confidence: high / medium / low.
+
+Use the Agent's response to populate the surfaced finding's "Suggested classification" field in the PR body.
+
+#### Step 3.6 — Surface findings
+
+Aggregate all surviving findings into the PR body section "Inline legacy macro literals — requires analyst classification". Per finding include:
+- File:line + ~5-line excerpt from the compiled SQL
+- The address + paired stablecoin (if any)
+- Agent's semantic interpretation + confidence
+- Suggested `(contract_type, relationship_type)`
+- A pre-formatted CSV row the analyst can paste into `protocol_contracts_token_relationships_seed.csv` after review
+
+**Do not auto-stage rows for any Phase 3 finding.** The Agent's confidence is informational, not authoritative — analyst judgment is mandatory before committing.
 
 ### Phase 4 — Deduplicate vs. existing crosswalk + emit deltas
 
