@@ -1,8 +1,8 @@
 ---
 title: NULL `amount_raw` extraction contract + downstream filter requirements
-description: Why `fact_evm_token_transfers.amount_raw` is intentionally NULL on extraction overflow, what downstream consumers must do, and the SQL-precedence gotcha that bit production on 2026-05-24.
+description: Why `fact_evm_token_transfers.amount_raw` is intentionally NULL on extraction overflow, when downstream consumers do and don't need to filter, and the SQL-precedence gotcha that bit production on 2026-05-24.
 audience: Engineering team owning core/evm or address-balance-derived metrics.
-last_updated: 2026-05-24
+last_updated: 2026-05-25
 ---
 
 # NULL `amount_raw` extraction contract
@@ -13,9 +13,31 @@ last_updated: 2026-05-24
 
 This NULL is **intentional observability**: the extraction config (`macros/config/token_transfer_extraction_config.sql`) deliberately preserves these rows so the `test_token_transfers_extraction_coverage` test can monitor the NULL rate. A `COALESCE`-to-0 would silently invent zero-value transfers that didn't happen — worse than NULL because it pollutes downstream arithmetic without surfacing.
 
-Per the contract: **downstream consumers that perform arithmetic on `amount_raw` MUST filter `WHERE amount_raw IS NOT NULL` themselves.**
+The NULLs are **intrinsic NUMBER(38,0) overflow**, not a UDF bug. Empirical validation (2026-05-23 partition): 100% of NULL `amount_raw` rows have underlying `decoded_log:"value"` ≥ 10^38. Zero rows would be recoverable by any UDF or downstream serialization change — the values genuinely exceed Snowflake's NUMBER cap. The scientific-notation representation occasionally visible in `decoded_log:"value"` (e.g. `1.743e+74`) is Snowflake's VARIANT rendering of integers > 10^38, not a precision-loss artifact.
 
-Empirical scale: on the ETH partition, ~10 stablecoin contracts emit 100% NULL `amount_raw` rate (the overflow class). Total NULL rows in `fact_evm_token_transfers` 30-day lookback: ~30-80K rows depending on chain.
+Empirical scale (last 30-90 days):
+- ~30-80K NULL rows / 30 days fleet-wide across `fact_evm_token_transfers`.
+- Dominated by a small number of adversarial contracts. Persistent example: ethereum `0x40fd72257597aa14c7231a7b1aaa29fce868f677` — 28,784 / 29,779 transfers NULL (96.6%) over Feb 24 – May 24, 2026.
+- Spiky example: polygon `0x624859c7f6f9ab89725b25db36d42379eae3fa7b` — drove the 2026-05-13 polygon spike (7,747 NULLs in one day); went quiet 2026-05-14.
+
+See [#3851 (updated 2026-05-25)](https://github.com/Artemis-xyz/dbt/issues/3851#issuecomment-4536723363) for the per-contract breakdown and [#3855](https://github.com/Artemis-xyz/dbt/issues/3855) for the overflow-handling policy epic.
+
+### When downstream consumers must filter — narrower than first stated
+
+The original framing was "**downstream consumers that perform arithmetic on `amount_raw` MUST filter `WHERE amount_raw IS NOT NULL` themselves.**" That's stronger than necessary. Snowflake's aggregate functions ignore NULL inputs in mixed groups and only return NULL when **every** input row is NULL — see [Snowflake `SUM` docs](https://docs.snowflake.com/en/sql-reference/functions/sum) and [aggregate functions overview](https://docs.snowflake.com/en/sql-reference/functions-aggregation). For most consumers this means NULL `amount_raw` rows are silently dropped from sums without distorting the result.
+
+The filter is **required** when:
+
+1. The model has, or is likely to grow, a `not_null` test on an aggregate column derived from `amount_raw` (e.g. `balance_raw`, `daily_net_flow_raw`). A SUM-over-all-NULL window returning NULL is a test failure waiting to happen — this is exactly how the 2026-05-24 incident below originated.
+2. The model's grain produces **all-NULL groups frequently**. The canonical case is `fact_evm_address_balances`, where the grain is per `(artemis_chain_id, address, contract_address, block_date)`: a single overflow contract's transfers on a single day land in one window and produce NULL aggregate rows.
+3. The model computes ratios where `transfer_count` (which includes NULL-amount rows) appears in the denominator and a SUM of `amount_*` appears in the numerator. Without the filter, numerator and denominator have different scopes and the ratio is slightly biased.
+
+The filter is **not required** when:
+
+1. Aggregates are at coarse grain (chain/day, chain/protocol/day, symbol/day, etc.) where all-NULL groups are rare. NULL aggregate rows that do occur surface adversarial-contract activity as observability — typically a feature, not a bug.
+2. The model has no `not_null` test on aggregate columns derived from `amount_raw`. Snowflake's NULL semantics keep the math correct without an explicit filter.
+
+The fleet-wide `nextgen_dbt/models/metrics/evm/cubes/agg_*_evm_transfer_metrics_*` cubes fall in the "not required" category today — they aggregate at coarser grain than `fact_evm_address_balances` and they don't carry `not_null` tests on aggregate columns. Audit + decision recorded in [#5145](https://github.com/Artemis-xyz/dbt/issues/5145) (closed as not-planned).
 
 ## §2 — Why the test on `fact_evm_token_transfers.amount_raw` is `warn`, not `fail`
 
@@ -29,6 +51,8 @@ where {{ cte_filter_sql }}
 ```
 
 The intent was: NULL amount_raw rows would no longer propagate into address-balance aggregations.
+
+The same `warn`-not-`fail` rule applies to any test on a column that is legitimately NULL by design. **Adding `not_null` tests at `error` severity on aggregate columns derived from `amount_raw` is the failure pattern that produced the 2026-05-24 incident** (`balance_raw`, `daily_net_flow_raw` were added at error severity in PR #4751 and converted a tolerable steady-state NULL pattern into a hard test failure). If a new aggregate column is added downstream, default its `not_null` test to `warn` until the contract's filter implications are confirmed.
 
 ## §3 — The 2026-05-24 incident: filter precedence bug
 
