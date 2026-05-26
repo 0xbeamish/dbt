@@ -17,4 +17,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from polymarket.prod_core.ez_metrics_by_category
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_polymarket_metrics_by_category

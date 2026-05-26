@@ -17,4 +17,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from solana.prod_core.ez_metrics_by_etf
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_solana_metrics_by_etf

@@ -17,4 +17,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from kalshi.prod_core.ez_metrics_by_category
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_kalshi_metrics_by_category
