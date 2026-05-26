@@ -4,9 +4,8 @@
         unique_key="date",
         incremental_strategy="merge",
         snowflake_warehouse="LIDO",
-        database="lido",
-        schema="raw",
-        alias="fact_ldo_buybacks",
+        database="RESULTS",
+        schema="EZ_METRICS_RAW",
     )
 }}
 
