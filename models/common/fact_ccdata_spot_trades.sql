@@ -2,8 +2,9 @@
     config(
         materialized="view",
         snowflake_warehouse="COMMON",
-        database="RESULTS",
-        schema="EZ_METRICS_RAW",
+        database="common",
+        schema="raw",
+        alias="fact_ccdata_spot_trades",
     )
 }}
 

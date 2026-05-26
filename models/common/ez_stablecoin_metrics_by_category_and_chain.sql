@@ -1,8 +1,9 @@
 {{
     config(
         snowflake_warehouse="COMMON",
-        database="RESULTS",
-        schema="EZ_METRICS_BY_DIMENSION",
+        database="common",
+        schema="core",
+        alias="ez_stablecoin_metrics_by_category_chain_symbol",
         materialized='view',
         tags=["ai_agent_enabled", "production"]
     )

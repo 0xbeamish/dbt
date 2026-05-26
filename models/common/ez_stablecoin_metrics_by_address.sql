@@ -2,8 +2,8 @@
 {{ 
     config(
         snowflake_warehouse="COMMON",
-        database="RESULTS",
-        schema="EZ_METRICS_BY_DIMENSION",
+        database="common",
+        schema="core",
         materialized='view',
         tags=["ai_agent_enabled", "production"]
     )
