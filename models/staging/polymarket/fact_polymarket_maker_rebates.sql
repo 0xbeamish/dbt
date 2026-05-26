@@ -22,9 +22,9 @@ with transfers as (
         and block_timestamp::date > '2026-05-01'
         and amount > 0
         {% if is_incremental() %}
-            and dateadd(day, -1, block_timestamp::date) >= (
-                select dateadd(day, -14, max(date)) from {{ this }}
-            )
+            -- Keep this window aligned with the delete-predicate window above
+            -- so the SELECT never produces dates the delete didn't clear (dupes).
+            and dateadd(day, -1, block_timestamp::date) >= dateadd(day, -14, current_date())
         {% endif %}
 ),
 
@@ -43,7 +43,7 @@ date_spine as (
     where date >= '2026-05-01'
         and date < to_date(sysdate())
         {% if is_incremental() %}
-            and date >= (select dateadd(day, -14, max(date)) from {{ this }})
+            and date >= dateadd(day, -14, current_date())
         {% endif %}
 )
 
