@@ -56,25 +56,91 @@ The crosswalk's `relationship_type` is what the `_scrubbed` flavor consults to d
 
 ## Workflow
 
-### Phase 0 — Identify chain + sanity-check inputs
+### Phase 0 — Identify chain + discover legacy authority surface
+
+Phase 0 is **two-layered**: a deterministic known-pattern probe (0a), followed by an Agent-driven semantic discovery walk (0b), reconciled at the end (0c). Patterns serve as priors that guide the Agent without bounding it. Novel patterns surfaced by 0b feed back into `references/canonical-legacy-patterns.md` as a promotion candidate, making the skill self-improving.
+
+#### 0.1 — Chain sanity check
 
 1. Confirm `chain` is a recognized chain in `nextgen_dbt/models/dimensions/chains/seeds/chains_seed.csv`. If not, abort: "Run `/onboard-nextgen-chain <chain>` Stage 2 first."
 2. Confirm the chain is `is_stablecoin_supported = TRUE` in `chains_seed.csv`. If FALSE, abort with: "Chain `<chain>` has `is_stablecoin_supported=FALSE`; no stablecoin universe to expand. Set the flag in chains_seed.csv if this is wrong."
-3. Probe which legacy tables exist for the chain. Use the `legacy-source-queries.sql` `TABLES_EXIST` query block (via `/snowflake-query`):
-   ```
-   SELECT table_name FROM PC_DBT_DB.INFORMATION_SCHEMA.TABLES
-   WHERE table_schema = 'PROD'
-     AND table_name IN (
-       'FACT_<CHAIN>_STABLECOIN_CONTRACTS',
-       'FACT_<CHAIN>_STABLECOIN_PREMINT_ADDRESSES',
-       'FACT_<CHAIN>_STABLECOIN_BRIDGE_ADDRESSES'
-     )
-   ```
-4. Build a coverage map. Common patterns:
-   - `_contracts` only → chain has a stablecoin universe but no reserve-address coverage in legacy. Forward phases (top-holder analysis) will matter more here.
-   - `_premint_addresses` only → most chains. Bridge-side gaps are expected; flag for forward-phase follow-up.
-   - All three → ethereum, tron. Densest legacy coverage.
-   - None → most likely a brand-new chain. Skill emits an inventory doc anchored on `protocol_contracts_seed.csv` rows only and exits with no proposed crosswalk rows.
+
+#### 0a — Known-pattern probe (deterministic)
+
+Probe the canonical legacy authority FQNs enumerated in `references/canonical-legacy-patterns.md`. Use the `legacy-source-queries.sql` `TABLES_EXIST` query block (via `/snowflake-query`):
+
+```sql
+SELECT table_name FROM PC_DBT_DB.INFORMATION_SCHEMA.TABLES
+WHERE table_schema = 'PROD'
+  AND table_name IN (
+    -- §1 Universe-anchor tables
+    'FACT_<CHAIN>_STABLECOIN_CONTRACTS',
+    'FACT_<CHAIN>_STABLECOIN_ADDRESSES',
+    -- §2 Reserve-address authority tables
+    'FACT_<CHAIN>_STABLECOIN_PREMINT_ADDRESSES',
+    'FACT_<CHAIN>_STABLECOIN_BRIDGE_ADDRESSES',
+    -- §3 Emitted-data tables (Phase 1.6 input set; surface their presence here too)
+    'FACT_<CHAIN>_STABLECOIN_BALANCES',
+    'FACT_<CHAIN>_STABLECOIN_TRANSFERS',
+    'FACT_<CHAIN>_P2P_STABLECOIN_TRANSFERS',
+    'FACT_<CHAIN>_STABLECOIN_METRICS_ALL',
+    'FACT_<CHAIN>_STABLECOIN_METRICS_ARTEMIS',
+    'FACT_<CHAIN>_STABLECOIN_METRICS_P2P'
+  )
+```
+
+Output: `known_authority = { present: [...], absent: [...] }`. Cheap (~100ms), deterministic. **Most chains are fully covered at this point — the canonical patterns from §1 and §2 of `canonical-legacy-patterns.md` resolve cleanly and 0b becomes a confirming pass.** The layered design pays off on chains where a canonical pattern is absent.
+
+#### 0b — Semantic discovery (Agent)
+
+Fire ONE Agent invocation (subagent_type `general-purpose`) with this prompt:
+
+> Context: I'm running `/expand-stablecoin-universe` for chain `<chain>` on the legacy dbt repo. The skill needs to find every artifact in this repo that carries stablecoin universe membership, reserve-address authority, bridge-address authority, treasury / premint / peg-stability authority, or emitted-data signal for chain `<chain>`.
+>
+> The canonical patterns are enumerated in `.claude/skills/expand-stablecoin-universe/references/canonical-legacy-patterns.md` — **read that file as your prior**, then walk the repo for:
+> - Files matching the canonical patterns in §1–§5 with `<chain>` substituted
+> - **Anything else** that fits the same semantic role but uses a different naming, lives in a different directory, or is invoked through a macro
+>
+> Search roots (do not restrict yourself to these — these are the known-productive starting points):
+> - `models/staging/<chain>/`
+> - `models/staging/standard_8d737a18/` (filename includes the chain)
+> - `models/metrics/stablecoins/` (cross-cutting per-chain authority models)
+> - `models/common/` (chain-agnostic but may carry stablecoin metadata)
+> - `models/projects/<chain>/core/` (where `ez_<chain>_stablecoin_metrics_by_address_with_labels` lives)
+> - `macros/stablecoins/`, `macros/rwa/`, `macros/p2p/`, `macros/wallets/`, `macros/metrics/`, `macros/standard_8d737a18/`, `macros/standardization/`
+>
+> For each artifact you find, return:
+> 1. `path` — repo-relative
+> 2. `kind` — one of: `universe_anchor` | `reserve_address` | `emitted_data` | `authority_macro` | `chain_branch_macro` | `seed` | `source_yml` | `other` (specify)
+> 3. `invocation` — how it's reached: leaf authority (queried directly) / consumed by `<consumer model path>` / no consumer found for `<chain>`
+> 4. `chain_binding` — how `<chain>` appears: as part of filename / as `{% if chain in (...) %}` branch (cite the branch text) / passed as macro arg / not chain-bound at all
+> 5. `pattern_classification`:
+>     - `known_canonical` — matches a pattern in `canonical-legacy-patterns.md` §1–§5
+>     - `novel` — carries authority semantically but does NOT match any canonical pattern. **Worth promoting** to `canonical-legacy-patterns.md`.
+>     - `chain_excluded` — file/macro exists but its chain-membership branch does NOT include `<chain>`. Tracked by Phase 2.E, surfaced here for context.
+> 6. `confidence` — high / medium / low + one-sentence reason
+>
+> Be exhaustive. The skill's main failure mode is silently no-op'ing on a chain whose legacy authority lives under an unexpected naming convention. **A false-positive `novel` finding is cheap to reject; a missed authority artifact is a stablecoin gap.**
+>
+> Output a structured list. Empty list is valid only for chains with no legacy presence at all (rare; usually means brand-new chain pre-onboarding).
+
+Expected Agent output: ~10–30 findings per chain, mostly `known_canonical` for established chains, with `novel` cases highlighted.
+
+#### 0c — Reconcile and decide skill behavior
+
+Cross-reference 0a and 0b:
+
+| Case | Skill behavior |
+|---|---|
+| 0a finds canonical authority + 0b confirms (no `novel`) | Standard happy path. Proceed to Phase 1 with `discovered_artifacts = known_authority`. |
+| 0a empty + 0b finds `novel` artifacts | Non-canonical chain (plume pattern). Proceed to Phase 1 using `discovered_artifacts = 0b.novel`. PR body's "Discovery report" section flags the novel patterns as **promotion candidates** for `canonical-legacy-patterns.md`. |
+| 0a finds canonical + 0b adds `novel` | Both: standard authority PLUS something the canonical list doesn't capture (e.g. a new macro shape). Use both. Flag the novel for promotion. |
+| 0a empty + 0b empty | True no-op only if `chains_seed.csv` has the chain as `is_stablecoin_supported=TRUE` but no legacy artifacts exist anywhere. Likely a brand-new chain pre-onboarding. Emit inventory doc anchored on nextgen seed only; exit. |
+| 0a finds artifacts + 0b misses some | Agent-quality issue. Trust 0a's findings, surface the gap as "0b under-recall — investigate prompt or repo state" but do not block. |
+
+The reconciled `discovered_artifacts` list is the input to **Phase 1.6 (sweep ALL discovered emitted-data tables, not the hardcoded 5)** and **Phase 2 (translate ALL discovered authority artifacts, not just the canonical trinity)**. Phase 3's scan target set is also pulled from the Agent's `authority_macro` + `chain_branch_macro` classifications.
+
+**Cost of 0b**: one Agent invocation per skill run. Single-shot, ~5-15 seconds. Cheap relative to the rest of the skill (which runs dbt compiles + Snowflake queries). Cached across re-runs in the same session if the user re-invokes for diagnostic purposes.
 
 ### Phase 1 — Snapshot current nextgen state
 
@@ -138,7 +204,9 @@ The metadata-only sweep in Phase 2 trusts `FACT_<CHAIN>_STABLECOIN_CONTRACTS` as
 
 This is a cousin of Phase 1.5: where 1.5 audits *existing rows for inferable attribute corrections*, 1.6 audits *emitted data for entirely missing contract rows*. Both run before Phase 2 because both can change what Phase 2 needs to do (1.5 may rewrite a row's `protocol_code` that Phase 2 would have inherited via the resolution ladder; 1.6 may surface an unknown contract that turns Phase 2 from a no-op into an analyst-review case).
 
-**Canonical sources to sweep** (ordered by reach — strongest signal first):
+**Source set** = canonical patterns from `references/canonical-legacy-patterns.md` §3, **augmented by any novel emitted-data artifacts surfaced in Phase 0b**. The CTE arms in `emitted-data-coverage-check.sql` enumerate the canonical set; novel artifacts should be appended at runtime before running the query.
+
+**Canonical sources** (ordered by reach — strongest signal first):
 
 1. **`PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS`** — the single best chain-agnostic catalog. Columns include `date`, `chain`, `contract_address`, `symbol`, plus label enrichment. As of 2026-05-26 it covers all 27 active stablecoin chains in legacy (aptos, arbitrum, avalanche, base, bsc, celo, ethereum, hyperevm, kaia, katana, linea, mantle, monad, near, optimism, plasma, polygon, provenance, ripple, sei, solana, sonic, stellar, sui, tempo, ton, tron). This is the labels-enriched union surface that downstream consumers actually read. There is no `PROD.FACT_STABLECOIN_CONTRACTS` (chain-agnostic) — the unioned catalog lives at the daily-agg layer, not the dim layer.
 2. **`PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_METRICS`** — same grain as #1, no labels. Useful as a cross-check if #1 has stale labels.
@@ -148,8 +216,9 @@ This is a cousin of Phase 1.5: where 1.5 audits *existing rows for inferable att
    - `FACT_<CHAIN>_STABLECOIN_METRICS_ARTEMIS`
    - `FACT_<CHAIN>_STABLECOIN_METRICS_P2P`
    - `FACT_<CHAIN>_STABLECOIN_TRANSFERS`
-   - `FACT_<CHAIN>_P2P_STABLECOIN_TRANSFERS`
+   - `FACT_<CHAIN>_P2P_STABLECOIN_TRANSFERS` — distinct from `_STABLECOIN_TRANSFERS`; covered as a dedicated arm in `emitted-data-coverage-check.sql` Query A / B / C since 2026-05-26
 4. **Nextgen comparison surface**: `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS` filtered `chain=<chain> AND is_current=TRUE AND asset_class='stablecoin' AND contract_type='token'`. This is the seed-driven dim that Phase 1 reads from CSV — the gold view is what downstream models consume after Dagster materializes the seed.
+5. **Legacy authority surface from Phase 0c**: if Phase 0b surfaced a non-canonical universe-anchor (e.g. plume's `FACT_<CHAIN>_STABLECOIN_ADDRESSES`), use it as the `legacy_meta` CTE source instead of `_CONTRACTS` for that chain.
 
 **Reference query**: `references/emitted-data-coverage-check.sql`. Run **Query A (full coverage cross-check)** as the primary phase output — it sweeps all per-chain emitted-data tables (`_BALANCES`, `_METRICS_ALL`, `_METRICS_ARTEMIS`, `_METRICS_P2P`, `_TRANSFERS`) plus the cross-chain agg, and joins to both authority tables (legacy `_CONTRACTS` and nextgen `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS`). Query B is the same sweep filtered to the blocking-finding subset only — use it as a quick visual check; **the blocking decision is driven by Query A's output filtered to `MISSING_FROM_LEGACY_META + MISSING_FROM_NEXTGEN_SEED`**, not by Query B's narrower agg-only source set (otherwise a contract present in `FACT_<CHAIN>_STABLECOIN_BALANCES` but lagging the cross-chain agg would slip through). Query C lists ghost contracts (metadata without emitted data) as informational.
 
@@ -179,9 +248,11 @@ Parameterize `<CHAIN_UPPER>` (table FQN substring) and `<CHAIN_LOWER>` (chain fi
 
 ### Phase 2 — Translate legacy authority into proposed rows
 
-Run the three legacy queries in `references/legacy-source-queries.sql`. For each row:
+**Input**: the reconciled `discovered_artifacts` list from Phase 0c. For canonical-pattern chains this resolves to the three canonical legacy tables (`_CONTRACTS`, `_PREMINT_ADDRESSES`, `_BRIDGE_ADDRESSES`). For non-canonical chains it may include `_ADDRESSES` (plume) or other artifacts surfaced by 0b.
 
-**A. `_contracts` rows** → propose `protocol_contracts_seed.csv` rows where the stablecoin contract isn't already in nextgen:
+For every artifact classified as `kind='universe_anchor'` or `kind='reserve_address'`, query it via `/snowflake-query` (the canonical templates in `references/legacy-source-queries.sql` cover the common shapes; novel artifacts surfaced in 0b may need a one-off query that the Agent in 0b should include in its `invocation` field). For each row returned:
+
+**A. Universe-anchor rows** (`kind='universe_anchor'`; canonical = `_contracts`; plume variant = `_addresses`) → propose `protocol_contracts_seed.csv` rows where the stablecoin contract isn't already in nextgen:
 - `chain`, `vm_type` from chain config
 - `contract_address` (lowercased)
 - `contract_type='token'`, `contract_subtype='erc20'` (or per-VM equivalent)
@@ -191,7 +262,7 @@ Run the three legacy queries in `references/legacy-source-queries.sql`. For each
 - `source_system='legacy_migration'`, `source_identifier='<chain>_<symbol>'`
 - `is_active=True`
 
-**B. `_premint_addresses` rows** → propose:
+**B. `_premint_addresses` rows** (`kind='reserve_address'`, default mapping to `relationship_type='token_issuer_held'`) → propose:
 1. `protocol_contracts_seed.csv` row for the premint address IF not already present:
    - `contract_address` = legacy `premint_address` (lowercased)
    - `contract_type='premint'`
@@ -204,16 +275,52 @@ Run the three legacy queries in `references/legacy-source-queries.sql`. For each
    - `active_from='1970-01-01'`, `active_to=''`
    - `notes` = the comment from the legacy SQL, or `"Migrated from fact_<chain>_stablecoin_premint_addresses"` as fallback
 
-**C. `_bridge_addresses` rows** → propose same shape as B, except:
+**C. `_bridge_addresses` rows** (`kind='reserve_address'`, default mapping to `relationship_type='token_bridge_lock'`) → propose same shape as B, except:
 - `contract_type='bridge'` on the `protocol_contracts_seed.csv` side
 - `relationship_type='token_bridge_lock'` on the crosswalk side
 - `source_identifier='migrated_from_legacy_bridge_addresses'`
+
+**D'. Novel reserve-address artifacts from Phase 0b** — when Phase 0b surfaces a `kind='reserve_address'` artifact that doesn't match `_premint_addresses` or `_bridge_addresses` naming (e.g. a `_treasury_addresses` table, a per-protocol macro that emits reserve rows, or a `dim_<chain>_<protocol>_wallets` table) — query it according to the Agent's `invocation` field and apply Phase 2.B's shape with the **Agent-suggested** `(contract_type, relationship_type)` from its prompt output. If the Agent flagged `NEEDS_ANALYST_REVIEW` or did not propose a confident mapping, surface the rows in the "Manual-review queue" section of the PR body rather than auto-staging.
 
 **D. `protocol_code` resolution ladder** — apply in order, stop at first match:
 1. If `protocols_seed.csv` has a row whose name or alias matches the legacy SQL comment (e.g., `-- Wormhole` → `wormhole`, `-- Polygon` → `polygon_pos`), use it.
 2. If the address is for a stablecoin already in nextgen with a known `protocol_code` (e.g., USDT → `tether`, USDC → `circle`), inherit that.
 3. If the bridge protocol is recognizable from the comment AND in `protocols_seed.csv`, use that.
 4. Otherwise: `protocol_code=<linked_stablecoin_protocol_code>` (e.g., `tether` for USDT bridges) AND flag the row in the PR body for manual review of `protocol_code`.
+
+### Phase 2.E — Chain-list-membership audit (informational)
+
+Many legacy stablecoin macros and a few cross-chain consumer models hardcode chain-membership in `{% if chain in (...) %}` branches or Jinja-set chain lists. **Onboarding a new chain to nextgen does not automatically add it to these legacy lists** — if a branch should cover the new chain, an operator must edit the legacy macro/model.
+
+This phase greps the canonical chain-list constructs (enumerated in `references/canonical-legacy-patterns.md` §6) and reports which lists **do NOT include the target chain**. Output is informational only — the skill does NOT auto-edit legacy macros. The analyst decides whether each absence is intentional (chain genuinely shouldn't be in that branch) or a coverage gap.
+
+#### Step 2.E.1 — Sweep the canonical chain-list constructs
+
+For each entry in `canonical-legacy-patterns.md` §6, check whether `<chain>` appears in the named branch:
+
+```bash
+# Pattern (per construct cited in §6):
+grep -n "chain in (" macros/stablecoins/stablecoin_metrics_automatic_labels.sql
+grep -n "chain in (" macros/stablecoins/stablecoin_balances.sql
+grep -n "chain in (" macros/stablecoins/agg_chain_stablecoin_transfers.sql
+grep -n "chain in (" macros/p2p/p2p_stablecoin_transfers.sql
+grep -n "chain_list" models/metrics/stablecoins/breakdowns/fact_stablecoin_mint_redemption_activity_symbol.sql
+ls models/staging/<chain>/dim_<chain>_wallets_stablecoin_metrics.sql 2>/dev/null
+```
+
+Parse each `(...)` literal list and compare against `<chain>`.
+
+#### Step 2.E.2 — Sweep novel chain-branch constructs from Phase 0b
+
+Phase 0b's Agent classifies macros with `pattern_classification='chain_excluded'` when the macro contains a chain-membership branch that does NOT include `<chain>`. Surface those findings here too — the Agent has already done the matching.
+
+#### Step 2.E.3 — Surface the audit in the PR body
+
+In the PR body, add a section titled "Chain-list-membership audit" with one bullet per absence:
+
+> - `macros/stablecoins/stablecoin_balances.sql:28` — `{% elif chain in (...) %}` does NOT include `<chain>`. Current branch list: `[celo, base, sonic, tron, kaia, aptos, ripple, stellar, sei, hyperevm, katana, linea, plasma, avalanche, near, monad, tempo, provenance]`. **Analyst decision**: extend branch / write new branch / confirm intentional exclusion.
+
+The audit is **non-blocking** — Phase 2.E never aborts the skill. It exists so the PR reviewer can see at a glance which legacy macros may need follow-up edits to fully cover the chain in the legacy pipeline.
 
 ### Phase 3 — Semantic scan for chain-applicable inline literals
 
@@ -228,23 +335,45 @@ Both failures collapse if the Agent does both extraction and reachability classi
 
 #### Step 3.1 — Identify per-chain consumer models
 
-For the chain being processed, locate the model(s) that invoke each shared stablecoin macro with `chain='<chain>'` bound:
+The **scan target set** is built from two sources:
+
+1. **Canonical authority macros** enumerated in `references/canonical-legacy-patterns.md` §4. Each row pairs a macro with its per-chain consumer model.
+2. **Novel authority macros** surfaced in Phase 0b with `kind='authority_macro'`. The Agent's `invocation` field names the per-chain consumer (or notes "no consumer found for `<chain>`").
+
+Combined scan-target table (canonical + novel; the canonical rows live in `canonical-legacy-patterns.md` §4 so they stay in one place):
 
 | Macro | Per-chain consumer model |
 |---|---|
 | `stablecoin_metrics_automatic_labels` | `models/projects/<chain>/core/ez_<chain>_stablecoin_metrics_by_address_with_labels.sql` |
 | `agg_chain_stablecoin_transfers` | `models/staging/<chain>/fact_<chain>_stablecoin_transfers.sql` |
+| `stablecoin_balances` | `models/staging/<chain>/fact_<chain>_stablecoin_balances.sql` |
+| `stablecoin_fees` | `models/staging/<chain>/fact_<chain>_stablecoin_fees.sql` (only base, ethereum, polygon, solana, tron today) |
+| `p2p_stablecoin_transfers` | `models/staging/<chain>/fact_<chain>_p2p_stablecoin_transfers.sql` |
+| `genesis_stablecoin_balances` | `models/staging/<chain>/fact_<chain>_genesis_stablecoin_balances.sql` (optimism only) |
+| `stablecoin_balances_from_addresses` | `models/staging/<chain>/fact_<chain>_stablecoin_balances.sql` (plume only — same path, different macro consumer) |
+| `standard_8d737a18_stablecoin_balances` | `models/staging/standard_8d737a18/fact_<chain>_stablecoin_balances_standard_8d737a18.sql` |
+| `standard_8d737a18_stablecoin_transfers` | `models/staging/standard_8d737a18/fact_<chain>_stablecoin_transfers_standard_8d737a18.sql` |
+| `<novel macro from 0b>` | `<consumer path from Agent>` |
 
-Verify by `grep -l '<macro_name>'`. The chain arg is bound as the first positional argument inside the `{{ macro(...) }}` invocation. If a consumer model doesn't exist for the chain, log "no compile target found for <macro> on <chain>" and skip the compile step for that macro — nothing to scan.
+Verify each by `grep -l '<macro_name>' <consumer_path>`. The chain arg is bound as the first positional argument inside the `{{ macro(...) }}` invocation. If a consumer model doesn't exist for the chain, log "no compile target found for `<macro>` on `<chain>`" and skip the compile step for that macro — nothing to scan.
 
 #### Step 3.2 — Compile the consumer model
 
-Run `dbt compile` (legacy root project, not nextgen) to render the model with all Jinja resolved:
+Run `dbt compile` (legacy root project, not nextgen) once per consumer model in the scan-target table from Step 3.1 to render with all Jinja resolved:
 
 ```bash
 cd ~/Projects/dbt && set -a && source .env.local && set +a
+# Canonical macros (most chains will hit these)
 ./venv/bin/dbt compile -s ez_<chain>_stablecoin_metrics_by_address_with_labels
 ./venv/bin/dbt compile -s fact_<chain>_stablecoin_transfers
+./venv/bin/dbt compile -s fact_<chain>_stablecoin_balances
+./venv/bin/dbt compile -s fact_<chain>_p2p_stablecoin_transfers
+# Chain-specific (skip if file doesn't exist for this chain — see scan-target table)
+./venv/bin/dbt compile -s fact_<chain>_stablecoin_fees           # base, ethereum, polygon, solana, tron only
+./venv/bin/dbt compile -s fact_<chain>_genesis_stablecoin_balances  # optimism only
+# Standard_8d737a18 parallel namespace (aptos, celo, hyperevm, kaia, plasma, solana, ton)
+./venv/bin/dbt compile -s fact_<chain>_stablecoin_balances_standard_8d737a18
+./venv/bin/dbt compile -s fact_<chain>_stablecoin_transfers_standard_8d737a18
 ```
 
 The compiled output lands in `target/compiled/artemis_dbt/models/.../<model>.sql`. Locate by **exact model name**, not a chain-wide glob:
@@ -252,6 +381,7 @@ The compiled output lands in `target/compiled/artemis_dbt/models/.../<model>.sql
 ```bash
 find target/compiled -name "ez_<chain>_stablecoin_metrics_by_address_with_labels.sql" | head -1
 find target/compiled -name "fact_<chain>_stablecoin_transfers.sql" | head -1
+# ... and so on for each compiled model
 ```
 
 **Do NOT use a broad pattern like `*<chain>*stablecoin*`** — `dbt compile -s <model>` transitively compiles the model's upstream dependencies, which for these consumers includes the legacy authority models `fact_<chain>_stablecoin_contracts`, `fact_<chain>_stablecoin_premint_addresses`, and `fact_<chain>_stablecoin_bridge_addresses`. Those authority models contain the legacy data itself — handing them to the Agent would surface every Phase 2 row as a Phase 3 finding, pure noise. Always target the compiled consumer's exact file path.
@@ -286,6 +416,7 @@ For each file in the scan set, fire one Agent invocation (subagent_type `general
 > 5. **Proposed action**:
 >     - If reachable + zeroing → `(contract_type=<bridge|premint|treasury|peg_stability_mechanism>, relationship_type=<token_issuer_held|token_bridge_lock|token_wrap_mint>)` per `references/relationship-type-mapping.md`.
 >     - If reachable + exempting-from-zeroing (the FDUSD-at-Binance-bridge pattern) → `relationship_type='token_collateral_circulating'` (analytics-only, NOT in `_scrubbed` exclusion list).
+>     - If reachable + **third-party operational custody** (the address holds the stablecoin as part of a partner / product / payment flow, not as the issuer — e.g. Exodus card deposit account holding USDC, PayPal hot wallet holding PYUSD, Fireblocks-controlled wallet, Solayer card deposit, a CEX hot wallet, a market-maker wallet) → `relationship_type='token_collateral_circulating'` with `[REVIEW REQUIRED]` flag in the Agent's note. The supply-flavor decision is the same as `_circulating` (NOT excluded by `_scrubbed`) but the semantic provenance is distinct from the FDUSD-style "issuer exemption." See `references/relationship-type-mapping.md` "Operational-custody pattern" for the canonical examples.
 >     - If unreachable for this chain → `MACRO_DESIGN_QUIRK` — track for follow-up but no crosswalk row.
 >     - If reachable + already covered by Phase 2 (a literal mirror of a `_premint_addresses` / `_bridge_addresses` row that already exists in the seed) → `ALREADY_COVERED` — skip.
 >     - If reachable but role unclear → `NEEDS_ANALYST_REVIEW` with your best-guess classification + reason.
@@ -373,9 +504,10 @@ Target path: `nextgen_dbt/documentation/metrics/dim_tables_by_chain/<chain>.md`.
 
 **When creating from scratch, required sections:**
 - **Header** with chain name, purpose ("legacy premint/bridge dim-table file references + per-contract breakdown for `<chain>`"), and current status (Lens 1 / Lens 3 fill state).
-- **Per-stablecoin breakdown**: for each stablecoin contract on the chain, list the premint + bridge addresses now staged in the crosswalk, with notes from the source comments.
-- **Legacy source SQL refs** with file paths and line ranges for `_premint_addresses` + `_bridge_addresses` files.
+- **Per-stablecoin breakdown**: for each stablecoin contract on the chain, list the premint + bridge addresses now staged in the crosswalk, with notes from the source comments. Include `first_observed_date` and `last_observed_date` columns (from Query 6.5 in `legacy-source-queries.sql` — issue #5199) — empirically-observed activity window for the contract, replacing the prior "first seen / last seen" placeholders. If the underlying legacy table doesn't exist (rare; usually pre-onboarding or post-deprecation), the columns are blank with a `(no legacy parity)` note in place of dates.
+- **Legacy source SQL refs** with file paths and line ranges for `_premint_addresses` + `_bridge_addresses` files (or the chain's discovered authority artifacts from Phase 0b for non-canonical chains).
 - **Macro coverage notes**: which macros UNION which legacy tables, plus any inline literals surfaced in Phase 3 (and their disposition).
+- **Phase 2.E findings**: a brief table of which legacy stablecoin macros do NOT include `<chain>` in their `chain in (...)` branches (informational; helps the analyst track follow-up edits to legacy macros).
 - **Drift contribution placeholders**: leave as `<TBD — populate after first Quality Hub round-trip>` — this is the Phase 7 forward-extension to fill in from QH parity tightening.
 
 ### Phase 7 — Open PR
@@ -392,10 +524,13 @@ Commit, push, and open a PR. Title depends on the work shape:
 
 PR body structure (use a HEREDOC per CLAUDE.md commit guidance):
 - **Summary** — counts: N new `protocol_contracts` rows, M new crosswalk rows (both grouped by `relationship_type`), K hygiene corrections (grouped by rule: H1 protocol_code, H2 description).
+- **Discovery report** (Phase 0b output) — one section per non-canonical artifact surfaced, with `path`, `kind`, `pattern_classification`, and a note on whether the analyst should promote it into `references/canonical-legacy-patterns.md`. Empty section is the common case for canonical chains; non-empty for plume-like cases.
 - **Hygiene corrections** (when Phase 1.5 staged in-place edits): one bullet per edited row with `(chain, contract_address)` + `column: before → after` + the inference path (e.g. "Rule H1.1 — same-address-cross-chain match against ethereum + avalanche `tether`"). Mark each entry HIGH / MEDIUM / `[REVIEW REQUIRED]` per the auto-stage criteria. Reviewers can revert any specific row by removing the line from the commit.
 - **Cross-chain hygiene patterns** (when Phase 1.5 detected the same issue on chains not being fixed in this PR): one bullet per pattern, naming the affected chains and the suggested next invocation (e.g. "Same `unknown` protocol_code issue on `celo` for `0x5754...`. Suggest running `/expand-stablecoin-universe celo` to close the parallel gap.").
+- **Legacy DAG anomalies — transfers without contract registration** (issue #5198): every Phase 1.6 row whose `legacy_meta_status='MISSING_FROM_LEGACY_META'` AND `nextgen_seed_status='in_nextgen_seed'`. These are contracts emitting activity into `FACT_<CHAIN>_STABLECOIN_TRANSFERS` (or `_BALANCES`, `_METRICS_*`) but absent from `FACT_<CHAIN>_STABLECOIN_CONTRACTS` — a legacy DAG-invariant violation per the issue. By DAG construction this should be 0 rows; non-zero is a legacy data-quality finding. Surface (chain, contract_address, symbol-if-known, emitting source, first/last date, day_count) for each. Do NOT auto-stage — the contract's `protocol_code` / `protocol_contracts` shape is unknown until an analyst classifies. (`MISSING_FROM_LEGACY_META + MISSING_FROM_NEXTGEN_SEED` is the stronger blocking case and already triggers a pre-Phase-5 exit per Phase 1.6 blocking semantics.)
+- **Chain-list-membership audit** (Phase 2.E findings) — one bullet per legacy stablecoin macro / cross-chain consumer model whose `chain in (...)` branch does NOT include `<chain>`. Format: `<file>:<line> — branch list does not include <chain>. Current list: [...]. Analyst decision required.`
 - **Inventory doc** — link to `dim_tables_by_chain/<chain>.md`.
-- **Manual-review queue** — every row flagged in Phase 2.D step 4, Phase 3, or Phase 1.5 LOW confidence, with the specific concern (e.g., "USDT bridges inherited `protocol_code='tether'` — refine to `wormhole` / `polygon_pos` / `axelar` per source comments"). 
+- **Manual-review queue** — every row flagged in Phase 2.D step 4, Phase 2.D' (novel reserve-address artifacts), Phase 3 (operational-custody and other `NEEDS_ANALYST_REVIEW` findings), or Phase 1.5 LOW confidence, with the specific concern (e.g., "USDT bridges inherited `protocol_code='tether'` — refine to `wormhole` / `polygon_pos` / `axelar` per source comments"). 
 - **Post-merge checklist**:
   - [ ] User runs production rebuild for the two dims: `dbt seed --project-dir nextgen_dbt --select protocol_contracts_seed protocol_contracts_token_relationships_seed --full-refresh --target prod`
   - [ ] Dagster re-materializes downstream cubes (`fact_evm_address_balances` + `agg_daily_evm_token_supply` + Quality Hub views) — see `nextgen_dbt/documentation/planning/2026-05-25-evm-pipeline-hardening-initiative.md` for the upstream-change detection plumbing that makes this propagate
@@ -429,11 +564,25 @@ Stubbed here so this SKILL.md is honest about what it does *not* do today. Each 
 4. **Quality Hub parity post-check** — auto-run `vw_comparison_stablecoin_supply` for the affected chain after merge and report tightening / regression as a PR comment. Issue: [#5157](https://github.com/Artemis-xyz/dbt/issues/5157).
 5. **Cross-VM consistency audit** — extend beyond EVM (SVM, Cosmos, etc.) to ensure `relationship_type` coverage stays consistent across VMs for multi-chain stablecoins. Issue: [#5158](https://github.com/Artemis-xyz/dbt/issues/5158).
 
+## Out of scope (intentionally; not future phases)
+
+These are categories the skill explicitly does NOT extend into. Listed here so the boundary is visible.
+
+- **CEX / market-maker / protocol-activity address labels** — bulk address-label enumeration (hundreds of thousands of CEX hot-wallet addresses per exchange) is the domain of a separate `dim_address_labels` / nextgen analogue of legacy's `dim_all_addresses_labeled_gold`. These labels feed *volume-flavor* zeroing (the `_artemis` p2p flavor), NOT supply-flavor zeroing. The `relationship_type` enum is intentionally supply-flavored. Per-pair grain is also wrong for CEX labels (one hot wallet holds dozens of tokens). The Phase 3 Agent prompt's `operational-custody` branch handles the *small handful* of macro-literal cases (Exodus card, PayPal hot wallet) but is not a path for bulk CEX enumeration. Tracked separately (issue #5200 closed with this boundary explanation).
+- **`iceberg/` parallel dbt project** — Iceberg has its own stablecoin aggregations (`iceberg/models/stablecoins/`). Aggregations only; no per-chain universe authority lives there. If that changes, this skill needs to widen Phase 0b's search root list.
+- **`snowflake_closed_source/` project** — closed-source pipelines (e.g. Squads partnership `dim_squad_token_accounts`) carry partner-specific custody addresses. Out of scope for legacy → nextgen translation because the closed-source surface is separately owned. Phase 0b's Agent walks the open-source repo; the closed-source surface is acknowledged in `canonical-legacy-patterns.md` §5 "Out-of-scope today (forward-phase boundaries)" but never scanned.
+
+## Resolved hardening (no longer pending)
+
+- **Phase 2.25 DAG sanity check** — already detected by Phase 1.6's `MISSING_FROM_LEGACY_META + in_nextgen_seed` status pair. Phase 7 PR-body now has a dedicated "Legacy DAG anomalies" section surfacing these findings. Issue #5198 closed.
+- **Phase 2.5 date-grain coverage** — incorporated into Phase 6 (inventory doc) via Query 6.5 in `legacy-source-queries.sql`. Issue #5199 closed.
+
 ## Reference files (read on every invocation)
 
-- `references/relationship-type-mapping.md` — canonical legacy → nextgen `(contract_type, relationship_type)` mapping table, including edge cases (USD1 BSC exemption, MakerDAO USDC PSM).
-- `references/legacy-source-queries.sql` — parameterized Snowflake queries against `PC_DBT_DB.PROD.FACT_<CHAIN>_STABLECOIN_*`.
-- `references/emitted-data-coverage-check.sql` — Phase 1.6 query that diffs per-chain emitted-data tables + `AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS` against `FACT_<CHAIN>_STABLECOIN_CONTRACTS` and `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS`.
+- `references/canonical-legacy-patterns.md` — living inventory of legacy authority patterns: universe-anchor tables, reserve-address tables, emitted-data tables, authority macros, authority directories, chain-list constructs, authority seeds. Fed to Phase 0b's discovery Agent as a prior; consulted by Phase 1.6 / Phase 2 / Phase 3 for the canonical scan targets. **Novel patterns surfaced in Phase 0b are promotion candidates for this file** — keep it up to date as the skill discovers new shapes.
+- `references/relationship-type-mapping.md` — canonical legacy → nextgen `(contract_type, relationship_type)` mapping table, including edge cases (USD1 BSC exemption, MakerDAO USDC PSM, operational-custody pattern).
+- `references/legacy-source-queries.sql` — parameterized Snowflake queries against `PC_DBT_DB.PROD.FACT_<CHAIN>_STABLECOIN_*` (Queries 1-7) and `PC_DBT_DB.RESULTS.EZ_METRICS_BY_DIMENSION.EZ_<CHAIN>_STABLECOIN_METRICS_BY_ADDRESS_WITH_LABELS` (Query 6.5 — per-contract date-grain coverage for Phase 6, issue #5199).
+- `references/emitted-data-coverage-check.sql` — Phase 1.6 query that diffs per-chain emitted-data tables (now including `FACT_<CHAIN>_P2P_STABLECOIN_TRANSFERS`) + `AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS` against the discovered universe-anchor table (`FACT_<CHAIN>_STABLECOIN_CONTRACTS` for canonical chains, `FACT_<CHAIN>_STABLECOIN_ADDRESSES` for plume) and `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS`.
 
 ## Reference files (read for context, not on every invocation)
 

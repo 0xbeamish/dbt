@@ -112,6 +112,22 @@ Ambiguous classification — legacy disagrees with itself. Phase 2 should stage 
 
 E.g., legacy says the address is `bridge` but nextgen already has it as `treasury`. Do not overwrite — the existing row is authoritative for descriptive metadata. Add only the missing crosswalk row(s) and flag in the PR body: `"Legacy<table> implies contract_type='<X>'; nextgen seed has contract_type='<Y>'; keeping nextgen value, staging crosswalk row(s) only."`
 
+## Operational-custody pattern (third-party flows)
+
+A category surfaced by the Phase 3 semantic scan of solana payment models (`fact_solana_stablecoin_card_payments.sql`, `_b2b_payments.sql`, `_p2p_payments.sql`). The pattern: a contract address holds the stablecoin **as part of a partner / product / payment flow** — Exodus card deposit account holding USDC; PayPal hot wallet holding PYUSD; Fireblocks-controlled wallet; Solayer card deposit; a CEX hot wallet; a market-maker wallet.
+
+**Distinguishing fact**: the address is NOT the issuer, NOT a bridge, NOT a wrap-mint authority. It's an **unrelated third party using the stablecoin operationally**.
+
+**Mapping**: `relationship_type='token_collateral_circulating'` — same supply-flavor decision as the FDUSD case (counts in `circulating_supply` under `_scrubbed`, recorded for provenance + visibility). The `contract_type` on the `protocol_contracts_seed.csv` side depends on the operational role:
+
+- Generic third-party custody → `contract_type='treasury'` is a reasonable default (the seed row says "this address holds tokens; the relationship row says how")
+- CEX hot wallet → could use `contract_type='treasury'` with `protocol_code='<cex_protocol>'`
+- Market-maker wallet → similar
+
+**Required flag**: every operational-custody row goes into the PR body's "Manual-review queue" with `[REVIEW REQUIRED]`. The Agent's confidence in pattern-matching is high but the analyst must confirm the specific role (CEX vs payment processor vs partner deposit) before merging — these names are protocol-specific.
+
+**Boundary against CEX activity labels**: very large-scale CEX-hot-wallet enumeration (hundreds of thousands of addresses per exchange) is **out of scope** for this skill. Those belong in a separate `dim_address_labels` style dim with SCD2 history. See SKILL.md "Out of scope" for the boundary. Operational-custody rows surfaced here are the **handful** of macro-literal cases where a payment flow is hardcoded in a model — not the bulk enumeration.
+
 ## Defensive defaults
 
 - `active_from` is always `'1970-01-01'` for backfill rows. Per `protocol_contracts_unified_design.md` §2.A.ii, this column is `NOT NULL` and load-bearing for the composite natural key. Don't leave it empty.

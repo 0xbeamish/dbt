@@ -157,6 +157,32 @@ LIMIT 10000;
 
 
 ----------------------------------------------------------------
+-- Query 6.5 — Per-contract date-grain coverage (issue #5199)
+-- Returns (contract_address, first_observed_date, last_observed_date, row_count)
+-- for each stablecoin on a chain, from the labels-enriched legacy metrics table.
+--
+-- Feeds Phase 6 inventory doc — replaces hand-curated "first seen" / "last seen"
+-- placeholders with empirically-observed activity windows.
+--
+-- Schema note: the relevant table lives at
+--   PC_DBT_DB.RESULTS.EZ_METRICS_BY_DIMENSION.EZ_<CHAIN>_STABLECOIN_METRICS_BY_ADDRESS_WITH_LABELS
+-- NOT PC_DBT_DB.PROD. Don't get tripped up by the schema difference.
+--
+-- For chains where this table doesn't exist (rare; usually pre-onboarding or
+-- post-deprecation), the query errors. Phase 6 falls back to silence on those
+-- chains — date columns are informational, not load-bearing.
+----------------------------------------------------------------
+SELECT
+  LOWER(contract_address) AS contract_address,
+  MIN(date)               AS first_observed_date,
+  MAX(date)               AS last_observed_date,
+  COUNT(*)                AS row_count
+FROM PC_DBT_DB.RESULTS.EZ_METRICS_BY_DIMENSION.EZ_<CHAIN_UPPER>_STABLECOIN_METRICS_BY_ADDRESS_WITH_LABELS
+GROUP BY 1
+LIMIT 1000;
+
+
+----------------------------------------------------------------
 -- Query 7 — Address overlap detection
 -- Surfaces holders that appear in BOTH legacy premint AND bridge tables.
 -- Such addresses are ambiguous per relationship-type-mapping.md and

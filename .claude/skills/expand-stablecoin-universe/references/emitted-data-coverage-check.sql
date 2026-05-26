@@ -7,6 +7,12 @@
 --                  (e.g. 'ethereum', 'monad')
 -- Replace both per invocation.
 --
+-- The hardcoded per-chain emitted-data arms below are the **canonical**
+-- pattern set (see references/canonical-legacy-patterns.md §3). Phase 0b's
+-- semantic discovery may surface additional emitted-data artifacts under
+-- non-canonical names — the skill should add CTE arms for those at runtime
+-- before running this query. The canonical set covers ~99% of chains.
+--
 -- Purpose: catch (contract_address, chain) pairs that have observed data
 -- in the legacy emitted-data tables but are missing from either
 -- FACT_<CHAIN>_STABLECOIN_CONTRACTS (legacy metadata) or
@@ -77,6 +83,8 @@ WITH emitted_per_chain AS (
   WHERE date >= DATEADD('year', -1, CURRENT_DATE)
   GROUP BY 1, 2
   UNION ALL
+  -- P2P-classified transfer subset. Distinct from `_TRANSFERS` —
+  -- contracts present in P2P but absent from the broader transfer set DO exist.
   SELECT 'p2p_transfers', LOWER(contract_address), MAX(symbol),
          MIN(date), MAX(date), COUNT(DISTINCT date)
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_P2P_STABLECOIN_TRANSFERS
@@ -206,6 +214,10 @@ WITH emitted_raw AS (
   UNION ALL
   SELECT LOWER(contract_address)
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_STABLECOIN_TRANSFERS
+  WHERE date >= DATEADD('year', -1, CURRENT_DATE)
+  UNION ALL
+  SELECT LOWER(contract_address)
+  FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_P2P_STABLECOIN_TRANSFERS
   WHERE date >= DATEADD('year', -1, CURRENT_DATE)
   UNION ALL
   SELECT LOWER(contract_address)
