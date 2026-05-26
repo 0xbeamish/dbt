@@ -42,7 +42,7 @@ See `.claude/skills/expand-stablecoin-universe/SKILL.md` for the full workflow. 
 
 1. Snapshots current nextgen seed state for the chain.
 2. Pulls from legacy authority: `FACT_<CHAIN>_STABLECOIN_CONTRACTS`, `_PREMINT_ADDRESSES`, `_BRIDGE_ADDRESSES`.
-3. Greps legacy macros for hardcoded address literals (catches the inline-exemption class of misses).
+3. Compiles per-chain consumer models so Jinja chain conditionals resolve, greps the compiled SQL for hardcoded address literals, and fires a semantic Agent on each finding to interpret intent (catches the inline-exemption class of misses — like the FDUSD-at-Binance-peg-bridge case — without producing false positives on chains where the literal is gated to a different chain's Jinja branch).
 4. Stages append-only edits to `protocol_contracts_seed.csv` + `protocol_contracts_token_relationships_seed.csv` on a feature branch.
 5. Runs `dbt seed --full-refresh` locally for the two dims and validates row counts.
 6. Emits a per-chain inventory doc to `nextgen_dbt/documentation/metrics/dim_tables_by_chain/<chain>.md`.
