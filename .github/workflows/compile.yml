@@ -121,13 +121,27 @@ jobs:
         id: compile
         working-directory: ${{ matrix.project-path }}
         run: |
+          set -eo pipefail
+          # `dbt parse --no-partial-parse` is a fast full-parse correctness gate.
+          # The init-dbt action seeds target/partial_parse.msgpack from S3 (last
+          # main build), so a bare `dbt compile` does a PARTIAL parse — which has
+          # a blind spot: a duplicate model entry added to an existing schema.yml
+          # is silently absorbed instead of raising DuplicatePatchPathError (this
+          # is what shipped in #5052 and only blew up at Dagster runtime). Forcing
+          # one full parse makes CI's parse match Dagster's and catches the whole
+          # class of partial-parse divergences. It's parse-only (no SQL gen), so
+          # it's cheap; it also rewrites the msgpack to match HEAD, so the compile
+          # below sees no changed files and stays fast. Kept in this step (not a
+          # separate one) so the Slack alert keyed on steps.compile.outcome fires.
           if [ "${{ matrix.project-path }}" = "." ]; then
             . ./venv-artemis/bin/activate
             dbt deps
+            dbt parse --no-partial-parse --target prod
             dbt compile --threads 16 --target prod
           else
             . ../venv-artemis/bin/activate
             dbt deps
+            dbt parse --no-partial-parse --target prod --profiles-dir ..
             dbt compile --threads 16 --target prod --profiles-dir ..
           fi
 
