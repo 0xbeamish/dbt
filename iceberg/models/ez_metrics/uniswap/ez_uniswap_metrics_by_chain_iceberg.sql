@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM uniswap.prod_core.ez_metrics_by_chain
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_uniswap_metrics_by_chain

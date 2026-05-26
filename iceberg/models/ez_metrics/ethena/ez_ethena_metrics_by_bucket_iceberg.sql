@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM ethena.prod_core.ez_metrics_by_bucket
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_ethena_metrics_by_bucket

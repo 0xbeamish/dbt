@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM ostium.prod_core.ez_metrics_by_token
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_ostium_metrics_by_token

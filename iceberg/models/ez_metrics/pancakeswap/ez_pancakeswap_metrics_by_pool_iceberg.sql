@@ -19,4 +19,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM pancakeswap.prod_core.ez_metrics_by_pool
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_pancakeswap_metrics_by_pool

@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM trader_joe.prod_core.ez_metrics_by_pool
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_trader_joe_metrics_by_pool

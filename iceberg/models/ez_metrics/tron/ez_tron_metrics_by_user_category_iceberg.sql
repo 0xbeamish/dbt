@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM tron.prod_core.ez_metrics_by_user_category
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_tron_metrics_by_user_category

@@ -17,4 +17,4 @@
 select
   * exclude(date),
   date::timestamp_ntz(6) as date
-from pumpfun.prod_core.ez_metrics_by_product
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_pumpfun_metrics_by_product

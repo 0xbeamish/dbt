@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM curve.prod_core.ez_metrics_by_pool
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_curve_metrics_by_pool

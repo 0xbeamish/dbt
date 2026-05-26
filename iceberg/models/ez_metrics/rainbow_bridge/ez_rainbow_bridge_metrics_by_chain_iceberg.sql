@@ -17,4 +17,4 @@
 SELECT
     * EXCLUDE(DATE),
     DATE::TIMESTAMP_NTZ(6) AS DATE
-FROM rainbow_bridge.prod_core.ez_metrics_by_chain
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_rainbow_bridge_metrics_by_chain
