@@ -1,5 +1,7 @@
 {{
     config(
+        meta={"share_view_name": "aave_risk_free_rate"},
+        post_hook="{{ set_share_view_name_comment() }}",
         materialized = 'table',
         snowflake_warehouse = 'AAVE',
         database = 'RESULTS',

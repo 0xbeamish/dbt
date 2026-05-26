@@ -1,5 +1,7 @@
 {{
     config(
+        meta={"share_view_name": "fact_arbitrum_foundation_unlocks"},
+        post_hook="{{ set_share_view_name_comment() }}",
         materialized="table",
         snowflake_warehouse="ARBITRUM",
         database="RESULTS",

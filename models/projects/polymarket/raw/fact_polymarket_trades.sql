@@ -1,5 +1,7 @@
 {{
     config(
+        meta={"share_view_name": "fact_polymarket_trades"},
+        post_hook="{{ set_share_view_name_comment() }}",
         materialized="incremental",
         snowflake_warehouse="POLYMARKET",
         database="RESULTS",

@@ -1,5 +1,7 @@
 {{
     config(
+        meta={"share_view_name": "fact_goldfinch_combined_events"},
+        post_hook="{{ set_share_view_name_comment() }}",
         materialized = 'table',
         snowflake_warehouse = 'GOLDFINCH',
         database = 'RESULTS',

@@ -1,5 +1,7 @@
 {{
     config(
+        meta={"share_view_name": "fact_v2_poylgon_reserve_factor_revenue"},
+        post_hook="{{ set_share_view_name_comment() }}",
         materialized="table",
         snowflake_warehouse="AAVE",
         database="RESULTS",

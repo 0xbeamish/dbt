@@ -1,5 +1,7 @@
 {{
     config(
+        meta={"share_view_name": "fact_pendle_treasury"},
+        post_hook="{{ set_share_view_name_comment() }}",
         materialized="table",
         snowflake_warehouse="PENDLE",
         database="RESULTS",

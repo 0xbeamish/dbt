@@ -1,5 +1,7 @@
 {{
     config(
+        meta={"share_view_name": "fact_aave_treasury"},
+        post_hook="{{ set_share_view_name_comment() }}",
         materialized="view",
         snowflake_warehouse="AAVE",
         database="RESULTS",
