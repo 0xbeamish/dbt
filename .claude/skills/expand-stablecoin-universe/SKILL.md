@@ -132,6 +132,51 @@ fix(stablecoins): correct <chain> protocol_contracts hygiene — <N> rows
 ```
 instead of the standard `feat(stablecoins): expand <chain> universe ...`.
 
+### Phase 1.6 — Emitted-data coverage cross-check
+
+The metadata-only sweep in Phase 2 trusts `FACT_<CHAIN>_STABLECOIN_CONTRACTS` as the authoritative universe. That trust is *usually* safe but isn't guaranteed: legacy refactors have produced cases where a contract address has observed rows in the metrics / balances / transfers tables but is missing from `_CONTRACTS`. This phase catches that asymmetry by sweeping the **emitted-data tables** for distinct `(chain, contract_address)` pairs and diffing against both the legacy metadata table and the nextgen seed.
+
+This is a cousin of Phase 1.5: where 1.5 audits *existing rows for inferable attribute corrections*, 1.6 audits *emitted data for entirely missing contract rows*. Both run before Phase 2 because both can change what Phase 2 needs to do (1.5 may rewrite a row's `protocol_code` that Phase 2 would have inherited via the resolution ladder; 1.6 may surface an unknown contract that turns Phase 2 from a no-op into an analyst-review case).
+
+**Canonical sources to sweep** (ordered by reach — strongest signal first):
+
+1. **`PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS`** — the single best chain-agnostic catalog. Columns include `date`, `chain`, `contract_address`, `symbol`, plus label enrichment. As of 2026-05-26 it covers all 27 active stablecoin chains in legacy (aptos, arbitrum, avalanche, base, bsc, celo, ethereum, hyperevm, kaia, katana, linea, mantle, monad, near, optimism, plasma, polygon, provenance, ripple, sei, solana, sonic, stellar, sui, tempo, ton, tron). This is the labels-enriched union surface that downstream consumers actually read. There is no `PROD.FACT_STABLECOIN_CONTRACTS` (chain-agnostic) — the unioned catalog lives at the daily-agg layer, not the dim layer.
+2. **`PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_METRICS`** — same grain as #1, no labels. Useful as a cross-check if #1 has stale labels.
+3. **Per-chain emitted-data tables**, all in `PC_DBT_DB.PROD.` (highest sensitivity — catches contracts that have transient activity not yet rolled into the cross-chain agg):
+   - `FACT_<CHAIN>_STABLECOIN_BALANCES`
+   - `FACT_<CHAIN>_STABLECOIN_METRICS_ALL`
+   - `FACT_<CHAIN>_STABLECOIN_METRICS_ARTEMIS`
+   - `FACT_<CHAIN>_STABLECOIN_METRICS_P2P`
+   - `FACT_<CHAIN>_STABLECOIN_TRANSFERS`
+   - `FACT_<CHAIN>_P2P_STABLECOIN_TRANSFERS`
+4. **Nextgen comparison surface**: `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS` filtered `chain=<chain> AND is_current=TRUE AND asset_class='stablecoin' AND contract_type='token'`. This is the seed-driven dim that Phase 1 reads from CSV — the gold view is what downstream models consume after Dagster materializes the seed.
+
+**Reference query**: `references/emitted-data-coverage-check.sql`. Run **Query A (full coverage cross-check)** as the primary phase output — it sweeps all per-chain emitted-data tables (`_BALANCES`, `_METRICS_ALL`, `_METRICS_ARTEMIS`, `_METRICS_P2P`, `_TRANSFERS`) plus the cross-chain agg, and joins to both authority tables (legacy `_CONTRACTS` and nextgen `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS`). Query B is the same sweep filtered to the blocking-finding subset only — use it as a quick visual check; **the blocking decision is driven by Query A's output filtered to `MISSING_FROM_LEGACY_META + MISSING_FROM_NEXTGEN_SEED`**, not by Query B's narrower agg-only source set (otherwise a contract present in `FACT_<CHAIN>_STABLECOIN_BALANCES` but lagging the cross-chain agg would slip through). Query C lists ghost contracts (metadata without emitted data) as informational.
+
+Both Query A and Query C apply a 1-year date lookback on per-chain emitted-data arms (`WHERE date >= DATEADD('year', -1, CURRENT_DATE)`) to cap scan cost on multi-year chains like Ethereum and BSC. The lookback is sufficient for the coverage check — an inactive contract that hasn't emitted data in over a year either lives in the seed (no action) or was an aborted onboarding (a year of silence is itself evidence it shouldn't be in scope).
+
+Parameterize `<CHAIN_UPPER>` (table FQN substring) and `<CHAIN_LOWER>` (chain filter literal) per invocation. If `FACT_<CHAIN>_STABLECOIN_<...>` legacy per-chain tables do not exist for the chain (Phase 0 step 3 returned a partial set), drop the matching CTE arms — the cross-chain agg arm (`emitted_xchain`) and the nextgen-dim join still work standalone.
+
+**How to interpret each row's status pair**:
+
+| `legacy_meta_status` | `nextgen_seed_status` | Action |
+|---|---|---|
+| `in_legacy_meta` | `in_nextgen_seed` | Fully covered — Phase 2 already would have picked this up. No-op. |
+| `in_legacy_meta` | `MISSING_FROM_NEXTGEN_SEED` | Phase 2 will propose a row for this. Sanity-check that Phase 2 caught it; if not, the legacy-meta query has a bug. |
+| `MISSING_FROM_LEGACY_META` | `in_nextgen_seed` | Nextgen has it but legacy `_CONTRACTS` doesn't. Usually means nextgen captured a contract from a non-legacy source (e.g. `coingecko_seed`, manual research, an earlier forward-phase). Note in the inventory doc as "nextgen-only addition" but no action. |
+| `MISSING_FROM_LEGACY_META` | `MISSING_FROM_NEXTGEN_SEED` | **The hardening payoff case.** Contract has live emitted data but neither legacy `_CONTRACTS` nor nextgen seed knows about it. Surface in the PR body under "Phase 1.6 — emitted-data gaps requiring analyst review", with the emitting source, date range, and day_count. **Do not auto-stage a row** — analyst must resolve `protocol_code`, `peg_currency`, `decimals`, and confirm the contract is in fact a stablecoin (could be a metric-pipeline bug emitting an unrelated token). |
+
+**Inverse check — ghost contracts in metadata with no emitted data**: a row that appears in `legacy_meta` or `nextgen_dim` but in NO emitted-data CTE is a ghost (e.g. suUSD on monad — declared in `_CONTRACTS`, 1 transfer day, no balance/metrics rows). Worth noting in the inventory doc but not blocking — it's a legacy-data-quality observation, not a coverage gap.
+
+**Blocking semantics**:
+- If any `MISSING_FROM_LEGACY_META + MISSING_FROM_NEXTGEN_SEED` row is found, treat it as a **blocking finding**: the skill exits before Phase 5 (CSV edits) and emits a report for analyst review. Auto-staging a row when neither authority knows what it is would be irresponsible.
+- All other status combinations are informational and do not block.
+
+**No-op interaction with Phase 1.5 and Phase 2**:
+- If Phase 1.5 = 0 hygiene findings AND Phase 1.6 = 0 unknowns AND Phase 2 = 0 new rows → standard no-op exit (per "Re-entry / Idempotence" section).
+- If Phase 1.6 surfaces a `MISSING_FROM_LEGACY_META + MISSING_FROM_NEXTGEN_SEED` row → skill exits before Phase 5 with the analyst-review report, regardless of what Phase 1.5 or Phase 2 found.
+- Surface the Phase 1.6 result in the PR body even on clean runs ("0 emitted-data gaps detected against `AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS` and per-chain tables on YYYY-MM-DD") — the cross-check itself is the audit-trail value.
+
 ### Phase 2 — Translate legacy authority into proposed rows
 
 Run the three legacy queries in `references/legacy-source-queries.sql`. For each row:
@@ -362,10 +407,12 @@ PR body structure (use a HEREDOC per CLAUDE.md commit guidance):
 On every invocation:
 - Re-read seed state (Phase 1)
 - Re-audit existing rows for hygiene findings (Phase 1.5)
+- Re-sweep emitted-data tables for coverage gaps (Phase 1.6)
 - Re-pull legacy authority (Phase 2)
 - Re-grep macros (Phase 3)
 - Dedupe (Phase 4)
-- If 0 new rows AND 0 hygiene findings → no-op exit before touching anything
+- If 0 new rows AND 0 hygiene findings AND 0 Phase-1.6 unknowns → no-op exit before touching anything
+- If Phase 1.6 surfaces a `MISSING_FROM_LEGACY_META + MISSING_FROM_NEXTGEN_SEED` row → blocking analyst-review exit before Phase 5
 - Otherwise → continue to Phase 5+. Append new rows; apply hygiene corrections only to bounded attribute columns per the guardrails.
 
 Hygiene corrections become idempotent once applied: a row that was `protocol_code='unknown'` and got corrected to `'tether'` will not re-surface on the next run because Rule H1 only matches `unknown`/blank values. Re-runs across many chains will progressively close the same-address-cross-chain inference gaps without needing operator coordination.
@@ -386,6 +433,7 @@ Stubbed here so this SKILL.md is honest about what it does *not* do today. Each 
 
 - `references/relationship-type-mapping.md` — canonical legacy → nextgen `(contract_type, relationship_type)` mapping table, including edge cases (USD1 BSC exemption, MakerDAO USDC PSM).
 - `references/legacy-source-queries.sql` — parameterized Snowflake queries against `PC_DBT_DB.PROD.FACT_<CHAIN>_STABLECOIN_*`.
+- `references/emitted-data-coverage-check.sql` — Phase 1.6 query that diffs per-chain emitted-data tables + `AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS` against `FACT_<CHAIN>_STABLECOIN_CONTRACTS` and `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS`.
 
 ## Reference files (read for context, not on every invocation)
 
