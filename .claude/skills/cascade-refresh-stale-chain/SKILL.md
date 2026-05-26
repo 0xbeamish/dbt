@@ -46,6 +46,8 @@ Expected: every site references `var('allow_full_refresh_evm_unified', false)` w
 
 3. **MUST document any downstream layer where auto-detect does NOT pick up the stale chain end-to-end** as a "process to dial in" note in the recovery write-up + open a follow-up issue against the relevant repo so the gap closes for the next recovery. The gap itself is informative — auto-detect is supposed to work; a layer where it doesn't is a defect in the detection wiring at that layer, not a license to escalate the recovery's blast radius.
 
+4. **MUST direct-check before every destructive action.** Before any `--full-refresh`, `DELETE`, `UPDATE`, or `dbt run` invocation in the recovery, run direct snowsql / `dbt show` queries against the actual data to confirm the expected stale-state matches reality. Do NOT proceed on assumption (e.g., "the Gold view will refresh because the orchestration job now exists"; "Bronze is fresh because the per-chain Dagster job ran today"). Do NOT skip Diagnostic procedure steps even if the chain's failure shape seems obvious from the error message. ALL findings — including "everything looks healthy, no recovery action needed" — must surface to the operator with direct-check evidence before the next destructive step. The per-step ratify gates exist FOR THIS REASON: each gate must present direct-check evidence, not a derived assumption. A cascade-recovery dispatch that fires without direct-check evidence at every gate is operating on faith — and the things faith misses (Layer 2 ingestion gaps masquerading as Layer 3 staleness; per-chain tables that look fresh by `last_altered` but are actually partial; consumer watermarks that imply rollover happened but didn't) are exactly the things that turn a recovery into a corruption.
+
 ### DO NOT
 
 1. **DO NOT `--full-refresh` the `metrics_evm` group as part of cascade recovery.** Metrics cubes are configured against the EVM burst warehouses (`NEXTGEN_EVM_4XL` and equivalent per-VM tiers); a group-scope full-refresh rebuilds billions of rows of per-chain aggregations that the surgical-DELETE + incremental path resolves in near-zero time. Cost and blast radius are disproportionate to the bug being fixed.
@@ -219,84 +221,128 @@ In `gokustats-back-end/artemis_dagster/jobs/nextgen_transform_jobs/chain_jobs.py
 
 If the job exists but its last run is FAILURE, the failure is upstream of the gold materialization — diagnose that job first; this skill covers only the schema-drift downstream symptom.
 
-## Recovery procedure — surgical per-chain re-materialization
+## Recovery procedure — two-phase recipe
+
+The canonical cascade-recovery shape: **ONE cleanout DDL** → **ONE chain-scoped dbt run** → **audit**. Don't serialize layer-by-layer; let the dbt graph handle propagation via the chain-presence detection that already lives in `build_evm_union_all_sql` + `apply_metrics_chain_presence_detection`. The two-phase shape is the simplification ratified after the STABLE cascade-refresh on 2026-05-25 (see `worked-example.md`).
 
 Placeholders:
 
 - `<chain>` = lowercase chain slug as it appears in `evm_chains_config()` (e.g., `stable`, `tron`, `kaia`).
+- `<CHAIN_UPPER>` = uppercase chain slug, used as the Snowflake schema name (e.g., `STABLE`, `TRON`, `KAIA`).
 - `<vm>` = `evm`, `svm`, `movevm`, `nearvm`, `tvm`, `xrpl`, `cosmos` (matches the `chains/<vm>/<chain>/` directory).
 - `<fact_type>` = one of `blocks`, `events`, `traces`, `transactions` (or other types declared in `gold_schema()[<vm>]`).
 
-### 1. Identify the per-chain Gold model(s) to re-materialize
+### Phase 1 — Coherent cleanout DDL (single ratify gate)
 
-```bash
-ls nextgen_dbt/models/chains/<vm>/<chain>/*/gold/
+Enumerate every BASE TABLE downstream of the stale chain that holds rows scoped to that chain. Compose one SQL block. Surface for per-statement ratify per repo CLAUDE.md Snowflake guardrails BEFORE firing.
+
+**Sub-step 1a — Per-chain mat-if-needed.** Read `materialized=` on each `gold_<chain>_<fact_type>.sql`:
+
+- `materialized="view"` — recovery is a cheap CREATE OR REPLACE VIEW via a one-shot `dbt run --select gold_<chain>_blocks gold_<chain>_events gold_<chain>_transactions --target prod`. Re-resolves `gold_columns(<vm>, <fact_type>)` against the current `gold_schema()`.
+- `materialized="incremental"` with `on_schema_change="append_new_columns"` — a normal incremental run picks up new columns; no separate mat needed (Phase 2 handles).
+- `materialized="incremental"` (no `on_schema_change`) or `materialized="table"` — needs `--full-refresh` to roll the schema. Check the model's `full_refresh=var('allow_full_refresh_*', false)` gate. Confirm `Pre-flight` rule above + MUST #4 direct-check before firing.
+
+Typically the EVM thin-Gold path is view-materialized, so Sub-step 1a is a fast one-shot; SVM / MoveVM / NearVM / TVM / XRPL / Cosmos vary — check per-chain.
+
+**MUST #4 applies even for view-only one-shots.** The STABLE failure mode that forged MUST #4 ("the Gold view will refresh because the orchestration job now exists") was exactly a Sub-step 1a-style action — direct-check `last_altered` + column count via `GOLD.INFORMATION_SCHEMA.TABLES` + `GOLD.INFORMATION_SCHEMA.COLUMNS` against the current `gold_schema()` emit, and surface findings for ratify before firing the one-shot. Cheap-to-execute is not cheap-to-skip-the-check.
+
+**Sub-step 1b — Enumerate downstream BASE TABLES with stale-chain rows.** Direct-check via:
+
+```sql
+WITH chain_cols AS (
+  SELECT table_catalog, table_schema, table_name FROM CORE.INFORMATION_SCHEMA.COLUMNS WHERE column_name='CHAIN'
+  UNION ALL SELECT table_catalog, table_schema, table_name FROM GOLD.INFORMATION_SCHEMA.COLUMNS WHERE column_name='CHAIN'
+  UNION ALL SELECT table_catalog, table_schema, table_name FROM METRICS.INFORMATION_SCHEMA.COLUMNS WHERE column_name='CHAIN'
+), base_tables AS (
+  SELECT table_catalog, table_schema, table_name FROM CORE.INFORMATION_SCHEMA.TABLES WHERE table_type='BASE TABLE'
+  UNION ALL SELECT table_catalog, table_schema, table_name FROM GOLD.INFORMATION_SCHEMA.TABLES WHERE table_type='BASE TABLE'
+  UNION ALL SELECT table_catalog, table_schema, table_name FROM METRICS.INFORMATION_SCHEMA.TABLES WHERE table_type='BASE TABLE'
+)
+SELECT bt.table_catalog || '.' || bt.table_schema || '.' || bt.table_name AS fqn
+FROM base_tables bt JOIN chain_cols cc USING (table_catalog, table_schema, table_name)
+WHERE bt.table_schema NOT IN ('<CHAIN_UPPER>','INFORMATION_SCHEMA','PUBLIC')
+ORDER BY 1;
 ```
 
-For each `gold_<chain>_<fact_type>.sql`, read the `materialized=` line. Typical:
+Then probe each candidate for stale-chain row presence. The cleanout deletes all-time for the chain, so the probe only needs to know "are there rows here?" — use `EXISTS` rather than `COUNT(*)` to avoid scanning 50B+ row unified tables for an answer that doesn't depend on the count:
 
-- `materialized="view"` — re-materialize is a cheap CREATE OR REPLACE VIEW.
-- `materialized="incremental"` with `on_schema_change="append_new_columns"` — incremental run will pick up new columns.
-- `materialized="incremental"` (no `on_schema_change`) or `materialized="table"` — needs `--full-refresh` to re-create with the new schema. Check the model's `full_refresh=var('allow_full_refresh_*', false)` gate before running.
-
-### 2. Run the per-chain Gold model(s) at the right scope
-
-For view-materialized Gold models (the common case for the EVM thin-Gold path):
-
-```bash
-cd nextgen_dbt && dbt run \
-    --select gold_<chain>_blocks gold_<chain>_events gold_<chain>_transactions \
-    --target prod
+```sql
+SELECT '<fqn>' AS fqn,
+       EXISTS(SELECT 1 FROM <fqn> WHERE LOWER(chain) = '<chain>') AS has_stale_rows
+UNION ALL ...
 ```
 
-Select every fact type whose unified consumer is broken, not just the one in the error. If `traces` is enabled for the chain, include `gold_<chain>_traces`. Read `enabled_facts` in `evm_chains_config()` to scope.
+If you genuinely want the count for the ratify-pass surface (operator wants to see "20.5M rows will be deleted" not "stale rows exist"), keep `COUNT(*)` but expect minutes-per-probe on unified `fact_<vm>_*` and decoded_events tables. Tradeoff is operator-visible; `EXISTS` is the default; switch to count only when surface clarity outweighs probe cost.
 
-This will:
+Only tables with `has_stale_rows = TRUE` enter the cleanout list. Document tables with `FALSE` as informational ("metrics_evm cubes already empty for stable — gated by metrics_enabled_chains") — they're not deviations.
 
-- Re-resolve `gold_columns(<vm>, <fact_type>)` at parse time against the current `gold_schema()`.
-- Issue `CREATE OR REPLACE VIEW GOLD.<CHAIN>.FACT_<FACT_TYPE>` with the new column projection.
-- `LAST_ALTERED` advances to the current timestamp.
+**Sub-step 1c — Compose the cleanout DDL block.** One DELETE per downstream table + one UPDATE for the registry:
 
-Verify post-run with the Step 2 + Step 4 diagnostic queries — col counts and `last_altered` should now match the peer chains.
+```sql
+-- Concrete example shape (substitute YOUR chain + YOUR FQN list):
+DELETE FROM GOLD.EVM.FACT_BLOCKS        WHERE LOWER(chain) = '<chain>';
+DELETE FROM GOLD.EVM.FACT_EVENTS        WHERE LOWER(chain) = '<chain>';
+DELETE FROM GOLD.EVM.DECODED_EVENTS     WHERE LOWER(chain) = '<chain>';
+DELETE FROM GOLD.EVM.TOKEN_TRANSFERS    WHERE LOWER(chain) = '<chain>';
+DELETE FROM GOLD.EVM.FACT_TRANSACTIONS  WHERE LOWER(chain) = '<chain>';
+DELETE FROM GOLD.EVM.ADDRESS_BALANCES   WHERE LOWER(chain) = '<chain>';
+DELETE FROM GOLD.EVM.EOA_ADDRESSES      WHERE LOWER(chain) = '<chain>';
+-- ... per the enumeration in Sub-step 1b — every BASE TABLE with stale rows.
 
-For incremental tables with `on_schema_change="append_new_columns"`, a normal incremental run is enough:
-
-```bash
-cd nextgen_dbt && dbt run \
-    --select gold_<chain>_<fact_type> \
-    --target prod
+-- Registry reset to epoch — see Sub-step 1d below for shape rationale.
+UPDATE CORE.REGISTRY.METADATA_RECENCY
+  SET synced_through_ts = '1970-01-01'::timestamp_ntz,
+      last_synced_at    = current_timestamp::timestamp_ntz
+  WHERE LOWER(chain) = '<chain>';
 ```
 
-For tables/incrementals without `append_new_columns`, a gated full-refresh is required — surface to the operator for ratify before firing:
+Surface the FULL list (DELETEs + UPDATE with row counts) for per-statement ratify. Do NOT execute until ratified.
 
-```bash
-cd nextgen_dbt && dbt run \
-    --select gold_<chain>_<fact_type> \
-    --target prod \
-    --full-refresh \
-    --vars '{"allow_full_refresh_evm_unified": false, "allow_full_refresh_<scope>": true}'
+**Sub-step 1d — Registry reset shape (cascade-recovery-specific).** The registry UPDATE is part of Phase 1. Use this exact shape:
+
+```sql
+UPDATE CORE.REGISTRY.METADATA_RECENCY
+  SET synced_through_ts = '1970-01-01'::timestamp_ntz,    -- epoch sentinel → post-hook epoch-branch fires
+      last_synced_at    = current_timestamp::timestamp_ntz -- records the reset event for audit trail
+  WHERE LOWER(chain) = '<chain>';
 ```
 
-(Replace `<scope>` with the model-specific full-refresh gate var; not all per-chain Gold models have a full-refresh gate — most EVM thin-Gold views do not.)
+Both columns are SET (not NULL — the registry's `last_synced_at IS NEVER NULL` schema invariant is enforced by the `not_null` test). `synced_through_ts = '1970-01-01'` triggers the post-hook's "always advance new/epoch chains" branch (`update_metadata_recency.sql:104`) on the next consumer run; the chain is treated as new and full-loaded via Phase 2's `fully_backfill_chains` widening. `last_synced_at = current_timestamp` preserves the (`dimension_name`, `consumer_model`, `chain`) row + records the reset event for audit (operator can later inspect when this reset fired).
 
-### 3. Confirm the unified consumer now compiles
+**This shape is cascade-recovery-specific** and differs from the canonical `reset_metadata_recency` macro at `nextgen_dbt/macros/registries/reset_metadata_recency.sql` (which writes BOTH columns to epoch). Both forms are valid; the cascade-recovery variant preserves the audit timestamp. Do NOT use a `DELETE FROM CORE.REGISTRY.METADATA_RECENCY` — the row needs to survive to drive re-pull on the next consumer run.
 
-Trigger the unified consumer with a narrow lookback to validate without paying the full incremental cost:
+**This is the single authorized exception to the general prohibition on handcrafted writes to `CORE.REGISTRY.METADATA_RECENCY`.** Outside cascade recovery, route to the `reset_metadata_recency` macro (utility doc at `.claude/skills/onboard-nextgen-chain/utility-reset-metadata-recency-chains.md` — consolidated under the onboarding skill post Peter's refactor). The cascade-recovery inline UPDATE is permitted here because (a) it's part of a coherent multi-statement Phase 1 DDL block that gets per-statement ratify and (b) the `last_synced_at = current_timestamp` audit-trail divergence from the canonical macro is the load-bearing rationale for not just calling the macro.
+
+### Phase 2 — Single chain-scoped dbt run
+
+After Phase 1 ratify + execute, compose a single `dbt run` that re-propagates the stale chain end-to-end. The `fully_backfill_chains=['<chain>']` var widens the per-chain CTE staging AND the `build_chain_date_pred_filter` DELETE predicate to all-time for the stale chain; other chains stay on the standard lookback window.
 
 ```bash
-cd nextgen_dbt && dbt run \
-    --select fact_<vm>_<fact_type> \
-    --target prod \
-    --vars '{"lookback_days": 1}'
+cd nextgen_dbt && dbt run --target prod \
+  --select group:<chain> \
+           fact_<vm>_blocks fact_<vm>_events fact_<vm>_traces fact_<vm>_transactions \
+           fact_<vm>_decoded_events fact_<vm>_token_transfers fact_<vm>_address_balances \
+           eoa_addresses \
+  --vars '{"fully_backfill_chains": ["<chain>"]}'
 ```
 
-If this completes without the column-count error, the drift is resolved. The next scheduled `daily_nextgen_<vm>_all_job` will succeed on its normal lookback.
+Selectors:
 
-If it fails with the same error pointing to a *different* branch, repeat Steps 1–4 of *Diagnostic* against the new branch index — multiple chains may be stale.
+- `group:<chain>` — per the Pre-flight gate + MUST #1, this expands to the chain's RAW / Bronze / Silver / Gold layer (typical: 10 models for a 3-fact-type EVM chain with Silver enabled only for events). **Convention not enforced by the framework** — relies on every per-chain model declaring `group="<chain>"` in its config + the dbt_project.yml `<chain>: +group: <chain>` block. Verified for stable (commit confirms both ends); if expanding to a newer chain, run `dbt ls --select group:<chain>` first to confirm the selector resolves to the expected per-chain model set before relying on it. Falls back to explicit per-model `--select raw_<chain>_blocks bronze_<chain>_blocks ... gold_<chain>_blocks ...` if the group selector resolves empty.
+- Explicit unified `fact_<vm>_*` model names — the 4 all-layer fact tables. These are NOT in the chain's group; list each by name. NEVER `<model>+` (MUST DO NOT #5) — downstream propagation forbidden. **Omit `fact_<vm>_traces` if traces is not in the chain's `enabled_facts`** (per `evm_chains_config()`; for EVM today, only Ethereum + Linea have traces enabled).
+- Explicit EVM core consumer model names — `fact_<vm>_decoded_events`, `fact_<vm>_token_transfers`, `fact_<vm>_address_balances`. Same rule — explicit names, no `+` operator. Omit `fact_<vm>_native_transfers` if the chain isn't in `native_transfers_enabled_chains()`.
+- `eoa_addresses` (no `fact_` prefix; lives at `nextgen_dbt/models/core/evm/eoa_addresses.sql`) — included because the Phase 1 cleanout deletes its stale-chain rows. Without it in Phase 2, the chain has zero `eoa_addresses` rows until the next scheduled cadence — partial-state window. If you choose to omit, explicitly document the partial-state window in the recovery write-up.
+- Omit `metrics_evm` cubes + `quality_hub` views (DO NOT #1 + #2) — they're typically already empty for the stale chain (gated by `metrics_enabled_chains()`) and don't need explicit re-run.
 
-### 4. Forward-compatibility — close the orchestration gap
+Surface the exact `--select` line for ratify before firing.
 
-If the Step 5 *Diagnostic* check showed the chain has no `daily_nextgen_<chain>_job` in `chain_jobs.py`, this recovery will recur on the next `gold_schema()` widening. Add the job in a companion `gokustats-back-end` PR mirroring the per-chain pattern at `artemis_dagster/jobs/nextgen_transform_jobs/chain_jobs.py`:
+Sometimes one or more model names in the `--select` returns `does not match any enabled nodes` at parse time (model was disabled / removed / renamed). dbt drops the selector silently and continues with the matched ones. Capture as a "process to dial in" note per MUST #3 + file a follow-up issue (orphan model / orphan table reconciliation).
+
+### Phase 3 — Audit + forward-compatibility
+
+**Audit.** Required once `/audit-query-execution` lands on main (companion PR #5175). When available, invoke `/audit-query-execution` against the operation. Provide the intent spec (Phase 1 DDL statements + Phase 2 `dbt_invocation` + UTC time window + Snowflake user + optional `expected_warehouses` / `expected_table_fqns` / `expected_chain_scope` / `row_count_tolerance_pct`). Verdict must be `NONE` before declaring cascade complete. Anything else (`SCOPE_LEAK`, `WAREHOUSE_DRIFT`, `MISSING_STATEMENT`, `COMPILED_SQL_DRIFT`) flags follow-up. The audit is cheap (~25 min for a 6h cascade — see `/audit-query-execution`'s `worked-example.md` for the canonical example). Until that skill lands, follow the principles in `nextgen_dbt/models/core/evm/CLAUDE.md` "Validation Ethos" + "Validation Workflow" sections (~L93-180) manually — same 3-evidence-source cross-reference (intent ↔ compiled SQL ↔ QUERY_HISTORY), just without the recipe-style template.
+
+**Forward-compatibility.** If the Diagnostic Step 5 orchestration-gap check showed the chain has no `daily_nextgen_<chain>_job` in `chain_jobs.py`, this recovery will recur on the next `gold_schema()` widening. Add the job in a companion `gokustats-back-end` PR mirroring the per-chain pattern at `artemis_dagster/jobs/nextgen_transform_jobs/chain_jobs.py`:
 
 ```python
 # <Chain> Jobs
@@ -313,17 +359,13 @@ daily_nextgen_<chain>_sensor = make_job_completion_sensor(
 
 The new sensor is auto-enrolled into `daily_nextgen_evm_all_sensor`'s watch list by `evm_all_jobs._discover_evm_chain_jobs()` — that helper introspects `vars(chain_jobs)` for sensors whose name ends with `_after_daily_nextgen_registry_job` (the auto-name shape from `make_job_completion_sensor`). No other wiring needed for EVM. Non-EVM cascades (SVM, TVM, MoveVM, NearVM, XRPL, Cosmos, Stellar) live under `nextgen_transform_jobs/` siblings — check the corresponding `<vm>_all_jobs.py` for the auto-discovery shape before adding.
 
-### 5. Registry / watermark side-effects
+**Layer 2 / external gaps.** If `/audit-query-execution` surfaces an upstream data-incompleteness gap (e.g., RAW table has missing dates because Goldsky / Snowpipe / chain-RPC didn't ingest), file a follow-up issue against the owning repo (typically `gokustats-back-end`). The cascade-refresh fixes Layer 3 (transformation) faithfully — Layer 2 (ingestion) gaps stay gaps until the source backfills. Document explicitly in the recovery write-up.
 
-A per-chain Gold view CREATE OR REPLACE does not interact with `CORE.REGISTRY.METADATA_RECENCY` — the registry tracks consumer-side processing (e.g., `decoded_events`, `token_transfers`), not per-chain Gold materialization. No registry writes are needed for Steps 1–4.
+## DDL pattern reference — surgical DELETE vs full-refresh
 
-If the cascade recovery also requires re-running a registry-consuming model (e.g., a stale `decoded_events` row was the actual cause of the original schema gap because the consumer had not landed on a chain), the `/reset-metadata-recency-chains` skill is the canonical reset path. Do NOT handcraft `UPDATE`s against `CORE.REGISTRY.METADATA_RECENCY` — the `last_synced_at IS NEVER NULL` invariant is enforced by the registry's `not_null` test and the post-hook's epoch-branch detection keys on `'1970-01-01'::TIMESTAMP_NTZ`, not on `NULL`.
+The unified cross-chain tables (`GOLD.<VM>.FACT_*`) are 50B+ row materializations clustered on `(artemis_chain_id, block_date)` via `set_clustering_key` post-hook. A `--full-refresh` on the unified consumer drops and rebuilds across every active chain — multi-hour, blast-radius spans the entire VM family. It is almost never the right answer for a single-chain drift; the two-phase recipe above (Phase 1 DELETE + Phase 2 chain-scoped run) is the canonical replacement.
 
-## DDL pattern — when surgical DELETE beats full-refresh
-
-The unified cross-chain tables (`GOLD.<VM>.FACT_*`) are 50B+ row materializations clustered on `(artemis_chain_id, block_date)` via `set_clustering_key` post-hook. A `--full-refresh` on the unified consumer drops and rebuilds across every active chain — multi-hour at minimum, blast-radius spans the entire VM family. It is almost never the right answer for a single-chain drift.
-
-The cheaper, surgical alternative when a single chain's rows in the unified table need to be discarded and re-loaded (rare — typically required only when the per-chain Gold side was corrupted, not when it was merely stale):
+When the per-chain Gold side itself was corrupted (not merely stale-on-schema), the surgical DELETE pattern still applies but Phase 1 must include the per-chain mat (`--full-refresh` on the per-chain stack, MUST #1):
 
 ```sql
 -- 1. Discard the stale chain's rows in the unified table
@@ -350,12 +392,13 @@ The `fully_backfill_chains` var widens the CTE-side filter to all-time for the n
 
 ## Anti-patterns — do not do these
 
-> **NOTE — the canonical "do not do" list lives in the *Guardrails* section above.** Rules MUST #1 (chain-scoped `--select` only), DO NOT #1–4 (no group-scope full-refresh on `metrics_evm` / `quality_hub` / unified `fact_*`, no full-refresh as escape valve), and DO NOT #5 (no downstream `<model>+` operator) are the canonical statements. The bullets below cover more granular pattern-level don'ts that complement — not replace — the Guardrails.
+> **NOTE — the canonical "do not do" list lives in the *Guardrails* section above.** Rules MUST #1 (chain-scoped `--select` only), MUST #4 (direct-check before every destructive action), DO NOT #1–4 (no group-scope full-refresh on `metrics_evm` / `quality_hub` / unified `fact_*`, no full-refresh as escape valve), and DO NOT #5 (no downstream `<model>+` operator) are the canonical statements. The bullets below cover more granular pattern-level don'ts that complement — not replace — the Guardrails.
 
 - **Handcraft an `ALTER TABLE GOLD.<CHAIN>.FACT_<FACT_TYPE> ADD COLUMN …` to backfill the missing column.** Side-steps the dbt model, leaves the model's emitted SQL out of sync with the physical schema on the next normal run. Re-materialize the model and let dbt own the DDL.
 - **Re-edit `gold_schema()` to remove the new column and "unwiden" the schema.** Reverts the change rather than completing the rollover. Investigate which chain is stale; recover that chain.
 - **Skip Step 5 of *Diagnostic* (orchestration-gap check).** Per-chain re-materialization is a one-time unblock if the chain has no scheduled job — the failure recurs on the next gold-schema widening. Always open the companion `gokustats-back-end` PR.
 - **Disable the chain in `evm_chains_config()` to drop it from the UNION.** Hides the chain from cross-chain views and breaks any downstream that expects coverage. Disabling is only correct when the chain is genuinely deprecated, ratified by the operator who owns the chain.
+- **Declare the cascade complete without invoking `/audit-query-execution`.** Phase 3 audit is non-optional. A cascade that didn't pass audit-verdict `NONE` has unconfirmed predicate scope — the deviation might be benign (concurrent activity, drift within tolerance) or might be a silent corruption.
 
 ## Pre-flight checklist when widening `gold_schema()`
 
@@ -381,5 +424,6 @@ Run this before merging any PR that adds a column to `gold_schema()`:
 - `nextgen_dbt/macros/snowflake/hooks/update_metadata_recency.sql` — registry watermark advance
 - `nextgen_dbt/models/registries/int_metadata_recency.sql` — registry schema invariant
 - `nextgen_dbt/models/chains/evm/_all/fact_evm_<type>.sql` — unified EVM consumers (cited as canonical UNION-ALL consumer shape; other VMs have analogous `_all` consumers)
-- Companion skill: `/reset-metadata-recency-chains` — canonical registry reset (use when the cascade also requires watermark resets, not for schema-drift alone)
+- Canonical registry-reset macro: `nextgen_dbt/macros/registries/reset_metadata_recency.sql` (writes BOTH columns to epoch). Utility doc at `.claude/skills/onboard-nextgen-chain/utility-reset-metadata-recency-chains.md` (consolidated under the onboarding skill, post Peter's consolidation refactor — no longer a standalone slash-command skill at `.claude/skills/` root). The cascade-recovery-specific UPDATE shape in Phase 1 Sub-step 1d differs (`last_synced_at = current_timestamp` for audit-trail preservation); use the canonical macro for non-cascade registry resets, this skill's inline UPDATE for the cascade-recovery case.
+- Companion skill: `/audit-query-execution` — post-execution byte-perfect audit. **Required as Phase 3 of every cascade-recovery invocation once it lands on main (companion PR #5175).** Verdict must be `NONE` before declaring the cascade complete. Catches scope leaks, warehouse drift, missing statements, compiled-SQL drift. See `/audit-query-execution`'s `worked-example.md` for the STABLE cascade audit (the canonical example).
 - Worked example for this skill: `worked-example.md` in this directory
