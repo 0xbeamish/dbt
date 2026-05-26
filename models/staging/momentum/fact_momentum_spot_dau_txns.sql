@@ -1,4 +1,5 @@
 {{config(
+    enabled=false,
     materialized = 'table',
     database = 'momentum',
     snowflake_warehouse='MOMENTUM'

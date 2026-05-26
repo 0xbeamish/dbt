@@ -1,4 +1,4 @@
-{{ config(materialized="incremental", unique_key="pool_address", tags=["sui", "bitcoin-data"]) }}
+{{ config(enabled=false, materialized="incremental", unique_key="pool_address", tags=["sui", "bitcoin-data"]) }}
 
 {% set max_epoch = get_max_timestamp(this, 'epoch') %}
 

@@ -1,5 +1,6 @@
 {{
     config(
+        enabled=false,
         materialized="table",
         snowflake_warehouse="MOMENTUM",
         database="RESULTS",
