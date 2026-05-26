@@ -38,6 +38,21 @@ Invoked two ways:
 - Skip dbt parse verification after seed edits. SCD2 churn on the dims is expected; schema errors are not. Per memory `feedback_validate_compiled_sql_not_dbt_logs`: validate the compiled SQL, not just the dbt log message.
 - Invent protocol_codes. If a legacy comment implies a bridge protocol (e.g., `-- Wormhole`) and that protocol isn't in `protocols_seed.csv`, flag for review rather than auto-creating a protocols row.
 
+## Relationship-type vocabulary (downstream-metric impact)
+
+The crosswalk's `relationship_type` is what the `_scrubbed` flavor consults to decide whether a `(holder, token)` pair counts toward circulating supply. Four values in v1; ratified in `nextgen_dbt/documentation/metrics/protocol_contracts_unified_design.md` §2.A.iii.
+
+| `relationship_type` | What it semantically means | Excluded from `_scrubbed` circulating? | Effect on downstream supply metrics |
+|---|---|---|---|
+| `token_issuer_held` | The address holds the linked token as issuer-controlled pre-distribution / treasury reserves (Tether Treasury × USDT, crvUSD LLAMMA controllers × crvUSD, Ethena MintingV2 × USDe). | **YES** — excluded | Holder's balance of the linked token drops out of `circulating_supply`. Surfaces in `premint_supply` or `treasury_supply` component triple, depending on the dim row's `contract_type`. |
+| `token_bridge_lock` | The address is a bridge contract holding the canonical-chain token, locked while wrapped supply exists on a destination chain (USDT × Polygon Matic Bridge, USDS × USDS Wormhole). | **YES** — excluded | Drops out of `circulating_supply`. Surfaces in `bridged_supply` component triple. |
+| `token_wrap_mint` | The address is the mint authority on a destination chain that mints the wrapped version of the linked source token (Wormhole wrap-mint authority on Solana minting Wormhole-wrapped USDC). | **YES** — excluded | Drops out of `circulating_supply`. Surfaces in `wrap_mint_supply` component triple. |
+| `token_collateral_circulating` | The address (typically a third-party protocol, not the token's issuer) holds the linked token as collateral / circulating analytics use (MakerDAO USDC PSM × USDC; FDUSD at Binance-peg bridge in #5162). | **NO** — analytics-only | **Counts normally** in `circulating_supply`. The relationship is recorded in the crosswalk for provenance + visibility (e.g. via `vw_protocol_contracts_token_relationships_enriched`) but does NOT remove balance from supply calculations under `_scrubbed`. |
+
+**Naming convention** (governs future extensions): suffix tells you the semantic at a glance — `*_held` / `*_lock` / `*_mint` → exclusion-flavored (drops from circulating supply); `*_circulating` → analytics-flavored (counts in circulating, recorded for provenance). Adding a new enum value requires a ratification step against `protocol_contracts_unified_design.md` §2.A.iii — don't invent values ad hoc.
+
+**Two-filter derivation reminder:** `contract_type` decides *which supply component bucket* the row falls into (the 5 component triples: `bridged_*`, `treasury_*`, `premint_*`, `peg_stability_*`, `wrap_mint_*`). `relationship_type` decides *whether the bucket excludes from circulating* under a given flavor. Both filters must match a flavor's IN-lists for exclusion to apply — neither alone is sufficient. See `references/relationship-type-mapping.md` for the canonical legacy → `(contract_type, relationship_type)` mapping table including edge cases.
+
 ## Workflow
 
 ### Phase 0 — Identify chain + sanity-check inputs
@@ -178,7 +193,7 @@ For each file in the scan set, fire one Agent invocation (subagent_type `general
 >
 > 1. **Literal**: the exact string + line number.
 > 2. **Paired identifier** (if structurally apparent — e.g., `AND lower(contract_address) = lower('0x...')` syntax): the paired token/contract.
-> 3. **Reachable for chain `<chain>`?** YES if the literal's format matches the chain's native address format AND the surrounding SQL structure could see it match real data. NO if it's a different format (e.g. 0x literal in tron context) — that's structural dead code emitted by a macro shared with a different chain. Sentinel addresses (`0x0000...0000`, `0x` zero-equivalent) are also NO — mint/burn detection, not custody addresses.
+> 3. **Reachable for chain `<chain>`?** YES if the literal's format matches the chain's native address format AND the surrounding SQL structure could see it match real data. NO if it's a different format (e.g. 0x literal in tron context) — that's structural dead code emitted by a macro shared with a different chain. Address-zero sentinels (`0x0000...0000` and chain-equivalents) are also NO — mint/burn detection, not custody addresses.
 > 4. **Structural intent** (if reachable): zeroing-from-supply / exempting-from-zeroing / label-join-key / test-fixture / other (specify).
 > 5. **Proposed action**:
 >     - If reachable + zeroing → `(contract_type=<bridge|premint|treasury|peg_stability_mechanism>, relationship_type=<token_issuer_held|token_bridge_lock|token_wrap_mint>)` per `references/relationship-type-mapping.md`.
@@ -186,6 +201,7 @@ For each file in the scan set, fire one Agent invocation (subagent_type `general
 >     - If unreachable for this chain → `MACRO_DESIGN_QUIRK` — track for follow-up but no crosswalk row.
 >     - If reachable + already covered by Phase 2 (a literal mirror of a `_premint_addresses` / `_bridge_addresses` row that already exists in the seed) → `ALREADY_COVERED` — skip.
 >     - If reachable but role unclear → `NEEDS_ANALYST_REVIEW` with your best-guess classification + reason.
+>     - **If the literal looks like a SENTINEL** — i.e. it could be a chain-name discriminator (`'ethereum'`, `'solana'`, `'tron'` as filter or tag values), a category label (`'market_maker'`, `'cex'`, `'token'`, `'bridge'`), a separator (`'-'`, `'|'`, `':'`), an empty-string token, or a value that's clearly not an on-chain identifier — **still surface it under `NEEDS_ANALYST_REVIEW` with the note `"appears to be a sentinel (<chain-name | category | separator | …>) — please confirm before treating as non-actionable"`**. Do NOT silently filter sentinels out. The analyst should explicitly discern each one. This is intentional: silent filtering on the LLM side risks hiding a real finding that happens to look like a sentinel at first glance (e.g., a small base58 string that's actually a token-address shorthand).
 > 6. **Confidence**: high / medium / low.
 >
 > Output a structured list. Empty list is a valid response (and the common case for fully-aligned chains). Do NOT hallucinate findings — only report literals you can find in the provided file content.
@@ -217,32 +233,50 @@ If `--dry-run` was passed → print the delta summary table and exit before any 
 
 1. Create or check out a feature branch: `expand-stablecoin-universe/<chain>` (use the current branch if it already matches that pattern).
 2. Append proposed rows to both CSVs. Preserve column order exactly as the header line (see existing files for the canonical order).
-3. Run dbt seed via `/dbt` skill:
+3. Run dbt seed via `/dbt` skill — **use the seed names (with `_seed` suffix), not the gold model names**:
    ```
-   dbt seed --project-dir nextgen_dbt --select gold_protocol_contracts gold_protocol_contracts_token_relationships --full-refresh
+   dbt seed --project-dir nextgen_dbt --select protocol_contracts_seed protocol_contracts_token_relationships_seed --full-refresh
    ```
-   Expected: parse succeeds, SCD2 churn shows the new rows landing as `is_current=TRUE` versions. If parse fails on schema drift, route to `expand-scd2-schema` skill's recovery procedure rather than retrying blindly.
-4. Validate the compiled SQL output, not just the dbt log — per memory `feedback_validate_compiled_sql_not_dbt_logs`. Query Snowflake post-seed to confirm row counts match expectations. Local dbt seed lands in the `GOLD_DEV` mirror; after prod merge the table is `GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS_TOKEN_RELATIONSHIPS`:
+   Expected: parse succeeds, both seeds load with the new row counts. dbt's log shows `CREATE <n>` per seed where `<n>` is the data-row count (header excluded). If you accidentally use `gold_protocol_contracts` or `gold_protocol_contracts_token_relationships` (model names), dbt emits `"No nodes selected!"` — silent no-op, NOT an error you'll spot without checking the row count.
+4. Validate the seed loaded correctly. **dbt's log itself is the local-iteration check** — it prints `CREATE <n>` per seed where `<n>` is the data-row count (header excluded). Confirm `<n>` matches expectations: pre-edit row count for that seed + the number of rows you appended. If the count is wrong, inspect the CSV before going further.
+
+   The local clone surfaces that `dbt seed` writes to are zero-copy snapshots refreshed daily by Dagster — implementation detail of the dev workflow, **not the canonical surface to document or anchor validation on**. For validation worth recording in the PR body, query prod directly:
+
    ```sql
-   -- Local dev mirror (after local `dbt seed`)
+   -- Pre-merge baseline: what's currently in prod for this chain.
+   -- Run this BEFORE editing the CSV so you have a comparison number.
    SELECT relationship_type, COUNT(*) AS n
-   FROM GOLD_DEV.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS_TOKEN_RELATIONSHIPS
+   FROM RAW.PROTOCOLS_METADATA.protocol_contracts_token_relationships_seed
    WHERE chain = '<chain>'
    GROUP BY relationship_type ORDER BY n DESC;
 
-   -- Prod (post-merge, after Dagster picks up the seed)
+   -- Post-merge verification: after Dagster re-materializes the bronze/silver/gold
+   -- model stack downstream of the merged seed. Query against the gold-layer view
+   -- consumers actually read.
    SELECT relationship_type, COUNT(*) AS n
    FROM GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS_TOKEN_RELATIONSHIPS
    WHERE chain = '<chain>'
    GROUP BY relationship_type ORDER BY n DESC;
    ```
-   Note: the seeded table doesn't carry an `is_current` flag — it's already the deduped current state. The `is_current` filter applies to `PROTOCOL_CONTRACTS` (the dim with SCD2 history), not to the relationships crosswalk.
+
+   Post-merge counts should differ from pre-merge baseline by exactly the rows added in the PR — partitioned by `relationship_type` so misclassified rows surface (e.g. all rows landing as `token_issuer_held` when some should be `token_bridge_lock` — a flat `COUNT(*)` would silently miss this). If the gold-view count hasn't moved post-merge, Dagster's downstream models haven't picked up the seed yet — the gold view is a VIEW layered on the materialized model stack, not directly on the seed table. Wait for the next Dagster cycle.
+
+   Note: the seeded crosswalk table doesn't carry an `is_current` flag — it's already the deduped current state. The `is_current` filter applies to `PROTOCOL_CONTRACTS` (the dim with SCD2 history), not to the relationships crosswalk.
 
 ### Phase 6 — Emit per-chain inventory doc
 
-Write or update `nextgen_dbt/documentation/metrics/dim_tables_by_chain/<chain>.md`. Use Ethereum's filled doc as the structural template — see `nextgen_dbt/documentation/metrics/dim_tables_by_chain/ethereum.md`.
+Target path: `nextgen_dbt/documentation/metrics/dim_tables_by_chain/<chain>.md`. Template: `nextgen_dbt/documentation/metrics/dim_tables_by_chain/ethereum.md`.
 
-Required sections:
+**Critical: check whether the file already exists before writing.**
+
+- **If the file does NOT exist** (new chain inventory): use `Write` to create from scratch with the structural template below.
+- **If the file EXISTS with substantive content** (common — chains like ethereum, solana, polygon already have Lens 1 / Lens 3 work filled by Peter / Joanna): **do NOT use `Write` — it would overwrite the existing content and destroy hand-curated analyst work.** Use targeted `Edit` calls instead to AUGMENT:
+  - Update the status line to note the skill run that added new rows (`"Crosswalk coverage closure (<date>) via /expand-stablecoin-universe <chain> — see § ... below"`)
+  - Insert a NEW section near the bottom (before "Cross-references" if present) titled `## <Topic> gap closure (<date>)` — e.g. `## EURC shared-authority gap closure (2026-05-25)` — that documents the specific gap found, the rows added, and expected drift impact.
+  - Fix any clearly outdated metadata if it's adjacent to your change (e.g. an issuer marked "TBD by Peter" that the skill's investigation has identified) — but stay narrow; don't restructure unrelated sections.
+  - Leave all other existing sections (Lens 1 file:line citations, Lens 3 per-contract breakdowns, drift correlation, etc.) untouched.
+
+**When creating from scratch, required sections:**
 - **Header** with chain name, purpose ("legacy premint/bridge dim-table file references + per-contract breakdown for `<chain>`"), and current status (Lens 1 / Lens 3 fill state).
 - **Per-stablecoin breakdown**: for each stablecoin contract on the chain, list the premint + bridge addresses now staged in the crosswalk, with notes from the source comments.
 - **Legacy source SQL refs** with file paths and line ranges for `_premint_addresses` + `_bridge_addresses` files.
@@ -261,7 +295,7 @@ PR body structure (use a HEREDOC per CLAUDE.md commit guidance):
 - **Inventory doc** — link to `dim_tables_by_chain/<chain>.md`.
 - **Manual-review queue** — every row flagged in Phase 2.D step 4 or Phase 3, with the specific concern (e.g., "USDT bridges inherited `protocol_code='tether'` — refine to `wormhole` / `polygon_pos` / `axelar` per source comments"). 
 - **Post-merge checklist**:
-  - [ ] User runs production rebuild for the two dims: `dbt seed --project-dir nextgen_dbt --select gold_protocol_contracts gold_protocol_contracts_token_relationships --full-refresh --target prod`
+  - [ ] User runs production rebuild for the two dims: `dbt seed --project-dir nextgen_dbt --select protocol_contracts_seed protocol_contracts_token_relationships_seed --full-refresh --target prod`
   - [ ] Dagster re-materializes downstream cubes (`fact_evm_address_balances` + `agg_daily_evm_token_supply` + Quality Hub views) — see `nextgen_dbt/documentation/planning/2026-05-25-evm-pipeline-hardening-initiative.md` for the upstream-change detection plumbing that makes this propagate
   - [ ] Re-run `/expand-stablecoin-universe <chain>` to confirm idempotent no-op
   - [ ] Spot-check Quality Hub parity for affected contracts: query `CORE.QUALITY_HUB` for `chain='<chain>'` and the touched stablecoin contracts, confirm `status_legacy_vs_scrubbed` tightens
