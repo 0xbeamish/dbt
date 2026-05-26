@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="X_SMALL",
-        database="equities",
-        schema="core",
-        alias="ez_sec_metrics",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
 }}
 

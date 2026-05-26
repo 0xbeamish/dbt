@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="GNOSISPAY",
-        database="gnosispay",
-        schema="core",
-        alias="ez_monthly_retention",
+        database="RESULTS",
+        schema="EZ_METRICS",
         group="ez_metrics",
         tags=["ez_metrics", "production"],
         enabled=false,

@@ -1,12 +1,11 @@
 {{
     config(
         materialized="view",
-        database="ostium",
+        database="RESULTS",
         snowflake_warehouse="OSTIUM",
-        schema="core",
+        schema="EZ_METRICS_BY_DIMENSION",
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
-        alias="ez_metrics_by_chain"
     )
 }}
 

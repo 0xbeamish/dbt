@@ -1,10 +1,9 @@
 {{
     config(
         materialized="incremental",
-        database="outerlands",
+        database="RESULTS",
         snowflake_warehouse="OUTERLANDS",
-        schema="core",
-        alias="ez_metrics",
+        schema="EZ_METRICS",
         incremental_strategy="merge",
         unique_key="date",
         on_schema_change="append_new_columns",

@@ -3,11 +3,10 @@
         materialized = 'view',
         snowflake_warehouse = 'REF_FINANCE',
         unique_key = ['date'],
-        alias = 'ez_metrics_by_chain',
-        schema = 'core',
+        schema = 'EZ_METRICS_BY_DIMENSION',
         group="ez_metrics",
         tags=["ez_metrics", "ai_agent_enabled", "production"],
-        database = 'REF_FINANCE'
+        database = 'RESULTS'
     )
 }}
 

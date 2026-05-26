@@ -6,9 +6,8 @@
         snowflake_warehouse="SEI_LG",
         incremental_strategy="merge",
         on_schema_change="append_new_columns",
-        database="sei",
-        schema="core",
-        alias="ez_metrics_by_contract_v2",
+        database="RESULTS",
+        schema="EZ_METRICS_BY_DIMENSION",
         tags=["ai_agent_enabled", "production"]
     )
 }}

@@ -2,9 +2,8 @@
     config (
         materialized="table",
         snowflake_warehouse="BRIDGE_FLOWS",
-        database="bridge_flows",
-        schema="core",
-        alias="ez_agg_flows",
+        database="RESULTS",
+        schema="EZ_METRICS",
         tags=["ai_agent_enabled", "production"]
     )
 }}

@@ -2,9 +2,8 @@
     config(
         materialized='table',
         snowflake_warehouse='ETHENA',
-        database='ethena',
-        schema='core',
-        alias='ez_metrics_by_category',
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         tags=["ai_agent_enabled", "production"]
     )
 }}

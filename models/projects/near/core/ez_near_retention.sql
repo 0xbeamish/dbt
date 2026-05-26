@@ -2,9 +2,8 @@
     config(
         materialized="table",
         snowflake_warehouse="near",
-        database="near",
-        schema="core",
-        alias="ez_cohort_retention",
+        database="RESULTS",
+        schema="EZ_METRICS",
     )
  }}
 

@@ -1,9 +1,8 @@
 {{
     config(
         materialized='table',
-        database='HYPERLIQUID',
-        schema='CORE',
-        alias='ez_metrics_by_user',
+        database='RESULTS',
+        schema='EZ_METRICS_BY_DIMENSION',
         group="ez_metrics",
         tags=['ez_metrics', 'ai_agent_enabled', 'production'],
         snowflake_warehouse='HYPERLIQUID'
