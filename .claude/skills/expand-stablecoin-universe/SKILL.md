@@ -112,13 +112,16 @@ Run the three legacy queries in `references/legacy-source-queries.sql`. For each
 3. If the bridge protocol is recognizable from the comment AND in `protocols_seed.csv`, use that.
 4. Otherwise: `protocol_code=<linked_stablecoin_protocol_code>` (e.g., `tether` for USDT bridges) AND flag the row in the PR body for manual review of `protocol_code`.
 
-### Phase 3 — Find inline address literals that apply to the chain (compile-based + semantic review)
+### Phase 3 — Semantic scan for chain-applicable inline literals
 
-Legacy carries chain-specific exemptions inline in macros — not in the dim tables. The **canonical example** (surfaced by the first dry-run on ethereum): `stablecoin_metrics_automatic_labels.sql` exempts the pair `(0x47ac0Fb4..., 0xc5f0f7b6...)` from zeroing — the Binance-peg bridge address paired with FDUSD. The address by itself IS already in `protocol_contracts_seed.csv` (as a USDT bridge), but the **pair** (address × FDUSD-contract) carries different semantics that have no crosswalk row.
+Legacy carries chain-specific exemptions inline in macros — not in the dim tables. The **canonical example** (surfaced by the first dry-run on ethereum): `stablecoin_metrics_automatic_labels.sql` exempts the pair `(0x47ac0Fb4..., 0xc5f0f7b6...)` from zeroing — the Binance-peg bridge address paired with FDUSD. That pair has no crosswalk row, yet the macro carries the semantic via an inline literal. The tron dry-run later surfaced a different shape: the same macro's `{% if chain in ('ethereum', 'tron') %}` branch emits the *same* literal for tron, but tron's base58 addresses can never match a 0x-prefixed string — so the literal is structurally dead code on tron, not a real finding.
 
-The macro is wrapped in `{% if chain in ('ethereum', 'tron') %}` — meaning the FDUSD literal **only applies to ethereum and tron**. Greping the raw `.sql` file would surface this literal for *every* chain the skill runs against (false positive on arbitrum / polygon / etc.). Don't do that.
+**Why this phase is semantic-first, not regex-first.** Earlier iterations of this phase used regex (`0x[0-9a-fA-F]{40}`) to extract candidates, then fired an Agent to classify them. That architecture has two failure modes the tron run exposed:
 
-**Approach: compile-then-grep, then semantic review.** Render the Jinja with the chain bound (so chain conditionals prune away), grep the *compiled* SQL for literals, then fire a small Agent on each surviving literal to interpret what it's structurally doing.
+1. **Format bias**: a 0x-prefixed regex silently misses literals on non-EVM chains (base58 on tron / solana, NEAR string IDs, Cosmos bech32). The Agent never gets a chance to reason about them.
+2. **Reachability invisible to the regex**: the FDUSD literal *matched* the regex for tron, but is unreachable for tron data because tron addresses aren't 0x-prefixed. Only a semantic check catches this.
+
+Both failures collapse if the Agent does both extraction and reachability classification in one pass — there's no benefit to pre-filtering with a heuristic that throws away the very semantic context the Agent needs. Compiled consumer SQL files are small (~few KB), well within a single Agent invocation's context.
 
 #### Step 3.1 — Identify per-chain consumer models
 
@@ -129,7 +132,7 @@ For the chain being processed, locate the model(s) that invoke each shared stabl
 | `stablecoin_metrics_automatic_labels` | `models/projects/<chain>/core/ez_<chain>_stablecoin_metrics_by_address_with_labels.sql` |
 | `agg_chain_stablecoin_transfers` | `models/staging/<chain>/fact_<chain>_stablecoin_transfers.sql` |
 
-Verify by `grep -l '<macro_name>'`. The chain arg is bound as the first positional argument inside the `{{ macro(...) }}` invocation. If a consumer model doesn't exist for the chain, log "no compile target found for <macro> on <chain>" and skip the compile step for that macro — there's nothing to grep.
+Verify by `grep -l '<macro_name>'`. The chain arg is bound as the first positional argument inside the `{{ macro(...) }}` invocation. If a consumer model doesn't exist for the chain, log "no compile target found for <macro> on <chain>" and skip the compile step for that macro — nothing to scan.
 
 #### Step 3.2 — Compile the consumer model
 
@@ -148,54 +151,56 @@ find target/compiled -name "ez_<chain>_stablecoin_metrics_by_address_with_labels
 find target/compiled -name "fact_<chain>_stablecoin_transfers.sql" | head -1
 ```
 
-**Do NOT use a broad pattern like `*<chain>*stablecoin*`** — `dbt compile -s <model>` transitively compiles the model's upstream dependencies, which for these consumers includes the legacy authority models `fact_<chain>_stablecoin_contracts`, `fact_<chain>_stablecoin_premint_addresses`, and `fact_<chain>_stablecoin_bridge_addresses`. A broad glob picks up the compiled versions of those authority models, whose entire payload is hardcoded `0x` address literals (the legacy authority data itself). Grep'ing those would surface every Phase 2 row as a Phase 3 finding — pure noise. Always target the compiled consumer's exact file path.
+**Do NOT use a broad pattern like `*<chain>*stablecoin*`** — `dbt compile -s <model>` transitively compiles the model's upstream dependencies, which for these consumers includes the legacy authority models `fact_<chain>_stablecoin_contracts`, `fact_<chain>_stablecoin_premint_addresses`, and `fact_<chain>_stablecoin_bridge_addresses`. Those authority models contain the legacy data itself — handing them to the Agent would surface every Phase 2 row as a Phase 3 finding, pure noise. Always target the compiled consumer's exact file path.
 
 The compile may emit hundreds of deprecation warnings — that's normal; check for command exit success, not the deprecation count.
 
-#### Step 3.3 — Per-chain models (no compile needed)
+#### Step 3.3 — Per-chain raw models (no compile needed)
 
-Per-chain `models/staging/<chain>/fact_<chain>_stablecoin_*.sql` files (excluding `_premint_addresses` / `_bridge_addresses` / `_contracts` which Phase 2 already consumed) are already chain-scoped by directory — no compile needed. Grep the raw `.sql`.
+Per-chain `models/staging/<chain>/fact_<chain>_stablecoin_*.sql` files (excluding `_premint_addresses` / `_bridge_addresses` / `_contracts` which Phase 2 already consumed) are already chain-scoped by directory — no compile needed. Pass the raw `.sql` to the Agent in Step 3.4.
 
-#### Step 3.4 — Grep + filter
+#### Step 3.4 — Semantic scan (single Agent invocation per file)
 
-Restrict the grep target set to:
-- The two compiled consumer model paths from Step 3.2 (one per macro consumer; exact filename, not a glob — per Step 3.2's "Do NOT use a broad pattern" note).
-- Per-chain raw `.sql` from Step 3.3 — every `models/staging/<chain>/fact_<chain>_stablecoin_*.sql` EXCEPT `_premint_addresses` / `_bridge_addresses` / `_contracts` (those are Phase 2 sources).
+The scan target set is:
+- The two compiled consumer files from Step 3.2 (exact paths).
+- Each per-chain raw `.sql` from Step 3.3, EXCEPT `_premint_addresses` / `_bridge_addresses` / `_contracts` (Phase 2 sources).
 
-For each match in the restricted target set, grep for `0x[0-9a-fA-F]{40}` and apply these filters:
+For each file in the scan set, fire one Agent invocation (subagent_type `general-purpose`, expected output ~500-1000 tokens) with this prompt:
 
-1. **Skip mint/burn sentinels**: Drop the zero address `0x0000000000000000000000000000000000000000`. It's used in `from_address` / `to_address` comparisons to detect mint and burn — never a real custody address.
-2. **Try to parse a paired stablecoin contract**: Look for `AND lower(contract_address) = lower('0x...')` (or similar) within ~5 lines of the address literal. When found, treat the finding as a `(address, linked_token)` pair candidate; otherwise treat as a standalone address candidate.
-3. **Skip if covered by Phase 2's mapping**: If the address was already proposed as a Phase 2 row (from legacy authority `_premint_addresses` / `_bridge_addresses`) AND the inferred `linked_token_address` from step 2 matches, the macro is just referencing the dim table normally — drop it.
-4. **DO surface even when the address is already in `protocol_contracts_seed.csv`**: This is the FDUSD-pattern case. The address's existing `contract_type` may be correct for one token but encode an exception for another. The right granularity to check coverage is the (address, linked_token) pair on the crosswalk seed — NOT the dim row. If `(address, linked_token)` is missing from the crosswalk, surface it.
-
-#### Step 3.5 — Semantic review per finding
-
-For each surviving literal, fire an Agent (subagent_type `general-purpose` or `Explore`, ~200 token output) with a self-contained prompt:
-
-> Context: I'm processing chain `<chain>` for the `expand-stablecoin-universe` skill. The following address literal was found in compiled SQL for that chain (so it definitely applies — Jinja already resolved chain conditionals). I need to know what this literal is structurally doing so I can propose a crosswalk `relationship_type`.
+> Context: I'm processing chain `<chain>` for the `expand-stablecoin-universe` skill (file `.claude/skills/expand-stablecoin-universe/SKILL.md`, Phase 3 semantic scan). The chain's native address format is `<address_format>` (e.g. "0x-prefixed 40-hex-char EVM" / "base58 tron" / "base58 solana" / "Cosmos bech32" / "NEAR string ID with `.near` suffix"). Look up the address format from `chains_seed.csv` vm_type if you need to confirm.
 >
-> File: `<path>`. Excerpt (line `<N>` ±5):
-> ```
-> <excerpt>
+> File: `<path>`. Full contents:
+> ```sql
+> <file content>
 > ```
 >
-> Address: `<address>`. Paired stablecoin (if parsed): `<linked_token>`.
+> Your job: enumerate every hardcoded identifier-like literal in this file (quoted strings that could be a contract address, account address, or peg-mechanism address), regardless of format. For each:
 >
-> Tell me, in 3 sentences max: (a) is the SQL structure zeroing/excluding this address from circulating supply, exempting it from zeroing (i.e., counting as circulating), labelling it for joins, or something else? (b) given that intent, what `(contract_type, relationship_type)` should the crosswalk row carry? Use the vocabulary in `references/relationship-type-mapping.md`: `token_issuer_held`, `token_bridge_lock`, `token_wrap_mint` (excluded under `_scrubbed`) or `token_collateral_circulating` (analytics-only, NOT excluded). (c) Confidence: high / medium / low.
+> 1. **Literal**: the exact string + line number.
+> 2. **Paired identifier** (if structurally apparent — e.g., `AND lower(contract_address) = lower('0x...')` syntax): the paired token/contract.
+> 3. **Reachable for chain `<chain>`?** YES if the literal's format matches the chain's native address format AND the surrounding SQL structure could see it match real data. NO if it's a different format (e.g. 0x literal in tron context) — that's structural dead code emitted by a macro shared with a different chain. Sentinel addresses (`0x0000...0000`, `0x` zero-equivalent) are also NO — mint/burn detection, not custody addresses.
+> 4. **Structural intent** (if reachable): zeroing-from-supply / exempting-from-zeroing / label-join-key / test-fixture / other (specify).
+> 5. **Proposed action**:
+>     - If reachable + zeroing → `(contract_type=<bridge|premint|treasury|peg_stability_mechanism>, relationship_type=<token_issuer_held|token_bridge_lock|token_wrap_mint>)` per `references/relationship-type-mapping.md`.
+>     - If reachable + exempting-from-zeroing (the FDUSD-at-Binance-bridge pattern) → `relationship_type='token_collateral_circulating'` (analytics-only, NOT in `_scrubbed` exclusion list).
+>     - If unreachable for this chain → `MACRO_DESIGN_QUIRK` — track for follow-up but no crosswalk row.
+>     - If reachable + already covered by Phase 2 (a literal mirror of a `_premint_addresses` / `_bridge_addresses` row that already exists in the seed) → `ALREADY_COVERED` — skip.
+>     - If reachable but role unclear → `NEEDS_ANALYST_REVIEW` with your best-guess classification + reason.
+> 6. **Confidence**: high / medium / low.
+>
+> Output a structured list. Empty list is a valid response (and the common case for fully-aligned chains). Do NOT hallucinate findings — only report literals you can find in the provided file content.
 
-Use the Agent's response to populate the surfaced finding's "Suggested classification" field in the PR body.
+Pass the Agent's full file content, not an excerpt — context size is fine, and lookups for structural context are easier with the whole file.
 
-#### Step 3.6 — Surface findings
+#### Step 3.5 — Surface findings
 
-Aggregate all surviving findings into the PR body section "Inline legacy macro literals — requires analyst classification". Per finding include:
-- File:line + ~5-line excerpt from the compiled SQL
-- The address + paired stablecoin (if any)
-- Agent's semantic interpretation + confidence
-- Suggested `(contract_type, relationship_type)`
-- A pre-formatted CSV row the analyst can paste into `protocol_contracts_token_relationships_seed.csv` after review
+Aggregate the Agent's structured output across all scanned files. Filter to findings where `proposed_action` is not `ALREADY_COVERED` (those are noise). Group by `proposed_action`:
 
-**Do not auto-stage rows for any Phase 3 finding.** The Agent's confidence is informational, not authoritative — analyst judgment is mandatory before committing.
+- **Crosswalk row candidates** (`relationship_type=...`): surface in PR body section "Inline legacy macro literals — proposed crosswalk rows for analyst review", each with file:line, literal, paired identifier, Agent's intent + confidence + classification, plus a pre-formatted CSV row to paste into `protocol_contracts_token_relationships_seed.csv`.
+- **Macro-design quirks**: surface in PR body section "Macro-design quirks — no crosswalk action, track for legacy cleanup". Each with file:line, literal, Agent's reasoning. These don't block the PR but accumulate as input for future legacy-macro refactors (e.g., splitting an over-broad `{% if chain in ('ethereum', 'tron') %}` branch into per-chain literals).
+- **Needs analyst review**: surface separately with a clear "Agent couldn't classify confidently — please review."
+
+**Do not auto-stage rows for any Phase 3 finding.** Agent output is informational; analyst judgment is mandatory before committing crosswalk rows.
 
 ### Phase 4 — Deduplicate vs. existing crosswalk + emit deltas
 
