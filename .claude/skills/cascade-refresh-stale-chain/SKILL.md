@@ -260,6 +260,10 @@ WITH chain_cols AS (
 )
 SELECT bt.table_catalog || '.' || bt.table_schema || '.' || bt.table_name AS fqn
 FROM base_tables bt JOIN chain_cols cc USING (table_catalog, table_schema, table_name)
+-- Substitute <CHAIN_UPPER> with the stale chain's actual schema name before running
+-- (e.g., 'STABLE', 'TRON', 'KAIA'). Leaving the literal placeholder means the
+-- per-chain schema gets included in the enumeration → spurious DELETE candidates
+-- against the chain's own per-chain tables, which the cleanout pass should leave alone.
 WHERE bt.table_schema NOT IN ('<CHAIN_UPPER>','INFORMATION_SCHEMA','PUBLIC')
 ORDER BY 1;
 ```
@@ -328,7 +332,7 @@ cd nextgen_dbt && dbt run --target prod \
 
 Selectors:
 
-- `group:<chain>` — per the Pre-flight gate + MUST #1, this expands to the chain's RAW / Bronze / Silver / Gold layer (typical: 10 models for a 3-fact-type EVM chain with Silver enabled only for events). **Convention not enforced by the framework** — relies on every per-chain model declaring `group="<chain>"` in its config + the dbt_project.yml `<chain>: +group: <chain>` block. Verified for stable (commit confirms both ends); if expanding to a newer chain, run `dbt ls --select group:<chain>` first to confirm the selector resolves to the expected per-chain model set before relying on it. Falls back to explicit per-model `--select raw_<chain>_blocks bronze_<chain>_blocks ... gold_<chain>_blocks ...` if the group selector resolves empty.
+- `group:<chain>` — per the Pre-flight gate + MUST #1, this expands to the chain's RAW / Bronze / Silver / Gold layer (typical: 10 models for a 3-fact-type EVM chain with Silver enabled only for events). **Convention not enforced by the framework** — relies on every per-chain model declaring `group="<chain>"` in its config + the dbt_project.yml `<chain>: +group: <chain>` block. **MUST verify selector expansion via `dbt ls --select group:<chain>` BEFORE firing Phase 2** — an empty or misconfigured group selector silently drops models from the run (dbt does NOT error on `group:<unknown>`; it resolves to zero nodes and the dbt run executes with whatever remains, as if the group selector was never passed). The recovery would then complete without re-materializing the per-chain stack at all, leaving the cascade incomplete and the failure undiagnosed until the next unified-consumer run. Confirmed for stable (commit verifies both ends). If `dbt ls` returns empty or fewer models than expected, fall back to explicit per-model `--select raw_<chain>_blocks bronze_<chain>_blocks ... gold_<chain>_blocks ...` listing every model name by hand.
 - Explicit unified `fact_<vm>_*` model names — the 4 all-layer fact tables. These are NOT in the chain's group; list each by name. NEVER `<model>+` (MUST DO NOT #5) — downstream propagation forbidden. **Omit `fact_<vm>_traces` if traces is not in the chain's `enabled_facts`** (per `evm_chains_config()`; for EVM today, only Ethereum + Linea have traces enabled).
 - Explicit EVM core consumer model names — `fact_<vm>_decoded_events`, `fact_<vm>_token_transfers`, `fact_<vm>_address_balances`. Same rule — explicit names, no `+` operator. Omit `fact_<vm>_native_transfers` if the chain isn't in `native_transfers_enabled_chains()`.
 - `eoa_addresses` (no `fact_` prefix; lives at `nextgen_dbt/models/core/evm/eoa_addresses.sql`) — included because the Phase 1 cleanout deletes its stale-chain rows. Without it in Phase 2, the chain has zero `eoa_addresses` rows until the next scheduled cadence — partial-state window. If you choose to omit, explicitly document the partial-state window in the recovery write-up.
