@@ -1,5 +1,19 @@
 version: 2
 
+# gold_stellar_* on Snowflake are incremental tables fed via the
+# bigquery_us iceberg stage refresh. The 6 dbt_utils.unique_combination_of_columns
+# tests below previously had no `config.where` and no `config.snowflake_warehouse`,
+# so they fell through to the project default `NEXTGEN_TESTING_MEDIUM`
+# (single-cluster Medium) and scanned the full TB-scale gold tables on
+# every daily run. 4 of them blew through the 6h Dagster ceiling on
+# 2026-05-25 (Snowflake error 000604, run 5d222792-1ab7-4a86-8b4b-cf7c22387a60).
+# Each test is now scoped to the last 7 days via `block_date` (the cluster
+# key on every gold_stellar_* model) and pinned to `NEXTGEN_STELLAR_LARGE` —
+# same warehouse the gold models materialize on — per the "Tests on Chain
+# Tables" rule in nextgen_dbt/CLAUDE.md. New-data uniqueness drift is
+# caught at the daily cadence; the Sunday truth-test job covers historical
+# correctness.
+
 models:
   - name: gold_stellar_ledgers
     description: >
@@ -10,6 +24,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [block_number, artemis_chain_id]
+          config:
+            where: "block_date >= dateadd('day', -7, current_date)"
+            snowflake_warehouse: NEXTGEN_STELLAR_LARGE
 
   - name: gold_stellar_transactions
     description: >
@@ -20,6 +37,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [transaction_hash, artemis_chain_id]
+          config:
+            where: "block_date >= dateadd('day', -7, current_date)"
+            snowflake_warehouse: NEXTGEN_STELLAR_LARGE
 
   - name: gold_stellar_operations
     description: >
@@ -30,6 +50,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [operation_id, artemis_chain_id]
+          config:
+            where: "block_date >= dateadd('day', -7, current_date)"
+            snowflake_warehouse: NEXTGEN_STELLAR_LARGE
 
   - name: gold_stellar_contract_events
     description: >
@@ -39,6 +62,9 @@ models:
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns: [event_id, artemis_chain_id]
+          config:
+            where: "block_date >= dateadd('day', -7, current_date)"
+            snowflake_warehouse: NEXTGEN_STELLAR_LARGE
 
   - name: gold_stellar_token_transfers
     description: >
@@ -58,6 +84,9 @@ models:
             - contract_address
             - symbol
             - artemis_chain_id
+          config:
+            where: "block_date >= dateadd('day', -7, current_date)"
+            snowflake_warehouse: NEXTGEN_STELLAR_LARGE
 
   - name: gold_stellar_balances
     description: >
@@ -73,3 +102,6 @@ models:
             - contract_address
             - symbol
             - artemis_chain_id
+          config:
+            where: "block_date >= dateadd('day', -7, current_date)"
+            snowflake_warehouse: NEXTGEN_STELLAR_LARGE

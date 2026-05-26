@@ -18,13 +18,7 @@
     ]
 ) }}
 
-{#
-    Nextgen Stellar Soroban contract events (classic Stellar has no event
-    log). unique_key=event_id (TO_HEX(SHA256(contract_event_xdr))) — the
-    legacy (tx, op, contract) composite was NOT unique (only 7.6% distinct
-    on a 63M-row sample per PR #4498 review). Lands at
-    GOLD.STELLAR.gold_stellar_contract_events.
-#}
+{# Soroban contract events; event_id = SHA256(tx_id || op_id || xdr) at Bronze (byte-identical source repeats collapsed). Lands at GOLD.STELLAR.gold_stellar_contract_events. #}
 
 select
     event_id,

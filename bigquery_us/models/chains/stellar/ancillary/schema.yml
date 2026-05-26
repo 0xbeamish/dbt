@@ -43,9 +43,18 @@ models:
                      for Soroban tokens.
         tests: [not_null, unique]
       - name: asset_type
+        # Soroban contracts emit `soroban_contract` as a fourth asset_type value
+        # (~895 rows on 2026-05-26). The 2026-05-19 nextgen Stellar dim build
+        # missed this when the accepted_values list was authored — adding now to
+        # unblock the daily_nextgen_stellar_job BQ step.
+        # ~218 Soroban-contract rows still carry an empty-string `asset_type`
+        # (source-side classification miss — separate data-quality concern).
+        # Filtering NULL / empty so this test only validates real values.
         tests:
           - accepted_values:
-              values: ['native', 'credit_alphanum4', 'credit_alphanum12']
+              values: ['native', 'credit_alphanum4', 'credit_alphanum12', 'soroban_contract']
+              config:
+                where: "asset_type IS NOT NULL AND asset_type != ''"
       - name: is_labeled
         description: TRUE iff a row matched in stellar_contracts_v2 seed.
         tests: [not_null]

@@ -79,14 +79,10 @@ models:
                 where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
 
   - name: bronze_stellar_contract_events
-    description: >
-      BRONZE Soroban contract events with topics_decoded flattened to topic_0..3.
-      Natural key is `event_id = TO_HEX(SHA256(contract_event_xdr))`. Source
-      rows are NOT unique on (tx_hash, operation_id, contract_id) — one op
-      can emit multiple events from the same contract.
+    description: BRONZE Soroban contract events with topics_decoded flattened to topic_0..3.
     columns:
       - name: event_id
-        description: TO_HEX(SHA256(contract_event_xdr)). Unique per emitted event.
+        description: SHA256(tx_id || op_id || xdr) — unique, opaque.
         tests:
           - not_null:
               config:
@@ -125,6 +121,18 @@ models:
           - not_null:
               config:
                 where: "closed_at_date >= date_sub(current_date(), interval 30 day)"
+      - name: from_address
+        description: Stellar Base32; NULL when transfer_type = 'mint'.
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day) AND transfer_type <> 'mint'"
+      - name: to_address
+        description: Stellar Base32; NULL when transfer_type IN ('fee','burn','clawback').
+        tests:
+          - not_null:
+              config:
+                where: "closed_at_date >= date_sub(current_date(), interval 30 day) AND transfer_type NOT IN ('fee', 'burn', 'clawback')"
       - name: from_address_type
         tests:
           - accepted_values:

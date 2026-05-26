@@ -1,28 +1,4 @@
-{#
-    BRONZE: reads raw_stellar_contract_events (view → history_contract_events).
-    Source partition: closed_at TIMESTAMP MONTH (24 TB total).
-    3-day closed_at filter scans ~5.85 GB (verified via dry-run).
-
-    Soroban-only — classic Stellar has no event log.
-
-    Uniqueness: source rows are NOT unique by (transaction_hash, operation_id,
-    contract_id) — one operation can emit multiple events from the same
-    contract with different topics (verified: 92.4% of 62.97M rows in a
-    1-day sample collide on that key). Uniqueness requires event payload.
-    `event_id = TO_HEX(SHA256(contract_event_xdr))` — the XDR encoding is
-    unique per emitted event by definition — is the natural unique key.
-
-    Topic flattening: topics_decoded[0..3] → topic_0..3 STRING columns. Raw
-    topics + data dropped from BRONZE output (no current consumer; saves
-    ~half the per-run scan). contract_event_xdr kept in additional_chain_metadata
-    for type-aware callers + reconciliation tooling.
-
-    NULL guard: source rows with contract_event_xdr IS NULL are dropped at
-    BRONZE — SHA256(NULL) = NULL would yield a NULL event_id, and downstream
-    consumers MERGE on unique_key='event_id' where NULL = NULL is false in
-    join semantics. Result of NOT guarding: silent duplicate rows accumulating
-    every incremental run on the SF iceberg consumer.
-#}
+{# event_id = SHA256(tx_id || op_id || xdr); QUALIFY collapses byte-identical same-(tx, op, xdr) source rows. See PR #5020. #}
 
 {% set lookback_days = get_lookback_days() %}
 {% set bootstrap_days = var('bootstrap_days', 7) %}
@@ -67,7 +43,13 @@ with src as (
     {% endif %}
 )
 select
-    to_hex(sha256(contract_event_xdr)) as event_id,
+    to_hex(sha256(concat(
+        cast(transaction_id as string),
+        '|',
+        coalesce(cast(operation_id as string), 'NULL'),
+        '|',
+        contract_event_xdr
+    ))) as event_id,
     transaction_hash,
     transaction_id,
     operation_id,
@@ -95,7 +77,13 @@ select
     'stellar' as vm_type,
     to_hex(md5(concat('stellar', '|', 'stellar'))) as artemis_chain_id,
     'sdf_hubble' as source_system,
-    to_hex(sha256(contract_event_xdr)) as source_unique_id,  -- same value as event_id; kept under both names for universal-column compatibility
+    to_hex(sha256(concat(
+        cast(transaction_id as string),
+        '|',
+        coalesce(cast(operation_id as string), 'NULL'),
+        '|',
+        contract_event_xdr
+    ))) as source_unique_id,  -- same value as event_id; kept under both names for universal-column compatibility
     to_hex(md5(array_to_string([
         contract_event_xdr,
         cast(event_type_int as string),
@@ -105,3 +93,7 @@ select
     ingested_at,
     current_timestamp() as updated_at
 from src
+qualify row_number() over (
+    partition by transaction_id, operation_id, contract_event_xdr
+    order by ledger_sequence
+) = 1

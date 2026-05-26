@@ -29,11 +29,7 @@ models:
       bucketed into is_supply_decrease_burn.
 
   - name: vw_stellar_token_transfers_labeled
-    description: |
-      GOLD.STELLAR.VW_TOKEN_TRANSFERS_LABELED — general labeled token
-      transfers. Mirrors vw_evm_token_transfers_labeled. No EOA detection
-      (Stellar has no classic-account EOA/contract distinction);
-      is_from_wallet / is_to_wallet are NULL.
+    description: GOLD.STELLAR.VW_TOKEN_TRANSFERS_LABELED — labeled token transfers; coverage gaps in stellar/README.md.
 
   - name: vw_stellar_token_transfers_asof
     description: |
@@ -78,11 +74,7 @@ models:
         description: "Count of transfer rows credited or debited to this (address, contract) on the day."
 
   - name: vw_stellar_address_balances_enriched
-    description: |
-      GOLD.STELLAR.VW_ADDRESS_BALANCES_ENRICHED — enriched balances.
-      Mirrors vw_evm_address_balances_enriched. Token identity + pricing +
-      reserve detection over fact_stellar_address_balances. Stellar
-      balance_native passes through (already decimal-adjusted).
+    description: GOLD.STELLAR.VW_ADDRESS_BALANCES_ENRICHED — enriched balances; balance_native can be negative (NUMBER precision preserves what legacy FLOAT zeroed), filter `balance_native > 0` for supply aggs.
 
   - name: vw_stellar_address_balances_labeled
     description: |

@@ -2,6 +2,20 @@
 
 6 RAW tables (views over SDF Hubble) → 6 BRONZE tables (incremental) → 6 GOLD views → replicated to Snowflake → new metric models rebuilt on top.
 
+## Deployment target
+
+Materializes to `artemis-bigquery.internal_us_*` via the `bigquery_us_dbt_assets_artemis` Dagster lane (Stellar models are untagged).
+
+### Deprecated `bitcoin-data-374615.PROD_INTERNAL_US_*_stellar` — drop after merge
+
+```bash
+bq --project_id=bitcoin-data-374615 rm -r -d -f PROD_INTERNAL_US_raw_stellar
+bq --project_id=bitcoin-data-374615 rm -r -d -f PROD_INTERNAL_US_bronze_stellar
+bq --project_id=bitcoin-data-374615 rm -r -d -f PROD_INTERNAL_US_gold_stellar
+```
+
+
+
 Stellar's data model is richer than EVM's because Stellar treats operations as a first-class concept distinct from transactions, plus SDF maintains pre-computed marts (`token_transfers`, `account_balances__daily_agg`) we can read directly instead of event-sourcing.
 
 ```
@@ -22,6 +36,14 @@ EVM lumps these into a single `transaction` row. Stellar keeps the operation lay
 | `raw_stellar_operations` | Per-transaction operations. A tx contains 1-100 typed operations (payment, path_payment_*, manage_*_offer, change_trust, set_options, invoke_host_function, …). `details_json` carries the op-type-specific payload. | **Per-app activity** (which contracts called), **op-type breakdowns** (DEX trades, trust-line changes, claimable balances, Soroban host-fn invocations), **active addresses** (more granular than `transactions`). Powers `ez_stellar_metrics_by_application_v2` / `_by_category_v2` / `_by_subcategory`. |
 | `raw_stellar_ledgers` | Chain-head primitive, one row per closed ledger (~5 sec cadence). Carries `total_coins`, `fee_pool`, `protocol_version`, ledger-level counts. | **Chain liveness** (`ledgers_closed`), protocol-version + base_fee history, XLM total-supply context. Tiny — ~17k rows/day. |
 | `raw_stellar_contract_events` | Soroban contract events only. Classic Stellar has no event log. Topics + data are raw JSON; Bronze flattens `topics_decoded[0..3]` into `topic_0..3`. | **Soroban DEX activity** (Blend, Phoenix DEX, StellarSwap), **active_contracts** (distinct `contract_id` per day), eventual `ez_stellar_soroban_metrics`. Forward-looking — Soroban is ~1.5% of historical activity, growing. |
+
+## Known coverage gaps (2026-05-20 audit)
+
+| Gap | Owner |
+|---|---|
+| BENJI / gBENJI on Stellar — no CG price row for the Stellar issuance | CG-mapping ticket |
+| `token_asset_class` NULL for ~96% of transfers — stablecoin-only at v1 | Expand `protocol_contracts_seed` on demand |
+| Address labels near-empty (~21 / 10.87M) on `vw_token_transfers_labeled` | Nextgen `dim_address_labels` rollout |
 
 ## What we cut from v1
 
