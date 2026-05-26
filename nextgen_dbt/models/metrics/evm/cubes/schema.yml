@@ -51,9 +51,9 @@ models:
             - token_symbol
             - labeled_transfer_type
       - dbt_utils.expression_is_true:
-          expression: "transfer_volume_usd >= 0"
+          expression: "transfer_volume_usd_raw >= 0"
       - dbt_utils.expression_is_true:
-          expression: "mint_volume_usd = 0 OR labeled_transfer_type IN ('mint','bridge_transfer')"
+          expression: "mint_volume_usd_raw = 0 OR labeled_transfer_type IN ('mint','bridge_transfer')"
       # Per-row invariant: no future-dated rows. Runs per-row, per-row-safe. Plan §1.6 spec.
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
@@ -687,7 +687,7 @@ models:
             - block_date
             - artemis_chain_id
       - dbt_utils.expression_is_true:
-          expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
+          expression: "transfer_volume_usd_raw >= 0 AND transfer_count_raw > 0"
       - dbt_utils.expression_is_true:
           expression: "data_through_date <= current_date()"
       - dbt_utils.recency:
@@ -1453,6 +1453,7 @@ models:
             - contract_address
             - token_symbol
             - labeled_transfer_type
+      # TODO(phase-1.9): rename to transfer_volume_usd_raw / transfer_count_raw at enable time.
       - dbt_utils.expression_is_true:
           expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
       - dbt_utils.expression_is_true:
@@ -1745,6 +1746,7 @@ models:
           combination_of_columns:
             - week_start_date
             - artemis_chain_id
+      # TODO(phase-1.9): rename to transfer_volume_usd_raw / transfer_count_raw at enable time.
       - dbt_utils.expression_is_true:
           expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
       - dbt_utils.expression_is_true:
@@ -2288,6 +2290,7 @@ models:
             - contract_address
             - token_symbol
             - labeled_transfer_type
+      # TODO(phase-1.9): rename to transfer_volume_usd_raw / transfer_count_raw at enable time.
       - dbt_utils.expression_is_true:
           expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
       - dbt_utils.expression_is_true:
@@ -2574,6 +2577,7 @@ models:
           combination_of_columns:
             - month_start_date
             - artemis_chain_id
+      # TODO(phase-1.9): rename to transfer_volume_usd_raw / transfer_count_raw at enable time.
       - dbt_utils.expression_is_true:
           expression: "transfer_volume_usd >= 0 AND transfer_count > 0"
       - dbt_utils.expression_is_true:
@@ -3845,9 +3849,8 @@ models:
         (block_date, artemis_chain_id, contract_address, token_symbol)
 
       **Hash-key tuple** (input to metric_hash AND the unique_combination_of_columns
-      test grain, per Bolton I6 + claude[bot] correctness item #1/#3 ratified by
-      Chris pre-merge):
-        (block_date, artemis_chain_id, contract_address, token_asset_class)
+      test grain):
+        (block_date, artemis_chain_id, contract_address)
 
       token_symbol is excluded from the hash (and the test) because it is an
       SCD2-resolved display column inherited from vw_coingecko_daily_token_observations_by_chain — a
@@ -3857,8 +3860,11 @@ models:
       `daily_supply` CTE applies a `MAX(token_symbol)` tie-break across SCD2 churn so
       one row materializes per metric_hash grain regardless of upstream symbol
       drift; the warn-level not_null + relationships tests on token_symbol surface
-      the drift without blocking. token_asset_class IS in the hash — the genuine
-      grain discriminator when Phase 3+ drops the cheat filter.
+      the drift without blocking. token_asset_class is NOT in the hash today — the
+      cheat filter (`WHERE token_asset_class='stablecoin'`) pins it to a single value,
+      so it carries no grain information. When Phase 3+ drops the cheat filter,
+      token_asset_class will need to be added to both the metric_hash and this test
+      grain to preserve uniqueness.
 
       **Metrics:**
       - `total_supply_{usd,native}` — total supply across ALL holder addresses (rename
@@ -3988,7 +3994,6 @@ models:
             - block_date
             - artemis_chain_id
             - contract_address
-            - token_asset_class
       # Sign tests at warn — upstream fact_evm_address_balances admits sporadic
       # negative balances (credit-debit ledger artifact on a small number of contracts;
       # ~20 rows / day in dev observation). Surface as warn rather than block builds;
