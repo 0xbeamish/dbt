@@ -23,7 +23,7 @@ SELECT
     * EXCLUDE(created_on, modified_on)
     , created_on::TIMESTAMP_NTZ(6) as created_on
     , modified_on::TIMESTAMP_NTZ(6) as modified_on
-FROM ETHEREUM.PROD_CORE.EZ_STABLECOIN_METRICS_BY_ADDRESS_WITH_LABELS
+FROM RESULTS.EZ_METRICS_BY_DIMENSION.ez_ethereum_stablecoin_metrics_by_address_with_labels
 WHERE
     1=1
 {% if is_incremental() %}

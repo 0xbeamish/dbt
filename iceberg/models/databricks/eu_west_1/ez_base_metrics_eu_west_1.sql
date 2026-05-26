@@ -12,7 +12,7 @@
 
 {% set backfill_date = var('backfill_date', none) %}
 
-select * from base.prod_core.ez_metrics
+select * from RESULTS.EZ_METRICS.ez_base_metrics
 where 1=1
 {% if is_incremental_unity_catalog() %}
     and "DATE" >= (

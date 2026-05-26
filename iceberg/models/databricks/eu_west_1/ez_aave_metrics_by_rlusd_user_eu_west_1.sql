@@ -17,4 +17,4 @@ select
     , balance_raw::string as balance_raw
     , balance_native
     , balance_usd
-from aave.prod_core.ez_metrics_by_rlusd_user
+from RESULTS.EZ_METRICS_BY_DIMENSION.ez_aave_metrics_by_rlusd_user

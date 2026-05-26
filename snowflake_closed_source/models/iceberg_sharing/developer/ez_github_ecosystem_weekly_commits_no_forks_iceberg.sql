@@ -12,7 +12,7 @@
 
 SELECT
     *
-FROM DEVELOPER.PROD_CORE.EZ_GITHUB_ECOSYSTEM_WEEKLY_COMMITS_NO_FORKS
+FROM RESULTS.EZ_METRICS.ez_github_ecosystem_weekly_commits_no_forks
 WHERE
     1=1
 {% if is_incremental() %}

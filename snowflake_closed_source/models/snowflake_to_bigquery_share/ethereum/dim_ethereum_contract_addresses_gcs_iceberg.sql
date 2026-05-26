@@ -22,7 +22,7 @@
 SELECT
     * EXCLUDE(block_timestamp),
     block_timestamp::TIMESTAMP_NTZ(6) AS block_timestamp
-FROM pc_dbt_db.prod.dim_ethereum_contract_addresses
+FROM RESULTS.EZ_METRICS_RAW.dim_ethereum_contract_addresses
 WHERE
     1=1
 {% if is_incremental() %}
