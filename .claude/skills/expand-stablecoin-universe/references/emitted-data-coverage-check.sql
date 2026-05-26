@@ -76,6 +76,12 @@ WITH emitted_per_chain AS (
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_STABLECOIN_TRANSFERS
   WHERE date >= DATEADD('year', -1, CURRENT_DATE)
   GROUP BY 1, 2
+  UNION ALL
+  SELECT 'p2p_transfers', LOWER(contract_address), MAX(symbol),
+         MIN(date), MAX(date), COUNT(DISTINCT date)
+  FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_P2P_STABLECOIN_TRANSFERS
+  WHERE date >= DATEADD('year', -1, CURRENT_DATE)
+  GROUP BY 1, 2
 ),
 emitted_xchain AS (
   SELECT 'agg_xchain_labeled' AS src, LOWER(contract_address) AS contract_address,
@@ -114,7 +120,7 @@ FROM (
 LEFT JOIN legacy_meta lm USING (contract_address)
 LEFT JOIN nextgen_dim ng USING (contract_address)
 ORDER BY nextgen_seed_status DESC, legacy_meta_status DESC, e.contract_address, e.src
-LIMIT 500;
+LIMIT 5000;
 
 
 ----------------------------------------------------------------
@@ -145,6 +151,10 @@ WITH emitted AS (
   UNION ALL
   SELECT LOWER(contract_address), symbol, date
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_STABLECOIN_TRANSFERS
+  WHERE date >= DATEADD('year', -1, CURRENT_DATE)
+  UNION ALL
+  SELECT LOWER(contract_address), symbol, date
+  FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_P2P_STABLECOIN_TRANSFERS
   WHERE date >= DATEADD('year', -1, CURRENT_DATE)
   UNION ALL
   SELECT LOWER(contract_address), symbol, date
