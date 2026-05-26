@@ -4,7 +4,8 @@
         snowflake_warehouse="PANGOLIN",
         database="RESULTS",
         schema="EZ_METRICS_BY_DIMENSION",
-        tags=["ai_agent_enabled", "production"]
+        group="ez_metrics",
+        tags=["ez_metrics", "ai_agent_enabled", "production"]
     )
 }}
 
