@@ -33,6 +33,12 @@ Source for `protocol_contracts_token_relationships_seed.csv` rows.
 
 **Novel-pattern hint for 0b**: look for `fact_<chain>_stablecoin_<verb>_addresses` files in `models/staging/<chain>/` where `<verb>` is anything other than `premint` or `bridge` (e.g. `treasury`, `lock`, `vault`). Plume's `fact_plume_stablecoin_addresses.sql` is universe-anchor + reserve-address shape collapsed into one — it should map to **multiple** `relationship_type` outputs per row depending on which addresses are which.
 
+**`standard_8d737a18` bridge aggregations are also reserve-address (`token_bridge_lock`) authority — Phase 0b must scan them; SKILL.md Phase 2.D'' source-parses and auto-stages them on the source chain's run.** Beyond the per-chain `_addresses` tables, bridge-lock custody lives in the `standard_8d737a18` namespace as cross-chain aggregations with inline address literals (these must be parsed from the model *source* — the materialized table drops `contract_address`, keeping the linked token only in the `WHERE` clause):
+- `models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_binance_bridge_standard_8d737a18.sql` — the canonical-chain **lock** side of the Binance-peg bridge (Ethereum USDT held by `0x47ac0Fb4…`, Tron USDT held by `TT1Dye…`, each `destination_chain=bsc`). These are `(contract_type='bridge', relationship_type='token_bridge_lock')` keyed on the **source** chain (ethereum/tron), not the destination — so a `bsc` invocation correctly skips them; `ethereum`/`tron` invocations must capture them.
+- `models/staging/standard_8d737a18/agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18[_silver].sql` — net-circulation / bridged-supply rollup in the same namespace.
+
+These already reached the nextgen seeds via a separate `migrated_from_parent_column` path (the `parent_contract_address`/`destination_chain` columns), so this is not currently a data gap — but discovery must not *depend* on that parallel path. **Forward-phase boundary:** the *destination*-side authority for Binance-peg chains (the bsc address that mints/holds Binance-Peg USDT — a `token_wrap_mint`/treasury relationship) is absent from legacy entirely; closing it is the job of forward phases #5154 (on-chain top-holders) / #5155 (issuer transparency docs), not this skill's legacy translation.
+
 ## 3. Emitted-data tables (Phase 1.6 cross-check sources)
 
 Per-chain emitted-data surface. Sweep these to detect contracts present in observed data but missing from both authority tables.
@@ -76,7 +82,7 @@ Where stablecoin-authoring models live. Phase 3.3's glob should walk each of the
 | Directory | Notes |
 |---|---|
 | `models/staging/<chain>/` | Canonical per-chain root. Always scan. |
-| `models/staging/standard_8d737a18/` | Parallel namespace. Filename pattern `fact_<chain>_stablecoin_*_standard_8d737a18.sql` carries the chain. |
+| `models/staging/standard_8d737a18/` | Parallel namespace. Per-chain models follow `fact_<chain>_stablecoin_*_standard_8d737a18.sql` (re-standardizations of the canonical tables — non-additive to coverage). The namespace also holds cross-chain **bridge-lock** aggregations carrying reserve-address authority via inline literals — `agg_daily_stablecoin_breakdown_binance_bridge_standard_8d737a18.sql` and `agg_daily_stablecoin_breakdown_bridge_supply_standard_8d737a18[_silver].sql` (see §2). |
 | `models/metrics/stablecoins/contracts/` | Cross-cutting contract-authority models (blast). Today `enabled=false` but the precedent is live. |
 | `models/metrics/stablecoins/transfers/` | Cross-cutting transfer-authority models (blast). |
 | `models/common/` | Chain-agnostic stablecoin metadata view (`stablecoin_metadata.sql` reads from `STABLECOINS.stablecoin_metadata` source). |

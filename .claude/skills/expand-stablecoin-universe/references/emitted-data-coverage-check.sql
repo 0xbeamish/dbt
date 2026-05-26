@@ -85,10 +85,17 @@ WITH emitted_per_chain AS (
   UNION ALL
   -- P2P-classified transfer subset. Distinct from `_TRANSFERS` —
   -- contracts present in P2P but absent from the broader transfer set DO exist.
-  SELECT 'p2p_transfers', LOWER(contract_address), MAX(symbol),
-         MIN(date), MAX(date), COUNT(DISTINCT date)
+  -- SCHEMA NOTE: this table is per-tx EVENT grain (emitted by
+  -- macros/p2p/p2p_stablecoin_transfers.sql) — its columns are
+  -- token_address (= the stablecoin contract) + block_timestamp, NOT the
+  -- contract_address/symbol/date shape of the daily-rollup arms above. The
+  -- shape is uniform across chains (single macro origin). Alias
+  -- token_address -> contract_address, derive date from block_timestamp,
+  -- NULL the symbol (the coverage join key is the address, not the symbol).
+  SELECT 'p2p_transfers', LOWER(token_address), CAST(NULL AS VARCHAR),
+         MIN(block_timestamp::date), MAX(block_timestamp::date), COUNT(DISTINCT block_timestamp::date)
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_P2P_STABLECOIN_TRANSFERS
-  WHERE date >= DATEADD('year', -1, CURRENT_DATE)
+  WHERE block_timestamp::date >= DATEADD('year', -1, CURRENT_DATE)
   GROUP BY 1, 2
 ),
 emitted_xchain AS (
@@ -161,9 +168,10 @@ WITH emitted AS (
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_STABLECOIN_TRANSFERS
   WHERE date >= DATEADD('year', -1, CURRENT_DATE)
   UNION ALL
-  SELECT LOWER(contract_address), symbol, date
+  -- per-tx EVENT grain: token_address + block_timestamp (see Query A schema note)
+  SELECT LOWER(token_address), CAST(NULL AS VARCHAR), block_timestamp::date
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_P2P_STABLECOIN_TRANSFERS
-  WHERE date >= DATEADD('year', -1, CURRENT_DATE)
+  WHERE block_timestamp::date >= DATEADD('year', -1, CURRENT_DATE)
   UNION ALL
   SELECT LOWER(contract_address), symbol, date
   FROM PC_DBT_DB.PROD.AGG_DAILY_STABLECOIN_BREAKDOWN_WITH_LABELS
@@ -216,9 +224,10 @@ WITH emitted_raw AS (
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_STABLECOIN_TRANSFERS
   WHERE date >= DATEADD('year', -1, CURRENT_DATE)
   UNION ALL
-  SELECT LOWER(contract_address)
+  -- per-tx EVENT grain: token_address + block_timestamp (see Query A schema note)
+  SELECT LOWER(token_address)
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_P2P_STABLECOIN_TRANSFERS
-  WHERE date >= DATEADD('year', -1, CURRENT_DATE)
+  WHERE block_timestamp::date >= DATEADD('year', -1, CURRENT_DATE)
   UNION ALL
   SELECT LOWER(contract_address)
   FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_STABLECOIN_BALANCES
