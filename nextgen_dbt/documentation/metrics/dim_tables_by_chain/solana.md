@@ -2,7 +2,7 @@
 
 **Purpose:** legacy premint/bridge dim-table file references + per-contract breakdown for solana.
 
-**Status:** Lens 3 (Joanna) per-contract breakdown AND Lens 1 (Peter) macro coverage — both filled.
+**Status:** Lens 3 (Joanna) per-contract breakdown AND Lens 1 (Peter) macro coverage — both filled. Crosswalk coverage closure (2026-05-25) via `/expand-stablecoin-universe solana` — see "§ EURC shared-authority gap closure" below.
 
 ---
 
@@ -16,10 +16,10 @@
 
 | Contract | Symbol | Issuer | n addresses | Sample address | Type |
 |---|---|---|---:|---|---|
-| `epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt` | USDC | Circle (SPL) | 8 | `7vhufjhwu2cuexkjcjrzhqpj2oyguptwkl2a2for4b` | premint |
-| `es9vmfrzacermjfrf4h2fyd4kconky11mcce8benwn` | USDT | Tether (SPL) | 3 | `99pfykufeupvuzvsgsmc2vn47fafstrkbmxgnxg13t` | premint |
-| `hzwqbkzw8hxmn6bf2yfznrht3c2ixxzpkcfu7ubedk` | (SPL stablecoin) | (unknown — TBD by Peter) | 5 | `89ljss8wp3eznckcs8acxngqaeuyhuyge4stkfwngr` | premint |
-| `ausd1jcccyplybk1ynvpwshqsrz46dxwomnin4n2ue` | AUSD | Agora (SPL) | 2 | `5ewbgcre581igmdwevvtzpugvanewpz4jfmkljpd3e` | premint |
+| `epjfwdd5aufqssqem2qn1xzybapc8g4weggkzwytdt1v` | USDC | Circle (SPL) | 8 | `7vhufjhwu2cuexkjcjrzhqpj2oyguptwkl2a2for4bme` | premint |
+| `es9vmfrzacermjfrf4h2fyd4kconky11mcce8benwnyb` | USDT | Tether (SPL) | 3 | `99pfykufeupvuzvsgsmc2vn47fafstrkbmxgnxg13tdt` | premint |
+| `hzwqbkzw8hxmn6bf2yfznrht3c2ixxzpkcfu7ubedktr` | EURC | Circle (SPL) | 5 | `89ljss8wp3eznckcs8acxngqaeuyhuyge4stkfwngrt3` | premint |
+| `ausd1jcccyplybk1ynvpwshqsrz46dxwomnin4n2ueb9` | AUSD | Agora (SPL) | 2 | `5ewbgcre581igmdwevvtzpugvanewpz4jfmkljpd3eki` | premint |
 
 ## Notes
 
@@ -52,6 +52,21 @@ Symmetric coverage; no asymmetry.
 - **CASE 3 (lines 234-289):** transfers between premint and non-premint addresses — from-premint = `is_mint=TRUE` (quasi-mint), to-premint = `is_burn=TRUE` (quasi-burn).
 
 Premint dim referenced at lines 195, 207, 229, 247, 250, 254, 258, 261 — densest premint-reference branch in the macro.
+
+## EURC shared-authority gap closure (2026-05-25)
+
+Surfaced by `/expand-stablecoin-universe solana --dry-run`: legacy `fact_solana_stablecoin_premint_addresses` had 18 rows; nextgen crosswalk had 16. Two missing pairs — Circle's USDC/EURC shared mint authority and shared treasury, where the existing nextgen crosswalk rows recorded the USDC linkage but not the parallel EURC linkage, despite the notes column on the USDC rows literally reading "Circle USDC/EURC shared mint authority" / "Circle USDC/EURC shared treasury".
+
+Per `protocol_contracts_unified_design.md` §2.B (multi-token bridges → N crosswalk rows per address), the same address holding multiple linked tokens must be represented as N separate `(address, linked_token_address)` rows. Closure rows added:
+
+| Address (premint holder) | Linked token (new pair) | relationship_type | source_identifier | Notes |
+|---|---|---|---|---|
+| `7vhufjhwu2cuexkjcjrzhqpj2oyguptwkl2a2for4bme` | EURC (`hzwqbkzw8hxmn6bf2yfznrht3c2ixxzpkcfu7ubedktr`) | `token_issuer_held` | `migrated_from_legacy_premint_addresses` | Circle USDC/EURC shared mint authority — EURC pair |
+| `ccg5melp6b7maxmecmucmkoey9x37sj5wk7r97k9hjl9` | EURC (`hzwqbkzw8hxmn6bf2yfznrht3c2ixxzpkcfu7ubedktr`) | `token_issuer_held` | `migrated_from_legacy_premint_addresses` | Circle USDC/EURC shared treasury — EURC pair |
+
+Both addresses retain their pre-existing USDC crosswalk rows (`migrated_from_parent_column`) untouched — append-only. The 2 new EURC rows carry a distinct `source_identifier` (`migrated_from_legacy_premint_addresses`) because they translate from a different legacy source: `fact_solana_stablecoin_premint_addresses` rather than the dim's retired `parent_contract_address` column. Mixed `source_identifier` values across the seed are the documented convention — the seed already carries 8+ distinct values to mark different audit / migration batches.
+
+Expected drift impact: small `_scrubbed` circulating-supply reduction for EURC on solana to match legacy `stablecoin_metrics_automatic_labels.sql` zeroing semantics. To verify, post-merge query `CORE.QUALITY_HUB` for the chain × EURC pair and confirm `status_legacy_vs_scrubbed` tightens.
 
 ## Cross-references
 
