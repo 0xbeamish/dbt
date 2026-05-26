@@ -33,7 +33,8 @@ Invoked two ways:
 
 **DO NOT**
 - Edit legacy `models/staging/<chain>/fact_<chain>_stablecoin_*` files or related seeds. Legacy is read-only authority.
-- Delete or modify existing rows in either `protocol_contracts_seed.csv` or `protocol_contracts_token_relationships_seed.csv`. Append-only.
+- Delete rows from either `protocol_contracts_seed.csv` or `protocol_contracts_token_relationships_seed.csv`. Row addition is the only insertion shape; row removal is out of scope for this skill (use the `expand-scd2-schema` recovery procedure if you genuinely need it).
+- Modify existing rows EXCEPT via the Phase 1.5 hygiene-audit pathway. The hygiene audit may stage in-place edits to a strictly-bounded set of attribute columns (`protocol_code`, `description`, `token_symbol`, `token_name`, `peg_currency`, `decimals`) ONLY when the resolution ladder yields a high-confidence inferred value. NEVER touch columns that participate in the surrogate or natural key (`chain`, `vm_type`, `contract_address`), and NEVER touch SCD2 retire signals (`is_active`, `deprecated_date`) — those require explicit operator intent. The carve-out exists because attribute corrections (e.g. `protocol_code='unknown'` → `'tether'` for a Tether Treasury row) need to flow through SCD2 cleanly: bronze re-derives the surrogate from `(chain, contract_address)` which doesn't change, silver produces a new SCD2 version with fresh `effective_start_ts`, and the prior `is_current=TRUE` row drops to history — the canonical attribute-correction mechanism per `nextgen_dbt/models/dimensions/CLAUDE.md` "Surrogate-key derivation hazard for in-place FK fixes" (the *unsafe* shape is editing the FK without recomputing the surrogate; attribute-only edits on non-surrogate columns are safe by construction).
 - Run `dbt run` or `dbt build` against `--target prod`. Nextgen runs default to dev mirrors. Surface the production-rebuild command in the PR description for the user to execute manually post-merge (see CLAUDE.md "Production target safety").
 - Skip dbt parse verification after seed edits. SCD2 churn on the dims is expected; schema errors are not. Per memory `feedback_validate_compiled_sql_not_dbt_logs`: validate the compiled SQL, not just the dbt log message.
 - Invent protocol_codes. If a legacy comment implies a bridge protocol (e.g., `-- Wormhole`) and that protocol isn't in `protocols_seed.csv`, flag for review rather than auto-creating a protocols row.
@@ -88,6 +89,48 @@ Compute summary counts:
 - The set of `(contract_address, linked_token_address)` pairs already covered
 
 These counts go into the inventory doc and the PR body.
+
+### Phase 1.5 — Existing-row hygiene audit
+
+Before translating legacy authority into new rows (Phase 2), audit the EXISTING rows surfaced in Phase 1 for inferable corrections. The motivating case is the kaia /expand-stablecoin-universe dry-run on 2026-05-26: the same Tether Treasury address `0x5754284f345afc66a98fbb0a0afe71e0f007b949` already had `protocol_code='tether'` on ethereum + avalanche, but `protocol_code='unknown'` on kaia + celo — a clear miss that the resolution ladder (Phase 2.D step 2) would have caught had it been applied to existing rows, not just new ones. Phase 2's resolution ladder runs against new proposals; Phase 1.5 runs that same ladder against existing rows.
+
+#### Rule H1 — `protocol_code='unknown'` (or blank) with inferable linked-token protocol
+
+Scope: rows in `protocol_contracts_seed.csv` for this chain where `protocol_code` is `'unknown'` or empty.
+
+For each such row, identify the linked token:
+- For `contract_type IN ('treasury', 'bridge', 'premint', 'peg_stability_mechanism')`: the linked token is the row's `parent_contract_address` (when populated).
+- For rows that appear as `contract_address` in `protocol_contracts_token_relationships_seed.csv`: the linked token is `linked_token_address` (potentially N of them).
+
+Apply the resolution ladder (Phase 2.D) to infer a candidate `protocol_code`:
+1. **Same-address-cross-chain match (HIGH confidence)**: if the SAME `contract_address` exists in `protocol_contracts_seed.csv` on another chain with a known `protocol_code` that is NOT `'unknown'`, inherit it. (Worked example: `0x5754284f...` is `tether` on ethereum + avalanche → kaia + celo can confidently inherit `tether`.)
+2. **Linked-token protocol inheritance (HIGH confidence)**: if the linked token has a known `protocol_code` in `protocol_contracts_seed.csv` (e.g., USDT → `tether`, USDC → `circle`), inherit it.
+3. **Single-protocol crosswalk consensus (MEDIUM confidence)**: if the row is referenced by multiple crosswalk rows that all point to tokens with the same `protocol_code`, inherit it.
+4. **Conflicting candidates or no inference (LOW confidence)**: surface for analyst review; do NOT auto-stage.
+
+#### Rule H2 — Generic legacy description with known protocol
+
+Scope: rows whose `description` is a generic legacy phrase (e.g., `"Un-released Supply"`, `"Treasury Address"`, empty) AND whose `protocol_code` is being corrected by Rule H1 to a known value.
+
+When Rule H1 yields a HIGH-confidence protocol_code, optionally upgrade `description` to a more specific phrase that mirrors the ethereum / avalanche convention for the same address pattern (e.g., `"Tether Treasury - USDT un-released supply on <chain>"`). This is opportunistic — skip if the description is already specific.
+
+#### Auto-stage criteria
+
+- **HIGH confidence + safe-to-edit columns**: auto-stage the in-place edit in Phase 5. The PR body's "Hygiene corrections" section lists each edit with its inference path so the reviewer can validate.
+- **MEDIUM confidence**: stage the edit but mark `[REVIEW REQUIRED]` in the PR body. Reviewer can accept or reject pre-merge.
+- **LOW confidence**: surface as a flag-only finding; do NOT auto-stage. Add to the "Manual-review queue" in the PR body.
+
+#### Cross-chain pattern detection (informational)
+
+If Rule H1 finds the SAME address on multiple chains with the SAME hygiene issue (e.g., `0x5754...` is `unknown` on both kaia AND celo), surface this as a cross-chain pattern in the PR body — even though this skill run only auto-fixes the `<chain>` invoked. The pattern motivates the next operator to run `/expand-stablecoin-universe <other_chain>` to close the parallel gap. Do NOT broaden the current PR's scope to fix multiple chains — keep each chain's correction in its own PR for reviewability.
+
+#### When hygiene findings exist but Phase 2 yields 0 new rows
+
+If the chain is fully covered against legacy authority (Phase 2 = 0 new rows) BUT Phase 1.5 surfaces hygiene findings, the skill does NOT no-op exit. It continues to Phase 5+ to stage and PR the hygiene corrections alone. The PR title becomes:
+```
+fix(stablecoins): correct <chain> protocol_contracts hygiene — <N> rows
+```
+instead of the standard `feat(stablecoins): expand <chain> universe ...`.
 
 ### Phase 2 — Translate legacy authority into proposed rows
 
@@ -224,21 +267,28 @@ For each proposed row, check against the Phase 1 snapshot:
 - `protocol_contracts_seed.csv` proposal: skip if `(chain, contract_address)` already present
 - `protocol_contracts_token_relationships_seed.csv` proposal: skip if `(chain, contract_address, linked_chain, linked_token_address, relationship_type)` already present
 
-If no new rows after dedup → emit a no-op message and exit cleanly:
-> "Chain `<chain>` is fully covered against legacy authority. 0 new rows proposed. Forward phases (on-chain top-holders, web research) may still find gaps — see SKILL.md Future phases."
+No-op exit requires BOTH conditions:
+- 0 new rows from Phase 2 (legacy authority fully covered)
+- 0 hygiene findings from Phase 1.5 (no inferable corrections on existing rows)
 
-If `--dry-run` was passed → print the delta summary table and exit before any file edits.
+If both hold → emit the no-op message and exit cleanly:
+> "Chain `<chain>` is fully covered against legacy authority and existing rows pass hygiene audit. 0 new rows proposed, 0 hygiene corrections. Forward phases (on-chain top-holders, web research) may still find gaps — see SKILL.md Future phases."
+
+If only Phase 2 = 0 but Phase 1.5 has findings → DO NOT no-op exit. Continue to Phase 5+ with the hygiene corrections as the sole work surface (see Phase 1.5 "When hygiene findings exist but Phase 2 yields 0 new rows").
+
+If `--dry-run` was passed → print the delta summary table (new rows + hygiene corrections, separated) and exit before any file edits.
 
 ### Phase 5 — Stage CSV edits + run dbt seed locally
 
-1. Create or check out a feature branch: `expand-stablecoin-universe/<chain>` (use the current branch if it already matches that pattern).
-2. Append proposed rows to both CSVs. Preserve column order exactly as the header line (see existing files for the canonical order).
-3. Run dbt seed via `/dbt` skill — **use the seed names (with `_seed` suffix), not the gold model names**:
+1. Create or check out a feature branch: `expand-stablecoin-universe/<chain>` for the standard append-mode case, or `fix-stablecoin-hygiene/<chain>` for hygiene-only PRs (Phase 2 = 0, Phase 1.5 > 0). Use the current branch if it already matches either pattern.
+2. **For new rows (Phase 2 output):** append proposed rows to both CSVs. Preserve column order exactly as the header line (see existing files for the canonical order).
+3. **For hygiene corrections (Phase 1.5 output):** apply in-place edits via `Edit` tool calls on the seed CSV. Edits MUST stay within the bounded column set declared in the guardrails (`protocol_code`, `description`, `token_symbol`, `token_name`, `peg_currency`, `decimals`). Use precise `old_string` matches that include enough surrounding context (entire line is safest) to ensure the edit lands on the exactly intended row. Never use `replace_all` for hygiene edits — every correction is row-specific. After each edit, the same row's surrogate-affecting columns (`chain`, `vm_type`, `contract_address`) MUST be byte-identical to the pre-edit state, so the SCD2 mechanism produces a clean attribute-update (new row with fresh `effective_start_ts`, prior row demoted to `is_current=FALSE`) rather than a stranded surrogate.
+4. Run dbt seed via `/dbt` skill — **use the seed names (with `_seed` suffix), not the gold model names**:
    ```
    dbt seed --project-dir nextgen_dbt --select protocol_contracts_seed protocol_contracts_token_relationships_seed --full-refresh
    ```
    Expected: parse succeeds, both seeds load with the new row counts. dbt's log shows `CREATE <n>` per seed where `<n>` is the data-row count (header excluded). If you accidentally use `gold_protocol_contracts` or `gold_protocol_contracts_token_relationships` (model names), dbt emits `"No nodes selected!"` — silent no-op, NOT an error you'll spot without checking the row count.
-4. Validate the seed loaded correctly. **dbt's log itself is the local-iteration check** — it prints `CREATE <n>` per seed where `<n>` is the data-row count (header excluded). Confirm `<n>` matches expectations: pre-edit row count for that seed + the number of rows you appended. If the count is wrong, inspect the CSV before going further.
+5. Validate the seed loaded correctly. **dbt's log itself is the local-iteration check** — it prints `CREATE <n>` per seed where `<n>` is the data-row count (header excluded). For pure-append runs, confirm `<n>` matches `pre-edit row count + rows appended`. For hygiene-only runs, the row count is UNCHANGED (in-place edits don't shift the count); confirm `<n>` matches the pre-edit count and spot-check the corrected rows by `grep`ing for the address + new value. If either check fails, inspect the CSV before going further.
 
    The local clone surfaces that `dbt seed` writes to are zero-copy snapshots refreshed daily by Dagster — implementation detail of the dev workflow, **not the canonical surface to document or anchor validation on**. For validation worth recording in the PR body, query prod directly:
 
@@ -285,15 +335,22 @@ Target path: `nextgen_dbt/documentation/metrics/dim_tables_by_chain/<chain>.md`.
 
 ### Phase 7 — Open PR
 
-Commit, push, and open a PR. Title:
-```
-feat(stablecoins): expand <chain> universe — premint + bridge translation from legacy
-```
+Commit, push, and open a PR. Title depends on the work shape:
+- Append-mode (Phase 2 added rows, with or without hygiene corrections):
+  ```
+  feat(stablecoins): expand <chain> universe — premint + bridge translation from legacy
+  ```
+- Hygiene-only (Phase 2 = 0, Phase 1.5 > 0):
+  ```
+  fix(stablecoins): correct <chain> protocol_contracts hygiene — <N> rows
+  ```
 
 PR body structure (use a HEREDOC per CLAUDE.md commit guidance):
-- **Summary** — counts: N new `protocol_contracts` rows, M new crosswalk rows, by `relationship_type`.
+- **Summary** — counts: N new `protocol_contracts` rows, M new crosswalk rows (both grouped by `relationship_type`), K hygiene corrections (grouped by rule: H1 protocol_code, H2 description).
+- **Hygiene corrections** (when Phase 1.5 staged in-place edits): one bullet per edited row with `(chain, contract_address)` + `column: before → after` + the inference path (e.g. "Rule H1.1 — same-address-cross-chain match against ethereum + avalanche `tether`"). Mark each entry HIGH / MEDIUM / `[REVIEW REQUIRED]` per the auto-stage criteria. Reviewers can revert any specific row by removing the line from the commit.
+- **Cross-chain hygiene patterns** (when Phase 1.5 detected the same issue on chains not being fixed in this PR): one bullet per pattern, naming the affected chains and the suggested next invocation (e.g. "Same `unknown` protocol_code issue on `celo` for `0x5754...`. Suggest running `/expand-stablecoin-universe celo` to close the parallel gap.").
 - **Inventory doc** — link to `dim_tables_by_chain/<chain>.md`.
-- **Manual-review queue** — every row flagged in Phase 2.D step 4 or Phase 3, with the specific concern (e.g., "USDT bridges inherited `protocol_code='tether'` — refine to `wormhole` / `polygon_pos` / `axelar` per source comments"). 
+- **Manual-review queue** — every row flagged in Phase 2.D step 4, Phase 3, or Phase 1.5 LOW confidence, with the specific concern (e.g., "USDT bridges inherited `protocol_code='tether'` — refine to `wormhole` / `polygon_pos` / `axelar` per source comments"). 
 - **Post-merge checklist**:
   - [ ] User runs production rebuild for the two dims: `dbt seed --project-dir nextgen_dbt --select protocol_contracts_seed protocol_contracts_token_relationships_seed --full-refresh --target prod`
   - [ ] Dagster re-materializes downstream cubes (`fact_evm_address_balances` + `agg_daily_evm_token_supply` + Quality Hub views) — see `nextgen_dbt/documentation/planning/2026-05-25-evm-pipeline-hardening-initiative.md` for the upstream-change detection plumbing that makes this propagate
@@ -304,11 +361,14 @@ PR body structure (use a HEREDOC per CLAUDE.md commit guidance):
 
 On every invocation:
 - Re-read seed state (Phase 1)
+- Re-audit existing rows for hygiene findings (Phase 1.5)
 - Re-pull legacy authority (Phase 2)
 - Re-grep macros (Phase 3)
 - Dedupe (Phase 4)
-- If no deltas → no-op exit before touching anything
-- If deltas → continue to Phase 5+, but ONLY for the new rows. Never rewrite existing rows.
+- If 0 new rows AND 0 hygiene findings → no-op exit before touching anything
+- Otherwise → continue to Phase 5+. Append new rows; apply hygiene corrections only to bounded attribute columns per the guardrails.
+
+Hygiene corrections become idempotent once applied: a row that was `protocol_code='unknown'` and got corrected to `'tether'` will not re-surface on the next run because Rule H1 only matches `unknown`/blank values. Re-runs across many chains will progressively close the same-address-cross-chain inference gaps without needing operator coordination.
 
 The user will invoke this multiple times during a chain rollout. Each invocation must be cheap and side-effect-free when there's nothing to add.
 
