@@ -94,7 +94,7 @@ def main():
             print(result.stderr)
             exit(1)
         print(result.stdout)
-        sql = 'select * from aave.prod_core.ez_metrics'
+        sql = 'select * from RESULTS.EZ_METRICS.EZ_AAVE_METRICS limit 100'
     else:
         print("Please provide either --sql, --dbt, or --file argument")
         exit(1)    
