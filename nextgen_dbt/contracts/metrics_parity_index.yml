@@ -791,3 +791,58 @@ accepted_divergences:
       date. Yields a ~16.6% rel_diff (legacy - nextgen_scrubbed) / GREATEST(abs(legacy),
       abs(nextgen_scrubbed)) against an ~$3.84B legacy base.
     owner_on_failure: extraction + crosswalk semantics + token-relationship dim alignment
+
+  - metric_name: stablecoin_supply
+    chain: ethereum
+    contract_address: '0x8d0d000ee44948fc98c9b98a4fa4921476f08b0d'
+    status: accepted_divergence
+    rationale: |
+      USD1 (World Liberty Financial; protocol_code='wlfi') is a $1-pegged
+      stablecoin. Native supply matches between legacy and nextgen within ~0.01%
+      — both pipelines see the same on-chain balance set. The rel_diff is a
+      pricing-arm divergence: legacy's CG pricing source returns an average
+      ~$0.85 for the contract while nextgen's pricing returns ~$1.00. Nextgen
+      is semantically correct (USD1's actual market peg is $1); legacy's stale
+      or mis-mapped CG cgid for the wlfi protocol produces the under-pricing.
+      The fix lives in the legacy CG-pricing source (or its cgid mapping for
+      wlfi), not in any nextgen scrubbing or methodology decision — there's
+      no nextgen-side change that would close the gap without degrading
+      correctness elsewhere.
+    relevant_addresses: []
+    magnitude: |
+      ~$280M absolute, ~15.1% rel_diff at representative date — $1.85B nextgen
+      scrubbed vs $1.57B legacy on a ~1.85B-token native supply base. Persistent
+      pattern (7 of last 7 days fail at similar magnitude).
+    owner_on_failure: legacy CG pricing source / cgid mapping for wlfi → USD1
+
+  - metric_name: stablecoin_supply
+    chain: ethereum
+    contract_address: '0x96f6ef951840721adbf46ac996b59e0235cb985c'
+    status: accepted_divergence
+    rationale: |
+      USDY (Ondo U.S. Dollar Yield; protocol_code='ondo'; Etherscan-verified
+      canonical USDY contract) is a YIELD-BEARING tokenized note backed by
+      short-term U.S. Treasuries — intentionally NOT $1-pegged. The token
+      price accretes above $1 over time as yield accrues. Native supply matches
+      between legacy and nextgen within ~0.01%. The rel_diff is a pricing-arm
+      divergence: legacy's CG pricing source returns an average ~$0.84 (stuck
+      at a stale pre-accrual baseline) while nextgen's pricing tracks the
+      current accrued price (~$1.13). Nextgen is semantically correct — USDY's
+      genuine USD value is the accrued price, not $1 or a stale snapshot.
+      Legacy's pricing source is misconfigured for yield-bearing tokens (likely
+      pinning at $1 or pulling a stale price-history point). The fix lives in
+      the legacy CG-pricing path for yield-bearing variants, not in nextgen.
+      This waiver follows the current Artemis stablecoin universe, which includes
+      yield-bearing stablecoin-adjacent / tokenized-treasury dollar assets; it
+      does not settle the broader taxonomy policy question.
+      Note: a SEPARATE Ondo contract at 0xe86845788d6e3e5c2393ade1a051ae617d974c09
+      is "Cooking USDY" (USDYc) — distinct product currently mis-labeled as USDY
+      in the dim; tracked separately as a follow-up extractor-gap iteration after
+      the dim correction in PR #5065 lands.
+    relevant_addresses: []
+    magnitude: |
+      ~$249M absolute, ~25.2% rel_diff at representative date — $988M nextgen
+      scrubbed vs $740M legacy on a ~877M-token native supply base.
+      Discontinuity pattern (legacy stuck at pre-accrual price; nextgen jumps
+      on each CG-price refresh) — surfaces as periodic step changes in rel_diff.
+    owner_on_failure: legacy CG pricing source for ondo → USDY (yield-bearing tokens specifically)
