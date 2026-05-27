@@ -2,7 +2,7 @@
 
 **Purpose:** legacy premint/bridge dim-table file references + per-contract breakdown for celo.
 
-**Status:** Lens 3 (Joanna) per-contract breakdown AND Lens 1 (Peter) macro coverage — both filled.
+**Status:** Lens 3 (Joanna) per-contract breakdown AND Lens 1 (Peter) macro coverage — both filled. Hygiene closure (2026-05-25) via `/expand-stablecoin-universe celo` — see § "Tether Treasury protocol_code hygiene correction (2026-05-25)" below.
 
 ---
 
@@ -43,6 +43,19 @@ Last verified: 2026-05-14 by Lens 3 sweep (Joanna)..
 Symmetric coverage; no asymmetry.
 
 Note: celo also has cUSD + cEUR native stablecoins but those do NOT have premint addresses registered. The ~45% address-capture pattern observed for celo is driven by native cUSD/cEUR holders — not by premint dim coverage gaps.
+
+## Tether Treasury protocol_code hygiene correction (2026-05-25)
+
+Single Phase 1.5 H1.1 (same-address-cross-chain match) correction landed:
+
+| Address | Linked token | Column | Before | After | Inference path |
+|---|---|---|---|---|---|
+| `0x5754284f345afc66a98fbb0a0afe71e0f007b949` | `0x48065fbbe25f71c9282ddf5e1cd6d6a887483d5e` (USDT) | `protocol_code` | `unknown` | `tether` | Rule H1.1 — same-address-cross-chain match against ethereum + avalanche + kaia `tether`. HIGH confidence. |
+| (same row) | (same row) | `description` | `Un-released Supply` | `Tether Treasury - USDT un-released supply on celo` | Rule H2 — mirrors kaia / avalanche / ethereum convention now that protocol_code is known. |
+
+The cross-chain pattern was already noted in this file's "Notes" section pre-correction ("Sample address shared with Avalanche/Kaia USDT") — the correction makes the protocol_code reflect that semantic. PR #5182 closed the parallel kaia gap; this PR closes the celo gap.
+
+Attribute-only edit on non-surrogate columns — `(chain, vm_type, contract_address)` untouched, so bronze re-derives the same `artemis_protocol_contract_id` and silver emits a clean new SCD2 version (prior `unknown` row demoted to `is_current=FALSE`).
 
 ## Cross-references
 
