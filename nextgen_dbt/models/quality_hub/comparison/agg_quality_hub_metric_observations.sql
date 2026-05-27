@@ -60,6 +60,11 @@ with source_rows as (
 ),
 
 latest_window as (
+    -- Belt-and-suspenders 90-day bound. quality_hub_preferred_comparison_source_rows()
+    -- applies the same -90d filter inside its source CTEs (partition pruning), but not
+    -- every UNION-ALL arm is guaranteed to carry it, so this is the single authoritative
+    -- enforcement of the "rolling 90-day window per run_date" storage contract above.
+    -- Keep it: dropping it would couple that contract to all upstream arms staying bounded.
     select *
     from source_rows
     where block_date >= dateadd('day', -90, current_date)

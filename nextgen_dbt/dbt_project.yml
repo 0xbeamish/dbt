@@ -1938,16 +1938,19 @@ vars:
             absolute_floor: 1
             direction: bidirectional
             parity_status: nextgen_only
+          # Thresholds null (not 0): external_only / non-diffed series — bands never
+          # evaluated today. null is the safe placeholder vs literal 0 ("warn/fail on any
+          # nonzero diff") if a series becomes diffable. Mirror of contracts/validation_thresholds.yml.
           defillama_chain_tvl:
-            warn_relative: 0
-            fail_relative: 0
-            absolute_floor: 0
+            warn_relative: null
+            fail_relative: null
+            absolute_floor: null
             direction: bidirectional
             parity_status: external_only
           defillama_chain_dex_volume:
-            warn_relative: 0
-            fail_relative: 0
-            absolute_floor: 0
+            warn_relative: null
+            fail_relative: null
+            absolute_floor: null
             direction: bidirectional
             parity_status: external_only
       external_pegs:

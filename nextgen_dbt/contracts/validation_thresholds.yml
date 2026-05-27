@@ -391,16 +391,20 @@ modules:
       # These rows feed QH observations, not pairwise parity checks. The source
       # table is chain-grain TVL / DEX volume and is not a contract-grain
       # stablecoin supply comparator.
+      # Thresholds are null (not 0): these series are external_only / non-diffed, so the
+      # bands are never evaluated today. null is the safe placeholder — a literal 0 means
+      # "warn/fail on ANY nonzero diff" the moment a series becomes diffable. build_threshold_case_expr
+      # omits the CASE WHEN for null fields (-> ELSE NULL), so null is inert dbt-side.
       defillama_chain_tvl:
-        warn_relative: 0
-        fail_relative: 0
-        absolute_floor: 0
+        warn_relative: null
+        fail_relative: null
+        absolute_floor: null
         direction: bidirectional
         parity_status: external_only
       defillama_chain_dex_volume:
-        warn_relative: 0
-        fail_relative: 0
-        absolute_floor: 0
+        warn_relative: null
+        fail_relative: null
+        absolute_floor: null
         direction: bidirectional
         parity_status: external_only
 
