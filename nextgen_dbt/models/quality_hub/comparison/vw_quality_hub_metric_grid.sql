@@ -14,9 +14,34 @@
     canonical storage remains `agg_quality_hub_metric_observations`.
 #}
 
-with observations as (
+with observations_raw as (
     select *
     from {{ ref('agg_quality_hub_metric_observations') }}
+),
+
+protocol_enrichment as (
+    select
+        chain,
+        lower(contract_address) as contract_address,
+        token_symbol,
+        protocol_code,
+        artemis_protocol_id,
+        asset_class
+    from {{ ref('gold_protocol_contracts') }}
+    where is_current = true
+),
+
+observations as (
+    select
+        o.* exclude (symbol, artemis_protocol_id),
+        coalesce(o.symbol, pc.token_symbol) as symbol,
+        coalesce(o.artemis_protocol_id, pc.artemis_protocol_id) as artemis_protocol_id,
+        pc.protocol_code,
+        pc.asset_class
+    from observations_raw o
+    left join protocol_enrichment pc
+        on o.chain = pc.chain
+       and lower(o.contract_address) = pc.contract_address
 ),
 
 pivoted as (
@@ -30,6 +55,8 @@ pivoted as (
         contract_address,
         symbol,
         artemis_protocol_id,
+        protocol_code,
+        asset_class,
         labeled_transfer_type,
         metric,
         unit,
@@ -52,7 +79,7 @@ pivoted as (
             else 0
         end) as parity_status_rank
     from observations
-    group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+    group by 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
 ),
 
 ranked_pairwise as (
@@ -84,6 +111,8 @@ select
     p.contract_address,
     p.symbol,
     p.artemis_protocol_id,
+    p.protocol_code,
+    p.asset_class,
     p.labeled_transfer_type,
     p.metric,
     p.unit,

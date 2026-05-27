@@ -24,10 +24,35 @@
     nextgen-vs-external or same-source methodology comparisons.
 #}
 
-with observations as (
+with observations_raw as (
     select *
     from {{ ref('agg_quality_hub_metric_observations') }}
     where is_diffable
+),
+
+protocol_enrichment as (
+    select
+        chain,
+        lower(contract_address) as contract_address,
+        token_symbol,
+        protocol_code,
+        artemis_protocol_id,
+        asset_class
+    from {{ ref('gold_protocol_contracts') }}
+    where is_current = true
+),
+
+observations as (
+    select
+        o.* exclude (symbol, artemis_protocol_id),
+        coalesce(o.symbol, pc.token_symbol) as symbol,
+        coalesce(o.artemis_protocol_id, pc.artemis_protocol_id) as artemis_protocol_id,
+        pc.protocol_code,
+        pc.asset_class
+    from observations_raw o
+    left join protocol_enrichment pc
+        on o.chain = pc.chain
+       and lower(o.contract_address) = pc.contract_address
 ),
 
 pairs as (
@@ -41,6 +66,8 @@ pairs as (
         l.contract_address,
         l.symbol,
         l.artemis_protocol_id,
+        l.protocol_code,
+        l.asset_class,
         l.labeled_transfer_type,
         l.metric,
         l.comparison_group,
@@ -114,6 +141,8 @@ select
     contract_address,
     symbol,
     artemis_protocol_id,
+    protocol_code,
+    asset_class,
     labeled_transfer_type,
     metric,
     comparison_group,
