@@ -41,6 +41,7 @@ with prices as (
     ('ethereum', 'raw_coinglass_ethereum_etf_flow_history'),
     ('solana', 'raw_coinglass_solana_etf_flow_history'),
     ('xrp', 'raw_coinglass_xrp_etf_flow_history'),
+    ('hyperliquid', 'raw_coinglass_hyperliquid_etf_flow_history'),
 ] %}
 
 {% for asset_name, source_table in assets %}

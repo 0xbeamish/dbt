@@ -29,3 +29,6 @@ sources:
 
       - name: raw_coinglass_solana_etf_flow_history
         description: "Solana ETF daily flow history (12+ days) with per-issuer flows"
+
+      - name: raw_coinglass_hyperliquid_etf_flow_history
+        description: "Hyperliquid ETF daily flow history with per-issuer flows (BHYP, THYP)"

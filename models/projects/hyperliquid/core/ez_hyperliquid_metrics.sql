@@ -171,6 +171,17 @@ with perp_volume_data as (
     where chain = 'hyperevm'
     group by 1
 )
+, coinglass_etf_metrics as (
+    select
+        date,
+        sum(etf_flows) as etf_flows,
+        sum(etf_flows_native) as etf_flows_native,
+        sum(etf_aum) as etf_aum,
+        sum(etf_aum_native) as etf_aum_native
+    from {{ ref("agg_coinglass_etf_metrics_by_ticker") }}
+    where asset = 'hyperliquid'
+    group by date
+)
 , date_spine as (
     {{ custom_date_spine(ctes_list=[
             'perp_volume_data'
@@ -197,6 +208,7 @@ with perp_volume_data as (
             , 'liquidation_data'
             , 'chain_spot_volume_data'
             , 'protocol_datahub_data'
+            , 'coinglass_etf_metrics'
         ]
     ) }}
 )
@@ -275,6 +287,13 @@ select
     , protocol_datahub_data.lending_deposits as chain_lending_deposits
     , protocol_datahub_data.lending_loans as chain_lending_loans
 
+    -- ETF Data (Coinglass API)
+    , coinglass_etf_metrics.etf_flows
+    , coinglass_etf_metrics.etf_flows_native
+    , coinglass_etf_metrics.etf_aum
+    , coinglass_etf_metrics.etf_aum_native
+    , coinglass_etf_metrics.etf_aum / nullif(market_metrics.market_cap, 0) as etf_aum_to_mcap
+
     -- Token Turnover
     , market_metrics.token_turnover_fdv
     , market_metrics.token_turnover_circulating
@@ -314,6 +333,7 @@ left join oi_and_funding_data using(date)
 left join liquidation_data using(date)
 left join chain_spot_volume_data using(date)
 left join protocol_datahub_data using(date)
+left join coinglass_etf_metrics using(date)
 left join hip3_data using(date)
 left join hip3_dau_data using(date)
 where true
