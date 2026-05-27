@@ -74,6 +74,12 @@ with parsed_json as (
 )
 
 -- Legacy: fact_coingecko_token.sql circulating_supply CTE (lines 30-39) - lateral flatten of data:circulating_supply
+-- Dedup by (coingecko_id, timestamp_ms, extraction_date): CoinGecko's market_chart API
+-- occasionally returns duplicate timestamps in the circulating_supply array, which violates
+-- the declared unique_key and trips Snowflake MERGE 42P18. Keep the last entry by array index
+-- — represents CoinGecko's most-recent value for the timestamp. (Matches the sibling
+-- prices / market_caps / total_volumes models — PR #4669 added the dedup there but omitted
+-- this model.)
 select
     coingecko_id,
     value[0]::number as timestamp_ms,  -- Unix timestamp in milliseconds
@@ -84,4 +90,8 @@ from parsed_json,
 -- Note: No filtering in RAW - expose all data as audit trail
 -- Data quality filters (nulls, empty strings) handled in BRONZE layer
 -- Legacy note: Legacy filtered by existing tokens in gold table (lines 41-46), but that creates circular dependency
+qualify row_number() over (
+    partition by coingecko_id, value[0]::number, extraction_date
+    order by f.index desc
+) = 1
 
