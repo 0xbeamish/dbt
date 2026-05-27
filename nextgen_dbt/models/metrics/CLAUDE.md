@@ -28,7 +28,9 @@ dbt run --select <your_metrics_models> --target prod \
   && dbt run --select group:quality_hub --target prod
 ```
 
-**`--full-refresh` restriction.** If the metrics step needs `--full-refresh`, use the **sequential form only** — pass `--full-refresh` exclusively to the metrics invocation, not to `group:quality_hub`. In the single-invocation form, `--full-refresh` propagates to every model in the selection and would drop+recreate `agg_quality_hub_metric_observations`, destroying historical `run_date` comparison snapshots. Quality Hub regenerates today's `run_date` snapshot on each run; `--full-refresh` on it adds no value and erases history. See Phase 2 below for the same constraint stated in runbook context.
+**`--full-refresh` restriction.** In the routine path, if the metrics step needs `--full-refresh`, use the **sequential form only** — pass `--full-refresh` exclusively to the metrics invocation, not to `group:quality_hub`. In the single-invocation form, `--full-refresh` propagates to every model in the selection and would drop+recreate `agg_quality_hub_metric_observations`, destroying the rolling-90-day historical `run_date` comparison snapshots that downstream consumers (Slack alert trend lines, dashboard delta charts) may rely on. Quality Hub regenerates today's `run_date` snapshot on each incremental run; routine `--full-refresh` on it adds no value and erases history.
+
+**Exception — post-major-upstream-cube-refactor.** When the metrics-cube logic shifts substantially (e.g. PR #5176's wide-cube reshape that reshapes the comparison-surface columns, or a chainless-grain cube class going from broken to live), the historical `run_date` snapshots in `agg_quality_hub_metric_observations` were computed against now-defunct cube logic — they're comparison artifacts of an old surface, not a useful trend record. In that case `--full-refresh` on QH IS the right call (fresh single-snapshot under the new schema, no misleading historical trend). Requires explicit Chris-ratify per the destructive-action protocol (not a routine operator call). When invoking, accept that the rolling-90-day comparison snapshot window is erased. The 2026-05-27 post-#5176 + post-#5226 metrics refresh exercised this exception; see dispatch chain around tg 6993-7017 for the empirical reference.
 
 **`group:quality_hub` scope** (updated 2026-05-26 for the canonical observation refactor): the `quality_hub:` directory block sets `+group: quality_hub` for all models under `models/quality_hub/`, including `cross_source_checks/`. Covers the canonical long table (`agg_quality_hub_metric_observations`), derived pairwise/grid views (`vw_quality_hub_metric_pairwise_diffs`, `vw_quality_hub_metric_grid`), the semantic mapping dim, and the Dune supply source table (`agg_dune_stablecoin_supply`). Retired `agg_comparison_*`, `vw_comparison_*`, external-peg summary, and migration-validation compatibility assets are intentionally no longer part of the group.
 
@@ -143,7 +145,9 @@ After Phase 1 reports `Done. PASS=N WARN=N ERROR=0`, sequence the Quality Hub re
 dbt run --select quality_hub --target prod
 ```
 
-**NO `--full-refresh` on quality_hub.** The canonical observation table reads the freshly rebuilt metrics cubes through the inline Quality Hub adapter and appends a daily `run_date` snapshot. A full-refresh on quality_hub doesn't add value here; the metrics-cube full-refresh in Phase 1 already replaces the underlying data, while a QH full-refresh erases historical comparison snapshots.
+**`--full-refresh` on quality_hub — usually no, exception for post-major-refactor.** In the steady-state routine path, the canonical observation table reads the freshly rebuilt metrics cubes through the inline Quality Hub adapter and appends a daily `run_date` snapshot. A routine full-refresh on quality_hub doesn't add value — the Phase 1 cube refresh already replaces the underlying data the QH adapter reads — and erases the rolling-90-day historical `run_date` comparison snapshots.
+
+**Exception — post-major-upstream-cube-refactor.** When the metrics-cube logic shifts substantially (e.g. PR #5176 wide-cube reshape, or a chainless-grain cube class going from broken to live), the historical `run_date` snapshots were computed against the OLD cube schema/logic — they're stale comparison artifacts, not useful trends. `--full-refresh` on QH in this case yields a clean fresh snapshot under the new schema. Requires explicit Chris-ratify per the destructive-action protocol. See the "Always couple a Quality Hub refresh" section above for the standalone ratify framing.
 
 Runtime: ~5-15 minutes on `NEXTGEN_EVM_XL` (the comparison group's pinned warehouse per the project block in `dbt_project.yml`). Cost: negligible (single-digit credits).
 
@@ -152,6 +156,28 @@ Runtime: ~5-15 minutes on `NEXTGEN_EVM_XL` (the comparison group's pinned wareho
 Quality Hub's inline adapter JOINs the metrics cubes to legacy and reported source tables for parity diffs. If quality_hub runs before metrics cubes are rebuilt, the comparison surface still reflects the stale pre-rebuild state — every comparison-driven Slack alert + dashboard reads pre-rebuild numbers. Sequencing Phase 1 → Phase 2 lets the comparison surface immediately reflect the rebuild result + surface any parity drift the rebuild introduced.
 
 If Phase 1 errors out (PASS < expected count, ERROR > 0), DO NOT fire Phase 2 — quality_hub against a half-rebuilt metrics surface produces misleading parity output. Triage Phase 1 first.
+
+### Seed bootstrap — `quality_hub_metric_series_seed`
+
+The `dim_quality_hub_metric_series` model reads from `{{ ref('quality_hub_metric_series_seed') }}`, which `dbt_project.yml` configures to materialize at `RAW.QUALITY_HUB.quality_hub_metric_series_seed`. **If this seed has never been loaded into prod**, the schema `RAW.QUALITY_HUB` does not exist and the dim fails with `Schema 'RAW.QUALITY_HUB' does not exist or not authorized`, cascading SKIPs to the SSOT + the two derived views (`vw_quality_hub_metric_pairwise_diffs`, `vw_quality_hub_metric_grid`).
+
+If you hit this error on the first QH refresh after the seed was added to the repo, run the bootstrap step first:
+
+```bash
+dbt seed --select quality_hub_metric_series_seed --target prod
+```
+
+This auto-creates the `RAW.QUALITY_HUB` schema (if your role has `CREATE SCHEMA` on `RAW`) + loads the seed rows. Then re-fire the Phase 2 step normally. If `CREATE SCHEMA` fails on grants, escalate per the artemis-quality-hub master plan §11 A3 ACL grants — `dbt_project.yml` comments the `quality_hub:` directory block as "ops-side per master plan §11 A3". Do NOT add a post-hook `GRANT` in the seed config (per the same comment).
+
+Alternatively, replacing `dbt run` with `dbt build` for Phase 2 sequences the seed automatically (because the seed carries `+group: quality_hub`):
+
+```bash
+dbt build --select group:quality_hub --target prod [--full-refresh]
+```
+
+`dbt build` also runs tests on every model after it builds, which may surface noise on a freshly-rebuilt-from-scratch surface; stick with the `dbt seed` + `dbt run` sequence if you want the cleanest separation.
+
+Empirical reference: this bootstrap step was missed on the 2026-05-27 QH refresh dispatch; the `dbt seed` invocation worked cleanly (auto-created `RAW.QUALITY_HUB`, loaded 21 series mappings in ~5s), then the Phase 2 `--full-refresh` re-fire completed end-to-end (5 models PASS, 0 ERROR, ~6 min wall).
 
 ---
 
