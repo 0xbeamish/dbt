@@ -90,7 +90,7 @@
 -- WIDE-CUBE design — paired `_observed` + `_filtered` for transfer_volume_usd /
 -- transfer_count / unique_senders. Derived from the chain-bearing protocol cube.
 
-daily_metrics as (
+with daily_metrics as (
     select
         block_date,
         artemis_protocol_id,

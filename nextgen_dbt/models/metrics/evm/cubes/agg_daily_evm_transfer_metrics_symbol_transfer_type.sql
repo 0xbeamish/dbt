@@ -95,7 +95,7 @@
 --     agg_daily_evm_token_transfer_metrics cube; consumers filter mint/burn at query time
 --     using the labeled_transfer_type column in the grain.
 
-daily_metrics as (
+with daily_metrics as (
     select
         block_date,
         contract_address,

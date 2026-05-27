@@ -79,7 +79,7 @@
 -- Phase 5 reshape — new protocol × transfer-type chainless cube (nextgen-only;
 -- no legacy mirror). WIDE-CUBE design — paired `_observed` + `_filtered`.
 
-daily_metrics as (
+with daily_metrics as (
     select
         block_date,
         artemis_protocol_id,

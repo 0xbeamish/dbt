@@ -94,7 +94,7 @@
 -- `_filtered` DAU = STRICT-A: mint/burn rows excluded entirely from DISTINCT count
 -- (legacy treats minters/burners as mechanical flow, not user activity).
 
-daily_metrics as (
+with daily_metrics as (
     select
         block_date,
         contract_address,
