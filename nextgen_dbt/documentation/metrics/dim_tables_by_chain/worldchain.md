@@ -73,7 +73,7 @@ Per `chains_seed.csv`:
 
 - SKILL: [`.claude/skills/expand-stablecoin-universe/SKILL.md`](../../../../.claude/skills/expand-stablecoin-universe/SKILL.md)
 - Unified design: [`../protocol_contracts_unified_design.md`](../protocol_contracts_unified_design.md)
-- Scrubbed flavor (exclusion umbrella): [`../flavors/scrubbed.md`](../flavors/scrubbed.md)
+- Filtered flavor (exclusion umbrella): [`../flavors/filtered.md`](../flavors/filtered.md)
 
 ## Re-entry instructions
 

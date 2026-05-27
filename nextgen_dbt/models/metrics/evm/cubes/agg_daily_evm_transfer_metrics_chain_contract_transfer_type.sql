@@ -89,7 +89,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -98,13 +98,13 @@
 ) }}
 
 -- Phase 1.1 of metrics-mart v1.
--- WIDE-CUBE design — emits paired `_raw` + `_scrubbed` columns per measure:
---   `_raw`     = full universe; mint/burn rows pass through to grain rows where labeled_transfer_type
+-- WIDE-CUBE design — emits paired `_observed` + `_filtered` columns per measure:
+--   `_observed`     = full universe; mint/burn rows pass through to grain rows where labeled_transfer_type
 --                column distinguishes them. No filters.
---   `_scrubbed`= legacy `_all` arm filter set via CASE-WHEN: amount_usd_legacy IS NOT NULL AND > 0.
+--   `_filtered`= legacy `_all` arm filter set via CASE-WHEN: amount_usd_legacy IS NOT NULL AND > 0.
 --                Uses COALESCE-to-1 pricing (legacy waterfall_stablecoin_prices.sql:39 `else 1`).
 -- This cube keeps labeled_transfer_type in grain, so consumers filter mint/burn at query time
--- (chain-grain cubes that COLLAPSE labeled_transfer_type bake the mint/burn filter into _scrubbed).
+-- (chain-grain cubes that COLLAPSE labeled_transfer_type bake the mint/burn filter into _filtered).
 
 -- Phase 1 enrichment — legacy_all_filter macro emits `stablecoin_transfers_enriched` CTE
 -- with `amount_usd_legacy = COALESCE(amount_usd, amount_native)`. No row-drop; row-drop moves
@@ -131,46 +131,46 @@ daily_metrics as (
         -- amount_native is NUMBER on the labeled view; cast aggregates to FLOAT to match
         -- schema.yml data_type=float contract (FIXED vs REAL otherwise mismatches).
         --
-        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
-        sum(amount_usd)                                                                       as transfer_volume_usd_raw,
-        sum(amount_native)::float                                                             as transfer_volume_native_raw,
-        count(*)                                                                              as transfer_count_raw,
-        count(distinct transaction_hash)                                                      as unique_transactions_raw,
-        count(distinct from_address)                                                          as unique_senders_raw,
-        count(distinct to_address)                                                            as unique_receivers_raw,
+        -- _observed flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
+        sum(amount_usd)                                                                       as transfer_volume_usd_observed,
+        sum(amount_native)::float                                                             as transfer_volume_native_observed,
+        count(*)                                                                              as transfer_count_observed,
+        count(distinct transaction_hash)                                                      as unique_transactions_observed,
+        count(distinct from_address)                                                          as unique_senders_observed,
+        count(distinct to_address)                                                            as unique_receivers_observed,
 
-        -- _scrubbed flavor: legacy `_all` filter set baked in via CASE-WHEN.
+        -- _filtered flavor: legacy `_all` filter set baked in via CASE-WHEN.
         -- amount_usd_legacy > 0 mirrors legacy stablecoin_metrics_all.sql:16. At
         -- contract+transfer_type grain (this cube), labeled_transfer_type stays in grain;
         -- consumers filter mint/burn at query time. Volume + counts use the same filter.
-        sum(case when amount_usd_legacy > 0 then amount_usd_legacy else 0 end)                as transfer_volume_usd_scrubbed,
-        sum(case when amount_usd_legacy > 0 then amount_native    else 0 end)::float          as transfer_volume_native_scrubbed,
-        count(case when amount_usd_legacy > 0 then 1 end)                                     as transfer_count_scrubbed,
-        count(distinct case when amount_usd_legacy > 0 then transaction_hash end)             as unique_transactions_scrubbed,
-        count(distinct case when amount_usd_legacy > 0 then from_address end)                 as unique_senders_scrubbed,
-        count(distinct case when amount_usd_legacy > 0 then to_address end)                   as unique_receivers_scrubbed,
+        sum(case when amount_usd_legacy > 0 then amount_usd_legacy else 0 end)                as transfer_volume_usd_filtered,
+        sum(case when amount_usd_legacy > 0 then amount_native    else 0 end)::float          as transfer_volume_native_filtered,
+        count(case when amount_usd_legacy > 0 then 1 end)                                     as transfer_count_filtered,
+        count(distinct case when amount_usd_legacy > 0 then transaction_hash end)             as unique_transactions_filtered,
+        count(distinct case when amount_usd_legacy > 0 then from_address end)                 as unique_senders_filtered,
+        count(distinct case when amount_usd_legacy > 0 then to_address end)                   as unique_receivers_filtered,
 
         -- Supply-impact metrics: rows already SELECTED by transfer_type predicates (mint/burn/release/deposit).
-        -- _raw uses unfiltered amount_usd; _scrubbed uses amount_usd_legacy (no additional volume gate — the
+        -- _observed uses unfiltered amount_usd; _filtered uses amount_usd_legacy (no additional volume gate — the
         -- transfer_type predicate is itself the selection; legacy mint/burn aggregates pre-filter is
         -- redundant with this CASE).
-        sum(case when is_supply_increase_mint then amount_usd else 0 end)                     as mint_volume_usd_raw,
-        sum(case when is_supply_increase_mint then amount_native else 0 end)::float           as mint_volume_native_raw,
-        sum(case when is_supply_decrease_burn then amount_usd else 0 end)                     as burn_volume_usd_raw,
-        sum(case when is_supply_decrease_burn then amount_native else 0 end)::float           as burn_volume_native_raw,
-        sum(case when is_supply_increase_release then amount_usd else 0 end)                  as release_volume_usd_raw,
-        sum(case when is_supply_increase_release then amount_native else 0 end)::float        as release_volume_native_raw,
-        sum(case when is_supply_decrease_deposit then amount_usd else 0 end)                  as deposit_volume_usd_raw,
-        sum(case when is_supply_decrease_deposit then amount_native else 0 end)::float        as deposit_volume_native_raw,
+        sum(case when is_supply_increase_mint then amount_usd else 0 end)                     as mint_volume_usd_observed,
+        sum(case when is_supply_increase_mint then amount_native else 0 end)::float           as mint_volume_native_observed,
+        sum(case when is_supply_decrease_burn then amount_usd else 0 end)                     as burn_volume_usd_observed,
+        sum(case when is_supply_decrease_burn then amount_native else 0 end)::float           as burn_volume_native_observed,
+        sum(case when is_supply_increase_release then amount_usd else 0 end)                  as release_volume_usd_observed,
+        sum(case when is_supply_increase_release then amount_native else 0 end)::float        as release_volume_native_observed,
+        sum(case when is_supply_decrease_deposit then amount_usd else 0 end)                  as deposit_volume_usd_observed,
+        sum(case when is_supply_decrease_deposit then amount_native else 0 end)::float        as deposit_volume_native_observed,
 
-        sum(case when is_supply_increase_mint and amount_usd_legacy > 0 then amount_usd_legacy else 0 end)  as mint_volume_usd_scrubbed,
-        sum(case when is_supply_increase_mint and amount_usd_legacy > 0 then amount_native    else 0 end)::float as mint_volume_native_scrubbed,
-        sum(case when is_supply_decrease_burn and amount_usd_legacy > 0 then amount_usd_legacy else 0 end)  as burn_volume_usd_scrubbed,
-        sum(case when is_supply_decrease_burn and amount_usd_legacy > 0 then amount_native    else 0 end)::float as burn_volume_native_scrubbed,
-        sum(case when is_supply_increase_release and amount_usd_legacy > 0 then amount_usd_legacy else 0 end) as release_volume_usd_scrubbed,
-        sum(case when is_supply_increase_release and amount_usd_legacy > 0 then amount_native    else 0 end)::float as release_volume_native_scrubbed,
-        sum(case when is_supply_decrease_deposit and amount_usd_legacy > 0 then amount_usd_legacy else 0 end) as deposit_volume_usd_scrubbed,
-        sum(case when is_supply_decrease_deposit and amount_usd_legacy > 0 then amount_native    else 0 end)::float as deposit_volume_native_scrubbed
+        sum(case when is_supply_increase_mint and amount_usd_legacy > 0 then amount_usd_legacy else 0 end)  as mint_volume_usd_filtered,
+        sum(case when is_supply_increase_mint and amount_usd_legacy > 0 then amount_native    else 0 end)::float as mint_volume_native_filtered,
+        sum(case when is_supply_decrease_burn and amount_usd_legacy > 0 then amount_usd_legacy else 0 end)  as burn_volume_usd_filtered,
+        sum(case when is_supply_decrease_burn and amount_usd_legacy > 0 then amount_native    else 0 end)::float as burn_volume_native_filtered,
+        sum(case when is_supply_increase_release and amount_usd_legacy > 0 then amount_usd_legacy else 0 end) as release_volume_usd_filtered,
+        sum(case when is_supply_increase_release and amount_usd_legacy > 0 then amount_native    else 0 end)::float as release_volume_native_filtered,
+        sum(case when is_supply_decrease_deposit and amount_usd_legacy > 0 then amount_usd_legacy else 0 end) as deposit_volume_usd_filtered,
+        sum(case when is_supply_decrease_deposit and amount_usd_legacy > 0 then amount_native    else 0 end)::float as deposit_volume_native_filtered
     from stablecoin_transfers_enriched
     group by 1, 2, 3, 4, 5, 6
 )
@@ -183,35 +183,35 @@ select
     token_symbol,
     labeled_transfer_type,
 
-    transfer_volume_usd_raw,
-    transfer_volume_native_raw,
-    transfer_count_raw,
-    unique_transactions_raw,
-    unique_senders_raw,
-    unique_receivers_raw,
-    mint_volume_usd_raw,
-    mint_volume_native_raw,
-    burn_volume_usd_raw,
-    burn_volume_native_raw,
-    release_volume_usd_raw,
-    release_volume_native_raw,
-    deposit_volume_usd_raw,
-    deposit_volume_native_raw,
+    transfer_volume_usd_observed,
+    transfer_volume_native_observed,
+    transfer_count_observed,
+    unique_transactions_observed,
+    unique_senders_observed,
+    unique_receivers_observed,
+    mint_volume_usd_observed,
+    mint_volume_native_observed,
+    burn_volume_usd_observed,
+    burn_volume_native_observed,
+    release_volume_usd_observed,
+    release_volume_native_observed,
+    deposit_volume_usd_observed,
+    deposit_volume_native_observed,
 
-    transfer_volume_usd_scrubbed,
-    transfer_volume_native_scrubbed,
-    transfer_count_scrubbed,
-    unique_transactions_scrubbed,
-    unique_senders_scrubbed,
-    unique_receivers_scrubbed,
-    mint_volume_usd_scrubbed,
-    mint_volume_native_scrubbed,
-    burn_volume_usd_scrubbed,
-    burn_volume_native_scrubbed,
-    release_volume_usd_scrubbed,
-    release_volume_native_scrubbed,
-    deposit_volume_usd_scrubbed,
-    deposit_volume_native_scrubbed,
+    transfer_volume_usd_filtered,
+    transfer_volume_native_filtered,
+    transfer_count_filtered,
+    unique_transactions_filtered,
+    unique_senders_filtered,
+    unique_receivers_filtered,
+    mint_volume_usd_filtered,
+    mint_volume_native_filtered,
+    burn_volume_usd_filtered,
+    burn_volume_native_filtered,
+    release_volume_usd_filtered,
+    release_volume_native_filtered,
+    deposit_volume_usd_filtered,
+    deposit_volume_native_filtered,
 
     -- Hash-key tuple: (block_date, artemis_chain_id, contract_address, token_asset_class, labeled_transfer_type) per plan §1.1 + Bolton I6.
     -- token_symbol is a display column resolved from the current SCD2 dim row and is NOT in the hash — a symbol rename would otherwise double historical rows.
@@ -223,34 +223,34 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
-        coalesce(transfer_volume_native_raw::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
-        coalesce(unique_transactions_raw::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
-        coalesce(unique_receivers_raw::varchar, '0'),
-        coalesce(mint_volume_usd_raw::varchar, '0'),
-        coalesce(mint_volume_native_raw::varchar, '0'),
-        coalesce(burn_volume_usd_raw::varchar, '0'),
-        coalesce(burn_volume_native_raw::varchar, '0'),
-        coalesce(release_volume_usd_raw::varchar, '0'),
-        coalesce(release_volume_native_raw::varchar, '0'),
-        coalesce(deposit_volume_usd_raw::varchar, '0'),
-        coalesce(deposit_volume_native_raw::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_volume_native_scrubbed::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
-        coalesce(unique_transactions_scrubbed::varchar, '0'),
-        coalesce(unique_senders_scrubbed::varchar, '0'),
-        coalesce(unique_receivers_scrubbed::varchar, '0'),
-        coalesce(mint_volume_usd_scrubbed::varchar, '0'),
-        coalesce(mint_volume_native_scrubbed::varchar, '0'),
-        coalesce(burn_volume_usd_scrubbed::varchar, '0'),
-        coalesce(burn_volume_native_scrubbed::varchar, '0'),
-        coalesce(release_volume_usd_scrubbed::varchar, '0'),
-        coalesce(release_volume_native_scrubbed::varchar, '0'),
-        coalesce(deposit_volume_usd_scrubbed::varchar, '0'),
-        coalesce(deposit_volume_native_scrubbed::varchar, '0')
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
+        coalesce(transfer_volume_native_observed::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
+        coalesce(unique_transactions_observed::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
+        coalesce(unique_receivers_observed::varchar, '0'),
+        coalesce(mint_volume_usd_observed::varchar, '0'),
+        coalesce(mint_volume_native_observed::varchar, '0'),
+        coalesce(burn_volume_usd_observed::varchar, '0'),
+        coalesce(burn_volume_native_observed::varchar, '0'),
+        coalesce(release_volume_usd_observed::varchar, '0'),
+        coalesce(release_volume_native_observed::varchar, '0'),
+        coalesce(deposit_volume_usd_observed::varchar, '0'),
+        coalesce(deposit_volume_native_observed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_volume_native_filtered::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
+        coalesce(unique_transactions_filtered::varchar, '0'),
+        coalesce(unique_senders_filtered::varchar, '0'),
+        coalesce(unique_receivers_filtered::varchar, '0'),
+        coalesce(mint_volume_usd_filtered::varchar, '0'),
+        coalesce(mint_volume_native_filtered::varchar, '0'),
+        coalesce(burn_volume_usd_filtered::varchar, '0'),
+        coalesce(burn_volume_native_filtered::varchar, '0'),
+        coalesce(release_volume_usd_filtered::varchar, '0'),
+        coalesce(release_volume_native_filtered::varchar, '0'),
+        coalesce(deposit_volume_usd_filtered::varchar, '0'),
+        coalesce(deposit_volume_native_filtered::varchar, '0')
     )) as value_hash,
 
     -- Freshness columns per plan §1.6 (populated via SELECT, not Snowflake column DEFAULT — dbt MERGE provides every column from staging).

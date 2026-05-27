@@ -8,7 +8,7 @@
 
 ## TL;DR
 
-The documentation captured a 3-phase rolling design (parity audit → flavors ratification → protocol_contracts unified design + wide-cube refactor). Much of it predicted a path through parity cubes + a 3-value EVM exclusion list. The actual implementation diverged: paired `_raw` + `_scrubbed` columns landed directly on the production cubes, parity cube source files were retired, and the exclusion logic moved to a 5-value macro paired with a junction-crosswalk anti-join (Phase 3 Option B). Most docs needed status updates; a handful needed archival.
+The documentation captured a 3-phase rolling design (parity audit → flavors ratification → protocol_contracts unified design + wide-cube refactor). Much of it predicted a path through parity cubes + a 3-value EVM exclusion list. The actual implementation diverged: paired `_observed` + `_filtered` columns landed directly on the production cubes, parity cube source files were retired, and the exclusion logic moved to a 5-value macro paired with a junction-crosswalk anti-join (Phase 3 Option B). Most docs needed status updates; a handful needed archival.
 
 **Files reviewed:** 87
 **Files updated inline:** 27
@@ -50,7 +50,7 @@ Wide-cube refactor has landed; "pre-cutover" claims rewritten. Parity cube sourc
 - `transfer_volume_artemis.md` — sunset cleanup status explicit
 
 ### `flavors/` (5 files)
-Cube name corrected (`agg_daily_token_transfer_metrics` → `agg_daily_evm_token_transfer_metrics`). `_scrubbed` filter set claim corrected to what actually ships in `legacy_all_filter.sql`. QH 3-axis naming (`status_legacy_vs_scrubbed` / `status_legacy_vs_raw` / `status_scrubbed_vs_raw`) reflected. Column naming convention (`<measure>_<unit>_<flavor>`) corrected.
+Cube name corrected (`agg_daily_token_transfer_metrics` → `agg_daily_evm_token_transfer_metrics`). `_filtered` filter set claim corrected to what actually ships in `legacy_all_filter.sql`. QH 3-axis naming (`status_legacy_vs_scrubbed` / `status_legacy_vs_raw` / `status_scrubbed_vs_raw`) reflected. Column naming convention (`<measure>_<unit>_<flavor>`) corrected.
 
 ### `nextgen_architecture/` (5 files)
 - `option_x_recommendation.md` — superseded banner; pointers to Phase 3 Option B
@@ -113,7 +113,7 @@ These are real code issues surfaced by the audit. Filing them as GitHub issues i
 **Can a new engineer onboard from these docs alone?** **YES, with these reading-order recommendations:**
 
 1. **Start at `INDEX.md`** — has been updated with current state of `main` (what's landed, what's transitional).
-2. **Read `flavors/README.md` + `flavors/scrubbed.md` + `flavors/migration_from_legacy.md`** — for the canonical `_raw` + `_scrubbed` design.
+2. **Read `flavors/README.md` + `flavors/filtered.md` + `flavors/migration_from_legacy.md`** — for the canonical `_observed` + `_filtered` design.
 3. **Read `pipeline_arms.md`** — for the legacy 3-arm + nextgen 2-flavor mapping.
 4. **Read `decisions/2026-05-19-*.md`** — for the Phase 3 + Phase 4 ratification chronology (Option B two-filter anti-join, junction crosswalk dim, QH vocabulary rename).
 5. **Read `protocol_contracts_unified_design.md`** — for the current row-level circulation flag mechanism.

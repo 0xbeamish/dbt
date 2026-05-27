@@ -2,7 +2,7 @@
 title: Metrics tables overview
 description: Per-cube reference for the EVM metrics-mart cube family — alias, FQN, grain, output measures, consumers. Companion to the naming + grain conventions decision doc.
 audience: analytics engineers, analysts onboarding to the cubes, anyone reading or extending the metrics-mart layer
-last_updated: 2026-05-22
+last_updated: 2026-05-26
 ---
 
 # Metrics tables overview
@@ -57,20 +57,20 @@ All cubes ship in `METRICS.EVM` schema with materialization `incremental` (delet
 
 | # | dbt model name | alias | grain keys | family | output measures | downstream consumers |
 |---|---|---|---|---|---|---|
-| 1 | `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` | `daily_transfer_metrics_chain_contract_transfer_type` | chain, contract, transfer_type | TOKEN (SSOT) | transfer_volume_usd_{raw,scrubbed} + _native; transfer_count_{raw,scrubbed}; unique_{senders,receivers,transactions}_{raw,scrubbed}; mint/burn/release/deposit_volume_usd_{raw,scrubbed} + _native | 3 breakdown views + 2 QH views (transfer_volume_all, transfer_count) + 1 migration_validation + weekly/monthly rollups |
-| 2 | `agg_daily_evm_transfer_metrics_chain_asset_class` | `daily_transfer_metrics_chain_asset_class` | chain, asset_class | CHAIN | transfer_volume_usd_{raw,scrubbed}; transfer_count_{raw,scrubbed}; unique_{senders,receivers,transactions}_{raw,scrubbed}; mint/burn/release/deposit_volume_usd | `agg_comparison_chain_date` SSOT + rollups |
-| 3 | `agg_daily_evm_transfer_metrics_chain_contract` | `daily_transfer_metrics_chain_contract` | chain, contract | TOKEN | transfer_volume_usd_{raw,scrubbed}; transfer_volume_native; transfer_count_{raw,scrubbed}; unique_{senders}_{raw,scrubbed}; unique_{transactions,receivers}; mint/burn/release/deposit_volume_usd + _native | 3 QH chain×contract views + rollups |
-| 4 | `agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type` | `daily_transfer_metrics_chain_asset_class_transfer_type` | chain, asset_class, transfer_type | CHAIN | same shape as #2 + transfer_type in grain | 3 QH chain×transfer_type views + rollups |
-| 5 | `agg_daily_evm_transfer_metrics_symbol` | `daily_transfer_metrics_symbol` | symbol (chainless) | TOKEN | same shape as #3 minus native on aggregates that mix denominations | 3 QH symbol views + rollups |
+| 1 | `agg_daily_evm_transfer_metrics_chain_contract_transfer_type` | `daily_transfer_metrics_chain_contract_transfer_type` | chain, contract, transfer_type | TOKEN (SSOT) | transfer_volume_usd_{observed,filtered} + _native; transfer_count_{observed,filtered}; unique_{senders,receivers,transactions}_{observed,filtered}; mint/burn/release/deposit_volume_usd_{observed,filtered} + _native | 3 breakdown views + weekly/monthly rollups |
+| 2 | `agg_daily_evm_transfer_metrics_chain_asset_class` | `daily_transfer_metrics_chain_asset_class` | chain, asset_class | CHAIN | transfer_volume_usd_{observed,filtered}; transfer_count_{observed,filtered}; unique_{senders,receivers,transactions}_{observed,filtered}; mint/burn/release/deposit_volume_usd | rollups |
+| 3 | `agg_daily_evm_transfer_metrics_chain_contract` | `daily_transfer_metrics_chain_contract` | chain, contract | TOKEN | transfer_volume_usd_{observed,filtered}; transfer_volume_native; transfer_count_{observed,filtered}; unique_senders_{observed,filtered}; unique_{transactions,receivers}; mint/burn/release/deposit_volume_usd + _native | canonical QH transfer observations + rollups |
+| 4 | `agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type` | `daily_transfer_metrics_chain_asset_class_transfer_type` | chain, asset_class, transfer_type | CHAIN | same shape as #2 + transfer_type in grain | rollups |
+| 5 | `agg_daily_evm_transfer_metrics_symbol` | `daily_transfer_metrics_symbol` | symbol (chainless) | TOKEN | same shape as #3 minus native on aggregates that mix denominations | rollups |
 | 6 | `agg_daily_evm_transfer_metrics_symbol_transfer_type` | `daily_transfer_metrics_symbol_transfer_type` | symbol, transfer_type (chainless) | TOKEN | same as #5 + transfer_type in grain | weekly/monthly rollups only (diagnostic-only — no QH views) |
-| 7 | `agg_daily_evm_transfer_metrics_chain_protocol_transfer_type` | `daily_transfer_metrics_chain_protocol_transfer_type` | chain, protocol, transfer_type | PROTOCOL | transfer_volume_usd_{raw,scrubbed} + _native; transfer_count_{raw,scrubbed}; unique_senders_{raw,scrubbed}; unique_{receivers,transactions}; mint/burn/release/deposit_volume_usd + _native | 2 QH by_protocol views (transfer_volume, transfer_count); DAU view reads #10 |
-| 8 | `agg_daily_evm_supply_metrics_chain_contract` | `daily_supply_metrics_chain_contract` | chain, contract | SUPPLY | total_supply_{usd,native}; total_holders; {bridged, treasury, premint, peg_stability, wrap_mint}_supply_{usd,native} + _holders | QH supply + tokenholder_count views |
-| 9 | `agg_daily_evm_supply_metrics_chain_asset_class` | `daily_supply_metrics_chain_asset_class` | chain, asset_class | SUPPLY | same component-enumeration shape as #8 minus native (chain-grain mixes denominations) | `agg_comparison_chain_date` SSOT |
-| 10 | `agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type` | `daily_transfer_metrics_chain_contract_address_transfer_type` | chain, contract, address, transfer_type | TOKEN | transfer_volume_usd + _native; transfer_count; unique_recipients (bare per I6 — no flavor pair at per-sender grain) | QH DAU + dau_by_protocol views |
-| 11 | `agg_daily_evm_fees_metrics_chain_asset_class` | `daily_fees_metrics_chain_asset_class` | chain, asset_class | FEES | fees_{usd,native}; {avg,median}_fee_{usd,native} (bare — no flavor pair; fees are single-arm) | none in `models/` (orphan-or-direct-frontend consumer; investigate) |
-| 12 | `agg_daily_evm_transfer_metrics_chain_protocol` | `daily_transfer_metrics_chain_protocol` | chain, protocol | PROTOCOL | transfer_volume_usd_{raw,scrubbed}; transfer_count_{raw,scrubbed}; unique_senders_{raw,scrubbed}; unique_{receivers,transactions}; mint/burn/release/deposit_volume_usd | (Phase 5 new — Joanna authors comparison views) |
+| 7 | `agg_daily_evm_transfer_metrics_chain_protocol_transfer_type` | `daily_transfer_metrics_chain_protocol_transfer_type` | chain, protocol, transfer_type | PROTOCOL | transfer_volume_usd_{observed,filtered} + _native; transfer_count_{observed,filtered}; unique_senders_{observed,filtered}; unique_{receivers,transactions}; mint/burn/release/deposit_volume_usd + _native | future QH grain coverage candidate + rollups |
+| 8 | `agg_daily_evm_supply_metrics_chain_contract` | `daily_supply_metrics_chain_contract` | chain, contract | SUPPLY | total_supply_{usd,native}; total_holders; {bridged, treasury, premint, peg_stability, wrap_mint}_supply_{usd,native} + _holders | canonical QH supply + holders observations |
+| 9 | `agg_daily_evm_supply_metrics_chain_asset_class` | `daily_supply_metrics_chain_asset_class` | chain, asset_class | SUPPLY | same component-enumeration shape as #8 minus native (chain-grain mixes denominations) | rollups / future QH chain-grain coverage |
+| 10 | `agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type` | `daily_transfer_metrics_chain_contract_address_transfer_type` | chain, contract, address, transfer_type | TOKEN | transfer_volume_usd + _native; transfer_count; unique_recipients (bare per I6 — no flavor pair at per-sender grain) | diagnostic / future non-additive QH coverage |
+| 11 | `agg_daily_evm_fees_metrics_chain_asset_class` | `daily_fees_metrics_chain_asset_class` | chain, asset_class | FEES | fees_{usd,native}; {avg,median}_fee_{usd,native} (bare — no flavor pair; fees are single-arm) | canonical QH fees observations |
+| 12 | `agg_daily_evm_transfer_metrics_chain_protocol` | `daily_transfer_metrics_chain_protocol` | chain, protocol | PROTOCOL | transfer_volume_usd_{observed,filtered}; transfer_count_{observed,filtered}; unique_senders_{observed,filtered}; unique_{receivers,transactions}; mint/burn/release/deposit_volume_usd | future QH grain coverage candidate |
 | 13 | `agg_daily_evm_transfer_metrics_protocol` | `daily_transfer_metrics_protocol` | protocol (chainless) | PROTOCOL | same as #12 | (Phase 5 new — Joanna authors comparison views) |
-| 14 | `agg_daily_evm_transfer_metrics_protocol_transfer_type` | `daily_transfer_metrics_protocol_transfer_type` | protocol, transfer_type (chainless) | PROTOCOL | same as #12 + transfer_type in grain; `_scrubbed` filter is `amount_usd_legacy > 0` ONLY (no mint/burn carve-out since transfer_type IS in grain) | (Phase 5 new — nextgen-only; no legacy mirror; Joanna authors comparison views) |
+| 14 | `agg_daily_evm_transfer_metrics_protocol_transfer_type` | `daily_transfer_metrics_protocol_transfer_type` | protocol, transfer_type (chainless) | PROTOCOL | same as #12 + transfer_type in grain; `_filtered` filter is `amount_usd_legacy > 0` ONLY (no mint/burn carve-out since transfer_type IS in grain) | future QH grain coverage candidate |
 
 **Common trailing columns** (every cube): `metric_hash`, `value_hash`, `computed_at`, `data_through_date`, `last_loaded_at`, `is_backfill_in_progress`.
 
@@ -115,7 +115,7 @@ See [`decisions/metrics_naming_and_grain_conventions.md`](decisions/metrics_nami
 | Topic | Doc |
 |---|---|
 | **Convention spec (normative)** | [`decisions/metrics_naming_and_grain_conventions.md`](decisions/metrics_naming_and_grain_conventions.md) |
-| **`_raw` / `_scrubbed` filter set + arm-mapping** | [`flavors/`](flavors/) |
+| **`_observed` / `_filtered` filter set + arm-mapping** | [`flavors/`](flavors/) |
 | **Pipeline-arm decomposition** (legacy 3 arms ↔ nextgen 2 flavors) | [`pipeline_arms.md`](pipeline_arms.md) |
 | **QH consumer surface** (per-file QH input inventory) | [`quality_hub_input_inventory.md`](quality_hub_input_inventory.md) |
 | **Pricing waterfall semantics** (peg-currency guard, COALESCE-to-1) | [`legacy_methodology/pricing_waterfall.md`](legacy_methodology/pricing_waterfall.md) |
@@ -131,6 +131,6 @@ See [`decisions/metrics_naming_and_grain_conventions.md`](decisions/metrics_nami
 
 **Pre-Arbitrum priority gate**: No `--full-refresh` runs on these cubes until the naming refactor PR series lands. Steady-state daily incrementals continue; ad-hoc chain-wide rebuilds are deferred to the coordinated post-rename re-mat pass.
 
-**Drift state pre-refactor**: 7 daily cubes had code-vs-deployed schema drift (renames + `_raw`/`_scrubbed` paired columns from PR series #4976 / #4989 / #4991 / #4995 / #4988 not yet materialized because `on_schema_change="append_new_columns"` doesn't handle renames). The rename refactor's natural full-refresh on every renamed cube absorbs this drift in one pass — no separate re-mat needed.
+**Drift state pre-refactor**: 7 daily cubes had code-vs-deployed schema drift (renames + `_raw`/`_scrubbed` paired columns from PR series #4976 / #4989 / #4991 / #4995 / #4988 not yet materialized). **2026-05-26 implementation update:** metrics cubes now use `on_schema_change="fail"`, so schema mismatch is a deployment blocker instead of an append-and-linger transition. The rename refactor's natural full-refresh on every renamed cube absorbs this drift in one pass — no separate re-mat needed.
 
 **Partial-chain run hazard on chainless protocol cubes (#13, #14)**: `only_run_chains` restricted to a subset produces INCOMPLETE cross-chain rollup in the lookback window. The cube's invariant ("each row = one protocol's full activity across all in-scope chains for that date") only holds when ALL enabled chains' data is staged. Full-refresh is the safe re-mat path for cross-chain shape correction.

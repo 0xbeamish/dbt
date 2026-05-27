@@ -38,7 +38,8 @@
     CASE {{ dispatch_column }}
     {% for grain_key, threshold_block in ns.walk.items() %}
         {% if threshold_block is mapping and threshold_block.get(threshold_field) is not none %}
-        WHEN '{{ grain_key }}' THEN {{ threshold_block[threshold_field] }}
+        {% set threshold_value = threshold_block[threshold_field] %}
+        WHEN '{{ grain_key }}' THEN {% if threshold_value is string %}'{{ threshold_value }}'{% else %}{{ threshold_value }}{% endif %}
         {% endif %}
     {% endfor %}
     END

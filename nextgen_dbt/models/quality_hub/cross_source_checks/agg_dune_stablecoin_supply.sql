@@ -9,8 +9,8 @@
 
 {#
     Dune-derived daily stablecoin supply per (chain, contract, date) on Ethereum,
-    serving as an independent cross-check source for the
-    `/migration-validation/supply` deep-dive on the Quality Hub.
+    serving as an independent reported source for canonical Quality Hub supply
+    observations.
 
     Supply derivation — two complementary deltas, UNION'd then cumsumed:
 
@@ -38,15 +38,14 @@
     cumulative window function then runs over that thin slice.
 
     Universe pinned to the canonical `get_stablecoin_contracts('ethereum')`
-    macro — same SCD2 dim that drives the parity-test contract scope and the
-    sibling `vw_external_peg_stablecoin_supply` view.
+    macro — same SCD2 dim that drives the Quality Hub contract comparison
+    scope.
 
     Materialization: full-rebuild `table`. Daily rebuild on the standard
     dbt schedule.
 
     Cross-ref:
-      - Hub-side renderer: artemis-quality-hub/lib/hub/cross-source-checks/
-      - Sibling external peg view: ./external_pegs/vw_external_peg_stablecoin_supply.sql
+      - Canonical adapter: macros/quality_hub/quality_hub_preferred_comparison_source_rows.sql
       - Dune sources: ./_dune_sources.yml
 #}
 

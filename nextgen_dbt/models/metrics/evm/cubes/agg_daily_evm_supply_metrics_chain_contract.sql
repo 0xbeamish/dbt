@@ -71,7 +71,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -81,7 +81,7 @@
 
 -- Phase 2.2 of metrics-mart v1 — circulating supply via FORWARD-FILLED address balances.
 -- COMPONENT-ENUMERATION design (2026-05-20 ADR, view-layer canonical):
---   `total_*`              = full universe; every holder counted (rename of prior _raw)
+--   `total_*`              = full universe; every holder counted (rename of the historical raw supply family)
 --   `bridged_*`            = contract_type='bridge' + relationship_type='token_bridge_lock'
 --   `treasury_*`           = contract_type='treasury' + relationship_type='token_issuer_held'
 --   `premint_*`            = contract_type='premint' + relationship_type='token_issuer_held'
@@ -249,7 +249,7 @@ daily_supply as (
         -- balance_usd carries the upstream peg_currency='USD'-gated fallback from
         -- stablecoin_balances (see comment there). SUMs are bare here.
 
-        -- TOTAL — full universe; every holder counted (rename of prior _raw).
+        -- TOTAL — full universe; every holder counted (rename of the historical raw supply family).
         sum(balance_usd)                                       as total_supply_usd,
         sum(balance_native)::float                                                       as total_supply_native,
         count(distinct address)                                                          as total_holders,

@@ -116,12 +116,18 @@ snapshot comparison.
     'token_bridge_lock', 'token_wrap_mint')`
 - **6 enriched views** rewritten with anti-join derivation. `transfer_classification`
   predicate unchanged (defers to Phase 5).
-- **Wide cubes** (`agg_daily_evm_token_supply` and friends) start reading the suffixed
-  columns on their next incremental run via `on_schema_change=append_new_columns`.
+- **Wide cubes** (`agg_daily_evm_token_supply` and friends): original 2026-05-19
+  rollout assumption was that suffixed columns would start landing on the next
+  incremental via ~~`on_schema_change=append_new_columns`~~. **2026-05-26
+  implementation update:** metrics incrementals use `on_schema_change=fail`, so
+  deployments must full-refresh or bounded-backfill the affected cube family instead
+  of relying on silent column append.
 
-**Post-merge backfill bundled** (per Samir's Dagster pre-scope §3). New flag columns
-land via `on_schema_change=append_new_columns` — only the 3-day lookback window
-populates them with values. The 90-day QH comparison-view window would otherwise render
+**Post-merge backfill bundled** (per Samir's Dagster pre-scope §3). Original
+2026-05-19 rollout assumption: ~~new flag columns land via
+`on_schema_change=append_new_columns`, but only the 3-day lookback window populates
+them with values.~~ **2026-05-26 implementation update:** new flag columns are
+schema-contract changes. The 90-day QH comparison-view window would otherwise render
 ~92% NULL for ~90 days. Backfill widens `lookback_days=95` on the 4 wide cubes +
 downstream propagation + `agg_quality_hub_summary` refresh, ~15-25 min wall-time on 2XL.
 

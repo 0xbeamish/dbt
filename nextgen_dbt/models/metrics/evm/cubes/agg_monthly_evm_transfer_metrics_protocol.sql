@@ -39,7 +39,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_monthly_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -47,81 +47,42 @@
     contract={"enforced": true}
 ) }}
 
--- depends_on: {{ ref('agg_daily_evm_transfer_metrics_protocol') }}
--- depends_on: {{ ref('vw_evm_token_transfers_labeled') }}
+-- depends_on: {{ ref('agg_monthly_evm_transfer_metrics_chain_protocol') }}
 
 with additive as (
-    -- Daily cube has no chain column at this grain — chain scope enforced one layer up at
-    -- daily-cube materialization; this rollup is a pure additive aggregation.
+    -- Chain-bearing monthly protocol rows are canonical; this chainless rollup collapses
+    -- chain while preserving the contributing-chain set.
     select
-        date_trunc('month', block_date)::date as month_start_date,
+        month_start_date,
         artemis_protocol_id,
         max(protocol_code) as protocol_code,
         max(protocol_name) as protocol_name,
 
-        sum(transfer_volume_usd_raw) as transfer_volume_usd_raw,
-        sum(transfer_volume_usd_scrubbed) as transfer_volume_usd_scrubbed,
-        sum(transfer_count_raw) as transfer_count_raw,
-        sum(transfer_count_scrubbed) as transfer_count_scrubbed,
+        sum(transfer_volume_usd_observed) as transfer_volume_usd_observed,
+        sum(transfer_volume_usd_filtered) as transfer_volume_usd_filtered,
+        sum(transfer_count_observed) as transfer_count_observed,
+        sum(transfer_count_filtered) as transfer_count_filtered,
         sum(unique_transactions) as unique_transactions,
+        sum(unique_senders_observed) as unique_senders_observed,
+        sum(unique_receivers) as unique_receivers,
 
         sum(mint_volume_usd) as mint_volume_usd,
         sum(burn_volume_usd) as burn_volume_usd,
         sum(release_volume_usd) as release_volume_usd,
         sum(deposit_volume_usd) as deposit_volume_usd,
 
-        max(block_date) as data_through_date
-    from {{ ref('agg_daily_evm_transfer_metrics_protocol') }}
-    where {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
-    group by 1, 2
-),
-
-contract_to_entity as (
-    select
-        artemis_chain_id,
-        lower(contract_address) as contract_address,
-        artemis_protocol_id
-    from {{ ref('gold_protocol_contracts') }}
-    where is_current = true
-      and asset_class = 'stablecoin'
-      and artemis_protocol_id is not null
-),
-
-labeled_scoped as (
-    -- only_run_chains / fully_backfill_chains apply at the labeled-view source even though
-    -- target is chainless. Same shape as daily chainless sibling.
-    select
-        block_date,
-        artemis_chain_id,
-        contract_address,
-        from_address,
-        to_address
-    from {{ ref('vw_evm_token_transfers_labeled') }}
+        max(data_through_date) as data_through_date,
+        array_agg(distinct chain) within group (order by chain) as contributing_chains
+    from {{ ref('agg_monthly_evm_transfer_metrics_chain_protocol') }}
     where (
-        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {{ build_date_cte_filter(date_column='month_start_date', lookback_days=lookback_days) }}
         {%- if fully_backfill_chains|length > 0 %}
-        -- Path A: fully_backfill_chains OR widening (synthesis §B1, Chris ratify msg 902).
         or {{ build_chain_in_clause(fully_backfill_chains) }}
         {%- endif %}
     )
-      and token_asset_class = 'stablecoin'
-      {%- if only_run_chains|length > 0 %}
-      -- Path A: only_run_chains AND-wrap restricts staging to the named chains.
+    {%- if only_run_chains|length > 0 %}
       and {{ build_chain_in_clause(only_run_chains) }}
-      {%- endif %}
-),
-
-fresh_dau as (
-    select
-        date_trunc('month', ls.block_date)::date as month_start_date,
-        e.artemis_protocol_id,
-
-        count(distinct ls.from_address) as unique_senders,
-        count(distinct ls.to_address) as unique_receivers
-    from labeled_scoped ls
-    join contract_to_entity e
-        on ls.artemis_chain_id = e.artemis_chain_id
-       and lower(ls.contract_address) = e.contract_address
+    {%- endif %}
     group by 1, 2
 ),
 
@@ -131,23 +92,27 @@ joined as (
         a.artemis_protocol_id,
         a.protocol_code,
         a.protocol_name,
+        a.contributing_chains,
+        array_size(a.contributing_chains) as contributing_chain_count,
+        case
+            when array_size(a.contributing_chains) = 0 then 'no_chains'
+            else 'evm_chains:' || array_to_string(a.contributing_chains, ',')
+        end as chain_scope_label,
+        md5(array_to_string(a.contributing_chains, '|')) as chain_scope_hash,
 
-        a.transfer_volume_usd_raw,
-        a.transfer_volume_usd_scrubbed,
-        a.transfer_count_raw,
-        a.transfer_count_scrubbed,
+        a.transfer_volume_usd_observed,
+        a.transfer_volume_usd_filtered,
+        a.transfer_count_observed,
+        a.transfer_count_filtered,
         a.unique_transactions,
-        f.unique_senders as unique_senders_raw,
-        f.unique_receivers,
+        a.unique_senders_observed,
+        a.unique_receivers,
         a.mint_volume_usd,
         a.burn_volume_usd,
         a.release_volume_usd,
         a.deposit_volume_usd,
         a.data_through_date
     from additive a
-    left join fresh_dau f
-        on a.month_start_date = f.month_start_date
-       and a.artemis_protocol_id = f.artemis_protocol_id
 )
 
 select
@@ -155,13 +120,17 @@ select
     artemis_protocol_id,
     protocol_code,
     protocol_name,
+    contributing_chains,
+    contributing_chain_count,
+    chain_scope_label,
+    chain_scope_hash,
 
-    transfer_volume_usd_raw,
-    transfer_volume_usd_scrubbed,
-    transfer_count_raw,
-    transfer_count_scrubbed,
+    transfer_volume_usd_observed,
+    transfer_volume_usd_filtered,
+    transfer_count_observed,
+    transfer_count_filtered,
     unique_transactions,
-    unique_senders_raw,
+    unique_senders_observed,
     unique_receivers,
     mint_volume_usd,
     burn_volume_usd,
@@ -176,13 +145,14 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
+        coalesce(chain_scope_hash, ''),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),
         coalesce(release_volume_usd::varchar, '0'),

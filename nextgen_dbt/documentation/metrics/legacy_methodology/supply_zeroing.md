@@ -97,9 +97,9 @@ Per the cross-chain union model [`agg_daily_stablecoin_breakdown_with_labels_sil
 
 26 chains feed into the published legacy source.
 
-**Consumer of the legacy source (comparison-view side):** [`vw_comparison_stablecoin_supply.legacy CTE`](../../../models/quality_hub/comparison/vw_comparison_stablecoin_supply.sql) (lines 47-58) reads `agg_daily_stablecoin_breakdown_with_labels_silver` and aggregates `sum(stablecoin_supply)` per `(date, chain, contract_address)`. Zeroed rows contribute 0 to this sum; effectively excluded from the supply metric.
+**Consumer of the legacy source (Quality Hub side):** `quality_hub_preferred_comparison_source_rows()` reads `agg_daily_stablecoin_breakdown_with_labels_silver` and aggregates `sum(stablecoin_supply)` per `(date, chain, contract_address)`. Zeroed rows contribute 0 to this sum; effectively excluded from the supply metric.
 
-[`vw_comparison_stablecoin_tokenholder_count.legacy`](../../../models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql:46-57) reads the same source and does `count(distinct case when stablecoin_supply > 0 then address end)` — premint/bridge addresses with `stablecoin_supply = 0` are excluded from the COUNT DISTINCT entirely.
+The same adapter reads the same source and does `count(distinct case when stablecoin_supply > 0 then address end)` — premint/bridge addresses with `stablecoin_supply = 0` are excluded from the COUNT DISTINCT entirely.
 
 ---
 

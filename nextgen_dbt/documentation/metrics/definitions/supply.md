@@ -1,4 +1,4 @@
-> **📍 Pipeline arm:** supply derives from the `_all` arm cousin (stablecoin_breakdown chain). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** `_scrubbed` column on the supply cube (paired with `_raw`) per the ratified single-cube architecture. **PR #4736 update:** the `p2p_supply_usd` / `p2p_supply_native` / `p2p_holder_count` columns (and the `eoa_addresses` join that backed them) have been DROPPED from `agg_daily_evm_token_supply` + `agg_daily_evm_token_supply_chain` cubes — those columns were `_p2p` arm mirrors and sunset with the `_p2p` retirement. See [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict.
+> **Pipeline arm:** supply derives from the legacy `_all` arm cousin (stablecoin_breakdown chain). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** `total_*` plus component columns; circulating is derived by `circulating_residual()` in the Quality Hub adapter. **PR #4736 update:** the `p2p_supply_usd` / `p2p_supply_native` / `p2p_holder_count` columns and the EOA join that backed them have been dropped from the supply cubes. See [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict.
 
 ---
 
@@ -40,12 +40,12 @@ The chain-asymmetric umbrella here is the core Lens 1 archaeology finding — se
 
 ## Nextgen (post PR #4736)
 
-Production cube: [`nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql).
+Production cube: [`nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_contract.sql`](../../models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_contract.sql).
 
 Post-PR #4559 (ART-7631), the cube reads `vw_evm_address_balances_enriched` directly (not the labeled view) and constructs forward-filled snapshots inline via LEAD over `(artemis_chain_id, address, contract_address)`. The `p2p_supply_*` + `p2p_holder_count` columns + `eoa_addresses` LEFT JOIN have been dropped (those were `_p2p` arm mirrors, sunset with the broader `_p2p` retirement per ratified design). The component-enumeration redesign replaced the prior paired `_raw` / `_scrubbed` columns with named component columns:
 
 ```sql
--- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql (component-enumeration shape)
+-- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_contract.sql (component-enumeration shape)
 sum(balance_usd)                                                               as total_supply_usd,
 sum(balance_native)::float                                                     as total_supply_native,
 count(distinct address)                                                        as total_holders,
@@ -71,7 +71,7 @@ sum(case when is_wrap_mint     then balance_native else 0 end)::float          a
 count(distinct case when is_wrap_mint     then address end)                    as wrap_mint_holders
 ```
 
-Circulating supply is **not a column on the cube** — it is derived at the comparison-view layer via `{{ circulating_residual('supply_usd') }}` (`macros/comparison/circulating_residual.sql`):
+Circulating supply is **not a column on the cube** — it is derived at the Quality Hub adapter layer via `{{ circulating_residual('supply_usd') }}` (`macros/comparison/circulating_residual.sql`):
 
 ```
 circulating_supply_usd = total_supply_usd
@@ -94,7 +94,7 @@ The forward-fill addresses the pre-ART-7631 bug where the event-driven enriched 
 
 ## Nextgen — component-enumeration semantic (LANDED)
 
-The supply cube emits a `total_*` family plus five named components (`bridged_*`, `treasury_*`, `premint_*`, `peg_stability_*`, `wrap_mint_*`) across USD, native, and holders axes. The standalone parity sibling and the prior `_raw` / `_scrubbed` paired-column architecture have been retired. Circulating supply is derived at the comparison-view layer as the residual — see the SQL snippet above and `macros/comparison/circulating_residual.sql`.
+The supply cube emits a `total_*` family plus five named components (`bridged_*`, `treasury_*`, `premint_*`, `peg_stability_*`, `wrap_mint_*`) across USD, native, and holders axes. The standalone parity sibling and the prior `_raw` / `_scrubbed` paired-column architecture have been retired. Circulating supply is derived at the Quality Hub adapter layer as the residual — see the SQL snippet above and `macros/comparison/circulating_residual.sql`.
 
 The five components match `scrubbed_exclusion_contract_types()` canonical pairs — their union is exactly `NOT is_circulating_for_this_token__scrubbed` for canonical-pair dim rows. This captures more than just premint addresses — the deliberate parity-vs-legacy delta documented in the rollout playbook.
 
@@ -113,7 +113,7 @@ Three structural implications:
 2. **Symmetric umbrella application** — `reserve_address_exclusion` runs on ALL chains regardless of category, while legacy applies asymmetrically. This collapses chain-by-chain semantic drift into a single ratified umbrella mechanism (`is_circulating_for_this_token`).
 3. **Empirical impact**: ETH USDT/USDC within parity-warn band post-#4581 seed reclassification (the 18 protocol_contracts seed rows aligned the umbrella to legacy's existing premint+bridge coverage on ETH). Non-ETH/TRON chains carry structural drift attributable to the umbrella expansion — see [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md) per-chain coverage matrix.
 
-The QH three-arm comparison surface (`legacy | nextgen_scrubbed | nextgen_all`) surfaces this delta cleanly: `nextgen_all` matches legacy on chains with no legacy zeroing; `nextgen_scrubbed` diverges by the `reserve_address_exclusion` umbrella balance share on those chains. The wide-cube cutover preserves this surface — both columns emit from one SELECT pass; both consumable from the QH comparison.
+The QH canonical observation surface maps this cleanly: `legacy_circulating` is the legacy reference, `nextgen_total` is the full nextgen universe, and `nextgen_circulating` is the 5-component residual. Pairwise/grid views derive their comparison axes from those long observations.
 
 ## Drift expectation
 
@@ -131,21 +131,21 @@ The supply cube `LEFT JOIN`s the pricing view. When the daily row is absent or p
 
 **Off-cron caveat:** the race only surfaces under intraday rebuilds — slim-slice runs (per [`../../models/metrics/CLAUDE.md`](../../models/metrics/CLAUDE.md) §"Slim-slice runbook"), ad-hoc backfills, or post-merge regens dispatched while the current date is still open. Analysts inspecting `supply_usd_*` for the current date during such windows should rely on native-denominated columns instead.
 
-**See also**: the operator-facing docstring at the top of [`../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql).
+**See also**: the operator-facing docstring at the top of [`../../models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_contract.sql`](../../models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_contract.sql).
 
 ## Status
 
-**Component-enumeration redesign LANDED.** `agg_daily_evm_token_supply` and `agg_daily_evm_token_supply_chain` emit `total_*` + five named components; circulating supply is derived at the comparison-view layer via `circulating_residual()`. The prior `_raw` / `_scrubbed` paired-column architecture and the standalone parity sibling are retired. Canonical architecture doc: `models/metrics/evm/cubes/__supply_holders_component_enumeration.md`.
+**Component-enumeration redesign LANDED.** `agg_daily_evm_supply_metrics_chain_contract` and `agg_daily_evm_supply_metrics_chain_asset_class` emit `total_*` + five named components; circulating supply is derived at the Quality Hub adapter layer via `circulating_residual()`. The prior `_raw` / `_scrubbed` paired-column architecture and the standalone parity sibling are retired. Canonical architecture doc: `models/metrics/evm/cubes/__supply_holders_component_enumeration.md`.
 
 ## Cross-refs
 
 - Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
 - EOA partial drop verdict: [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" (canonical, PR #4736)
-- Canonical `_scrubbed` definition: [`../flavors/scrubbed.md`](../flavors/scrubbed.md)
-- Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply.sql`
+- Canonical `_filtered` definition: [`../flavors/filtered.md`](../flavors/filtered.md)
+- Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_contract.sql`
 - Date-spine macro: `nextgen_dbt/macros/incremental/build_supply_date_spine.sql`
-- Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_supply.sql`
-- Chain-grain cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_supply_chain.sql`
+- Quality Hub adapter: `nextgen_dbt/macros/quality_hub/quality_hub_preferred_comparison_source_rows.sql`
+- Chain-grain cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_asset_class.sql`
 - Lens 1 archaeology: [`../legacy_methodology/supply_zeroing.md`](../legacy_methodology/supply_zeroing.md), [`../legacy_methodology/asymmetries_verified.md`](../legacy_methodology/asymmetries_verified.md)
 - Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F (Fork F — the decision-history "Option F" resolution, distinct from the C-series Fork F renamed to `reserve_balance_zeroing`) + §A (ETH seed reclassification per PR #4581)
 - Decisions: [`../decisions_log.md`](../decisions_log.md) Fork C=C5 (the C-series 4-arm umbrella, renamed to `reserve_address_exclusion` in the taxonomy doc), Fork F (fix-on-fold-in — decision-history series); [`../flavors/decisions_log.md`](../flavors/decisions_log.md) (canonical comprehensive log)

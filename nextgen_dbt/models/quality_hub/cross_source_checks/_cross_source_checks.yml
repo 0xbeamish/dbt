@@ -1,7 +1,7 @@
 version: 2
 
-# Cross-source-checks — independent supply-validation sources feeding the
-# `/migration-validation/supply` deep-dive on the Quality Hub.
+# Cross-source-checks — independent source tables feeding the canonical
+# Quality Hub observation adapter.
 # See artemis-quality-hub#684 close-comment for the architectural pivot that
 # established this directory (Chris-ratified: durable assets live here, not
 # as request-time queries in the Next.js app).
@@ -11,8 +11,8 @@ models:
   - name: agg_dune_stablecoin_supply
     description: |
       Dune-derived daily total supply per (chain, contract, date) for the
-      Ethereum stablecoin universe. Cross-check source for the hub's supply
-      deep-dive.
+      Ethereum stablecoin universe. The canonical Quality Hub adapter consumes
+      this table as the `dune_reported` supply series.
 
       Supply derived as cumulative `mint - burn` from `ZKSYNC_DUNE.TOKENS.TRANSFERS`,
       restricted to the canonical `get_stablecoin_contracts('ethereum')`

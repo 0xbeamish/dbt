@@ -130,8 +130,8 @@ modules:
       fail_above: 10                 # >=10 sibling signals in fail/warn → fail (overload signal)
 
   comparison:
-    # Phase 1.5 comparison cube thresholds. Per-metric warn / fail bands feed the
-    # `agg_comparison_*` cubes' status column.
+    # Quality Hub comparison thresholds. Per-metric warn / fail bands feed
+    # canonical observations and derived pairwise/grid status views.
     #
     # AUTHORING GUIDE — warn × 5 = fail derivation (master plan §F-RECON, Bolton reconciliation):
     #
@@ -198,8 +198,8 @@ modules:
         direction: bidirectional
         parity_status: pending_phase_2
 
-      # ---------- fees (standalone chain-grain, issue #4958) ----------
-      # Comparison view: vw_comparison_stablecoin_fees.sql — chain-date grain, NOT in SSOT cube.
+      # ---------- fees (chain-grain, issue #4958) ----------
+      # Emitted at chain-date grain through the canonical Quality Hub source adapter.
       # Bands from metrics_parity_index.yml stablecoin_fees_usd tolerance.relative=0.001 /
       # absolute_usd=100000. warn × 5 = fail per constitutional derivation (master plan §8 lock #4).
       # parity_status=pending_phase_2 mirrors parity index.
@@ -262,13 +262,10 @@ modules:
         direction: bidirectional
         parity_status: parity_warn
 
-      # ---------- by_entity-grain (Phase 3 of 4-PR flavor-pair initiative) ----------
-      # Comparison views standalone for now per Chris ratify 2026-05-20 (Option C) —
-      # NOT pivoted into agg_comparison_chain_contract_date SSOT because entity-grain
-      # key (artemis_protocol_id) doesn't fit the chain×contract SSOT shape. SSOT
-      # integration design tracked at #4990. Bands mirror the all-grain siblings 1:1
-      # (transfer_volume_by_entity ← transfer_volume_all bands; etc.) — same parity
-      # semantic, only source-grain differs.
+      # ---------- by_entity-grain (future coverage) ----------
+      # Thresholds are retained for future canonical-observation coverage at
+      # entity grain. Bands mirror the all-grain siblings 1:1
+      # (transfer_volume_by_entity ← transfer_volume_all bands; etc.).
       stablecoin_transfer_volume_by_entity:
         warn_relative: 0.001              # mirrors stablecoin_transfer_volume_all
         fail_relative: 0.005
@@ -390,11 +387,30 @@ modules:
         direction: bidirectional
         parity_status: nextgen_only
 
+      # ---------- External-only DefiLlama chain metrics ----------
+      # These rows feed QH observations, not pairwise parity checks. The source
+      # table is chain-grain TVL / DEX volume and is not a contract-grain
+      # stablecoin supply comparator.
+      defillama_chain_tvl:
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 0
+        direction: bidirectional
+        parity_status: external_only
+      defillama_chain_dex_volume:
+        warn_relative: 0
+        fail_relative: 0
+        absolute_floor: 0
+        direction: bidirectional
+        parity_status: external_only
+
   external_pegs:
 
     # Source registry per master plan §11 A1 reshape.
     # source_ref shape replaces the dropped EXTERNAL_PEGS landing-table pattern.
-    # Phase 1: CoinGecko (nextgen ref) + DefiLlama (legacy source). Tether is Phase 2.
+    # Phase 1 stablecoin_supply uses CoinGecko. DefiLlama is registered here as
+    # chain-grain TVL / DEX volume; it is wired into QH as external-only chain
+    # observations, not as a contract-grain stablecoin supply comparator.
     sources:
       coingecko:
         source_ref: nextgen.vw_coingecko_daily_token_observations_by_chain

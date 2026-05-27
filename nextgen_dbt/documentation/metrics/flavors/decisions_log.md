@@ -78,7 +78,7 @@ Chris: "Design-wise, can we produce `_raw` and `_scrubbed` versions of the metri
 
 Chris: "`_scrubbed` in nextgen should include ALL filter approaches used in legacy 'all', but no more or no less (nothing from `_artemis` or `_p2p`)."
 
-**Authoritative `_scrubbed` filter set** (as shipped in `legacy_all_filter.sql`):
+**Authoritative `_filtered` filter set** (as shipped in `legacy_all_filter.sql`):
 1. `coalesce(amount_usd, amount_native) IS NOT NULL AND > 0` (NULL/zero filter — mirrors legacy `stablecoin_metrics_all.sql:16` `transfer_volume > 0`)
 2. COALESCE-to-1 for missing prices (legacy `_all` behavior — mirrors `waterfall_stablecoin_prices.sql` `else 1` fallback)
 
@@ -156,7 +156,7 @@ Recommendation: **Option C.** Full audit at [`../wallet_label_utilization_audit.
 
 Ratified principle: docs in dbt repo MUST self-contain decisions. NO links to transient planning docs (lumbergh/planning, joanna/planning, samir/planning, etc.). Re-explain inline or migrate content into the repo.
 
-*Application:* this `decisions_log.md` is self-contained. All other flavor docs (`README.md`, `raw.md`, `scrubbed.md`, `migration_from_legacy.md`) also self-contained per this principle.
+*Application:* this `decisions_log.md` is self-contained. All other flavor docs (`README.md`, `observed.md`, `filtered.md`, `migration_from_legacy.md`) also self-contained per this principle.
 
 ### Option C ratified on wallet label sunset
 
@@ -230,8 +230,8 @@ Ratified: update the 5 flavor docs to incorporate everything that landed today. 
 ## In-repo cross-references
 
 - [`README.md`](README.md) — overview
-- [`raw.md`](raw.md) — `_raw` flavor definition
-- [`scrubbed.md`](scrubbed.md) — `_scrubbed` flavor definition
+- [`observed.md`](observed.md) — `_observed` flavor definition
+- [`filtered.md`](filtered.md) — `_filtered` flavor definition
 - [`migration_from_legacy.md`](migration_from_legacy.md) — migration sequencing + per-PR breakdown
 - [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" — canonical EOA-join verdict (PR #4736)
 - [`../wallet_label_utilization_audit.md`](../wallet_label_utilization_audit.md) — Option C audit + ratify

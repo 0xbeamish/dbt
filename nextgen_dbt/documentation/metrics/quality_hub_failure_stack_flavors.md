@@ -1,10 +1,10 @@
 # Quality Hub Failure-Stack — Flavor Taxonomy
 
-> **⚠️ Post-#4988 supersession (supply-side column references).** Worked examples in this doc reference the pre-component-enumeration supply-cube column `supply_usd_scrubbed`. That column NO LONGER EXISTS on the production supply cubes — `supply_usd_scrubbed` was replaced by component-enumeration (`total_supply_usd` + 5 component triples), with circulating supply DERIVED at the comparison-view layer via the [`circulating_residual` macro](../../macros/comparison/circulating_residual.sql) as `total - sum(components)`. The PR-#4877 fix described in the XAUt worked example below is still architecturally valid (the `token_issuer_held` crosswalk now drives the `treasury_supply_usd` component, which `circulating_residual` subtracts) — only the column name in the delta-vs-legacy framing has changed. Read references to `supply_usd_scrubbed` in the worked examples as "the circulating-supply value produced by the comparison layer" (which today is the `nextgen_scrubbed_value` column on `agg_comparison_chain_contract_date`). See [`nextgen_architecture/quality_hub_data_structure.md`](nextgen_architecture/quality_hub_data_structure.md) §3 for current state.
+> **Post-#5176 supersession.** This taxonomy remains useful for root-cause analysis, but its concrete QH asset names are historical. The `agg_comparison_*` and `vw_comparison_*` assets have been retired; current QH consumers should use `agg_quality_hub_metric_observations`, `vw_quality_hub_metric_pairwise_diffs`, and `vw_quality_hub_metric_grid`. Worked examples that mention `supply_usd_scrubbed` should be read as the canonical `metric=supply`, `metric_type=circulating`, `source=nextgen` series, derived by the [`circulating_residual` macro](../../macros/comparison/circulating_residual.sql). See [`nextgen_architecture/quality_hub_data_structure.md`](nextgen_architecture/quality_hub_data_structure.md) for the current contract.
 
 **Status:** Living taxonomy. As of first publication captures three per-token flavors, three adjacent categories that share triage surface but distinct fix shapes, and one meta-dimension (legacy source provenance) that intersects every flavor.
 **Audience:** Engineers triaging Quality Hub FAIL entries; skill development for Quality Hub triage automation; future Quality Hub cube buildouts that need to reason about expected vs unexpected divergence shapes.
-**Scope:** Categorizes per-token Quality Hub FAIL patterns on `agg_comparison_chain_contract_date` and the underlying `vw_comparison_*` surfaces. Each flavor has a distinct root cause, distinct fix shape, and distinct mitigation discipline.
+**Scope:** Categorizes per-token Quality Hub FAIL patterns that now appear through canonical QH observations and pairwise diffs. Each flavor has a distinct root cause, distinct fix shape, and distinct mitigation discipline.
 
 **Naming note (durable labels).** Flavors and adjacent categories are named by SEMANTIC EFFECT or EXPLICIT CATEGORY — readers should be able to understand the label cold from its name alone. Previous internal decoder-ring labels (`F1` / `F2` / `F2a` / `F2b` / `F2c` / `F3` / `A1` / `A2` / `A3` / `Fork C5` / `Fork F` / `Fork A` / `Fork B`) are preserved in the [Legacy label mapping](#legacy-label-mapping) section below so historical planning docs remain searchable.
 
@@ -146,7 +146,7 @@ Each tier sources from a different dim and seed; failure at all three tiers prod
   - **Alternative — Tier 2 ADD:** `nextgen_dbt/models/dimensions/coingecko/token_contracts/seeds/dim_chain_contract_addresses_seed.csv` (teaches CG-side about the token; `cm.decimals` populates via the canonical view). Only chooses this path if the analyst wants CG-side to see the token (e.g., to unlock future CG-emitted pricing observations when / if CG adds the token). Tier 3 is the safer default — pricing data does not materialize until CG itself emits, so Tier 2 ADD does not actually unlock pricing unless CG eventually picks up the token.
 - **When this applies:** the token is NOT tracked by CoinGecko — `gold_coingecko_token_contracts` returns zero rows for the `(chain, contract_address)` tuple. Tier 1 and Tier 2 both return NULL; the decimals waterfall collapses unless Tier 3's `pc_token.decimals` backstop fires.
 - **Why:** the post-#4906 decimals waterfall introduced `pc_token.decimals` precisely as the rescue for CG-absent tokens. Without a `protocol_contracts_seed.csv` row, Tier 3 is NULL → `pow(10, NULL) = NULL` → `amount_native = NULL` → `amount_usd = NULL` → cube aggregates contribute zero.
-- **Worked example.** M-token (`0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b`) — CG-absent stablecoin; pre-fix `transfer_volume_usd_scrubbed` collapses to ~0; post-fix (seed row added with full token-level metadata including `decimals=6`, `asset_class='stablecoin'`, `peg_currency='USD'`, `symbol='M'`) the cube populates correctly.
+- **Worked example.** M-token (`0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b`) — CG-absent stablecoin; pre-fix `transfer_volume_usd_filtered` collapses to ~0; post-fix (seed row added with full token-level metadata including `decimals=6`, `asset_class='stablecoin'`, `peg_currency='USD'`, `symbol='M'`) the cube populates correctly.
 - **Meta-pattern: all token-level metadata absences share the Tier-3 fix shape.** Decimals is the most catastrophic missing field (zeroes the whole row); other token-level metadata absences degrade in different ways but share the same root + fix:
   - **Missing `asset_class`** → cube's `WHERE token_asset_class = 'stablecoin'` cheat filter excludes the contract → contract absent from cube output entirely.
   - **Missing `peg_currency`** → downstream peg-deviation views read NULL → contract drops out of peg-coverage surfaces.
@@ -216,11 +216,11 @@ Full tier-by-tier intervention guidance + open design questions live in [`nextge
 
 **Direction:** nextgen > legacy. Magnitude in the 1-20% range. **Persistent** — doesn't resolve with seed adds.
 
-**Mental model.** Both pipelines start from the same raw transfer pool and apply different category-level filters. Legacy `_all` drops certain `labeled_transfer_type` categories (canonical example: `contract_to_contract`) on the methodology grounds that they're non-economic. Nextgen `_scrubbed` retains them per the ratified flavor design (see `nextgen_dbt/documentation/metrics/flavors/scrubbed.md`). The diff is real and both pipelines are correct given their methodology. There is no scrubbing bug to fix — this is a methodology decision to ratify, not a defect.
+**Mental model.** Both pipelines start from the same raw transfer pool and apply different category-level filters. Legacy `_all` drops certain `labeled_transfer_type` categories (canonical example: `contract_to_contract`) on the methodology grounds that they're non-economic. Nextgen `_filtered` retains them per the ratified flavor design (see `nextgen_dbt/documentation/metrics/flavors/filtered.md`). The diff is real and both pipelines are correct given their methodology. There is no scrubbing bug to fix — this is a methodology decision to ratify, not a defect.
 
 **Empirical signature** (USDe/eth):
 
-- `transfer_volume_usd_scrubbed` delta vs legacy: **+18.6%**
+- `transfer_volume_usd_filtered` delta vs legacy: **+18.6%**
 - Decomposition of the nextgen surplus: `contract_to_contract` transfers ≈ **$117M ≈ 41% of nextgen sum**
 - Cross-check: supply diff for the same contract = 0.25% PASS. Supply is downstream of the same address universe; if address-anti-join were broken, supply would also fail. Supply PASS while transfer FAIL → rules out `legacy_narrower_filter` / `seed_coverage_gap`; isolates the diff to category-shape.
 
@@ -291,11 +291,11 @@ These don't fit the per-token, seed-or-filter fix flavor pattern. They share the
 
 ### `dau_cube_source_mismatch` (RESOLVED)
 
-**Status:** RESOLVED. `vw_comparison_stablecoin_dau.sql` now reads from the `agg_daily_evm_token_address_metrics` cube directly (verified at lines 93 and 108 of the current view).
+**Status:** Superseded by the canonical QH observation adapter. The old `vw_comparison_stablecoin_dau.sql` surface has been retired; DAU source selection now lives in `quality_hub_preferred_comparison_source_rows()`.
 
-**Original shape:** The Quality Hub DAU comparison view used to derive from `vw_evm_token_transfers_labeled` (the labeled view) rather than from the supported `agg_daily_evm_token_address_metrics` cube. The cube is the ratified nextgen source-of-truth for DAU; the labeled-view-derived comparison drifted because the cube applies the `_scrubbed` filter set (NULL/zero filter, COALESCE-to-1 pricing, mint/burn exclusion for the DAU metric class) that the labeled view does not.
+**Original shape:** The Quality Hub DAU comparison view used to derive from `vw_evm_token_transfers_labeled` (the labeled view) rather than from the supported `agg_daily_evm_token_address_metrics` cube. The cube is the ratified nextgen source-of-truth for DAU; the labeled-view-derived comparison drifted because the cube applies the `_filtered` filter set (NULL/zero filter, COALESCE-to-1 pricing, mint/burn exclusion for the DAU metric class) that the labeled view does not.
 
-**Fix shipped.** Comparison view re-pointed at the address_metrics cube — pure view migration, no cube logic changes.
+**Fix shipped.** QH now maps DAU through canonical long observations — pure adapter migration, no cube logic changes.
 
 **Distinct from per-token flavors** because:
 - The fix is a comparison-view re-point, not a seed-add or filter-tighten.
@@ -390,7 +390,7 @@ A new Quality Hub FAIL entry routes through this decision tree:
 - Slim-slice iteration runbook (single-contract slice for `legacy_narrower_filter` / `seed_coverage_gap` fix iteration; 15-20 min loop): `nextgen_dbt/models/metrics/CLAUDE.md`
 - Chain-wide catch-up (when `legacy_categorical_undercounting` ratifies into a global filter change, regenerates the surface): `nextgen_dbt/models/metrics/CLAUDE.md` Phase 1 + Phase 2
 - Flavor design (`_raw` + `_scrubbed`) — load-bearing for `tighten_scrubbed_to_legacy_categories` scoping: `nextgen_dbt/documentation/metrics/flavors/README.md`
-- `_scrubbed` definition (the column `tighten_scrubbed_to_legacy_categories` would tighten): `nextgen_dbt/documentation/metrics/flavors/scrubbed.md`
+- `_filtered` definition (the column `tighten_scrubbed_to_legacy_categories` would tighten): `nextgen_dbt/documentation/metrics/flavors/filtered.md`
 - Dim editing patterns: `nextgen_dbt/models/dimensions/CLAUDE.md` (SCD2 retire-flag pattern)
 - `relationship_type` vocabulary used in `legacy_narrower_filter` and `issuer_relationship_missing` fixes: `nextgen_dbt/models/dimensions/protocol_contracts/CLAUDE.md`
 - Quality Hub SSOT cube: `nextgen_dbt/models/quality_hub/comparison/agg_comparison_chain_contract_date.sql`
@@ -399,7 +399,7 @@ A new Quality Hub FAIL entry routes through this decision tree:
 - Three-tier decimals waterfall + four-seed landscape + intervention guidance + open design questions: [`nextgen_architecture/seed_landscape_decimals_waterfall.md`](nextgen_architecture/seed_landscape_decimals_waterfall.md)
 - `pricing_feed_daily_lag` tracking: Issue [#4875](https://github.com/Artemis-xyz/dbt/issues/4875)
 - Meta-dimension canonical reference: PR [#4559](https://github.com/Artemis-xyz/dbt/pull/4559) (Flipside-state vs Artemis credit/debit framing)
-- `reserve_address_exclusion` umbrella (`treasury / bridge / peg_stability_mechanism / premint`) + `reserve_balance_zeroing` mechanism: `nextgen_dbt/documentation/metrics/flavors/scrubbed.md`
+- `reserve_address_exclusion` umbrella (`treasury / bridge / peg_stability_mechanism / premint`) + `reserve_balance_zeroing` mechanism: `nextgen_dbt/documentation/metrics/flavors/filtered.md`
 - Skill phase doc using this taxonomy at classifier-time: `.claude/skills/investigate-metric-parity/phases/semantic-classifier.md` (seed-file landscape + decimals-waterfall awareness)
 - Skill decision-tree dim-row terminal: `.claude/skills/investigate-metric-parity/decision-tree.md` Sub-step e.2 (the four-seed routing table)
 

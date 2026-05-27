@@ -2,7 +2,7 @@
 title: EVM Metrics Data Flow — Artifacts
 description: Machine-readable JSON + interactive HTML viewer of the EVM metrics + Quality Hub data flow. Regenerated from the dbt source via generate.py.
 audience: Engineers navigating the metrics system, tooling that needs a programmatic lineage view, analysts answering "what feeds X?" / "what does Y feed?".
-last_updated: 2026-05-20
+last_updated: 2026-05-26
 ---
 
 # EVM Metrics Data Flow — Artifacts
@@ -21,7 +21,7 @@ Walks three model trees:
 
 - `models/core/evm/` — unified facts (`fact_evm_decoded_events`, `fact_evm_token_transfers`, …) and the views layered on top (`vw_evm_token_transfers_labeled`, `vw_evm_token_transfers_enriched`, …).
 - `models/metrics/evm/` — daily/weekly/monthly cubes (`agg_daily_evm_token_*`, weekly + monthly rollups), breakdown views, and the legacy `vw_evm_p2p_transfer_metrics` scaffolding.
-- `models/quality_hub/` — comparison views, aggregates, external pegs, migration validation.
+- `models/quality_hub/` — canonical observations, semantic config, reported source tables, and derived pairwise/grid views.
 
 Out-of-scope dependencies (per-chain Gold models like `gold_ethereum_events`, dim tables, pricing views, `LEGACY_PROD.*` sources) appear as **external nodes** so the boundary of "things this graph covers" is explicit, not implicit.
 
@@ -58,7 +58,7 @@ Top-level shape (stable as of `version: 1.0.0`):
   ],
   "edges": [
     { "from": "vw_evm_token_transfers_labeled", "to": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type", "kind": "ref" },
-    { "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all", "to": "vw_comparison_stablecoin_transfer_volume_all", "kind": "source" }
+    { "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all", "to": "agg_quality_hub_metric_observations", "kind": "source" }
   ]
 }
 ```
@@ -74,10 +74,10 @@ Top-level shape (stable as of `version: 1.0.0`):
 | `metrics_view` | `vw_evm_p2p_transfer_metrics` (migration-scaffolding view). |
 | `metrics_breakdown` | `vw_evm_token_breakdown_*` views (chain / symbol / category / application / transfer-type). |
 | `cube_daily` / `cube_weekly` / `cube_monthly` | Materialized cubes in `METRICS.EVM.*`. |
-| `qh_comparison_view` / `qh_comparison_agg` | Quality Hub comparison stack (per-shape views + SSOT + rollups). |
-| `qh_external_pegs` | External-peg lane (CoinGecko anchor). |
-| `qh_migration_validation` | Token-transfers parity scaffolding (retiring). |
-| `qh_shared` | `agg_quality_hub_summary`. |
+| `qh_semantic` | Quality Hub semantic config (`dim_quality_hub_metric_series`). |
+| `qh_source_table` | Reported source tables consumed by the canonical adapter. |
+| `qh_comparison_agg` | Canonical Quality Hub observation table. |
+| `qh_comparison_view` | Derived pairwise/grid views over canonical observations. |
 
 ### Edge kinds
 
@@ -109,7 +109,7 @@ Trade-off: it sees only what's lexically in the file. Macros that wrap `ref()` w
 
 - `quality_hub_input_inventory.md` — narrative inventory of the QH stack with consolidated tables.
 - `quality_hub_failure_stack_flavors.md` — failure-pattern categorization.
-- `flavors/scrubbed.md` — column flavor (`_raw` + `_scrubbed`) specification for the cubes.
+- `flavors/filtered.md` — column flavor (`_observed` + `_filtered`) specification for the cubes.
 - `pipeline_arms.md` — legacy arm filter inventory + nextgen-flavor mapping.
 
 The data-flow artifacts are the **structural** view (who refs whom). The narrative docs are the **semantic** view (what the columns mean, why filters differ, where parity breaks). They complement each other — start with the diagram to navigate, drop into the narrative docs for the why.

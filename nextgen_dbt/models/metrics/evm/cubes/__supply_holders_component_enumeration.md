@@ -41,17 +41,14 @@ The 5 components match `scrubbed_exclusion_contract_types()` + `scrubbed_exclusi
 
 See `models/dimensions/protocol_contracts/CLAUDE.md` for the full `relationship_type` vocabulary + the canonical MakerDAO USDC PSM narrative.
 
-### Circulating — derived at comparison-view layer via `circulating_residual` macro
+### Circulating — derived at Quality Hub adapter layer via `circulating_residual` macro
 
 ```
 circulating_supply  = total_supply  - bridged_supply  - treasury_supply  - premint_supply  - peg_stability_supply  - wrap_mint_supply
 circulating_holders = total_holders - bridged_holders - treasury_holders - premint_holders - peg_stability_holders - wrap_mint_holders
 ```
 
-Three comparison views consume the 5-component subtraction via {% raw %}`{{ circulating_residual('supply_usd') }}` / `{{ circulating_residual('holders') }}`{% endraw %}:
-- `vw_comparison_stablecoin_supply.sql`
-- `vw_comparison_stablecoin_tokenholder_count.sql`
-- `agg_comparison_chain_date.sql`
+The canonical Quality Hub source adapter consumes the 5-component subtraction via {% raw %}`{{ circulating_residual('supply_usd') }}` / `{{ circulating_residual('holders') }}`{% endraw %} before rows land in `agg_quality_hub_metric_observations`.
 
 The macro is the single source of truth — a future 6th component lands by editing it + the cube CASE-WHENs + adding an EXISTS clause to the view in lockstep.
 

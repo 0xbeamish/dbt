@@ -7,7 +7,7 @@ profile: "snowflake-dagster"
 model-paths: ["models"]
 analysis-paths: ["analyses"]
 test-paths: ["tests"]
-seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko/token_contracts/seeds", "models/dimensions/coingecko/token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/chains/tvm/ton/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds", "models/equities/narratives/quartr/bridge/seeds", "models/metrics/seeds"]
+seed-paths: ["seeds", "models/dimensions/chains/seeds", "models/dimensions/coingecko/token_contracts/seeds", "models/dimensions/coingecko/token_prices/seeds", "models/dimensions/protocols/seeds", "models/dimensions/protocol_contracts/seeds", "models/dimensions/equities/seeds", "models/chains/evm/ethereum/seeds", "models/chains/tvm/ton/seeds", "models/equities/financial_metrics/all/overrides/seeds", "models/equities/comps_key_metrics/overrides/seeds", "models/equities/financial_metrics/edgar/seeds", "models/equities/estimates/all/seeds", "models/equities/financial_statements/overrides/seeds", "models/equities/narratives/quartr/bridge/seeds", "models/metrics/seeds", "models/quality_hub/seeds"]
 macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
@@ -1305,6 +1305,9 @@ models:
     metrics:
       +group: metrics
       +tags: ["production", "metrics"]
+      # Metrics cubes are durable analytical contracts. Any SQL-vs-target schema
+      # drift should fail the run and force an explicit rebuild/restatement.
+      +on_schema_change: fail
       # Dedicated METRICS database with per-VM schemas — mirrors the canonical
       # GOLD.<chain>.fact_blocks shape (per-chain schema + shared alias) one
       # tier up at the VM level. Chris ratify Option C tg 4182; see
@@ -1318,8 +1321,8 @@ models:
         +schema: EVM
         cubes:
           +materialized: incremental
-        # parity/ dir retired (wide-cube cutover) — paired _raw/_scrubbed columns on the
-        # cubes themselves replace the separate parity_* sibling cubes.
+        # parity/ dir retired (wide-cube cutover) — paired _observed/_filtered
+        # columns on the cubes themselves replace the separate parity_* sibling cubes.
         breakdowns:
           +materialized: view
       svm:
@@ -1373,17 +1376,12 @@ models:
       +tags: ["quality_hub"]
       +database: CORE
       +schema: QUALITY_HUB
-      migration_validation:
-        +materialized: view
-      external_pegs:
-        +materialized: view
-      _shared:
-        +materialized: incremental
       comparison:
         +tags: ["quality_hub", "comparison"]
         +snowflake_warehouse: NEXTGEN_EVM_XL
-        # vw_comparison_<metric>.sql files are views; agg_comparison_*.sql files set
-        # materialized=incremental in their own config() blocks (delete+insert daily).
+        # Canonical QH storage is the long/tidy agg_quality_hub_metric_observations table.
+        # Pairwise and grid surfaces are derived views; retired agg_comparison_* and
+        # vw_comparison_* compatibility assets are intentionally not materialized.
 
     # =============================================================================
     # OBSERVABILITY - Monitoring and audit trail tables
@@ -1790,8 +1788,8 @@ vars:
             absolute_floor: 100
             direction: bidirectional
             parity_status: pending_phase_2
-          # fees (standalone chain-grain, issue #4958) — NOT in agg_comparison_chain_contract_date
-          # SSOT. Bands from parity_index stablecoin_fees_usd. warn × 5 = fail constitutional.
+          # fees (chain-grain, issue #4958) — emitted through canonical QH observations.
+          # Bands from parity_index stablecoin_fees_usd. warn × 5 = fail constitutional.
           # Mirror of contracts/validation_thresholds.yml modules.comparison.metrics.stablecoin_fees.
           stablecoin_fees:
             warn_relative: 0.001              # parity_index.tolerance.relative
@@ -1841,8 +1839,7 @@ vars:
             absolute_floor: 1
             direction: bidirectional
             parity_status: parity_warn
-          # by_entity-grain Phase 3 — standalone, NOT in agg_comparison_chain_contract_date SSOT
-          # per Chris ratify 2026-05-20 (Option C). Bands mirror all-grain siblings 1:1.
+          # by_entity-grain future coverage. Bands mirror all-grain siblings 1:1.
           stablecoin_transfer_volume_by_entity:
             warn_relative: 0.001
             fail_relative: 0.005
@@ -1941,6 +1938,18 @@ vars:
             absolute_floor: 1
             direction: bidirectional
             parity_status: nextgen_only
+          defillama_chain_tvl:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 0
+            direction: bidirectional
+            parity_status: external_only
+          defillama_chain_dex_volume:
+            warn_relative: 0
+            fail_relative: 0
+            absolute_floor: 0
+            direction: bidirectional
+            parity_status: external_only
       external_pegs:
         sources:
           coingecko:
@@ -2073,6 +2082,33 @@ seeds:
         legacy_source: varchar(400)
         last_changed_at: timestamp_ntz
         tags: varchar(1000)
+
+    # Quality Hub semantic series config — lightweight mapping from legacy
+    # comparison-view source labels into the canonical metric/source/type taxonomy.
+    quality_hub_metric_series_seed:
+      +group: quality_hub
+      +database: RAW
+      +schema: QUALITY_HUB
+      +column_types:
+        series_key: varchar(200)
+        legacy_qh_metric: varchar(120)
+        legacy_qh_source: varchar(80)
+        domain: varchar(80)
+        metric: varchar(80)
+        metric_type: varchar(80)
+        source: varchar(80)
+        series_label: varchar(120)
+        unit: varchar(40)
+        grain_type: varchar(80)
+        source_model: varchar(240)
+        source_column: varchar(240)
+        source_extraction_note: varchar(1000)
+        comparison_group: varchar(160)
+        is_diffable: boolean
+        threshold_key: varchar(120)
+        parity_status: varchar(80)
+        methodology_version: varchar(80)
+        notes: varchar(1000)
 
     # Other seeds
     ethereum_builder_tags:

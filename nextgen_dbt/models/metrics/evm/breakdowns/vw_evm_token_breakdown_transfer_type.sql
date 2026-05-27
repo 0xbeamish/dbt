@@ -16,18 +16,18 @@
 --
 -- v1 stablecoin universe scope is baked into the upstream cube via legacy_all_filter;
 -- post-rename the cube no longer carries token_asset_class as a grain column.
--- Surfaces `_raw` flavor.
+-- Surfaces `_observed` flavor.
 
 select
     block_date,
     artemis_chain_id,
     token_symbol,
     labeled_transfer_type,
-    sum(transfer_volume_usd_raw) as transfer_volume_usd,
-    sum(transfer_volume_native_raw) as transfer_volume_native,
-    sum(transfer_count_raw) as transfer_count,
-    sum(unique_transactions_raw) as unique_transactions,
-    sum(unique_senders_raw) as unique_senders,
-    sum(unique_receivers_raw) as unique_receivers
+    sum(transfer_volume_usd_observed) as transfer_volume_usd,
+    sum(transfer_volume_native_observed) as transfer_volume_native,
+    sum(transfer_count_observed) as transfer_count,
+    sum(unique_transactions_observed) as unique_transactions,
+    sum(unique_senders_observed) as unique_senders,
+    sum(unique_receivers_observed) as unique_receivers
 from {{ ref("agg_daily_evm_transfer_metrics_chain_contract_transfer_type") }}
 group by 1, 2, 3, 4

@@ -265,7 +265,7 @@ Three findings need explicit ratify routing. None are blocking — current SSOT 
 ## §8 — Cross-references
 
 - [`../nextgen_architecture/quality_hub_data_structure.md`](../nextgen_architecture/quality_hub_data_structure.md) — canonical SSOT architecture (WIDE+LONG asset pair, source-arm semantics, supply component-enumeration shape, `circulating_residual` macro invariant)
-- [`../flavors/scrubbed.md`](../flavors/scrubbed.md) — `_scrubbed` flavor spec (transfer-side legacy `_all`-arm mirror); post-#4988 supply-side departure callout
+- [`../flavors/filtered.md`](../flavors/filtered.md) — `_filtered` flavor spec (transfer-side legacy `_all`-arm mirror); post-#4988 supply-side departure callout
 - [`../gaps/qh_post_5066_rework.md`](../gaps/qh_post_5066_rework.md) — post-#5066 QH gap report (state of cube renames + comparison-view alignment)
 - [`../pipeline_arms.md`](../pipeline_arms.md) — legacy 3-arm framework + nextgen 2-flavor mapping
 - `macros/comparison/circulating_residual.sql` — derivation macro driving `nextgen_scrubbed_value` for supply + holders

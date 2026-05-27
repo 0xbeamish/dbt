@@ -71,7 +71,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_MEDIUM',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",

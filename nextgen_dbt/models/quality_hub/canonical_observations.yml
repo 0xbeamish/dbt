@@ -1,0 +1,298 @@
+version: 2
+
+seeds:
+  - name: quality_hub_metric_series_seed
+    description: |
+      Lightweight Quality Hub semantic series config. Maps existing comparison
+      source-adapter labels such as `nextgen_scrubbed` into the canonical taxonomy:
+      `metric`, `metric_type`, `source`, `series_label`, `unit`, and
+      `comparison_group`.
+    columns:
+      - name: series_key
+        tests:
+          - not_null
+          - unique
+      - name: legacy_qh_metric
+        tests:
+          - not_null
+      - name: legacy_qh_source
+        tests:
+          - not_null
+      - name: domain
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['stablecoin', 'defi']
+      - name: metric
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['supply', 'holders', 'transfer_volume', 'transfer_count', 'dau', 'fees', 'tvl', 'dex_volume']
+      - name: metric_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['observed', 'filtered', 'reported', 'total', 'circulating', 'bridged', 'treasury', 'premint', 'peg_stability', 'wrap_mint']
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['legacy', 'nextgen', 'coingecko', 'dune', 'defillama']
+      - name: series_label
+        tests:
+          - not_null
+      - name: unit
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['usd', 'native', 'count']
+      - name: grain_type
+        description: |
+          Canonical aggregate grain emitted by PR #5176. Additional grains should
+          extend this seed/test contract in the same PR that adds source coverage.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['chain_contract', 'chain']
+      - name: comparison_group
+        tests:
+          - not_null
+      - name: is_diffable
+        tests:
+          - not_null
+      - name: threshold_key
+        tests:
+          - not_null
+      - name: parity_status
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only', 'external_only']
+      - name: methodology_version
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['v1']
+
+models:
+  - name: dim_quality_hub_metric_series
+    description: |
+      Queryable Quality Hub semantic config with threshold fields attached from
+      `validation_thresholds.yml`'s dbt var mirror. This is the mapping layer
+      between inline source-adapter rows and canonical long observations.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - legacy_qh_metric
+              - legacy_qh_source
+              - grain_type
+    columns:
+      - name: series_key
+        tests:
+          - not_null
+          - unique
+      - name: metric
+        tests:
+          - not_null
+      - name: metric_type
+        tests:
+          - not_null
+      - name: source
+        tests:
+          - not_null
+      - name: series_label
+        tests:
+          - not_null
+      - name: comparison_group
+        tests:
+          - not_null
+      - name: warn_relative
+      - name: fail_relative
+      - name: absolute_floor
+      - name: direction
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['bidirectional', 'nx_below_lg_only']
+      - name: methodology_version
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['v1']
+
+  - name: agg_quality_hub_metric_observations
+    description: |
+      Canonical long Quality Hub observation table. One row per run date,
+      metric date, aggregate key, metric, metric type, source, and unit.
+      Line charts should read this long table directly by `series_label`.
+      Downstream pairwise diffs and wide grids are derived from this table.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - run_date
+              - block_date
+              - grain_type
+              - aggregate_key_hash
+              - metric
+              - metric_type
+              - source
+              - unit
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: block_date
+        tests:
+          - not_null
+      - name: domain
+        tests:
+          - not_null
+      - name: grain_type
+        description: |
+          Canonical aggregate grain emitted by PR #5176. Additional grains should
+          extend this test contract in the same PR that adds source coverage.
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['chain_contract', 'chain']
+      - name: aggregate_key_hash
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['supply', 'holders', 'transfer_volume', 'transfer_count', 'dau', 'fees', 'tvl', 'dex_volume']
+      - name: metric_type
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['observed', 'filtered', 'reported', 'total', 'circulating', 'bridged', 'treasury', 'premint', 'peg_stability', 'wrap_mint']
+      - name: source
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['legacy', 'nextgen', 'coingecko', 'dune', 'defillama']
+      - name: series_label
+        tests:
+          - not_null
+      - name: unit
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['usd', 'native', 'count']
+      - name: value
+      - name: comparison_group
+        tests:
+          - not_null
+      - name: is_diffable
+        tests:
+          - not_null
+      - name: parity_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['parity_warn', 'parity_drift_known', 'pending_phase_2', 'nextgen_only', 'external_only']
+      - name: direction
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['bidirectional', 'nx_below_lg_only']
+      - name: methodology_version
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['v1']
+
+  - name: vw_quality_hub_metric_pairwise_diffs
+    description: |
+      Long pairwise diff edge view generated from canonical observations. Pairs
+      are generated for observations with matching run date, block date, grain,
+      aggregate key, metric, comparison group, and unit.
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: block_date
+        tests:
+          - not_null
+      - name: aggregate_key_hash
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: left_series_label
+        tests:
+          - not_null
+      - name: right_series_label
+        tests:
+          - not_null
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['pass', 'warn', 'fail', 'info']
+      - name: direction
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['bidirectional', 'nx_below_lg_only']
+
+  - name: vw_quality_hub_metric_grid
+    description: |
+      Wide serving view for Quality Hub grid consumers. This is intentionally
+      wide and should remain derived from canonical observations. Reported
+      sources such as `defillama_reported` are pivoted here for table consumers;
+      charts should prefer the canonical long observation table.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - run_date
+              - block_date
+              - grain_type
+              - aggregate_key_hash
+              - metric
+              - unit
+    columns:
+      - name: run_date
+        tests:
+          - not_null
+      - name: block_date
+        tests:
+          - not_null
+      - name: aggregate_key_hash
+        tests:
+          - not_null
+      - name: metric
+        tests:
+          - not_null
+      - name: unit
+        tests:
+          - not_null
+      - name: worst_pairwise_status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['pass', 'warn', 'fail', 'info']

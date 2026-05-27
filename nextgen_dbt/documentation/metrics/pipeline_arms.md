@@ -1,21 +1,21 @@
 # Pipeline Arms — Legacy + Nextgen (Canonical Reference)
 
 **Status:** ratified canonical reference 2026-05-18. Self-contained per the durable-source-of-truth rule.
-**Purpose:** authoritative documentation of the legacy stablecoin metrics pipeline arms + their nextgen equivalents. per ratified clarification: `_all`, `_p2p`, and `_artemis` are SEPARATE PIPELINE ARMS in legacy (not just filter labels on a shared pipeline). This doc inventories all three arms with empirical SQL cites + maps them to the nextgen `_raw` / `_scrubbed` flavor design.
+**Purpose:** authoritative documentation of the legacy stablecoin metrics pipeline arms + their nextgen equivalents. per ratified clarification: `_all`, `_p2p`, and `_artemis` are SEPARATE PIPELINE ARMS in legacy (not just filter labels on a shared pipeline). This doc inventories all three arms with empirical SQL cites + maps them to the nextgen `_observed` / `_filtered` flavor design.
 
 ## TL;DR
 
 Legacy stablecoin metrics ship in **THREE SEPARATE PIPELINE ARMS** per chain (e.g., for Ethereum: `fact_ethereum_stablecoin_metrics_all`, `fact_ethereum_stablecoin_metrics_p2p`, `fact_ethereum_stablecoin_metrics_artemis`). Each arm has its own macro chain with its own filter set; they are not different filter applications of a shared base.
 
 Nextgen ships **TWO FLAVORS** as paired columns in a single materialized cube:
-- **`_raw`** — truly raw, no filters
-- **`_scrubbed`** — legacy `_all` arm mirror (NULL/zero + COALESCE-to-1 minimum, scope details below)
+- **`_observed`** — truly raw, no filters
+- **`_filtered`** — legacy `_all` arm mirror (NULL/zero + COALESCE-to-1 minimum, scope details below)
 
 **Mapping:**
 
 | Legacy arm | Filter signature | Nextgen equivalent | Sunset status |
 |---|---|---|---|
-| `_all` | `transfer_volume > 0` + COALESCE-to-1 pricing | `_scrubbed` column on production cube | active (target of `_scrubbed` mirror) |
+| `_all` | `transfer_volume > 0` + COALESCE-to-1 pricing | `_filtered` column on production cube | active (target of `_filtered` mirror) |
 | `_p2p` | Transfer-type subset (p2p + cex_deposit + cex_withdrawal) + tx-level intra-CEX exclusion | NONE — sunset per ratified design | retired from QH/production consumption; legacy fact retained on disk |
 | `_artemis` | `_all` base + MEV category exclusion + intra-CEX/MM same-app tx-level exclusion + rank-1 transfer collapse | NONE — sunset per ratified design | retired from QH/production consumption; legacy fact retained on disk |
 
@@ -129,19 +129,19 @@ Consumers needing legacy `_artemis` values continue to query `fact_<chain>_stabl
 
 Empirical magnitude (USDe ETH 2026-05-16): legacy `_artemis` arm = $294.5M (-28% vs `_all` baseline $409.8M). The 28% reduction is the cumulative effect of MEV + intra-CEX + rank-1 collapse filters.
 
-## Nextgen `_raw` flavor
+## Nextgen `_observed` flavor
 
-**Materialization:** column in `agg_daily_token_transfer_metrics` (paired with `_scrubbed`) per the single-cube architecture (Chris's ratify + ratify ratify). See [`flavors/raw.md`](flavors/raw.md) for full definition.
+**Materialization:** column in `agg_daily_token_transfer_metrics` (paired with `_filtered`) per the single-cube architecture (Chris's ratify + ratify ratify). See [`flavors/observed.md`](flavors/observed.md) for full definition.
 
 **Filter set:** NONE. Pure aggregation over the labeled view with only universe filter (`token_asset_class = 'stablecoin'` for v1).
 
-**Legacy correspondence:** NONE — `_raw` is a new shape. No legacy pipeline arm applied zero filters; `_raw` exposes the honest flow without methodology bias.
+**Legacy correspondence:** NONE — `_observed` is a new shape. No legacy pipeline arm applied zero filters; `_observed` exposes the honest flow without methodology bias.
 
-**Empirical magnitude (USDe ETH 2026-05-16):** `_raw` = $579M (+41% larger than `_all`). The +41% gap is `contract_to_contract` flows from Ethena mint/redeem mechanics that legacy `_all` drops via amount > 0 + upstream filters.
+**Empirical magnitude (USDe ETH 2026-05-16):** `_observed` = $579M (+41% larger than `_all`). The +41% gap is `contract_to_contract` flows from Ethena mint/redeem mechanics that legacy `_all` drops via amount > 0 + upstream filters.
 
-## Nextgen `_scrubbed` flavor
+## Nextgen `_filtered` flavor
 
-**Materialization:** column in `agg_daily_token_transfer_metrics` (paired with `_raw`). See [`flavors/scrubbed.md`](flavors/scrubbed.md) for full definition.
+**Materialization:** column in `agg_daily_token_transfer_metrics` (paired with `_observed`). See [`flavors/filtered.md`](flavors/filtered.md) for full definition.
 
 **Filter set:** legacy `_all` arm mirror. Per ratified design — nothing more, nothing less than legacy `_all`. Confirmed filters at the macro layer:
 1. `coalesce(amount_usd, amount_native) IS NOT NULL AND > 0` (NULL/zero filter, mirrors `_all`'s `transfer_volume > 0`)
@@ -151,7 +151,7 @@ Empirical magnitude (USDe ETH 2026-05-16): legacy `_artemis` arm = $294.5M (-28%
 
 **Legacy correspondence:** `_all` arm (NOT `_artemis`, NOT `_p2p`).
 
-**Empirical magnitude (USDe ETH 2026-05-16):** `_scrubbed` (via parity cube proxy) = $409.6M ≈ legacy `_all` $409.8M.
+**Empirical magnitude (USDe ETH 2026-05-16):** `_filtered` (via parity cube proxy) = $409.6M ≈ legacy `_all` $409.8M.
 
 ## Per-metric arm mapping
 
@@ -182,9 +182,9 @@ per ratified design:
 
 ## Cross-references (in-repo only)
 
-- [`flavors/README.md`](flavors/README.md) — canonical `_raw` + `_scrubbed` design overview
-- [`flavors/raw.md`](flavors/raw.md) — `_raw` flavor definition
-- [`flavors/scrubbed.md`](flavors/scrubbed.md) — `_scrubbed` flavor definition + open audit items
+- [`flavors/README.md`](flavors/README.md) — canonical `_observed` + `_filtered` design overview
+- [`flavors/observed.md`](flavors/observed.md) — `_observed` flavor definition
+- [`flavors/filtered.md`](flavors/filtered.md) — `_filtered` flavor definition + open audit items
 - [`flavors/migration_from_legacy.md`](flavors/migration_from_legacy.md) — migration sequencing
 - [`flavors/decisions_log.md`](flavors/decisions_log.md) — chronological ratifications with tg msg IDs
 - [`sunset_decisions_log.md`](sunset_decisions_log.md) — historical sunset log

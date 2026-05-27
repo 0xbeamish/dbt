@@ -38,7 +38,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_monthly_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -56,14 +56,14 @@ with additive as (
         chain,
         token_asset_class,
 
-        sum(transfer_volume_usd) as transfer_volume_usd,
-        sum(transfer_count) as transfer_count,
-        sum(unique_transactions) as unique_transactions,
+        sum(transfer_volume_usd_observed) as transfer_volume_usd,
+        sum(transfer_count_observed) as transfer_count,
+        sum(unique_transactions_observed) as unique_transactions,
 
-        sum(mint_volume_usd) as mint_volume_usd,
-        sum(burn_volume_usd) as burn_volume_usd,
-        sum(release_volume_usd) as release_volume_usd,
-        sum(deposit_volume_usd) as deposit_volume_usd,
+        sum(mint_volume_usd_observed) as mint_volume_usd,
+        sum(burn_volume_usd_observed) as burn_volume_usd,
+        sum(release_volume_usd_observed) as release_volume_usd,
+        sum(deposit_volume_usd_observed) as deposit_volume_usd,
 
         max(block_date) as data_through_date
     from {{ ref('agg_daily_evm_transfer_metrics_chain_asset_class') }}

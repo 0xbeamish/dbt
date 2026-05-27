@@ -36,7 +36,7 @@ Cross-repo sweep accompanies the schema rename:
   (1 site), `vw_evm_token_transfers_enriched` (4 sites + 1 comment), `raw_address_labels`
   (1 site).
 - **13 `documentation/metrics/*.md` files** renamed: decisions_log, definitions/{supply,
-  tokenholder_count, daily_txns}, flavors/scrubbed, gaps/legacy_bug_fixes_open,
+  tokenholder_count, daily_txns}, flavors/filtered, gaps/legacy_bug_fixes_open,
   implementation_path/source_data_ingestion, nextgen_architecture/{schema,
   treasury_premint_semantic_alignment}, pipeline_arms, rollout_playbook,
   dim_tables_by_chain/ethereum, legacy_nextgen_mapping.

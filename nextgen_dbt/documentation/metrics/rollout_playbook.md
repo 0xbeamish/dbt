@@ -1,4 +1,4 @@
-> **📍 Scope note:** This document is part of the legacy→parity audit (Phase 2 context). The **current ratified production-flavor design** lives at [`flavors/`](flavors/) — start there for the canonical view. Navigation: [`INDEX.md`](INDEX.md). Summary: parity ≡ legacy `_all` filter recreation; nextgen `_raw` is a new unfiltered cut; **we ship both `_raw` + `_scrubbed`**. `_artemis` and `_p2p` are marked for retirement from QH/production consumption (legacy facts retained for historical reference). Related PRs: #4724 (D1), #4727 (bootstrap), #4733 (flavor docs), #4731 (skill). See [`sunset_decisions_log.md`](sunset_decisions_log.md) for chronological ratifications. **§F note:** the parity-cube fold-in operationalizes Fork F for cent-perfect legacy-comparison signal. Production-cube flavor design is separate (see `flavors/`).
+> **📍 Scope note:** This document is part of the legacy→parity audit (Phase 2 context). The **current ratified production-flavor design** lives at [`flavors/`](flavors/) — start there for the canonical view. Navigation: [`INDEX.md`](INDEX.md). Summary: parity ≡ legacy `_all` filter recreation; nextgen `_observed` is the unfiltered cut; **we ship both `_observed` + `_filtered`**. `_artemis` and `_p2p` are marked for retirement from QH/production consumption (legacy facts retained for historical reference). Related PRs: #4724 (D1), #4727 (bootstrap), #4733 (flavor docs), #4731 (skill). See [`sunset_decisions_log.md`](sunset_decisions_log.md) for chronological ratifications. **§F note:** the parity-cube fold-in operationalizes Fork F for cent-perfect legacy-comparison signal. Production-cube flavor design is separate (see `flavors/`).
 
 ---
 
@@ -217,13 +217,13 @@ Implementation pattern per Bolton Option X Part 2 + Samir Lens 4.
 - [`../../models/core/evm/vw_evm_address_balances_enriched.sql`](../../models/core/evm/vw_evm_address_balances_enriched.sql) — same macro-driven predicate.
 - [`../../macros/comparison/scrubbed_exclusion_contract_types.sql`](../../macros/comparison/scrubbed_exclusion_contract_types.sql) — IN-list of exclusion contract types (`treasury`, `bridge`, `peg_stability_mechanism`, `premint`, `wrapper`).
 - [`../../macros/comparison/scrubbed_exclusion_relationship_types.sql`](../../macros/comparison/scrubbed_exclusion_relationship_types.sql) — IN-list of exclusion relationship types.
-- Production cubes under [`../../models/metrics/evm/cubes/`](../../models/metrics/evm/cubes/) — emit paired `_raw` + `_scrubbed` columns directly; no separate parity cube exists.
+- Production cubes under [`../../models/metrics/evm/cubes/`](../../models/metrics/evm/cubes/) — emit paired `_observed` + `_filtered` columns directly; no separate parity cube exists.
 
 ### Implementation steps (historical — replaced by Option B)
 
 1. ~~Extend EVM enriched view predicate at 5 sites.~~ Replaced by `scrubbed_exclusion_contract_types()` macro emitting a 5-value IN-list.
 2. ~~Rename consumer flag `is_reserve_address` → `is_circulating`.~~ Replaced by `is_from_address_circulating` / `is_to_address_circulating` derived flags (Phase 3 Option B).
-3. ~~Update parity cube SQL.~~ Parity cubes retired; paired `_raw` + `_scrubbed` columns landed on the production cubes via the wide-cube refactor.
+3. ~~Update parity cube SQL.~~ Parity cubes retired; paired `_observed` + `_filtered` columns landed on the production cubes via the wide-cube refactor.
 
 ### Estimated diff
 

@@ -28,9 +28,9 @@ dbt run --select <your_metrics_models> --target prod \
   && dbt run --select group:quality_hub --target prod
 ```
 
-**`--full-refresh` restriction.** If the metrics step needs `--full-refresh`, use the **sequential form only** — pass `--full-refresh` exclusively to the metrics invocation, not to `group:quality_hub`. In the single-invocation form, `--full-refresh` propagates to every model in the selection and would drop+recreate `agg_comparison_chain_contract_date`, `agg_comparison_chain_date`, `agg_comparison_homepage`, and `agg_quality_hub_summary`, destroying their historical comparison snapshots. Quality Hub's incremental tables regenerate today's `run_date` snapshot on each run; `--full-refresh` on them adds no value and erases history. See Phase 2 below for the same constraint stated in runbook context.
+**`--full-refresh` restriction.** If the metrics step needs `--full-refresh`, use the **sequential form only** — pass `--full-refresh` exclusively to the metrics invocation, not to `group:quality_hub`. In the single-invocation form, `--full-refresh` propagates to every model in the selection and would drop+recreate `agg_quality_hub_metric_observations`, destroying historical `run_date` comparison snapshots. Quality Hub regenerates today's `run_date` snapshot on each run; `--full-refresh` on it adds no value and erases history. See Phase 2 below for the same constraint stated in runbook context.
 
-**`group:quality_hub` scope** (verified 2026-05-22 via static analysis of `dbt_project.yml`): the `quality_hub:` directory block sets `+group: quality_hub` for all models under `models/quality_hub/`, including subdirectories not explicitly listed (e.g. `cross_source_checks/`). Covers the 4 non-view data cubes (`agg_comparison_chain_contract_date`, `agg_comparison_chain_date`, `agg_comparison_homepage`, `agg_quality_hub_summary` — all incremental; `agg_dune_stablecoin_supply` — table), all 20 `vw_comparison_*` views, the `vw_external_peg_*` views, and the 5 `vw_migration_validation_*` views. This is a confirmed superset of any prior explicit slim-slice Step 5 list.
+**`group:quality_hub` scope** (updated 2026-05-26 for the canonical observation refactor): the `quality_hub:` directory block sets `+group: quality_hub` for all models under `models/quality_hub/`, including `cross_source_checks/`. Covers the canonical long table (`agg_quality_hub_metric_observations`), derived pairwise/grid views (`vw_quality_hub_metric_pairwise_diffs`, `vw_quality_hub_metric_grid`), the semantic mapping dim, and the Dune supply source table (`agg_dune_stablecoin_supply`). Retired `agg_comparison_*`, `vw_comparison_*`, external-peg summary, and migration-validation compatibility assets are intentionally no longer part of the group.
 
 **Why this rule is load-bearing.** The Quality Hub downstream-cube sensor watches per-VM job completion, not asset freshness. A `dbt run` triggered from an operator console does NOT fire the daily metrics job, so the sensor does not see the cubes as "updated" and the Quality Hub comparison surface stays pinned to the previous job's snapshot. Skipping the Quality Hub step leaves Quality Hub cubes stale — comparison Slack alerts and dashboards continue to read pre-refresh numbers, masking the very change the refresh was supposed to surface.
 
@@ -143,13 +143,13 @@ After Phase 1 reports `Done. PASS=N WARN=N ERROR=0`, sequence the Quality Hub re
 dbt run --select quality_hub --target prod
 ```
 
-**NO `--full-refresh` on quality_hub.** The comparison views (`vw_comparison_*`, `agg_comparison_*`) and migration-validation surface (`vw_migration_validation_*`) rely on the freshly-rebuilt metrics cubes as their LEFT-side input — they're incremental views (some materialize as tables on `delete+insert` for the comparison surface). A full-refresh on quality_hub doesn't add value here; the metrics-cube full-refresh in Phase 1 already replaces the underlying data.
+**NO `--full-refresh` on quality_hub.** The canonical observation table reads the freshly rebuilt metrics cubes through the inline Quality Hub adapter and appends a daily `run_date` snapshot. A full-refresh on quality_hub doesn't add value here; the metrics-cube full-refresh in Phase 1 already replaces the underlying data, while a QH full-refresh erases historical comparison snapshots.
 
 Runtime: ~5-15 minutes on `NEXTGEN_EVM_XL` (the comparison group's pinned warehouse per the project block in `dbt_project.yml`). Cost: negligible (single-digit credits).
 
 ### Why Phase 2 is sequenced AFTER Phase 1
 
-Quality Hub's comparison views JOIN the metrics cubes to legacy fact tables for parity diffs. If quality_hub runs before metrics cubes are rebuilt, the comparison surface still reflects the stale pre-rebuild state — every comparison-driven Slack alert + dashboard reads pre-rebuild numbers. Sequencing Phase 1 → Phase 2 lets the comparison surface immediately reflect the rebuild result + surface any parity drift the rebuild introduced.
+Quality Hub's inline adapter JOINs the metrics cubes to legacy and reported source tables for parity diffs. If quality_hub runs before metrics cubes are rebuilt, the comparison surface still reflects the stale pre-rebuild state — every comparison-driven Slack alert + dashboard reads pre-rebuild numbers. Sequencing Phase 1 → Phase 2 lets the comparison surface immediately reflect the rebuild result + surface any parity drift the rebuild introduced.
 
 If Phase 1 errors out (PASS < expected count, ERROR > 0), DO NOT fire Phase 2 — quality_hub against a half-rebuilt metrics surface produces misleading parity output. Triage Phase 1 first.
 
@@ -171,7 +171,7 @@ Reach for the chain-wide catch-up (Phase 1 + Phase 2 above) when the fix spans m
 
 ### How it works (one paragraph)
 
-Of the 14 daily EVM cubes under `models/metrics/evm/cubes/`, **6 are contract-grain** (`agg_daily_evm_transfer_metrics_chain_contract_transfer_type`, `agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type`, `agg_daily_evm_transfer_metrics_chain_contract`, `agg_daily_evm_supply_metrics_chain_contract`, `agg_daily_evm_transfer_metrics_symbol`, `agg_daily_evm_transfer_metrics_symbol_transfer_type`) — they consume the `fully_backfill_contracts` var via `run_stablecoin_detection` into the `_sc_detected_contracts` session bridge, which widens both the source CTE OR-clause and the DELETE predicate's OR-clause via `build_stablecoin_contract_date_pred_filter`. The symbol-grain pair is chainless (chain disambiguated via `contract_address`) but still bridge-users because `contract_address` lives in the target schema. The other **8 cubes are chain-grain or entity-grain rollups** (`agg_daily_evm_transfer_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type`, `agg_daily_evm_supply_metrics_chain_asset_class`, `agg_daily_evm_fees_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_protocol_transfer_type`, `agg_daily_evm_transfer_metrics_chain_protocol`, `agg_daily_evm_transfer_metrics_protocol`, `agg_daily_evm_transfer_metrics_protocol_transfer_type`) — they intentionally omit the bridge because the target table has no `contract_address` column, so the bridge DELETE predicate would parse-fail. They recover via the standard 7-day incremental lookback, which re-aggregates every (chain, date) tuple in the window — any upstream contract-level change auto-propagates. The 3 new entity-family cubes (`chain_protocol`, `protocol`, `protocol_transfer_type`) follow the same bridge-omitted stance — the entity grain rolls up across contracts. The core/evm fact layer (`fact_evm_token_transfers`, `fact_evm_address_balances`) consumes `fully_backfill_contracts` directly. The QH SSOT (`agg_comparison_chain_contract_date`) has a `pre_hook` that wipes today's `run_date` snapshot on every incremental run, so re-running it regenerates today's comparison output atomically over the freshly-rebuilt cubes.
+Of the 14 daily EVM cubes under `models/metrics/evm/cubes/`, **6 are contract-grain** (`agg_daily_evm_transfer_metrics_chain_contract_transfer_type`, `agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type`, `agg_daily_evm_transfer_metrics_chain_contract`, `agg_daily_evm_supply_metrics_chain_contract`, `agg_daily_evm_transfer_metrics_symbol`, `agg_daily_evm_transfer_metrics_symbol_transfer_type`) — they consume the `fully_backfill_contracts` var via `run_stablecoin_detection` into the `_sc_detected_contracts` session bridge, which widens both the source CTE OR-clause and the DELETE predicate's OR-clause via `build_stablecoin_contract_date_pred_filter`. The symbol-grain pair is chainless (chain disambiguated via `contract_address`) but still bridge-users because `contract_address` lives in the target schema. The other **8 cubes are chain-grain or entity-grain rollups** (`agg_daily_evm_transfer_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type`, `agg_daily_evm_supply_metrics_chain_asset_class`, `agg_daily_evm_fees_metrics_chain_asset_class`, `agg_daily_evm_transfer_metrics_chain_protocol_transfer_type`, `agg_daily_evm_transfer_metrics_chain_protocol`, `agg_daily_evm_transfer_metrics_protocol`, `agg_daily_evm_transfer_metrics_protocol_transfer_type`) — they intentionally omit the bridge because the target table has no `contract_address` column, so the bridge DELETE predicate would parse-fail. They recover via the standard 7-day incremental lookback, which re-aggregates every (chain, date) tuple in the window — any upstream contract-level change auto-propagates. The 3 new entity-family cubes (`chain_protocol`, `protocol`, `protocol_transfer_type`) follow the same bridge-omitted stance — the entity grain rolls up across contracts. The core/evm fact layer (`fact_evm_token_transfers`, `fact_evm_address_balances`) consumes `fully_backfill_contracts` directly. The QH SSOT (`agg_quality_hub_metric_observations`) has a `pre_hook` that wipes today's `run_date` snapshot on every incremental run, so re-running it regenerates today's canonical long comparison output atomically over the freshly-rebuilt cubes.
 
 ### Worked example — M/eth
 
@@ -218,21 +218,21 @@ dbt run \
     "fully_backfill_contracts": ["0x866A2BF4E572CbcF37D5071A7a58503Bfb36be1b"]
   }'
 
-# 5. Refresh Quality Hub. Group selector covers the SSOT + rollups (which materialize
-#    via pre_hook that wipes today's snapshot and re-emits over the freshly-rebuilt cubes)
-#    and the comparison views (which auto-fresh on query). Per the rule at the top of
-#    this file, this step is mandatory after any metrics refresh — the Quality Hub
-#    sensor watches job completion, so an ad-hoc cube refresh never reaches it.
+# 5. Refresh Quality Hub. Group selector covers the canonical observation table
+#    (pre_hook wipes today's snapshot and re-emits over the freshly rebuilt cubes)
+#    and derived pairwise/grid views. Per the rule at the top of this file, this
+#    step is mandatory after any metrics refresh — the Quality Hub sensor watches
+#    job completion, so an ad-hoc cube refresh never reaches it.
 dbt run --select group:quality_hub --target prod
 
-# 6. Verify in QH (the migration-validation + comparison views auto-fresh on query)
-dbt show --inline "select block_date, contract_address, legacy_value, nextgen_raw_value,
-                          status_legacy_vs_raw
-                   from {{ ref('agg_comparison_chain_contract_date') }}
+# 6. Verify in QH (the grid view auto-refreshes from canonical observations)
+dbt show --inline "select block_date, contract_address, value_legacy_filtered,
+                          value_nextgen_observed, worst_pairwise_status
+                   from {{ ref('vw_quality_hub_metric_grid') }}
                    where contract_address = '0x866a2bf4e572cbcf37d5071a7a58503bfb36be1b'
-                     and metric = 'stablecoin_transfer_volume_all'
+                     and metric = 'transfer_volume'
                      and run_date = (select max(run_date)
-                                     from {{ ref('agg_comparison_chain_contract_date') }})
+                                     from {{ ref('agg_quality_hub_metric_observations') }})
                    order by block_date desc" \
   --target prod --limit 30
 ```
@@ -246,7 +246,7 @@ Per-step transparency; totals + the chain-wide comparison live in the decision t
 | 2. Dim rebuild | ~2–3 min | `NEXT_GEN_XL` | <1 |
 | 3. Core/evm (transfers + balances) | ~3–5 min | `NEXTGEN_EVM_LARGE` | 2–5 |
 | 4. Metric cubes (6 cubes) | ~5–8 min | `NEXTGEN_EVM_LARGE` (no `--full-refresh`, no 4XL bump) | 5–10 |
-| 5. QH SSOT + rollups | ~3–5 min | `NEXTGEN_EVM_XL` | 1–2 |
+| 5. QH canonical observations + derived views | ~3–5 min | `NEXTGEN_EVM_XL` | 1–2 |
 
 ### Gotchas — read before running
 
@@ -272,7 +272,7 @@ Per-step transparency; totals + the chain-wide comparison live in the decision t
 
 5. **Watermarks advance after each cube run.** `metadata_recency.synced_through_ts` updates via the post-hook on each successful cube run. The bridge re-detects only NEW dim changes since the last sync. To force another iteration on the same contract, pass `fully_backfill_contracts` again on the next run — the manual var is independent of the watermark.
 
-6. **The QH SSOT regenerates today's snapshot only.** `agg_comparison_chain_contract_date.pre_hook` wipes only `run_date = current_date`. Historical comparison snapshots are untouched. For "right now" investigations this is the correct shape. To backfill historical comparison snapshots, fall through to the daily Dagster schedule.
+6. **The QH SSOT regenerates today's snapshot only.** `agg_quality_hub_metric_observations.pre_hook` wipes only `run_date = current_date`. Historical comparison snapshots are untouched. For "right now" investigations this is the correct shape. To backfill historical comparison snapshots, fall through to the daily Dagster schedule.
 
 7. **Pre-auth Snowflake.** The 15–20 min run can brush against the external-browser auth window during a long iteration loop. Run `snowsql -c artemis -q "SELECT 1;"` before kickoff. Safe to retry on auth expiry — CTAS staging is the first step every model does; if auth dies mid-staging, the target table is untouched.
 

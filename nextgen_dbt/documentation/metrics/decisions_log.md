@@ -2,7 +2,7 @@
 
 > **📍 Scope note:** This file is the **chronological INDEX** of ratified decisions for the metrics directory. Each entry below is a one-line pointer to a per-decision file under [`decisions/`](decisions/) or, for older entries, to the canonical inline section preserved at the bottom of this file. Per-file format ratified 2026-05-19 — new decisions land as standalone `decisions/YYYY-MM-DD-<slug>.md` artifacts (self-contained per the durable-source-of-truth rule).
 >
-> Related: [`flavors/decisions_log.md`](flavors/decisions_log.md) is the canonical comprehensive log for the `_raw` + `_scrubbed` flavor design (Phase 3). [`sunset_decisions_log.md`](sunset_decisions_log.md) is the historical `_p2p` + `_artemis` sunset log. This INDEX cross-references the protocol_contracts unified-design ratifications.
+> Related: [`flavors/decisions_log.md`](flavors/decisions_log.md) is the canonical comprehensive log for the `_observed` + `_filtered` flavor design (Phase 3). [`sunset_decisions_log.md`](sunset_decisions_log.md) is the historical `_p2p` + `_artemis` sunset log. This INDEX cross-references the protocol_contracts unified-design ratifications.
 
 ---
 

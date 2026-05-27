@@ -38,8 +38,7 @@ CFG_KEY_RE = re.compile(
 LAYER_ORDER = [
     "raw_sources", "core_fact_base", "core_fact_derived", "core_view",
     "metrics_view", "metrics_breakdown", "cube_daily", "cube_weekly", "cube_monthly",
-    "qh_comparison_view", "qh_comparison_agg", "qh_external_pegs",
-    "qh_migration_validation", "qh_shared",
+    "qh_semantic", "qh_source_table", "qh_comparison_agg", "qh_comparison_view",
 ]
 
 LAYER_LABELS = {
@@ -52,11 +51,10 @@ LAYER_LABELS = {
     "cube_daily":              "Daily metrics cubes (METRICS.EVM)",
     "cube_weekly":             "Weekly metrics cubes",
     "cube_monthly":            "Monthly metrics cubes",
-    "qh_comparison_view":      "QH comparison views (legacy ↔ nextgen)",
-    "qh_comparison_agg":       "QH comparison aggregates",
-    "qh_external_pegs":        "QH external pegs (vs CoinGecko)",
-    "qh_migration_validation": "QH migration validation (scaffolding)",
-    "qh_shared":               "QH summary",
+    "qh_semantic":             "QH semantic config",
+    "qh_source_table":         "QH reported source tables",
+    "qh_comparison_agg":       "QH canonical observation tables",
+    "qh_comparison_view":      "QH derived comparison views",
 }
 
 # Big sectors (background bands in the viewer) + per-category sub-band labels.
@@ -70,11 +68,10 @@ SECTOR_OF = {
     "cube_daily":              ("evm_metrics", "Daily cubes"),
     "cube_weekly":             ("evm_metrics", "Weekly cubes"),
     "cube_monthly":            ("evm_metrics", "Monthly cubes"),
-    "qh_comparison_view":      ("quality_hub", "Comparison views"),
-    "qh_comparison_agg":       ("quality_hub", "Comparison aggs"),
-    "qh_external_pegs":        ("quality_hub", "External pegs"),
-    "qh_migration_validation": ("quality_hub", "Migration validation"),
-    "qh_shared":               ("quality_hub", "Summary"),
+    "qh_semantic":             ("quality_hub", "Semantic config"),
+    "qh_source_table":         ("quality_hub", "Reported sources"),
+    "qh_comparison_agg":       ("quality_hub", "Canonical observations"),
+    "qh_comparison_view":      ("quality_hub", "Derived views"),
 }
 
 SECTOR_META = {
@@ -94,11 +91,10 @@ CAT_STYLE = {
     "cube_daily":              {"color": "#059669", "level": 5, "group": "Daily cubes"},
     "cube_weekly":             {"color": "#10b981", "level": 6, "group": "Weekly cubes"},
     "cube_monthly":            {"color": "#34d399", "level": 6, "group": "Monthly cubes"},
-    "qh_comparison_view":      {"color": "#ea580c", "level": 7, "group": "QH comparison views"},
-    "qh_comparison_agg":       {"color": "#dc2626", "level": 8, "group": "QH comparison aggs"},
-    "qh_external_pegs":        {"color": "#db2777", "level": 8, "group": "QH external pegs"},
-    "qh_migration_validation": {"color": "#a16207", "level": 7, "group": "QH migration validation"},
-    "qh_shared":               {"color": "#7f1d1d", "level": 9, "group": "QH summary"},
+    "qh_semantic":             {"color": "#f97316", "level": 7, "group": "QH semantic config"},
+    "qh_source_table":         {"color": "#db2777", "level": 7, "group": "QH reported sources"},
+    "qh_comparison_agg":       {"color": "#dc2626", "level": 8, "group": "QH canonical observations"},
+    "qh_comparison_view":      {"color": "#ea580c", "level": 9, "group": "QH derived views"},
 }
 
 # Names that conceptually belong to EVM Core but live outside our scope dirs
@@ -118,11 +114,10 @@ DERIVED_CORE_FACTS = {
 
 def classify(path: str, name: str) -> str:
     p = path.replace("\\", "/")
+    if "quality_hub/cross_source_checks" in p: return "qh_source_table"
     if "quality_hub/comparison" in p:
         return "qh_comparison_agg" if name.startswith("agg_") else "qh_comparison_view"
-    if "quality_hub/external_pegs" in p: return "qh_external_pegs"
-    if "quality_hub/migration_validation" in p: return "qh_migration_validation"
-    if "quality_hub/_shared" in p: return "qh_shared"
+    if "quality_hub/" in p: return "qh_semantic"
     if "metrics/evm/cubes" in p:
         if name.startswith("agg_daily"):   return "cube_daily"
         if name.startswith("agg_weekly"):  return "cube_weekly"
@@ -451,7 +446,7 @@ function computeBands() {
   });
   if (allInSectorYs.length === 0) return null;
   // Shared top edge so all sector headers line up. Per-sector bottom so each band
-  // hugs its own nodes (e.g., orphan migration_validation nodes stay inside QH).
+  // hugs its own nodes.
   const sharedYMin = Math.min(...allInSectorYs) - 40;
   const yHeaderPad = 90;
 

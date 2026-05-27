@@ -1,4 +1,4 @@
-> **📍 Pipeline arm:** daily_txns derives from the `_all` arm (same per-row filter universe as `transfer_volume_all`). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** paired `transfer_count_raw` + `transfer_count_scrubbed` columns on the production cube (wide-cube refactor has landed).
+> **📍 Pipeline arm:** daily_txns derives from the `_all` arm (same per-row filter universe as `transfer_volume_all`). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **Nextgen equivalent:** paired `transfer_count_observed` + `transfer_count_filtered` columns on the production cube (wide-cube refactor has landed).
 
 ---
 
@@ -30,16 +30,16 @@ Production cube [`agg_daily_evm_token_transfer_metrics.sql`](../../models/metric
 
 ```sql
 -- nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql (paired-column shape)
-sum(amount_usd) as transfer_volume_usd_raw,
-sum(amount_native)::float as transfer_volume_native_raw,
-count(*) as transfer_count_raw,
--- paired _scrubbed columns via legacy_all_filter() macro
-sum(amount_usd_legacy) as transfer_volume_usd_scrubbed,
-sum(amount_native_legacy)::float as transfer_volume_native_scrubbed,
-count(case when amount_usd_legacy > 0 then 1 end) as transfer_count_scrubbed,
+sum(amount_usd) as transfer_volume_usd_observed,
+sum(amount_native)::float as transfer_volume_native_observed,
+count(*) as transfer_count_observed,
+-- paired _filtered columns via legacy_all_filter() macro
+sum(amount_usd_legacy) as transfer_volume_usd_filtered,
+sum(amount_native_legacy)::float as transfer_volume_native_filtered,
+count(case when amount_usd_legacy > 0 then 1 end) as transfer_count_filtered,
 ```
 
-Chain-grain pair: `transfer_count_raw` + `transfer_count_scrubbed` on `agg_daily_evm_token_metrics_chain.sql` (the `_scrubbed` variant additionally excludes `transfer_category IN ('mint','burn')` per PR #4594). The parity-cube sibling has been retired in favor of this paired-column shape.
+Chain-grain pair: `transfer_count_observed` + `transfer_count_filtered` on `agg_daily_evm_token_metrics_chain.sql` (the `_filtered` variant additionally excludes `transfer_category IN ('mint','burn')` per PR #4594). The parity-cube sibling has been retired in favor of this paired-column shape.
 
 ## Drift expectation
 
@@ -53,8 +53,8 @@ Chain-grain pair: `transfer_count_raw` + `transfer_count_scrubbed` on `agg_daily
 ## Cross-refs
 
 - Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
-- Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_transfer_metrics.sql`
-- Chain-grain: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_token_metrics_chain.sql`
-- Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count.sql`
+- Production cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_transfer_metrics_chain_contract.sql`
+- Transfer-type cube: `nextgen_dbt/models/metrics/evm/cubes/agg_daily_evm_transfer_metrics_chain_contract_transfer_type.sql`
+- Quality Hub adapter: `nextgen_dbt/macros/quality_hub/quality_hub_preferred_comparison_source_rows.sql`
 - Related: [`transfer_volume_all.md`](transfer_volume_all.md) (shares the same filter universe)
 - Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F

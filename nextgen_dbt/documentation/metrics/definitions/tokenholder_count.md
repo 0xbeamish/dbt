@@ -1,4 +1,4 @@
-> **📍 Pipeline arm:** holder count is a sibling of `stablecoin_supply` (same `_all` arm cousin pipeline). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **PR #4736 update:** the `p2p_holder_count` column has been DROPPED from `agg_daily_evm_token_supply` + `agg_daily_evm_token_supply_chain` cubes (it was a `_p2p` arm mirror; sunset with `_p2p` retirement per ratified design). See [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict.
+> **Pipeline arm:** holder count is a sibling of `stablecoin_supply` (same legacy `_all` arm cousin pipeline). See [`../pipeline_arms.md`](../pipeline_arms.md) for the 3-arm framework. **PR #4736 update:** the `p2p_holder_count` column has been dropped from the supply cubes (it was a `_p2p` arm mirror; sunset with `_p2p` retirement per ratified design). See [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" for the canonical EOA-join verdict.
 
 ---
 
@@ -13,7 +13,7 @@ Source: same `agg_daily_stablecoin_breakdown_with_labels_silver` used for supply
 The downstream rollup that surfaces a chain-grain holder count is the parity-index legacy query for `stablecoin_tokenholder_count` — verbatim:
 
 ```sql
--- metrics_parity_index legacy query pattern (also in vw_comparison_stablecoin_tokenholder_count.sql)
+-- metrics_parity_index legacy query pattern, now inlined by the QH source adapter
 count(distinct case when stablecoin_supply > 0 then address end)::float as value
 from {{ source('LEGACY_PROD', 'agg_daily_stablecoin_breakdown_with_labels_silver') }}
 where chain = 'ethereum'
@@ -45,7 +45,7 @@ The deep-dive cross-section (sample queries, per-token reproducers, decision-pat
 
 ## Nextgen
 
-Production columns on [`agg_daily_evm_token_supply.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply.sql): `total_holders` plus five named component columns, each capturing a specific issuer-controlled or reserve category (component-enumeration redesign):
+Production columns on [`agg_daily_evm_supply_metrics_chain_contract.sql`](../../models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_contract.sql): `total_holders` plus five named component columns, each capturing a specific issuer-controlled or reserve category (component-enumeration redesign):
 
 | Column | Counts | Classification |
 |---|---|---|
@@ -56,7 +56,7 @@ Production columns on [`agg_daily_evm_token_supply.sql`](../../models/metrics/ev
 | `peg_stability_holders` | Peg-stability-mechanism addresses | `contract_type='peg_stability_mechanism'` + `relationship_type='token_issuer_held'` |
 | `wrap_mint_holders` | Wrapper mint addresses | `contract_type='wrapper'` + `relationship_type='token_wrap_mint'` |
 
-Circulating holder count is **not a column on the cube** — it is derived at the comparison-view layer:
+Circulating holder count is **not a column on the cube** — it is derived at the Quality Hub adapter layer:
 
 ```
 circulating_holders = total_holders
@@ -69,35 +69,27 @@ circulating_holders = total_holders
 
 via `{{ circulating_residual('holders') }}` (`macros/comparison/circulating_residual.sql`). The prior `holder_count_raw` / `holder_count_scrubbed` / `holder_count_dust_filtered` paired-column approach is retired.
 
-Chain-grain holder count: `total_holders` + the same five component columns on [`agg_daily_evm_token_supply_chain.sql`](../../models/metrics/evm/cubes/agg_daily_evm_token_supply_chain.sql) at chain-grain. The non-additive computation (SUM of contract-grain would double-count cross-token wallets) motivated the chain-grain cube's existence.
+Chain-grain holder count: `total_holders` + the same five component columns on [`agg_daily_evm_supply_metrics_chain_asset_class.sql`](../../models/metrics/evm/cubes/agg_daily_evm_supply_metrics_chain_asset_class.sql) at chain-grain. The non-additive computation (SUM of contract-grain would double-count cross-token wallets) motivated the chain-grain cube's existence.
 
 **Parity sibling retired.** `parity_agg_daily_evm_token_supply` was sunset in the single-cube refactor. The production cube's component-enumeration shape (see `models/metrics/evm/cubes/__supply_holders_component_enumeration.md`) supersedes both the prior parity sibling and the prior paired-column approach.
 
-## QH comparison arms (component-enumeration)
+## QH canonical observation arms (component-enumeration)
 
-The `nextgen_dust_filtered` arm from the prior architecture is retired. The QH comparison view now exposes two nextgen arms alongside legacy:
+The `nextgen_dust_filtered` arm from the prior architecture is retired. The QH canonical observation layer now exposes two nextgen series alongside legacy:
 
 | Arm | Source | Derivation | Parity question |
 |---|---|---|---|
 | `legacy` | `agg_daily_stablecoin_breakdown_with_labels_silver` | `COUNT(DISTINCT address WHERE stablecoin_supply > 0)` — cent-rounded, chain-asymmetric premint(/bridge) zeroing baked in | (reference) |
-| `nextgen_scrubbed` | `circulating_residual('holders')` macro | `total_holders - (bridged + treasury + premint + peg_stability + wrap_mint)` — explicit 5-component subtraction at the view layer | Primary parity arm; replaces prior `holder_count_dust_filtered` read — the five components reproduce the reserve-address exclusion that legacy's `stablecoin_supply > 0` predicate achieves implicitly |
+| `nextgen_scrubbed` | `circulating_residual('holders')` macro | `total_holders - (bridged + treasury + premint + peg_stability + wrap_mint)` — explicit 5-component subtraction at the adapter layer | Primary parity arm; replaces prior `holder_count_dust_filtered` read — the five components reproduce the reserve-address exclusion that legacy's `stablecoin_supply > 0` predicate achieves implicitly |
 | `nextgen_raw` | `total_holders` | `COUNT(DISTINCT address)` over all positive-balance addresses | Canonical raw; drift vs legacy is mostly the cent-rounding artifact (see "Legacy `> 0` predicate" above) |
 
-The `nextgen_scrubbed_value` wire column in the comparison view carries the circulating-residual value — not the prior `holder_count_scrubbed` (umbrella-only, no dust floor). The column NAME is preserved for zero-churn FE consumption; the CONTENT is now the 5-component residual, which is the tightest legacy-parity surface.
+The canonical observation row with `legacy_qh_source='nextgen_scrubbed'` maps to `series_label='nextgen_circulating'` and carries the circulating-residual value — not the prior `holder_count_scrubbed` (umbrella-only, no dust floor).
 
 **Tolerance band per-chain calibration**: the published tolerance (`0.001 relative / 100 absolute / bidirectional`) is ETH-calibrated. On chains where legacy applies no zeroing but the nextgen circulating residual excludes the full 5-component set (Avalanche, Sei, Plume, etc.), structural delta may exceed the band. Recommendation: downgrade these chains to `parity_drift_known` with documented expected-delta notes, mirroring the `Drift expectation` pattern in [`supply.md`](supply.md).
 
-### Comparison view column-name note
+### Legacy label note
 
-The QH comparison view [`vw_comparison_stablecoin_tokenholder_count.sql`](../../models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql) exposes `nextgen_scrubbed_value` as the primary parity arm column. The column NAME is preserved from the prior architecture for zero-churn FE consumption; the CONTENT is now the 5-component circulating residual (`circulating_residual('holders')`) rather than the prior `holder_count_dust_filtered` cube column.
-
-| Aspect | Value |
-|---|---|
-| Column NAME | `nextgen_scrubbed_value` |
-| Column CONTENT | `circulating_residual('holders')` = `total_holders - (bridged + treasury + premint + peg_stability + wrap_mint)` |
-| Effective parity mirror of | legacy `stablecoin_supply > 0` — both exclude the reserve-address set via different mechanisms |
-
-Future readers: `"scrubbed"` in this column name is a historical label, not a literal `reserve_address_exclusion`-only semantic. The view returns the 5-component circulating residual.
+`nextgen_scrubbed` remains only as an adapter/mapping label because the historical Quality Hub source taxonomy used it. The durable semantics are `source='nextgen'`, `metric_type='circulating'`, and `series_label='nextgen_circulating'` in `agg_quality_hub_metric_observations`.
 
 ### Naming-vs-semantic convention
 
@@ -117,15 +109,15 @@ This pattern surfaces wherever a semantic refinement (compositional ladder, thre
 
 ## Status
 
-**Phase 1 covered**. The holder count is a column on the supply cube rather than a dedicated cube — adequate for current cardinality (parity-index, comparison views, ad-hoc queries). A dedicated `agg_daily_evm_token_holder_count` cube is on the table if access patterns shift; tracked in [`../gaps/dedicated_tokenholder_count_cube.md`](../gaps/dedicated_tokenholder_count_cube.md).
+**Phase 1 covered**. The holder count is a column on the supply cube rather than a dedicated cube — adequate for current cardinality (parity-index, canonical QH observations, ad-hoc queries). A dedicated holder-count cube is on the table if access patterns shift; tracked in [`../gaps/dedicated_tokenholder_count_cube.md`](../gaps/dedicated_tokenholder_count_cube.md).
 
 ## Cross-refs
 
 - Pipeline arms framework: [`../pipeline_arms.md`](../pipeline_arms.md)
 - EOA partial drop verdict: [`../legacy_consumption_inventory.md`](../legacy_consumption_inventory.md) §"eoa_addresses assessment" (canonical, PR #4736)
-- Production columns: `agg_daily_evm_token_supply.{total_holders, bridged_holders, treasury_holders, premint_holders, peg_stability_holders, wrap_mint_holders}` (component-enumeration shape; see `models/metrics/evm/cubes/__supply_holders_component_enumeration.md`)
-- Chain-grain columns: `agg_daily_evm_token_supply_chain.{total_holders, bridged_holders, treasury_holders, premint_holders, peg_stability_holders, wrap_mint_holders}`
-- Comparison view: `nextgen_dbt/models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql` (four-arm shape)
+- Production columns: `agg_daily_evm_supply_metrics_chain_contract.{total_holders, bridged_holders, treasury_holders, premint_holders, peg_stability_holders, wrap_mint_holders}` (component-enumeration shape; see `models/metrics/evm/cubes/__supply_holders_component_enumeration.md`)
+- Chain-grain columns: `agg_daily_evm_supply_metrics_chain_asset_class.{total_holders, bridged_holders, treasury_holders, premint_holders, peg_stability_holders, wrap_mint_holders}`
+- Quality Hub adapter: `nextgen_dbt/macros/quality_hub/quality_hub_preferred_comparison_source_rows.sql`
 - Gap entry: [`../gaps/dedicated_tokenholder_count_cube.md`](../gaps/dedicated_tokenholder_count_cube.md)
 - Supply definition (sibling): [`supply.md`](supply.md)
 - Rollout sequencing: [`../rollout_playbook.md`](../rollout_playbook.md) §F

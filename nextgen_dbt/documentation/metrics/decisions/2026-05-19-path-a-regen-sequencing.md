@@ -39,11 +39,13 @@ Operator scheduling: ~15-25 min wall-time on `NEXTGEN_EVM_2XL` per phase landing
   before any consumer reads it by construction. This is implicit (cron-time-based),
   not explicit (`deps=`-based). Flag for explicit-deps promotion if a future phase
   surfaces scheduling pressure.
-- **Wide cubes use `on_schema_change=append_new_columns`.** New flag columns
-  (`__scrubbed`, `__all`) land via schema-change on the next incremental run. Only the
-  3-day lookback window populates them with non-NULL values. The 90-day QH
-  comparison-view window would otherwise render ~92% NULL for ~90 days post-cutover
-  — `lookback_days=95` widens just-enough to backfill the QH window in a single pass.
+- **Wide cube schema-change policy.** Original 2026-05-19 rollout assumption:
+  ~~wide cubes use `on_schema_change=append_new_columns`; new flag columns land via
+  schema-change on the next incremental run, and the 95-day lookback backfills the QH
+  window.~~ **2026-05-26 implementation update:** metrics cubes use
+  `on_schema_change=fail`. New flag columns are schema contract changes, not silent
+  incremental additions. Cutovers must pair the code change with a full refresh or
+  bounded historical restatement so the QH comparison window is populated deliberately.
 
 **Why `lookback_days=95`, not `lookback_days=90` or `--full-refresh`:**
 

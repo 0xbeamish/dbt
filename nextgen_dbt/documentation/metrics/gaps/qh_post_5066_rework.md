@@ -264,8 +264,8 @@ Fold into the same PR as A1 since both are post-sunset cleanup.
 
 Several doc files describe OLD column shapes / OLD cube names. Candidates for refresh (in priority order):
 
-- `flavors/scrubbed.md` — references `supply_usd_scrubbed` shape; should redirect to component-enumeration via `circulating_residual` macro
-- `flavors/raw.md` — references `supply_usd_raw` column-naming convention; should note the supply-side supersession
+- `flavors/filtered.md` — references `supply_usd_scrubbed` shape; should redirect to component-enumeration via `circulating_residual` macro
+- `flavors/observed.md` — documents the `_observed` transfer flavor and notes the supply-side supersession
 - `nextgen_architecture/supply_methodology_audit.md` — extensive old-shape Lens — needs a "post-#4988 supersession" banner pointing at the new shape
 - `quality_hub_failure_stack_flavors.md` — references `supply_usd_scrubbed` deltas; either update with new circulating semantic or add a "circa #4988" anchor
 - `gaps/dedicated_tokenholder_count_cube.md` — describes the three-flavor ladder shape that no longer applies; should reframe to the component-enumeration shape

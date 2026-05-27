@@ -10,7 +10,7 @@ The metrics documentation was authored in three overlapping phases:
 2. **Phase 3 (ratified flavors)** — Chris ratified the `_raw` + `_scrubbed` flavor design, retiring `_p2p` and `_artemis` from QH/production consumption. See `../flavors/` and `../sunset_decisions_log.md`.
 3. **Phase 4 (Option B two-filter anti-join)** — the protocol_contracts unified design with junction crosswalk + `scrubbed_exclusion_*()` macros shipped via PRs #4796, #4797, #4801, #4804, #4813, #4814, #4827, #4830. See `../decisions/2026-05-19-*.md`.
 
-The Phase 2 plans + synthesis docs predicted a parity-cube-based path. The actual implementation diverged — parity cube source files were retired; paired `_raw` + `_scrubbed` columns landed directly on the production cubes; row-level exclusion moved to `vw_evm_token_transfers_enriched.sql` via the `scrubbed_exclusion_*()` macros. The archived docs still reference `models/metrics/evm/parity/parity_*.sql` paths that no longer exist.
+The Phase 2 plans + synthesis docs predicted a parity-cube-based path. The actual implementation diverged — parity cube source files were retired; paired `_observed` + `_filtered` columns landed directly on the production cubes; row-level exclusion moved to `vw_evm_token_transfers_enriched.sql` via the `scrubbed_exclusion_*()` macros. The archived docs still reference `models/metrics/evm/parity/parity_*.sql` paths that no longer exist.
 
 ## Contents
 

@@ -29,7 +29,7 @@ select
     c.token_symbol,
     c.token_asset_class,
     c.labeled_transfer_type,
-    c.unique_senders_raw,
+    c.unique_senders_observed,
     s.shadow_unique_senders,
     c.unique_receivers,
     s.shadow_unique_receivers
@@ -40,5 +40,5 @@ left join shadow s
  and c.token_symbol = s.token_symbol
  and c.token_asset_class = s.token_asset_class
  and c.labeled_transfer_type = s.labeled_transfer_type
-where abs(c.unique_senders_raw - coalesce(s.shadow_unique_senders, 0)) > greatest(0.01 * coalesce(s.shadow_unique_senders, 0), 1)
+where abs(c.unique_senders_observed - coalesce(s.shadow_unique_senders, 0)) > greatest(0.01 * coalesce(s.shadow_unique_senders, 0), 1)
    or abs(c.unique_receivers - coalesce(s.shadow_unique_receivers, 0)) > greatest(0.01 * coalesce(s.shadow_unique_receivers, 0), 1)

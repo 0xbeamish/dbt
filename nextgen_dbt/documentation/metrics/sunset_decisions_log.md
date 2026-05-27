@@ -126,7 +126,7 @@ Five "superseded reference" pages for the `_p2p` and `_artemis` flavor sunsets r
 | Deprecate `_p2p` + `_artemis` from QH/production | Chris | RATIFIED |
 | Parity cube replicates legacy `_all` (not `_artemis`) | Empirical (Joanna) | VERIFIED |
 | Nextgen only builds `all` flavor via conditionals | Chris | RATIFIED |
-| Single-cube architecture with paired `_raw` + `_scrubbed` columns | Chris | RATIFIED |
+| Single-cube architecture with paired `_observed` + `_filtered` columns | Chris | RATIFIED |
 | `_scrubbed` semantic = legacy `_all` arm filter recreation (exact) | Chris | RATIFIED |
 | Ship fresh ratified docs at `flavors/` | Chris | DONE (PR #4733) |
 | Empirical inventory of `_p2p`/`_artemis` consumption | Joanna | DONE (PR #4735) |

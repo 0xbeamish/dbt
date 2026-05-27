@@ -38,7 +38,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_monthly_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -46,7 +46,7 @@
     contract={"enforced": true}
 ) }}
 
--- depends_on: {{ ref('agg_daily_evm_transfer_metrics_symbol_transfer_type') }}
+-- depends_on: {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }}
 -- depends_on: {{ ref('vw_evm_token_transfers_labeled') }}
 
 with additive as (
@@ -57,34 +57,35 @@ with additive as (
         token_asset_class,
         labeled_transfer_type,
 
-        -- _raw flavor — additive from the daily cube's `_raw` columns.
-        sum(transfer_volume_usd_raw) as transfer_volume_usd_raw,
-        sum(transfer_volume_native)::float as transfer_volume_native,
-        sum(transfer_count_raw) as transfer_count_raw,
-        sum(unique_transactions) as unique_transactions,
+        -- _observed flavor — additive from the daily cube's `_observed` columns.
+        sum(transfer_volume_usd_observed) as transfer_volume_usd_observed,
+        sum(transfer_volume_native_observed)::float as transfer_volume_native,
+        sum(transfer_count_observed) as transfer_count_observed,
+        sum(unique_transactions_observed) as unique_transactions,
 
-        -- _scrubbed flavor — additive from the daily cube's `_scrubbed` columns. Legacy
+        -- _filtered flavor — additive from the daily cube's `_filtered` columns. Legacy
         -- `_all` filter set (no mint/burn carve-out — transfer_type IS in grain) is baked
         -- into the daily cube's columns; the monthly rollup is a pure additive SUM and
         -- preserves the same semantic.
-        sum(transfer_volume_usd_scrubbed) as transfer_volume_usd_scrubbed,
-        sum(transfer_count_scrubbed) as transfer_count_scrubbed,
-        -- NOTE: unique_senders_scrubbed CANNOT be SUM'd across days (COUNT DISTINCT is not
-        -- closed under SUM). Monthly DAU stays computed via fresh_dau CTE below (raw flavor
-        -- only). If/when the §1.9 enable-PR ratifies these rollups, add a `_scrubbed`
+        sum(transfer_volume_usd_filtered) as transfer_volume_usd_filtered,
+        sum(transfer_count_filtered) as transfer_count_filtered,
+        -- NOTE: unique_senders_filtered CANNOT be SUM'd across days (COUNT DISTINCT is not
+        -- closed under SUM). Monthly DAU stays computed via fresh_dau CTE below (observed flavor
+        -- only). If/when the §1.9 enable-PR ratifies these rollups, add a `_filtered`
         -- DAU CTE re-computing against the labeled view with the same amount_usd_legacy > 0 filter.
 
-        sum(mint_volume_usd) as mint_volume_usd,
-        sum(mint_volume_native)::float as mint_volume_native,
-        sum(burn_volume_usd) as burn_volume_usd,
-        sum(burn_volume_native)::float as burn_volume_native,
-        sum(release_volume_usd) as release_volume_usd,
-        sum(release_volume_native)::float as release_volume_native,
-        sum(deposit_volume_usd) as deposit_volume_usd,
-        sum(deposit_volume_native)::float as deposit_volume_native,
+        sum(mint_volume_usd_observed) as mint_volume_usd,
+        sum(mint_volume_native_observed)::float as mint_volume_native,
+        sum(burn_volume_usd_observed) as burn_volume_usd,
+        sum(burn_volume_native_observed)::float as burn_volume_native,
+        sum(release_volume_usd_observed) as release_volume_usd,
+        sum(release_volume_native_observed)::float as release_volume_native,
+        sum(deposit_volume_usd_observed) as deposit_volume_usd,
+        sum(deposit_volume_native_observed)::float as deposit_volume_native,
 
-        max(block_date) as data_through_date
-    from {{ ref('agg_daily_evm_transfer_metrics_symbol_transfer_type') }}
+        max(block_date) as data_through_date,
+        array_agg(distinct chain) within group (order by chain) as contributing_chains
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract_transfer_type') }}
     where (
         {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
         {%- if fully_backfill_chains|length > 0 %}
@@ -107,8 +108,8 @@ fresh_dau as (
         token_asset_class,
         labeled_transfer_type,
 
-        count(distinct from_address) as unique_senders,
-        count(distinct to_address) as unique_receivers
+        count(distinct chain || '|' || lower(from_address)) as unique_senders,
+        count(distinct chain || '|' || lower(to_address)) as unique_receivers
     from {{ ref('vw_evm_token_transfers_labeled') }}
     where (
         {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
@@ -132,14 +133,21 @@ joined as (
         a.token_symbol,
         a.token_asset_class,
         a.labeled_transfer_type,
+        a.contributing_chains,
+        array_size(a.contributing_chains) as contributing_chain_count,
+        case
+            when array_size(a.contributing_chains) = 0 then 'no_chains'
+            else 'evm_chains:' || array_to_string(a.contributing_chains, ',')
+        end as chain_scope_label,
+        md5(array_to_string(a.contributing_chains, '|')) as chain_scope_hash,
 
-        a.transfer_volume_usd_raw,
-        a.transfer_volume_usd_scrubbed,
+        a.transfer_volume_usd_observed,
+        a.transfer_volume_usd_filtered,
         a.transfer_volume_native,
-        a.transfer_count_raw,
-        a.transfer_count_scrubbed,
+        a.transfer_count_observed,
+        a.transfer_count_filtered,
         a.unique_transactions,
-        f.unique_senders as unique_senders_raw,
+        f.unique_senders as unique_senders_observed,
         f.unique_receivers,
         a.mint_volume_usd,
         a.mint_volume_native,
@@ -165,14 +173,18 @@ select
     token_symbol,
     token_asset_class,
     labeled_transfer_type,
+    contributing_chains,
+    contributing_chain_count,
+    chain_scope_label,
+    chain_scope_hash,
 
-    transfer_volume_usd_raw,
-    transfer_volume_usd_scrubbed,
+    transfer_volume_usd_observed,
+    transfer_volume_usd_filtered,
     transfer_volume_native,
-    transfer_count_raw,
-    transfer_count_scrubbed,
+    transfer_count_observed,
+    transfer_count_filtered,
     unique_transactions,
-    unique_senders_raw,
+    unique_senders_observed,
     unique_receivers,
     mint_volume_usd,
     mint_volume_native,
@@ -191,14 +203,15 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
         coalesce(transfer_volume_native::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
+        coalesce(chain_scope_hash, ''),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(mint_volume_native::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),

@@ -64,7 +64,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -73,7 +73,7 @@
 ) }}
 
 -- Phase 1.3 of metrics-mart v1 per documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
--- WIDE-CUBE design — paired `_raw` + `_scrubbed` columns for 3 metrics for diagnostic
+-- WIDE-CUBE design — paired `_observed` + `_filtered` columns for 3 metrics for diagnostic
 -- B↔C parity at the per-(chain, transfer_type) grain (transfer_volume_usd, transfer_count,
 -- unique_senders). Other measures stay bare at this grain; extend if downstream demand emerges.
 --
@@ -81,7 +81,7 @@
 -- shape. Per-chain per-transfer-type unique_senders is fresh at this grain (no cross-token
 -- double-count).
 --
--- `_scrubbed` semantic (transfer_type IS in grain — consumer filters mint/burn at query time):
+-- `_filtered` semantic (transfer_type IS in grain — consumer filters mint/burn at query time):
 --   - amount_usd_legacy > 0 (mirrors legacy stablecoin_metrics_all.sql:16; COALESCE-to-1
 --     pricing per waterfall_stablecoin_prices.sql:39 `else 1` for stablecoin universe).
 --   - NO labeled_transfer_type carve-out — same shape as the symbol_transfer_type cube
@@ -112,20 +112,20 @@ daily_metrics as (
         token_asset_class,
         labeled_transfer_type,
 
-        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
-        sum(amount_usd)                                                                       as transfer_volume_usd_raw,
-        count(*)                                                                              as transfer_count_raw,
+        -- _observed flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
+        sum(amount_usd)                                                                       as transfer_volume_usd_observed,
+        count(*)                                                                              as transfer_count_observed,
         count(distinct transaction_hash)                                                      as unique_transactions,
-        count(distinct from_address)                                                          as unique_senders_raw,
+        count(distinct from_address)                                                          as unique_senders_observed,
         count(distinct to_address)                                                            as unique_receivers,
 
-        -- _scrubbed flavor: legacy `_all` filter set only — NO mint/burn carve-out at this
+        -- _filtered flavor: legacy `_all` filter set only — NO mint/burn carve-out at this
         -- grain (transfer_type IS in GROUP BY; consumer filters at query time). Same shape
         -- as agg_daily_evm_token_metrics_symbol_transfer_type and SSOT
         -- agg_daily_evm_token_transfer_metrics.
-        sum(case when amount_usd_legacy > 0 then amount_usd_legacy else 0 end)                as transfer_volume_usd_scrubbed,
-        count(case when amount_usd_legacy > 0 then 1 end)                                     as transfer_count_scrubbed,
-        count(distinct case when amount_usd_legacy > 0 then from_address end)                 as unique_senders_scrubbed,
+        sum(case when amount_usd_legacy > 0 then amount_usd_legacy else 0 end)                as transfer_volume_usd_filtered,
+        count(case when amount_usd_legacy > 0 then 1 end)                                     as transfer_count_filtered,
+        count(distinct case when amount_usd_legacy > 0 then from_address end)                 as unique_senders_filtered,
 
         sum(case when is_supply_increase_mint then amount_usd else 0 end) as mint_volume_usd,
         sum(case when is_supply_decrease_burn then amount_usd else 0 end) as burn_volume_usd,
@@ -142,15 +142,15 @@ select
     token_asset_class,
     labeled_transfer_type,
 
-    transfer_volume_usd_raw,
-    transfer_count_raw,
+    transfer_volume_usd_observed,
+    transfer_count_observed,
     unique_transactions,
-    unique_senders_raw,
+    unique_senders_observed,
     unique_receivers,
 
-    transfer_volume_usd_scrubbed,
-    transfer_count_scrubbed,
-    unique_senders_scrubbed,
+    transfer_volume_usd_filtered,
+    transfer_count_filtered,
+    unique_senders_filtered,
 
     mint_volume_usd,
     burn_volume_usd,
@@ -165,14 +165,14 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
-        coalesce(unique_senders_scrubbed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
+        coalesce(unique_senders_filtered::varchar, '0'),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),
         coalesce(release_volume_usd::varchar, '0'),

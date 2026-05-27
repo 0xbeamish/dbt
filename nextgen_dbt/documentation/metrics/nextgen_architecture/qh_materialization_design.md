@@ -1,5 +1,10 @@
 # Quality Hub Comparison Cube — Materialization vs View-Mode Design Analysis
 
+> **2026-05-26 superseded:** the `agg_comparison_chain_contract_date` and
+> `vw_comparison_*` stack discussed below has been retired in favor of
+> `agg_quality_hub_metric_observations` plus derived pairwise/grid views. This
+> file remains as historical analysis of the prior materialization decision.
+
 **Status:** Decision locked — keep materialized. Conditional on LEGACY comparison arm remaining active. See §Future paths for the retirement trigger.
 
 **Purpose:** Document the view-vs-cube design question for `agg_comparison_chain_contract_date` and the five `vw_comparison_*` views that feed it. Covers source architecture, empirical scan profiles, Snowflake predicate-pushdown behavior, and the two structural changes that would make view-mode viable.

@@ -24,7 +24,7 @@ models:
       from_address in the operations CTE). Each chain's CTE handles
       normalization before the UNION.
     config:
-      on_schema_change: append_new_columns
+      on_schema_change: fail
     tests:
       - dbt_utils.unique_combination_of_columns:
           combination_of_columns:

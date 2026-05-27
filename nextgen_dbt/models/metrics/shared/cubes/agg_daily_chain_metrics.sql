@@ -59,7 +59,7 @@
     pre_hook=[dynamic_warehouse_prehook('NEXTGEN_STELLAR_LARGE', 'NEXTGEN_STELLAR_2XL')],
     snowflake_warehouse='NEXTGEN_STELLAR_LARGE',
     full_refresh=var("allow_full_refresh_chain_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="SHARED",
     group="metrics_shared",

@@ -94,7 +94,7 @@ that lived ~hours; this PR makes the final form match the docs' canonical shape.
 
 - `nextgen_dbt/models/quality_hub/migration_validation/CLAUDE.md`
 - `nextgen_dbt/documentation/metrics/flavors/migration_from_legacy.md`
-- `nextgen_dbt/documentation/metrics/flavors/scrubbed.md`
+- `nextgen_dbt/documentation/metrics/flavors/filtered.md`
 - `nextgen_dbt/documentation/metrics/flavors/decisions_log.md`
 - `nextgen_dbt/documentation/metrics/flavors/README.md`
 - `nextgen_dbt/documentation/metrics/rollout_playbook.md`

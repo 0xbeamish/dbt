@@ -19,17 +19,14 @@
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
 {# --- Pure protocol grain (Phase 5 reshape; chainless cross-chain rollup) ---
-   Cross-chain protocol-entity rollup over the labeled view. Aggregates all of
-   a protocol's contracts across all in-scope chains. Sibling of
-   agg_daily_evm_transfer_metrics_chain_protocol minus the `chain` dim
-   (cross-chain collapse).
+   Cross-chain protocol-entity rollup over the materialized chain × protocol
+   cube. Aggregates all of a protocol's contracts across all contributing
+   chains. Sibling of agg_daily_evm_transfer_metrics_chain_protocol minus the
+   `chain` dim (cross-chain collapse).
 
-   `_scrubbed` semantic (transfer_type COLLAPSED — filter cube-baked):
+   `_filtered` semantic (transfer_type COLLAPSED — filter cube-baked):
    `amount_usd_legacy > 0 AND labeled_transfer_type NOT IN ('mint','burn')`.
-   `_scrubbed` DAU = STRICT-A.
-
-   §1.4 detection bridge OMITTED — entity grain has no contract_address column.
-   legacy_all_filter(use_bridge=false).
+   `_filtered` DAU = STRICT-A.
 
    Native-denominated metrics OMITTED — pure protocol grain aggregates across
    contracts AND across chains. A protocol may ship the same token on multiple
@@ -45,7 +42,12 @@
    holds when ALL enabled chains' data is staged. Operators running with
    only_run_chains for a subset should expect partial-rollup output until a
    full-cross-chain run replaces the affected dates. Full-refresh is the safe
-   re-mat path for cross-chain shape correction. #}
+   re-mat path for cross-chain shape correction.
+
+   The chainless row carries contributing_chains metadata so consumers can see
+   exactly which chain-bearing rows contributed to the collapsed metric. Distinct
+   counts are chain-scoped: unique_senders is effectively distinct (chain,
+   address), inherited by summing the chain-bearing cube. #}
 
 {{ config(
     alias="daily_transfer_metrics_protocol",
@@ -76,7 +78,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -84,72 +86,60 @@
     contract={"enforced": true}
 ) }}
 
--- Phase 5 reshape — new pure protocol grain cube (chainless cross-chain rollup).
--- WIDE-CUBE design — paired `_raw` + `_scrubbed` for transfer_volume_usd /
--- transfer_count / unique_senders.
-
--- Phase 1 enrichment via legacy_all_filter — entity grain, no contract_address in
--- target, so use_bridge=false.
-{{ legacy_all_filter(
-    source_ref=ref('vw_evm_token_transfers_labeled'),
-    source_alias='ttl',
-    lookback_days=lookback_days,
-    fully_backfill_chains=fully_backfill_chains,
-    only_run_chains=only_run_chains,
-    use_bridge=false
-) }}
-
-contract_to_entity as (
-    select
-        artemis_chain_id,
-        lower(contract_address) as contract_address,
-        artemis_protocol_id,
-        protocol_code,
-        protocol_name
-    from {{ ref('gold_protocol_contracts') }}
-    where is_current = true
-      and asset_class = 'stablecoin'
-      and artemis_protocol_id is not null
-),
+-- Phase 5 reshape — pure protocol grain cube (chainless cross-chain rollup).
+-- WIDE-CUBE design — paired `_observed` + `_filtered` for transfer_volume_usd /
+-- transfer_count / unique_senders. Derived from the chain-bearing protocol cube.
 
 daily_metrics as (
     select
-        ste.block_date,
-        e.artemis_protocol_id,
-        max(e.protocol_code) as protocol_code,
-        max(e.protocol_name) as protocol_name,
+        block_date,
+        artemis_protocol_id,
+        max(protocol_code) as protocol_code,
+        max(protocol_name) as protocol_name,
 
-        -- _raw flavor: full universe. Cross-chain SUM across all the protocol's
-        -- contracts. Mint/burn rows INCLUDED at this collapsed grain.
-        sum(ste.amount_usd)                                                                       as transfer_volume_usd_raw,
-        count(*)                                                                                  as transfer_count_raw,
-        count(distinct ste.transaction_hash)                                                      as unique_transactions,
-        count(distinct ste.from_address)                                                          as unique_senders_raw,
-        count(distinct ste.to_address)                                                            as unique_receivers,
+        sum(transfer_volume_usd_observed) as transfer_volume_usd_observed,
+        sum(transfer_count_observed) as transfer_count_observed,
+        sum(unique_transactions) as unique_transactions,
+        sum(unique_senders_observed) as unique_senders_observed,
+        sum(unique_receivers) as unique_receivers,
 
-        -- _scrubbed flavor: legacy `_all` filter + mint/burn carve-out (transfer_type
-        -- collapsed, mint/burn baked).
-        sum(case when ste.amount_usd_legacy > 0
-                  and ste.labeled_transfer_type not in ('mint','burn')
-                  then ste.amount_usd_legacy else 0 end)                                          as transfer_volume_usd_scrubbed,
-        count(case when ste.amount_usd_legacy > 0
-                    and ste.labeled_transfer_type not in ('mint','burn')
-                    then 1 end)                                                                   as transfer_count_scrubbed,
-        count(distinct case when ste.amount_usd_legacy > 0
-                              and ste.labeled_transfer_type not in ('mint','burn')
-                              then ste.from_address end)                                          as unique_senders_scrubbed,
+        sum(transfer_volume_usd_filtered) as transfer_volume_usd_filtered,
+        sum(transfer_count_filtered) as transfer_count_filtered,
+        sum(unique_senders_filtered) as unique_senders_filtered,
 
-        -- Supply-impact metrics: transfer_type predicate selects rows; bare (no flavor pair).
-        -- USD-only at cross-chain grain.
-        sum(case when ste.is_supply_increase_mint then ste.amount_usd else 0 end)                  as mint_volume_usd,
-        sum(case when ste.is_supply_decrease_burn then ste.amount_usd else 0 end)                  as burn_volume_usd,
-        sum(case when ste.is_supply_increase_release then ste.amount_usd else 0 end)               as release_volume_usd,
-        sum(case when ste.is_supply_decrease_deposit then ste.amount_usd else 0 end)               as deposit_volume_usd
-    from stablecoin_transfers_enriched ste
-    join contract_to_entity e
-        on ste.artemis_chain_id = e.artemis_chain_id
-       and lower(ste.contract_address) = e.contract_address
+        sum(mint_volume_usd) as mint_volume_usd,
+        sum(burn_volume_usd) as burn_volume_usd,
+        sum(release_volume_usd) as release_volume_usd,
+        sum(deposit_volume_usd) as deposit_volume_usd,
+
+        array_agg(distinct chain) within group (order by chain) as contributing_chains
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_protocol') }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
+        {%- if backfill_start_date is not none and backfill_end_date is not none %}
+        or (block_date >= date '{{ backfill_start_date }}'
+            and block_date <= date '{{ backfill_end_date }}')
+        {%- endif %}
+    )
+    {%- if only_run_chains|length > 0 %}
+      and {{ build_chain_in_clause(only_run_chains) }}
+    {%- endif %}
     group by 1, 2
+),
+
+scoped as (
+    select
+        *,
+        array_size(contributing_chains) as contributing_chain_count,
+        case
+            when array_size(contributing_chains) = 0 then 'no_chains'
+            else 'evm_chains:' || array_to_string(contributing_chains, ',')
+        end as chain_scope_label,
+        md5(array_to_string(contributing_chains, '|')) as chain_scope_hash
+    from daily_metrics
 )
 
 select
@@ -157,16 +147,20 @@ select
     artemis_protocol_id,
     protocol_code,
     protocol_name,
+    contributing_chains,
+    contributing_chain_count,
+    chain_scope_label,
+    chain_scope_hash,
 
-    transfer_volume_usd_raw,
-    transfer_count_raw,
+    transfer_volume_usd_observed,
+    transfer_count_observed,
     unique_transactions,
-    unique_senders_raw,
+    unique_senders_observed,
     unique_receivers,
 
-    transfer_volume_usd_scrubbed,
-    transfer_count_scrubbed,
-    unique_senders_scrubbed,
+    transfer_volume_usd_filtered,
+    transfer_count_filtered,
+    unique_senders_filtered,
 
     mint_volume_usd,
     burn_volume_usd,
@@ -181,14 +175,15 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
-        coalesce(unique_senders_scrubbed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
+        coalesce(unique_senders_filtered::varchar, '0'),
+        coalesce(chain_scope_hash, ''),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),
         coalesce(release_volume_usd::varchar, '0'),
@@ -199,4 +194,4 @@ select
     block_date as data_through_date,
     current_timestamp::timestamp_ntz as last_loaded_at,
     {% if flags.FULL_REFRESH %}true{% else %}false{% endif %} as is_backfill_in_progress
-from daily_metrics
+from scoped

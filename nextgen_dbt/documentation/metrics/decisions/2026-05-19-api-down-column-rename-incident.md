@@ -13,7 +13,7 @@ STATUS_LG_SCRUBBED` errors that blocked the analyst flow.
 
 **Root cause:** the rename `status_lg_parity` → `status_lg_scrubbed` was specified in
 the flavors design docs in multiple places (`flavors/migration_from_legacy.md` L14, L66,
-L74, L104; `flavors/scrubbed.md` L116; `flavors/README.md` L33). PR #4785 (wide-cube
+L74, L104; `flavors/filtered.md` L116; `flavors/README.md` L33). PR #4785 (wide-cube
 `_all`/`_scrubbed` cutover) ratified the underlying VALUE-column rename
 (`nextgen_parity_value` → `nextgen_scrubbed_value`). The paired STATUS column rename
 never landed. The rename lived only in markdown.

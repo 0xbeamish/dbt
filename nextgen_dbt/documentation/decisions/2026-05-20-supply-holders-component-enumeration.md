@@ -1,9 +1,11 @@
 # Supply + Holders — component-enumeration redesign
 
-**Status:** Adopted (initial implementation 2026-05-20; view-layer refactor + 5th component 2026-05-21 per Chris's PR #4988 review)
-**Date:** 2026-05-20 (decision); 2026-05-21 (view-layer refactor)
+**Status:** Adopted (initial implementation 2026-05-20; view-layer refactor + 5th component 2026-05-21 per Chris's PR #4988 review; canonical QH adapter update 2026-05-26)
+**Date:** 2026-05-20 (decision); 2026-05-21 (view-layer refactor); 2026-05-26 (QH canonical observation refactor)
 **Authors / Ratify:** Chris Rogers (decision + review); Erlich-fleet (Dinesh implements; multi-lens audit by Erlich/Gilfoyle/Dinesh/Jian-Yang)
-**Scope:** `vw_evm_address_balances_enriched` (per-component booleans), `agg_daily_evm_token_supply`, `agg_daily_evm_token_supply_chain`, and the downstream comparison views.
+**Scope:** `vw_evm_address_balances_enriched` (per-component booleans), `agg_daily_evm_supply_metrics_chain_contract`, `agg_daily_evm_supply_metrics_chain_asset_class`, and the canonical Quality Hub adapter.
+
+> **2026-05-26 implementation update:** The supply/holders arithmetic is unchanged, but the downstream home moved from retired per-metric comparison views into `quality_hub_preferred_comparison_source_rows()` feeding `agg_quality_hub_metric_observations`. Historical references below to ~~comparison views~~ should now be read as the canonical Quality Hub source adapter unless explicitly discussing pre-refactor history.
 
 ## Decision
 
@@ -35,13 +37,13 @@ The supply cubes consume these booleans directly; they do not re-implement class
 
 The 5 components are exactly the canonical-pair members of the existing `scrubbed_exclusion_contract_types()` × `scrubbed_exclusion_relationship_types()` umbrella. Their union (OR of the 5 booleans) equals `NOT is_circulating_for_this_token__scrubbed` for canonical-pair rows in the dim.
 
-**Derived at the comparison-view layer:**
+**Derived at the Quality Hub adapter layer:**
 ```
 circulating_supply = total_supply - bridged - treasury - premint - peg_stability - wrap_mint
 circulating_holders = total_holders - bridged - treasury - premint - peg_stability - wrap_mint
 ```
 
-The legacy-parity-comparison arm (`nextgen_scrubbed` in `vw_comparison_stablecoin_supply` and `vw_comparison_stablecoin_tokenholder_count`) consumes the view-derived circulating, replacing what `_scrubbed` and `holder_count_dust_filtered` did before. The new `circulating_residual(metric_suffix)` macro at `macros/comparison/circulating_residual.sql` is the single source of truth for the 5-component subtraction.
+The legacy-parity-comparison arm (`legacy_qh_source='nextgen_scrubbed'` mapped to `metric_type='circulating'`) consumes the adapter-derived circulating, replacing what `_scrubbed` and `holder_count_dust_filtered` did before. The `circulating_residual(metric_suffix)` macro at `macros/comparison/circulating_residual.sql` is the single source of truth for the 5-component subtraction.
 
 ## Context
 
@@ -110,7 +112,7 @@ The supply-axis parity arm is also affected but the divergence is smaller in mag
 
 The contract-grain cube emits 18 columns of metric data per row (1 total + 5 components, replicated across {usd, native, holders} axes — minus the chain-grain native-omitted entries on the chain-grain sibling). The `value_hash` definition expands to cover the new column set. `metric_hash` is unchanged — same (date, chain, contract, asset_class) grain.
 
-`on_schema_change: append_new_columns` handles the additions on a normal incremental, but the renames + drops require `--full-refresh` per the Mode A canonical chain-wide catch-up runbook (`nextgen_dbt/models/metrics/CLAUDE.md`).
+**2026-05-26 implementation update:** ~~`on_schema_change: append_new_columns` handles the additions on a normal incremental, but the renames + drops require `--full-refresh` per the Mode A canonical chain-wide catch-up runbook (`nextgen_dbt/models/metrics/CLAUDE.md`).~~ Metrics cubes intentionally use `on_schema_change: fail`; schema additions, renames, and drops must be explicit deployment events rather than silent incremental drift. Component-enumeration changes therefore require the Mode A canonical chain-wide catch-up runbook (`nextgen_dbt/models/metrics/CLAUDE.md`) or an equivalent bounded historical restatement.
 
 ### Bolton's #4927/#4928 partial back-out
 

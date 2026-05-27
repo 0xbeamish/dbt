@@ -29,28 +29,11 @@
 {% set backfill_start_date = var('backfill_start_date', none) %}
 {% set backfill_end_date = var('backfill_end_date', none) %}
 
-{# --- Phase 1.4 detection bridge: asset_class reclassification (symbol grain) ---
-   Inherits the bridge pattern from agg_daily_evm_token_transfer_metrics (§1.4 / PR #3942).
-   Sibling consumer_model='transfer_metrics_symbol' watermark in CORE.REGISTRY.metadata_recency
-   advances independently of other metrics-mart cubes.
-
-   Grain (post-#4267 defensive port): (block_date, contract_address, token_asset_class).
-   Cube is CHAINLESS by design — chain is disambiguated via contract_address (each chain's
-   stablecoin deployment lives at a distinct contract; CREATE2-deterministic same-address-
-   multi-chain stablecoin deployments are not in the current stablecoin universe). The port
-   drops token_symbol from GROUP BY (was previously col 3) and uses MAX(token_symbol) in
-   SELECT for display, preempting the latent multi-distinct dup pattern Joanna's recheck
-   surfaced (4 contracts × 80 rows latent at expanded scope; 0 dups in current 30d ETH-only
-   scope but will manifest cross-chain). token_symbol remains display-only — NOT in
-   metric_hash (Bolton I6). See agg_daily_evm_token_metrics_symbol_transfer_type for the
-   companion port at the per-transfer-type grain. #}
-{% if is_incremental() and needs_model_build() %}
-  {{ run_stablecoin_detection(
-      consumer_model='transfer_metrics_symbol',
-      bridge_table_name='_sc_detected_contracts',
-      log_header='TOKEN METRICS SYMBOL'
-  ) }}
-{% endif %}
+{# --- Symbol grain chainless rollup ---
+   Derived from the materialized chain × contract cube. The target has no chain
+   column, but it keeps contributing_chains metadata so chain provenance is not
+   lost when contract rows are collapsed across chains. Distinct counts are
+   chain-scoped, inherited by summing the chain-bearing cube. #}
 
 {{ config(
     alias="daily_transfer_metrics_symbol",
@@ -59,9 +42,8 @@
     unique_key="metric_hash",
     incremental_strategy="delete+insert",
     incremental_predicates=[
-        build_stablecoin_contract_date_pred_filter(
+        build_chain_date_range_pred_filter(
             lookback_days,
-            '_sc_detected_contracts',
             fully_backfill_chains=fully_backfill_chains,
             only_run_chains=only_run_chains,
             start_date=backfill_start_date,
@@ -88,7 +70,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -97,7 +79,7 @@
 ) }}
 
 -- Phase 1.3 of metrics-mart v1 per documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
--- WIDE-CUBE design — paired `_raw` + `_scrubbed` columns for 3 metrics consumed by QH
+-- WIDE-CUBE design — paired `_observed` + `_filtered` columns for 3 metrics consumed by QH
 -- symbol-grain comparison views (transfer_volume_usd, transfer_count, unique_senders).
 -- Other measures stay bare at this grain; extend if downstream demand emerges.
 --
@@ -105,85 +87,88 @@
 -- shape (chain disambiguation via contract_address). Smallest of the §1.3 cubes (~50/day
 -- v1 stablecoin scope). token_symbol is display-only — NOT in metric_hash per Bolton I6.
 --
--- `_scrubbed` semantic (transfer_type COLLAPSED in GROUP BY, so filter must be cube-baked):
+-- `_filtered` semantic (transfer_type COLLAPSED in GROUP BY, so filter must be cube-baked):
 --   - amount_usd_legacy > 0 (mirrors legacy stablecoin_metrics_all.sql:16; COALESCE-to-1
 --     pricing per waterfall_stablecoin_prices.sql:39 `else 1` for stablecoin universe).
 --   - labeled_transfer_type NOT IN ('mint','burn') — mirrors agg_daily_evm_token_metrics_chain_token.
--- `_scrubbed` DAU = STRICT-A: mint/burn rows excluded entirely from DISTINCT count
+-- `_filtered` DAU = STRICT-A: mint/burn rows excluded entirely from DISTINCT count
 -- (legacy treats minters/burners as mechanical flow, not user activity).
-
--- Phase 1 enrichment via legacy_all_filter — symbol grain HAS contract_address in the
--- target schema, so the §1.4 detection bridge IS applied (use_bridge=true). The macro emits
--- the `stablecoin_transfers_enriched` CTE with `amount_usd_legacy = COALESCE(amount_usd, amount_native)`.
-{{ legacy_all_filter(
-    source_ref=ref('vw_evm_token_transfers_labeled'),
-    source_alias='ttl',
-    lookback_days=lookback_days,
-    fully_backfill_chains=fully_backfill_chains,
-    only_run_chains=only_run_chains,
-    use_bridge=true,
-    bridge_table_name='_sc_detected_contracts'
-) }}
 
 daily_metrics as (
     select
         block_date,
         contract_address,
-        -- token_symbol dropped from GROUP BY per #4267 defensive port; MAX in SELECT for
-        -- display preserves a single value per (date, contract, asset_class) without
-        -- conflating the rare multi-distinct case (cross-chain CREATE2 contracts at
-        -- expanded scope; latent today). Bolton I6 — token_symbol is NOT in metric_hash.
         max(token_symbol) as token_symbol,
 
-        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
-        -- Mint/burn rows INCLUDED (transfer_type collapsed in this grain's GROUP BY).
-        sum(amount_usd)                                                                       as transfer_volume_usd_raw,
-        sum(amount_native)::float                                                             as transfer_volume_native,
-        count(*)                                                                              as transfer_count_raw,
-        count(distinct transaction_hash)                                                      as unique_transactions,
-        count(distinct from_address)                                                          as unique_senders_raw,
-        count(distinct to_address)                                                            as unique_receivers,
+        sum(transfer_volume_usd_observed) as transfer_volume_usd_observed,
+        sum(transfer_volume_native)::float as transfer_volume_native,
+        sum(transfer_count_observed) as transfer_count_observed,
+        sum(unique_transactions) as unique_transactions,
+        sum(unique_senders_observed) as unique_senders_observed,
+        sum(unique_receivers) as unique_receivers,
 
-        -- _scrubbed flavor: legacy `_all` filter set + mint/burn exclusion (symbol-grain
-        -- requirement — transfer_type is collapsed in GROUP BY, so consumers cannot filter
-        -- mint/burn at query time. Same pattern as agg_daily_evm_token_metrics_chain_token.)
-        sum(case when amount_usd_legacy > 0
-                  and labeled_transfer_type not in ('mint','burn')
-                  then amount_usd_legacy else 0 end)                                          as transfer_volume_usd_scrubbed,
-        count(case when amount_usd_legacy > 0
-                    and labeled_transfer_type not in ('mint','burn')
-                    then 1 end)                                                               as transfer_count_scrubbed,
-        count(distinct case when amount_usd_legacy > 0
-                              and labeled_transfer_type not in ('mint','burn')
-                              then from_address end)                                          as unique_senders_scrubbed,
+        sum(transfer_volume_usd_filtered) as transfer_volume_usd_filtered,
+        sum(transfer_count_filtered) as transfer_count_filtered,
+        sum(unique_senders_filtered) as unique_senders_filtered,
 
-        sum(case when is_supply_increase_mint then amount_usd else 0 end) as mint_volume_usd,
-        sum(case when is_supply_increase_mint then amount_native else 0 end)::float as mint_volume_native,
-        sum(case when is_supply_decrease_burn then amount_usd else 0 end) as burn_volume_usd,
-        sum(case when is_supply_decrease_burn then amount_native else 0 end)::float as burn_volume_native,
-        sum(case when is_supply_increase_release then amount_usd else 0 end) as release_volume_usd,
-        sum(case when is_supply_increase_release then amount_native else 0 end)::float as release_volume_native,
-        sum(case when is_supply_decrease_deposit then amount_usd else 0 end) as deposit_volume_usd,
-        sum(case when is_supply_decrease_deposit then amount_native else 0 end)::float as deposit_volume_native
-    from stablecoin_transfers_enriched
+        sum(mint_volume_usd) as mint_volume_usd,
+        sum(mint_volume_native)::float as mint_volume_native,
+        sum(burn_volume_usd) as burn_volume_usd,
+        sum(burn_volume_native)::float as burn_volume_native,
+        sum(release_volume_usd) as release_volume_usd,
+        sum(release_volume_native)::float as release_volume_native,
+        sum(deposit_volume_usd) as deposit_volume_usd,
+        sum(deposit_volume_native)::float as deposit_volume_native,
+
+        array_agg(distinct chain) within group (order by chain) as contributing_chains
+    from {{ ref('agg_daily_evm_transfer_metrics_chain_contract') }}
+    where (
+        {{ build_date_cte_filter(date_column='block_date', lookback_days=lookback_days) }}
+        {%- if fully_backfill_chains|length > 0 %}
+        or {{ build_chain_in_clause(fully_backfill_chains) }}
+        {%- endif %}
+        {%- if backfill_start_date is not none and backfill_end_date is not none %}
+        or (block_date >= date '{{ backfill_start_date }}'
+            and block_date <= date '{{ backfill_end_date }}')
+        {%- endif %}
+    )
+    {%- if only_run_chains|length > 0 %}
+      and {{ build_chain_in_clause(only_run_chains) }}
+    {%- endif %}
     group by 1, 2
+),
+
+scoped as (
+    select
+        *,
+        array_size(contributing_chains) as contributing_chain_count,
+        case
+            when array_size(contributing_chains) = 0 then 'no_chains'
+            else 'evm_chains:' || array_to_string(contributing_chains, ',')
+        end as chain_scope_label,
+        md5(array_to_string(contributing_chains, '|')) as chain_scope_hash
+    from daily_metrics
 )
 
 select
     block_date,
     contract_address,
     token_symbol,
+    contributing_chains,
+    contributing_chain_count,
+    chain_scope_label,
+    chain_scope_hash,
 
-    transfer_volume_usd_raw,
+    transfer_volume_usd_observed,
     transfer_volume_native,
-    transfer_count_raw,
+    transfer_count_observed,
     unique_transactions,
-    unique_senders_raw,
+    unique_senders_observed,
     unique_receivers,
 
-    transfer_volume_usd_scrubbed,
-    transfer_count_scrubbed,
-    unique_senders_scrubbed,
+    transfer_volume_usd_filtered,
+    transfer_count_filtered,
+    unique_senders_filtered,
 
     mint_volume_usd,
     mint_volume_native,
@@ -200,15 +185,16 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
         coalesce(transfer_volume_native::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
-        coalesce(unique_senders_scrubbed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
+        coalesce(unique_senders_filtered::varchar, '0'),
+        coalesce(chain_scope_hash, ''),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(mint_volume_native::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),
@@ -223,4 +209,4 @@ select
     block_date as data_through_date,
     current_timestamp::timestamp_ntz as last_loaded_at,
     {% if flags.FULL_REFRESH %}true{% else %}false{% endif %} as is_backfill_in_progress
-from daily_metrics
+from scoped

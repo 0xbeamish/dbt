@@ -166,5 +166,5 @@ The legacy Layer 2 allowlist is a useful design input for any per-currency FX di
 - [`asymmetries_verified.md`](asymmetries_verified.md) — supply-vs-transfer methodology asymmetries
 - [`per_chain_coverage_matrix.md`](per_chain_coverage_matrix.md) — per-chain participation in legacy labels
 - [`../pipeline_arms.md`](../pipeline_arms.md) — 3-arm framework
-- [`../flavors/scrubbed.md`](../flavors/scrubbed.md) — nextgen `_scrubbed` canonical filter set
+- [`../flavors/filtered.md`](../flavors/filtered.md) — nextgen `_filtered` canonical filter set
 - [`../gaps/`](../gaps/) — known bugs + open design gaps

@@ -79,7 +79,7 @@ For cubes that drop asset_class, the universe-restriction filter (`WHERE token_a
 
 ## _raw / _scrubbed flavor pair convention
 
-Flavor pair is a **column suffix**, NOT a cube-name suffix. Wide-cube design (per `dbt_project.yml` wide-cube cutover ratify) emits paired `_raw` + `_scrubbed` columns in a single GROUP BY. The cube name itself is flavor-agnostic.
+Flavor pair is a **column suffix**, NOT a cube-name suffix. Wide-cube design (per `dbt_project.yml` wide-cube cutover ratify) emits paired `_observed` + `_filtered` columns in a single GROUP BY. The cube name itself is flavor-agnostic.
 
 | Column | Meaning |
 |---|---|

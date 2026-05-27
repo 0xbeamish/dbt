@@ -14,7 +14,7 @@
 |---|---|---|
 | Separate materialized cubes for `_p2p` | None | ✓ no cubes |
 | Separate materialized cubes for `_artemis` | None | ✓ no cubes |
-| Production cube (`agg_daily_evm_token_transfer_metrics`) | paired `_raw` + `_scrubbed` columns; preserves all `labeled_transfer_type` values in grain | ✓ branch-agnostic |
+| Production cube (`agg_daily_evm_token_transfer_metrics`) | paired `_observed` + `_filtered` columns; preserves all `labeled_transfer_type` values in grain | ✓ branch-agnostic |
 | Parity cube source files | RETIRED — `_scrubbed` lives as a column on the production cubes | ✓ retired |
 | Test-tier branch dispatch | `nextgen_dbt/macros/comparison/compare_stablecoin_volume_for_branch.sql` — dispatches on `branch='all'|'p2p'|'artemis'` (still extant; slated for `p2p`/`artemis` branch removal in Option C cleanup) | exists |
 | Per-chain test files | `nextgen_dbt/tests/metrics/compare_<chain>_stablecoin_volume.sql`; each currently invokes the macro per branch | exists |
@@ -49,7 +49,7 @@ Status as of 2026-05-20:
 | Drop `vw_comparison_stablecoin_transfer_volume_p2p.sql` | ✅ DONE — file no longer in repo |
 | Refactor `vw_migration_validation_three_way_token_transfer.sql` (drop the p2p CTE) | ✅ DONE — view no longer in repo; replaced by `audit_findings`, `coverage_shape`, `legacy_vs_raw_agreement`, `null_rates`, `watermarks` views |
 | Drop `p2p_supply_*` + `eoa_addresses` join from supply cubes | ✅ DONE (PR #4736) |
-| Wide-cube refactor (paired `_raw` + `_scrubbed` columns) | ✅ DONE — production cubes ship paired columns; parity cube source files retired |
+| Wide-cube refactor (paired `_observed` + `_filtered` columns) | ✅ DONE — production cubes ship paired columns; parity cube source files retired |
 | QH vocabulary rename to `status_legacy_vs_*` | ✅ DONE (PRs #4827 + #4830) |
 | Remove `_p2p` branch from `macros/comparison/compare_stablecoin_volume_for_branch.sql` + per-chain tests | 📋 PENDING |
 | Remove `_artemis` branch from same macro + per-chain tests | 📋 PENDING |

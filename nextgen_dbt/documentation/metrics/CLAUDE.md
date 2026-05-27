@@ -22,4 +22,4 @@ The script walks `models/core/evm`, `models/metrics/evm`, `models/quality_hub`, 
 - Add new docs as their own `.md` file, not by appending to existing ones. Cross-link liberally.
 - Update `INDEX.md`'s START HERE table and Doc hierarchy table when adding anything that future readers should discover.
 - Frontmatter convention: `title`, `description`, `audience`, `last_updated` (ISO date). See existing docs for examples.
-- Don't duplicate content across docs — link to the canonical one (e.g., `flavors/scrubbed.md` for the `_scrubbed` filter set, `pipeline_arms.md` for the arm-by-arm filter inventory).
+- Don't duplicate content across docs — link to the canonical one (e.g., `flavors/filtered.md` for the `_filtered` filter set, `pipeline_arms.md` for the arm-by-arm filter inventory).

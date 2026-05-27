@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "version": "1.0.0",
-  "generated_at": "2026-05-24",
+  "generated_at": "2026-05-26",
   "sectors": [
     {
       "id": "evm_core",
@@ -76,28 +76,24 @@
       "label": "Monthly metrics cubes"
     },
     {
-      "id": "qh_comparison_view",
-      "label": "QH comparison views (legacy \u2194 nextgen)"
+      "id": "qh_semantic",
+      "label": "QH semantic config"
+    },
+    {
+      "id": "qh_source_table",
+      "label": "QH reported source tables"
     },
     {
       "id": "qh_comparison_agg",
-      "label": "QH comparison aggregates"
+      "label": "QH canonical observation tables"
     },
     {
-      "id": "qh_external_pegs",
-      "label": "QH external pegs (vs CoinGecko)"
-    },
-    {
-      "id": "qh_migration_validation",
-      "label": "QH migration validation (scaffolding)"
-    },
-    {
-      "id": "qh_shared",
-      "label": "QH summary"
+      "id": "qh_comparison_view",
+      "label": "QH derived comparison views"
     }
   ],
-  "node_count": 110,
-  "edge_count": 213,
+  "node_count": 75,
+  "edge_count": 136,
   "nodes": [
     {
       "id": "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver",
@@ -122,22 +118,6 @@
       "kind": "legacy",
       "external": true,
       "fqn": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-    },
-    {
-      "id": "agg_dune_stablecoin_supply",
-      "label": "agg_dune_stablecoin_supply",
-      "path": "models/quality_hub/cross_source_checks/agg_dune_stablecoin_supply.sql",
-      "category": "raw_sources",
-      "sector": null,
-      "subsector": null,
-      "refs": [],
-      "sources": [
-        "dune_ethereum.logs",
-        "dune_tokens.transfers"
-      ],
-      "materialized": "table",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.agg_dune_stablecoin_supply"
     },
     {
       "id": "daily_token_prices_by_id",
@@ -204,10 +184,10 @@
       "fqn": null
     },
     {
-      "id": "int_metadata_recency",
-      "label": "int_metadata_recency",
+      "id": "quality_hub_metric_series_seed",
+      "label": "quality_hub_metric_series_seed",
       "category": "raw_sources",
-      "kind": "dim",
+      "kind": "other",
       "external": true,
       "fqn": null
     },
@@ -786,8 +766,8 @@
       "sector": "evm_metrics",
       "subsector": "Daily cubes",
       "refs": [
-        "gold_protocol_contracts",
-        "vw_evm_token_transfers_labeled"
+        "agg_daily_evm_transfer_metrics_chain_protocol",
+        "gold_protocol_contracts"
       ],
       "sources": [],
       "materialized": "incremental",
@@ -802,8 +782,8 @@
       "sector": "evm_metrics",
       "subsector": "Daily cubes",
       "refs": [
-        "gold_protocol_contracts",
-        "vw_evm_token_transfers_labeled"
+        "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
+        "gold_protocol_contracts"
       ],
       "sources": [],
       "materialized": "incremental",
@@ -818,8 +798,8 @@
       "sector": "evm_metrics",
       "subsector": "Daily cubes",
       "refs": [
-        "gold_protocol_contracts",
-        "vw_evm_token_transfers_labeled"
+        "agg_daily_evm_transfer_metrics_chain_contract",
+        "gold_protocol_contracts"
       ],
       "sources": [],
       "materialized": "incremental",
@@ -834,8 +814,8 @@
       "sector": "evm_metrics",
       "subsector": "Daily cubes",
       "refs": [
-        "gold_protocol_contracts",
-        "vw_evm_token_transfers_labeled"
+        "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
+        "gold_protocol_contracts"
       ],
       "sources": [],
       "materialized": "incremental",
@@ -931,9 +911,7 @@
       "sector": "evm_metrics",
       "subsector": "Weekly cubes",
       "refs": [
-        "agg_daily_evm_transfer_metrics_protocol",
-        "gold_protocol_contracts",
-        "vw_evm_token_transfers_labeled"
+        "agg_weekly_evm_transfer_metrics_chain_protocol"
       ],
       "sources": [],
       "materialized": "incremental",
@@ -948,7 +926,7 @@
       "sector": "evm_metrics",
       "subsector": "Weekly cubes",
       "refs": [
-        "agg_daily_evm_transfer_metrics_protocol_transfer_type",
+        "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
         "gold_protocol_contracts",
         "vw_evm_token_transfers_labeled"
       ],
@@ -965,7 +943,7 @@
       "sector": "evm_metrics",
       "subsector": "Weekly cubes",
       "refs": [
-        "agg_daily_evm_transfer_metrics_symbol",
+        "agg_daily_evm_transfer_metrics_chain_contract",
         "vw_evm_token_transfers_labeled"
       ],
       "sources": [],
@@ -981,7 +959,7 @@
       "sector": "evm_metrics",
       "subsector": "Weekly cubes",
       "refs": [
-        "agg_daily_evm_transfer_metrics_symbol_transfer_type",
+        "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
         "vw_evm_token_transfers_labeled"
       ],
       "sources": [],
@@ -1078,9 +1056,7 @@
       "sector": "evm_metrics",
       "subsector": "Monthly cubes",
       "refs": [
-        "agg_daily_evm_transfer_metrics_protocol",
-        "gold_protocol_contracts",
-        "vw_evm_token_transfers_labeled"
+        "agg_monthly_evm_transfer_metrics_chain_protocol"
       ],
       "sources": [],
       "materialized": "incremental",
@@ -1095,7 +1071,7 @@
       "sector": "evm_metrics",
       "subsector": "Monthly cubes",
       "refs": [
-        "agg_daily_evm_transfer_metrics_protocol_transfer_type",
+        "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
         "gold_protocol_contracts",
         "vw_evm_token_transfers_labeled"
       ],
@@ -1112,7 +1088,7 @@
       "sector": "evm_metrics",
       "subsector": "Monthly cubes",
       "refs": [
-        "agg_daily_evm_transfer_metrics_symbol",
+        "agg_daily_evm_transfer_metrics_chain_contract",
         "vw_evm_token_transfers_labeled"
       ],
       "sources": [],
@@ -1128,7 +1104,7 @@
       "sector": "evm_metrics",
       "subsector": "Monthly cubes",
       "refs": [
-        "agg_daily_evm_transfer_metrics_symbol_transfer_type",
+        "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
         "vw_evm_token_transfers_labeled"
       ],
       "sources": [],
@@ -1137,824 +1113,116 @@
       "fqn": "METRICS.EVM.monthly_transfer_metrics_symbol_transfer_type"
     },
     {
-      "id": "vw_comparison_chain_contract_date_enriched",
-      "label": "vw_comparison_chain_contract_date_enriched",
-      "path": "models/quality_hub/comparison/vw_comparison_chain_contract_date_enriched.sql",
-      "category": "qh_comparison_view",
+      "id": "dim_quality_hub_metric_series",
+      "label": "dim_quality_hub_metric_series",
+      "path": "models/quality_hub/dim_quality_hub_metric_series.sql",
+      "category": "qh_semantic",
       "sector": "quality_hub",
-      "subsector": "Comparison views",
+      "subsector": "Semantic config",
       "refs": [
-        "agg_comparison_chain_contract_date",
-        "gold_protocol_contracts"
+        "quality_hub_metric_series_seed"
       ],
       "sources": [],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
+      "materialized": "table",
+      "warehouse": "NEXTGEN_EVM_XS",
+      "fqn": "CORE.QUALITY_HUB.dim_quality_hub_metric_series"
     },
     {
-      "id": "vw_comparison_stablecoin_dau",
-      "label": "vw_comparison_stablecoin_dau",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_dau.sql",
-      "category": "qh_comparison_view",
+      "id": "agg_dune_stablecoin_supply",
+      "label": "agg_dune_stablecoin_supply",
+      "path": "models/quality_hub/cross_source_checks/agg_dune_stablecoin_supply.sql",
+      "category": "qh_source_table",
       "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type"
-      ],
+      "subsector": "Reported sources",
+      "refs": [],
       "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
+        "dune_ethereum.logs",
+        "dune_tokens.transfers"
       ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
+      "materialized": "table",
+      "warehouse": "NEXTGEN_EVM_XL",
+      "fqn": "CORE.QUALITY_HUB.agg_dune_stablecoin_supply"
     },
     {
-      "id": "vw_comparison_stablecoin_dau_by_entity",
-      "label": "vw_comparison_stablecoin_dau_by_entity",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_dau_by_entity.sql",
-      "category": "qh_comparison_view",
+      "id": "agg_quality_hub_metric_observations",
+      "label": "agg_quality_hub_metric_observations",
+      "path": "models/quality_hub/comparison/agg_quality_hub_metric_observations.sql",
+      "category": "qh_comparison_agg",
       "sector": "quality_hub",
-      "subsector": "Comparison views",
+      "subsector": "Canonical observations",
       "refs": [
-        "agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_dau_chain_protocol",
-      "label": "vw_comparison_stablecoin_dau_chain_protocol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_dau_chain_protocol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_protocol",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_dau_chain_token",
-      "label": "vw_comparison_stablecoin_dau_chain_token",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_dau_chain_token.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_contract"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_dau_chain_transfer_type",
-      "label": "vw_comparison_stablecoin_dau_chain_transfer_type",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_dau_chain_transfer_type.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_dau_protocol",
-      "label": "vw_comparison_stablecoin_dau_protocol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_dau_protocol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_protocol",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_dau_protocol_transfer_type",
-      "label": "vw_comparison_stablecoin_dau_protocol_transfer_type",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_dau_protocol_transfer_type.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_protocol_transfer_type"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_dau_symbol",
-      "label": "vw_comparison_stablecoin_dau_symbol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_dau_symbol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_symbol"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_fees",
-      "label": "vw_comparison_stablecoin_fees",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_fees.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_fees_metrics_chain_asset_class"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_fees"
-      ],
-      "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_supply",
-      "label": "vw_comparison_stablecoin_supply",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_supply.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
+        "agg_daily_evm_fees_metrics_chain_asset_class",
         "agg_daily_evm_supply_metrics_chain_contract",
+        "agg_daily_evm_transfer_metrics_chain_contract",
+        "agg_dune_stablecoin_supply",
+        "dim_quality_hub_metric_series",
         "vw_coingecko_daily_token_observations_by_chain"
-      ],
-      "sources": [
-        "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_tokenholder_count",
-      "label": "vw_comparison_stablecoin_tokenholder_count",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_tokenholder_count.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_supply_metrics_chain_contract"
-      ],
-      "sources": [
-        "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_count",
-      "label": "vw_comparison_stablecoin_transfer_count",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_contract_transfer_type"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": "NEXTGEN_EVM_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_comparison_stablecoin_transfer_count"
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_count_by_entity",
-      "label": "vw_comparison_stablecoin_transfer_count_by_entity",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count_by_entity.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_count_chain_protocol",
-      "label": "vw_comparison_stablecoin_transfer_count_chain_protocol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count_chain_protocol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_protocol",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_count_chain_token",
-      "label": "vw_comparison_stablecoin_transfer_count_chain_token",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count_chain_token.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_contract"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_count_chain_transfer_type",
-      "label": "vw_comparison_stablecoin_transfer_count_chain_transfer_type",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count_chain_transfer_type.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_count_protocol",
-      "label": "vw_comparison_stablecoin_transfer_count_protocol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count_protocol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_protocol",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_count_protocol_transfer_type",
-      "label": "vw_comparison_stablecoin_transfer_count_protocol_transfer_type",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count_protocol_transfer_type.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_protocol_transfer_type"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_count_symbol",
-      "label": "vw_comparison_stablecoin_transfer_count_symbol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_count_symbol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_symbol"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_volume_all",
-      "label": "vw_comparison_stablecoin_transfer_volume_all",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_all.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_contract_transfer_type"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_volume_by_entity",
-      "label": "vw_comparison_stablecoin_transfer_volume_by_entity",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_by_entity.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_volume_chain_protocol",
-      "label": "vw_comparison_stablecoin_transfer_volume_chain_protocol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_chain_protocol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_protocol",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_volume_chain_token",
-      "label": "vw_comparison_stablecoin_transfer_volume_chain_token",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_chain_token.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_contract"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_volume_chain_transfer_type",
-      "label": "vw_comparison_stablecoin_transfer_volume_chain_transfer_type",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_chain_transfer_type.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_volume_protocol",
-      "label": "vw_comparison_stablecoin_transfer_volume_protocol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_protocol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_protocol",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_volume_protocol_transfer_type",
-      "label": "vw_comparison_stablecoin_transfer_volume_protocol_transfer_type",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_protocol_transfer_type.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_protocol_transfer_type"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "vw_comparison_stablecoin_transfer_volume_symbol",
-      "label": "vw_comparison_stablecoin_transfer_volume_symbol",
-      "path": "models/quality_hub/comparison/vw_comparison_stablecoin_transfer_volume_symbol.sql",
-      "category": "qh_comparison_view",
-      "sector": "quality_hub",
-      "subsector": "Comparison views",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_symbol"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": null,
-      "fqn": null
-    },
-    {
-      "id": "agg_comparison_chain_contract_date",
-      "label": "agg_comparison_chain_contract_date",
-      "path": "models/quality_hub/comparison/agg_comparison_chain_contract_date.sql",
-      "category": "qh_comparison_agg",
-      "sector": "quality_hub",
-      "subsector": "Comparison aggs",
-      "refs": [
-        "vw_comparison_stablecoin_dau",
-        "vw_comparison_stablecoin_dau_chain_token",
-        "vw_comparison_stablecoin_dau_symbol",
-        "vw_comparison_stablecoin_supply",
-        "vw_comparison_stablecoin_tokenholder_count",
-        "vw_comparison_stablecoin_transfer_count",
-        "vw_comparison_stablecoin_transfer_count_chain_token",
-        "vw_comparison_stablecoin_transfer_count_symbol",
-        "vw_comparison_stablecoin_transfer_volume_all",
-        "vw_comparison_stablecoin_transfer_volume_chain_token",
-        "vw_comparison_stablecoin_transfer_volume_symbol"
-      ],
-      "sources": [],
-      "materialized": "incremental",
-      "warehouse": "NEXTGEN_EVM_XL",
-      "fqn": "CORE.QUALITY_HUB.agg_comparison_chain_contract_date"
-    },
-    {
-      "id": "agg_comparison_chain_date",
-      "label": "agg_comparison_chain_date",
-      "path": "models/quality_hub/comparison/agg_comparison_chain_date.sql",
-      "category": "qh_comparison_agg",
-      "sector": "quality_hub",
-      "subsector": "Comparison aggs",
-      "refs": [
-        "agg_comparison_chain_contract_date",
-        "agg_daily_evm_supply_metrics_chain_asset_class",
-        "agg_daily_evm_transfer_metrics_chain_asset_class"
       ],
       "sources": [
         "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver",
+        "LEGACY_PROD.fact_ethereum_stablecoin_fees",
         "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
       ],
       "materialized": "incremental",
       "warehouse": "NEXTGEN_EVM_XL",
-      "fqn": "CORE.QUALITY_HUB.agg_comparison_chain_date"
+      "fqn": "CORE.QUALITY_HUB.agg_quality_hub_metric_observations"
     },
     {
-      "id": "agg_comparison_homepage",
-      "label": "agg_comparison_homepage",
-      "path": "models/quality_hub/comparison/agg_comparison_homepage.sql",
-      "category": "qh_comparison_agg",
+      "id": "vw_quality_hub_metric_grid",
+      "label": "vw_quality_hub_metric_grid",
+      "path": "models/quality_hub/comparison/vw_quality_hub_metric_grid.sql",
+      "category": "qh_comparison_view",
       "sector": "quality_hub",
-      "subsector": "Comparison aggs",
+      "subsector": "Derived views",
       "refs": [
-        "agg_comparison_chain_date"
+        "agg_quality_hub_metric_observations",
+        "vw_quality_hub_metric_pairwise_diffs"
       ],
       "sources": [],
-      "materialized": "incremental",
+      "materialized": "view",
       "warehouse": "NEXTGEN_EVM_XL",
-      "fqn": "CORE.QUALITY_HUB.agg_comparison_homepage"
+      "fqn": "CORE.QUALITY_HUB.vw_quality_hub_metric_grid"
     },
     {
-      "id": "agg_external_peg_summary",
-      "label": "agg_external_peg_summary",
-      "path": "models/quality_hub/external_pegs/agg_external_peg_summary.sql",
-      "category": "qh_external_pegs",
+      "id": "vw_quality_hub_metric_pairwise_diffs",
+      "label": "vw_quality_hub_metric_pairwise_diffs",
+      "path": "models/quality_hub/comparison/vw_quality_hub_metric_pairwise_diffs.sql",
+      "category": "qh_comparison_view",
       "sector": "quality_hub",
-      "subsector": "External pegs",
+      "subsector": "Derived views",
       "refs": [
-        "vw_external_peg_stablecoin_supply"
-      ],
-      "sources": [],
-      "materialized": "incremental",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.agg_external_peg_summary"
-    },
-    {
-      "id": "vw_external_peg_stablecoin_supply",
-      "label": "vw_external_peg_stablecoin_supply",
-      "path": "models/quality_hub/external_pegs/vw_external_peg_stablecoin_supply.sql",
-      "category": "qh_external_pegs",
-      "sector": "quality_hub",
-      "subsector": "External pegs",
-      "refs": [
-        "vw_coingecko_daily_token_observations_by_chain"
+        "agg_quality_hub_metric_observations"
       ],
       "sources": [],
       "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_external_peg_stablecoin_supply"
-    },
-    {
-      "id": "vw_migration_validation_audit_findings",
-      "label": "vw_migration_validation_audit_findings",
-      "path": "models/quality_hub/migration_validation/vw_migration_validation_audit_findings.sql",
-      "category": "qh_migration_validation",
-      "sector": "quality_hub",
-      "subsector": "Migration validation",
-      "refs": [],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_migration_validation_audit_findings"
-    },
-    {
-      "id": "vw_migration_validation_coverage_shape",
-      "label": "vw_migration_validation_coverage_shape",
-      "path": "models/quality_hub/migration_validation/vw_migration_validation_coverage_shape.sql",
-      "category": "qh_migration_validation",
-      "sector": "quality_hub",
-      "subsector": "Migration validation",
-      "refs": [
-        "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
-        "gold_protocol_contracts"
-      ],
-      "sources": [
-        "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all"
-      ],
-      "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_migration_validation_coverage_shape"
-    },
-    {
-      "id": "vw_migration_validation_legacy_vs_raw_agreement",
-      "label": "vw_migration_validation_legacy_vs_raw_agreement",
-      "path": "models/quality_hub/migration_validation/vw_migration_validation_legacy_vs_raw_agreement.sql",
-      "category": "qh_migration_validation",
-      "sector": "quality_hub",
-      "subsector": "Migration validation",
-      "refs": [
-        "agg_comparison_chain_contract_date"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_migration_validation_legacy_vs_raw_agreement"
-    },
-    {
-      "id": "vw_migration_validation_null_rates",
-      "label": "vw_migration_validation_null_rates",
-      "path": "models/quality_hub/migration_validation/vw_migration_validation_null_rates.sql",
-      "category": "qh_migration_validation",
-      "sector": "quality_hub",
-      "subsector": "Migration validation",
-      "refs": [
-        "vw_evm_token_transfers_labeled"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_migration_validation_null_rates"
-    },
-    {
-      "id": "vw_migration_validation_watermarks",
-      "label": "vw_migration_validation_watermarks",
-      "path": "models/quality_hub/migration_validation/vw_migration_validation_watermarks.sql",
-      "category": "qh_migration_validation",
-      "sector": "quality_hub",
-      "subsector": "Migration validation",
-      "refs": [
-        "int_metadata_recency"
-      ],
-      "sources": [],
-      "materialized": "view",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.vw_migration_validation_watermarks"
-    },
-    {
-      "id": "agg_quality_hub_summary",
-      "label": "agg_quality_hub_summary",
-      "path": "models/quality_hub/_shared/agg_quality_hub_summary.sql",
-      "category": "qh_shared",
-      "sector": "quality_hub",
-      "subsector": "Summary",
-      "refs": [
-        "agg_external_peg_summary"
-      ],
-      "sources": [],
-      "materialized": "incremental",
-      "warehouse": "ANALYTICS_XL",
-      "fqn": "CORE.QUALITY_HUB.agg_quality_hub_summary"
+      "warehouse": "NEXTGEN_EVM_XL",
+      "fqn": "CORE.QUALITY_HUB.vw_quality_hub_metric_pairwise_diffs"
     }
   ],
   "edges": [
     {
       "from": "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver",
-      "to": "agg_comparison_chain_date",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver",
-      "to": "vw_comparison_stablecoin_supply",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.agg_daily_stablecoin_breakdown_with_labels_silver",
-      "to": "vw_comparison_stablecoin_tokenholder_count",
+      "to": "agg_quality_hub_metric_observations",
       "kind": "source"
     },
     {
       "from": "LEGACY_PROD.fact_ethereum_stablecoin_fees",
-      "to": "vw_comparison_stablecoin_fees",
+      "to": "agg_quality_hub_metric_observations",
       "kind": "source"
     },
     {
       "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "agg_comparison_chain_date",
+      "to": "agg_quality_hub_metric_observations",
       "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_dau",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_dau_by_entity",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_dau_chain_protocol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_dau_chain_token",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_dau_protocol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_dau_symbol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_count",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_count_by_entity",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_count_chain_protocol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_count_chain_token",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_count_protocol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_count_symbol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_volume_all",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_volume_by_entity",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_volume_chain_protocol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_volume_chain_token",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_volume_protocol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_comparison_stablecoin_transfer_volume_symbol",
-      "kind": "source"
-    },
-    {
-      "from": "LEGACY_PROD.fact_ethereum_stablecoin_metrics_all",
-      "to": "vw_migration_validation_coverage_shape",
-      "kind": "source"
-    },
-    {
-      "from": "agg_comparison_chain_contract_date",
-      "to": "agg_comparison_chain_date",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_comparison_chain_contract_date",
-      "to": "vw_comparison_chain_contract_date_enriched",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_comparison_chain_contract_date",
-      "to": "vw_migration_validation_legacy_vs_raw_agreement",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_comparison_chain_date",
-      "to": "agg_comparison_homepage",
-      "kind": "ref"
     },
     {
       "from": "agg_daily_evm_fees_metrics_chain_asset_class",
-      "to": "vw_comparison_stablecoin_fees",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_supply_metrics_chain_asset_class",
-      "to": "agg_comparison_chain_date",
+      "to": "agg_quality_hub_metric_observations",
       "kind": "ref"
     },
     {
       "from": "agg_daily_evm_supply_metrics_chain_contract",
-      "to": "vw_comparison_stablecoin_supply",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_supply_metrics_chain_contract",
-      "to": "vw_comparison_stablecoin_tokenholder_count",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_asset_class",
-      "to": "agg_comparison_chain_date",
+      "to": "agg_quality_hub_metric_observations",
       "kind": "ref"
     },
     {
@@ -1978,18 +1246,8 @@
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type",
-      "to": "vw_comparison_stablecoin_dau_chain_transfer_type",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type",
-      "to": "vw_comparison_stablecoin_transfer_count_chain_transfer_type",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_asset_class_transfer_type",
-      "to": "vw_comparison_stablecoin_transfer_volume_chain_transfer_type",
+      "from": "agg_daily_evm_transfer_metrics_chain_contract",
+      "to": "agg_daily_evm_transfer_metrics_symbol",
       "kind": "ref"
     },
     {
@@ -1999,32 +1257,27 @@
     },
     {
       "from": "agg_daily_evm_transfer_metrics_chain_contract",
+      "to": "agg_monthly_evm_transfer_metrics_symbol",
+      "kind": "ref"
+    },
+    {
+      "from": "agg_daily_evm_transfer_metrics_chain_contract",
+      "to": "agg_quality_hub_metric_observations",
+      "kind": "ref"
+    },
+    {
+      "from": "agg_daily_evm_transfer_metrics_chain_contract",
       "to": "agg_weekly_evm_transfer_metrics_chain_contract",
       "kind": "ref"
     },
     {
       "from": "agg_daily_evm_transfer_metrics_chain_contract",
-      "to": "vw_comparison_stablecoin_dau_chain_token",
+      "to": "agg_weekly_evm_transfer_metrics_symbol",
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_chain_contract",
-      "to": "vw_comparison_stablecoin_transfer_count_chain_token",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_contract",
-      "to": "vw_comparison_stablecoin_transfer_volume_chain_token",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type",
-      "to": "vw_comparison_stablecoin_dau",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_contract_address_transfer_type",
-      "to": "vw_comparison_stablecoin_dau_by_entity",
+      "from": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
+      "to": "agg_daily_evm_transfer_metrics_symbol_transfer_type",
       "kind": "ref"
     },
     {
@@ -2034,17 +1287,17 @@
     },
     {
       "from": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
+      "to": "agg_monthly_evm_transfer_metrics_symbol_transfer_type",
+      "kind": "ref"
+    },
+    {
+      "from": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
       "to": "agg_weekly_evm_transfer_metrics_chain_contract_transfer_type",
       "kind": "ref"
     },
     {
       "from": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
-      "to": "vw_comparison_stablecoin_transfer_count",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
-      "to": "vw_comparison_stablecoin_transfer_volume_all",
+      "to": "agg_weekly_evm_transfer_metrics_symbol_transfer_type",
       "kind": "ref"
     },
     {
@@ -2063,8 +1316,8 @@
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_chain_contract_transfer_type",
-      "to": "vw_migration_validation_coverage_shape",
+      "from": "agg_daily_evm_transfer_metrics_chain_protocol",
+      "to": "agg_daily_evm_transfer_metrics_protocol",
       "kind": "ref"
     },
     {
@@ -2078,118 +1331,43 @@
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_chain_protocol",
-      "to": "vw_comparison_stablecoin_dau_chain_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_protocol",
-      "to": "vw_comparison_stablecoin_transfer_count_chain_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_protocol",
-      "to": "vw_comparison_stablecoin_transfer_volume_chain_protocol",
+      "from": "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
+      "to": "agg_daily_evm_transfer_metrics_protocol_transfer_type",
       "kind": "ref"
     },
     {
       "from": "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
-      "to": "vw_comparison_stablecoin_transfer_count_by_entity",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
-      "to": "vw_comparison_stablecoin_transfer_volume_by_entity",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_protocol",
-      "to": "agg_monthly_evm_transfer_metrics_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_protocol",
-      "to": "agg_weekly_evm_transfer_metrics_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_protocol",
-      "to": "vw_comparison_stablecoin_dau_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_protocol",
-      "to": "vw_comparison_stablecoin_transfer_count_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_protocol",
-      "to": "vw_comparison_stablecoin_transfer_volume_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_protocol_transfer_type",
       "to": "agg_monthly_evm_transfer_metrics_protocol_transfer_type",
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_protocol_transfer_type",
+      "from": "agg_daily_evm_transfer_metrics_chain_protocol_transfer_type",
       "to": "agg_weekly_evm_transfer_metrics_protocol_transfer_type",
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_protocol_transfer_type",
-      "to": "vw_comparison_stablecoin_dau_protocol_transfer_type",
+      "from": "agg_dune_stablecoin_supply",
+      "to": "agg_quality_hub_metric_observations",
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_protocol_transfer_type",
-      "to": "vw_comparison_stablecoin_transfer_count_protocol_transfer_type",
+      "from": "agg_monthly_evm_transfer_metrics_chain_protocol",
+      "to": "agg_monthly_evm_transfer_metrics_protocol",
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_protocol_transfer_type",
-      "to": "vw_comparison_stablecoin_transfer_volume_protocol_transfer_type",
+      "from": "agg_quality_hub_metric_observations",
+      "to": "vw_quality_hub_metric_grid",
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_symbol",
-      "to": "agg_monthly_evm_transfer_metrics_symbol",
+      "from": "agg_quality_hub_metric_observations",
+      "to": "vw_quality_hub_metric_pairwise_diffs",
       "kind": "ref"
     },
     {
-      "from": "agg_daily_evm_transfer_metrics_symbol",
-      "to": "agg_weekly_evm_transfer_metrics_symbol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_symbol",
-      "to": "vw_comparison_stablecoin_dau_symbol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_symbol",
-      "to": "vw_comparison_stablecoin_transfer_count_symbol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_symbol",
-      "to": "vw_comparison_stablecoin_transfer_volume_symbol",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_symbol_transfer_type",
-      "to": "agg_monthly_evm_transfer_metrics_symbol_transfer_type",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_daily_evm_transfer_metrics_symbol_transfer_type",
-      "to": "agg_weekly_evm_transfer_metrics_symbol_transfer_type",
-      "kind": "ref"
-    },
-    {
-      "from": "agg_external_peg_summary",
-      "to": "agg_quality_hub_summary",
+      "from": "agg_weekly_evm_transfer_metrics_chain_protocol",
+      "to": "agg_weekly_evm_transfer_metrics_protocol",
       "kind": "ref"
     },
     {
@@ -2225,6 +1403,11 @@
     {
       "from": "dim_address_labels",
       "to": "vw_evm_transactions_labeled",
+      "kind": "ref"
+    },
+    {
+      "from": "dim_quality_hub_metric_series",
+      "to": "agg_quality_hub_metric_observations",
       "kind": "ref"
     },
     {
@@ -2444,11 +1627,6 @@
     },
     {
       "from": "gold_protocol_contracts",
-      "to": "agg_monthly_evm_transfer_metrics_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
       "to": "agg_monthly_evm_transfer_metrics_protocol_transfer_type",
       "kind": "ref"
     },
@@ -2459,62 +1637,7 @@
     },
     {
       "from": "gold_protocol_contracts",
-      "to": "agg_weekly_evm_transfer_metrics_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
       "to": "agg_weekly_evm_transfer_metrics_protocol_transfer_type",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_chain_contract_date_enriched",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_dau_by_entity",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_dau_chain_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_dau_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_transfer_count_by_entity",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_transfer_count_chain_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_transfer_count_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_transfer_volume_by_entity",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_transfer_volume_chain_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_comparison_stablecoin_transfer_volume_protocol",
       "kind": "ref"
     },
     {
@@ -2530,11 +1653,6 @@
     {
       "from": "gold_protocol_contracts",
       "to": "vw_evm_transactions_enriched",
-      "kind": "ref"
-    },
-    {
-      "from": "gold_protocol_contracts",
-      "to": "vw_migration_validation_coverage_shape",
       "kind": "ref"
     },
     {
@@ -2558,13 +1676,13 @@
       "kind": "ref"
     },
     {
-      "from": "int_metadata_recency",
-      "to": "vw_migration_validation_watermarks",
+      "from": "quality_hub_metric_series_seed",
+      "to": "dim_quality_hub_metric_series",
       "kind": "ref"
     },
     {
       "from": "vw_coingecko_daily_token_observations_by_chain",
-      "to": "vw_comparison_stablecoin_supply",
+      "to": "agg_quality_hub_metric_observations",
       "kind": "ref"
     },
     {
@@ -2578,11 +1696,6 @@
       "kind": "ref"
     },
     {
-      "from": "vw_coingecko_daily_token_observations_by_chain",
-      "to": "vw_external_peg_stablecoin_supply",
-      "kind": "ref"
-    },
-    {
       "from": "vw_coingecko_token_contracts_canonical",
       "to": "vw_evm_address_balances_enriched",
       "kind": "ref"
@@ -2590,61 +1703,6 @@
     {
       "from": "vw_coingecko_token_contracts_canonical",
       "to": "vw_evm_token_transfers_enriched",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_dau",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_dau_chain_token",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_dau_symbol",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_supply",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_tokenholder_count",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_transfer_count",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_transfer_count_chain_token",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_transfer_count_symbol",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_transfer_volume_all",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_transfer_volume_chain_token",
-      "to": "agg_comparison_chain_contract_date",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_comparison_stablecoin_transfer_volume_symbol",
-      "to": "agg_comparison_chain_contract_date",
       "kind": "ref"
     },
     {
@@ -2719,26 +1777,6 @@
     },
     {
       "from": "vw_evm_token_transfers_labeled",
-      "to": "agg_daily_evm_transfer_metrics_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_evm_token_transfers_labeled",
-      "to": "agg_daily_evm_transfer_metrics_protocol_transfer_type",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_evm_token_transfers_labeled",
-      "to": "agg_daily_evm_transfer_metrics_symbol",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_evm_token_transfers_labeled",
-      "to": "agg_daily_evm_transfer_metrics_symbol_transfer_type",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_evm_token_transfers_labeled",
       "to": "agg_monthly_evm_transfer_metrics_chain_asset_class",
       "kind": "ref"
     },
@@ -2760,11 +1798,6 @@
     {
       "from": "vw_evm_token_transfers_labeled",
       "to": "agg_monthly_evm_transfer_metrics_chain_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_evm_token_transfers_labeled",
-      "to": "agg_monthly_evm_transfer_metrics_protocol",
       "kind": "ref"
     },
     {
@@ -2809,11 +1842,6 @@
     },
     {
       "from": "vw_evm_token_transfers_labeled",
-      "to": "agg_weekly_evm_transfer_metrics_protocol",
-      "kind": "ref"
-    },
-    {
-      "from": "vw_evm_token_transfers_labeled",
       "to": "agg_weekly_evm_transfer_metrics_protocol_transfer_type",
       "kind": "ref"
     },
@@ -2838,11 +1866,6 @@
       "kind": "ref"
     },
     {
-      "from": "vw_evm_token_transfers_labeled",
-      "to": "vw_migration_validation_null_rates",
-      "kind": "ref"
-    },
-    {
       "from": "vw_evm_transactions_enriched",
       "to": "vw_evm_transactions_labeled",
       "kind": "ref"
@@ -2853,8 +1876,8 @@
       "kind": "ref"
     },
     {
-      "from": "vw_external_peg_stablecoin_supply",
-      "to": "agg_external_peg_summary",
+      "from": "vw_quality_hub_metric_pairwise_diffs",
+      "to": "vw_quality_hub_metric_grid",
       "kind": "ref"
     }
   ]

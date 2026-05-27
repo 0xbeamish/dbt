@@ -72,7 +72,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -81,7 +81,7 @@
 ) }}
 
 -- Phase 1.3 of metrics-mart v1 per documentation/plans/2026-04-22-metrics-mart-v1.md §1.3.
--- WIDE-CUBE design — paired `_raw` + `_scrubbed` columns for 3 metrics consumed by QH
+-- WIDE-CUBE design — paired `_observed` + `_filtered` columns for 3 metrics consumed by QH
 -- chain×token comparison views (transfer_volume_usd, transfer_count, unique_senders).
 -- Other measures stay bare at this grain; extend if downstream demand emerges.
 --
@@ -89,11 +89,11 @@
 -- grain-correct (per-chain per-token DAU without cross-transfer-type double-count).
 -- token_symbol is display-only — NOT in metric_hash per Bolton I6.
 --
--- `_scrubbed` semantic (transfer_type COLLAPSED in GROUP BY, so filter must be cube-baked):
+-- `_filtered` semantic (transfer_type COLLAPSED in GROUP BY, so filter must be cube-baked):
 --   - amount_usd_legacy > 0 (mirrors legacy stablecoin_metrics_all.sql:16; COALESCE-to-1
 --     pricing per waterfall_stablecoin_prices.sql:39 `else 1` for stablecoin universe).
 --   - labeled_transfer_type NOT IN ('mint','burn') — mirrors agg_daily_evm_token_metrics_chain.
--- `_scrubbed` DAU = STRICT-A: mint/burn rows excluded entirely from DISTINCT count
+-- `_filtered` DAU = STRICT-A: mint/burn rows excluded entirely from DISTINCT count
 -- (legacy treats minters/burners as mechanical flow, not user activity).
 
 -- Phase 1 enrichment via legacy_all_filter — chain+token grain HAS contract_address in the
@@ -117,27 +117,27 @@ daily_metrics as (
         contract_address,
         token_symbol,
 
-        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
+        -- _observed flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
         -- Mint/burn rows INCLUDED (transfer_type collapsed in this grain's GROUP BY).
-        sum(amount_usd)                                                                       as transfer_volume_usd_raw,
+        sum(amount_usd)                                                                       as transfer_volume_usd_observed,
         sum(amount_native)::float                                                             as transfer_volume_native,
-        count(*)                                                                              as transfer_count_raw,
+        count(*)                                                                              as transfer_count_observed,
         count(distinct transaction_hash)                                                      as unique_transactions,
-        count(distinct from_address)                                                          as unique_senders_raw,
+        count(distinct from_address)                                                          as unique_senders_observed,
         count(distinct to_address)                                                            as unique_receivers,
 
-        -- _scrubbed flavor: legacy `_all` filter set + mint/burn exclusion (chain+token-grain
+        -- _filtered flavor: legacy `_all` filter set + mint/burn exclusion (chain+token-grain
         -- requirement — transfer_type is collapsed in GROUP BY, so consumers cannot filter
         -- mint/burn at query time. Same pattern as agg_daily_evm_token_metrics_chain.)
         sum(case when amount_usd_legacy > 0
                   and labeled_transfer_type not in ('mint','burn')
-                  then amount_usd_legacy else 0 end)                                          as transfer_volume_usd_scrubbed,
+                  then amount_usd_legacy else 0 end)                                          as transfer_volume_usd_filtered,
         count(case when amount_usd_legacy > 0
                     and labeled_transfer_type not in ('mint','burn')
-                    then 1 end)                                                               as transfer_count_scrubbed,
+                    then 1 end)                                                               as transfer_count_filtered,
         count(distinct case when amount_usd_legacy > 0
                               and labeled_transfer_type not in ('mint','burn')
-                              then from_address end)                                          as unique_senders_scrubbed,
+                              then from_address end)                                          as unique_senders_filtered,
 
         sum(case when is_supply_increase_mint then amount_usd else 0 end) as mint_volume_usd,
         sum(case when is_supply_increase_mint then amount_native else 0 end)::float as mint_volume_native,
@@ -158,16 +158,16 @@ select
     contract_address,
     token_symbol,
 
-    transfer_volume_usd_raw,
+    transfer_volume_usd_observed,
     transfer_volume_native,
-    transfer_count_raw,
+    transfer_count_observed,
     unique_transactions,
-    unique_senders_raw,
+    unique_senders_observed,
     unique_receivers,
 
-    transfer_volume_usd_scrubbed,
-    transfer_count_scrubbed,
-    unique_senders_scrubbed,
+    transfer_volume_usd_filtered,
+    transfer_count_filtered,
+    unique_senders_filtered,
 
     mint_volume_usd,
     mint_volume_native,
@@ -185,15 +185,15 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
         coalesce(transfer_volume_native::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
-        coalesce(unique_senders_scrubbed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
+        coalesce(unique_senders_filtered::varchar, '0'),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(mint_volume_native::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),

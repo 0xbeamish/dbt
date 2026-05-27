@@ -42,7 +42,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_weekly_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -61,10 +61,10 @@ with additive as (
         token_asset_class,
         labeled_transfer_type,
 
-        sum(transfer_volume_usd_raw) as transfer_volume_usd_raw,
-        sum(transfer_volume_usd_scrubbed) as transfer_volume_usd_scrubbed,
-        sum(transfer_count_raw) as transfer_count_raw,
-        sum(transfer_count_scrubbed) as transfer_count_scrubbed,
+        sum(transfer_volume_usd_observed) as transfer_volume_usd_observed,
+        sum(transfer_volume_usd_filtered) as transfer_volume_usd_filtered,
+        sum(transfer_count_observed) as transfer_count_observed,
+        sum(transfer_count_filtered) as transfer_count_filtered,
         sum(unique_transactions) as unique_transactions,
 
         sum(mint_volume_usd) as mint_volume_usd,
@@ -91,7 +91,7 @@ with additive as (
 fresh_dau as (
     -- Distinct counts (unique_senders, unique_receivers) are NOT additive across days —
     -- they must be recomputed fresh at the weekly grain against the labeled view.
-    -- Emitted as `_raw` (no _scrubbed filter applied at this fresh-recompute layer; the
+    -- Emitted as `_observed` (no _filtered filter applied at this fresh-recompute layer; the
     -- scrubbed-DAU surface at weekly grain is deferred until QH demand surfaces).
     select
         date_trunc('week', block_date)::date as week_start_date,
@@ -125,12 +125,12 @@ joined as (
         a.token_asset_class,
         a.labeled_transfer_type,
 
-        a.transfer_volume_usd_raw,
-        a.transfer_volume_usd_scrubbed,
-        a.transfer_count_raw,
-        a.transfer_count_scrubbed,
+        a.transfer_volume_usd_observed,
+        a.transfer_volume_usd_filtered,
+        a.transfer_count_observed,
+        a.transfer_count_filtered,
         a.unique_transactions,
-        f.unique_senders as unique_senders_raw,
+        f.unique_senders as unique_senders_observed,
         f.unique_receivers,
         a.mint_volume_usd,
         a.burn_volume_usd,
@@ -152,12 +152,12 @@ select
     token_asset_class,
     labeled_transfer_type,
 
-    transfer_volume_usd_raw,
-    transfer_volume_usd_scrubbed,
-    transfer_count_raw,
-    transfer_count_scrubbed,
+    transfer_volume_usd_observed,
+    transfer_volume_usd_filtered,
+    transfer_count_observed,
+    transfer_count_filtered,
     unique_transactions,
-    unique_senders_raw,
+    unique_senders_observed,
     unique_receivers,
     mint_volume_usd,
     burn_volume_usd,
@@ -172,12 +172,12 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),

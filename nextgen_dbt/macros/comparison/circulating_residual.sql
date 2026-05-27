@@ -1,9 +1,9 @@
 {% macro circulating_residual(metric_suffix) %}
 {#
     Returns the circulating-residual SQL expression for a given metric suffix.
-    Used by the comparison views (vw_comparison_stablecoin_supply,
-    vw_comparison_stablecoin_tokenholder_count, agg_comparison_chain_date) to
-    derive circulating_<metric> as total - 5 named components.
+    Used by the canonical Quality Hub source adapter to derive
+    circulating_<metric> as total - 5 named components before rows land in
+    agg_quality_hub_metric_observations.
 
     Args:
         metric_suffix: "supply_usd" or "supply_native" or "holders" — the suffix

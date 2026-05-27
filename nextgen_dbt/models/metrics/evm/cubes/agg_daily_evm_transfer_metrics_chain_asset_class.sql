@@ -79,7 +79,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -88,19 +88,19 @@
 ) }}
 
 -- Phase 1.3 of metrics-mart v1.
--- WIDE-CUBE design — emits paired `_raw` + `_scrubbed` columns per measure.
--- Chain-grain (labeled_transfer_type COLLAPSED in GROUP BY) — so the `_scrubbed` filter MUST
+-- WIDE-CUBE design — emits paired `_observed` + `_filtered` columns per measure.
+-- Chain-grain (labeled_transfer_type COLLAPSED in GROUP BY) — so the `_filtered` filter MUST
 -- bake in the mint/burn exclusion (legacy `agg_chain_stablecoin_transfers.sql:423-425` zeros
 -- mint/burn `transfer_volume` upstream; legacy `_all` then drops via `> 0`. Nextgen labeled
 -- view doesn't zero, so explicit `labeled_transfer_type NOT IN ('mint','burn')` is required
 -- at chain-grain to match legacy parity).
 --
--- DAU (`unique_senders`) `_scrubbed` semantic: STRICT-A — exclude mint/burn rows entirely
+-- DAU (`unique_senders`) `_filtered` semantic: STRICT-A — exclude mint/burn rows entirely
 -- from the DISTINCT count (matches legacy parity exactly). Minters and burners ARE active
 -- addresses; legacy convention treats them as mechanical flow rather than user activity.
 -- We adopt the legacy convention for cutover parity; future revisions may reconsider the
 -- semantic. Same `labeled_transfer_type NOT IN ('mint','burn')` filter as the chain-grain
--- volume metrics — uniform `_scrubbed` shape.
+-- volume metrics — uniform `_filtered` shape.
 
 -- Phase 1 enrichment via legacy_all_filter — chain-grain cube has no contract_address in
 -- target grain, so the §1.4 detection bridge can't be applied at the DELETE pred (would
@@ -121,45 +121,45 @@ daily_metrics as (
         chain,
         token_asset_class,
 
-        -- _raw flavor: full universe (mint/burn rows INCLUDED).
-        sum(amount_usd)                                                                       as transfer_volume_usd_raw,
-        count(*)                                                                              as transfer_count_raw,
-        count(distinct transaction_hash)                                                      as unique_transactions_raw,
-        count(distinct from_address)                                                          as unique_senders_raw,
-        count(distinct to_address)                                                            as unique_receivers_raw,
+        -- _observed flavor: full universe (mint/burn rows INCLUDED).
+        sum(amount_usd)                                                                       as transfer_volume_usd_observed,
+        count(*)                                                                              as transfer_count_observed,
+        count(distinct transaction_hash)                                                      as unique_transactions_observed,
+        count(distinct from_address)                                                          as unique_senders_observed,
+        count(distinct to_address)                                                            as unique_receivers_observed,
 
-        sum(case when is_supply_increase_mint then amount_usd else 0 end)                     as mint_volume_usd_raw,
-        sum(case when is_supply_decrease_burn then amount_usd else 0 end)                     as burn_volume_usd_raw,
-        sum(case when is_supply_increase_release then amount_usd else 0 end)                  as release_volume_usd_raw,
-        sum(case when is_supply_decrease_deposit then amount_usd else 0 end)                  as deposit_volume_usd_raw,
+        sum(case when is_supply_increase_mint then amount_usd else 0 end)                     as mint_volume_usd_observed,
+        sum(case when is_supply_decrease_burn then amount_usd else 0 end)                     as burn_volume_usd_observed,
+        sum(case when is_supply_increase_release then amount_usd else 0 end)                  as release_volume_usd_observed,
+        sum(case when is_supply_decrease_deposit then amount_usd else 0 end)                  as deposit_volume_usd_observed,
 
-        -- _scrubbed flavor: legacy `_all` filter set + mint/burn exclusion (chain-grain
+        -- _filtered flavor: legacy `_all` filter set + mint/burn exclusion (chain-grain
         -- requirement — see header comment).
         sum(case when amount_usd_legacy > 0
                   and labeled_transfer_type not in ('mint','burn')
-                  then amount_usd_legacy else 0 end)                                          as transfer_volume_usd_scrubbed,
+                  then amount_usd_legacy else 0 end)                                          as transfer_volume_usd_filtered,
         count(case when amount_usd_legacy > 0
                     and labeled_transfer_type not in ('mint','burn')
-                    then 1 end)                                                               as transfer_count_scrubbed,
+                    then 1 end)                                                               as transfer_count_filtered,
         count(distinct case when amount_usd_legacy > 0
                               and labeled_transfer_type not in ('mint','burn')
-                              then transaction_hash end)                                      as unique_transactions_scrubbed,
+                              then transaction_hash end)                                      as unique_transactions_filtered,
 
-        -- DAU + receivers `_scrubbed`: STRICT-A — exclude mint/burn rows from DISTINCT
+        -- DAU + receivers `_filtered`: STRICT-A — exclude mint/burn rows from DISTINCT
         -- counts (legacy parity). Burn-side EOAs and mint-origin both drop together.
         count(distinct case when amount_usd_legacy > 0
                               and labeled_transfer_type not in ('mint','burn')
-                              then from_address end)                                          as unique_senders_scrubbed,
+                              then from_address end)                                          as unique_senders_filtered,
         count(distinct case when amount_usd_legacy > 0
                               and labeled_transfer_type not in ('mint','burn')
-                              then to_address end)                                            as unique_receivers_scrubbed,
+                              then to_address end)                                            as unique_receivers_filtered,
 
         -- Supply-impact metrics use amount_usd_legacy (COALESCE-to-1) + the transfer_type
         -- predicate already selects exactly the mint/burn/release/deposit rows.
-        sum(case when is_supply_increase_mint and amount_usd_legacy > 0 then amount_usd_legacy else 0 end)    as mint_volume_usd_scrubbed,
-        sum(case when is_supply_decrease_burn and amount_usd_legacy > 0 then amount_usd_legacy else 0 end)    as burn_volume_usd_scrubbed,
-        sum(case when is_supply_increase_release and amount_usd_legacy > 0 then amount_usd_legacy else 0 end) as release_volume_usd_scrubbed,
-        sum(case when is_supply_decrease_deposit and amount_usd_legacy > 0 then amount_usd_legacy else 0 end) as deposit_volume_usd_scrubbed
+        sum(case when is_supply_increase_mint and amount_usd_legacy > 0 then amount_usd_legacy else 0 end)    as mint_volume_usd_filtered,
+        sum(case when is_supply_decrease_burn and amount_usd_legacy > 0 then amount_usd_legacy else 0 end)    as burn_volume_usd_filtered,
+        sum(case when is_supply_increase_release and amount_usd_legacy > 0 then amount_usd_legacy else 0 end) as release_volume_usd_filtered,
+        sum(case when is_supply_decrease_deposit and amount_usd_legacy > 0 then amount_usd_legacy else 0 end) as deposit_volume_usd_filtered
     from stablecoin_transfers_enriched
     group by 1, 2, 3, 4
 )
@@ -170,25 +170,25 @@ select
     chain,
     token_asset_class,
 
-    transfer_volume_usd_raw,
-    transfer_count_raw,
-    unique_transactions_raw,
-    unique_senders_raw,
-    unique_receivers_raw,
-    mint_volume_usd_raw,
-    burn_volume_usd_raw,
-    release_volume_usd_raw,
-    deposit_volume_usd_raw,
+    transfer_volume_usd_observed,
+    transfer_count_observed,
+    unique_transactions_observed,
+    unique_senders_observed,
+    unique_receivers_observed,
+    mint_volume_usd_observed,
+    burn_volume_usd_observed,
+    release_volume_usd_observed,
+    deposit_volume_usd_observed,
 
-    transfer_volume_usd_scrubbed,
-    transfer_count_scrubbed,
-    unique_transactions_scrubbed,
-    unique_senders_scrubbed,
-    unique_receivers_scrubbed,
-    mint_volume_usd_scrubbed,
-    burn_volume_usd_scrubbed,
-    release_volume_usd_scrubbed,
-    deposit_volume_usd_scrubbed,
+    transfer_volume_usd_filtered,
+    transfer_count_filtered,
+    unique_transactions_filtered,
+    unique_senders_filtered,
+    unique_receivers_filtered,
+    mint_volume_usd_filtered,
+    burn_volume_usd_filtered,
+    release_volume_usd_filtered,
+    deposit_volume_usd_filtered,
 
     md5(concat_ws('|',
         coalesce(to_char(block_date, 'YYYY-MM-DD'), ''),
@@ -197,24 +197,24 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
-        coalesce(unique_transactions_raw::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
-        coalesce(unique_receivers_raw::varchar, '0'),
-        coalesce(mint_volume_usd_raw::varchar, '0'),
-        coalesce(burn_volume_usd_raw::varchar, '0'),
-        coalesce(release_volume_usd_raw::varchar, '0'),
-        coalesce(deposit_volume_usd_raw::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
-        coalesce(unique_transactions_scrubbed::varchar, '0'),
-        coalesce(unique_senders_scrubbed::varchar, '0'),
-        coalesce(unique_receivers_scrubbed::varchar, '0'),
-        coalesce(mint_volume_usd_scrubbed::varchar, '0'),
-        coalesce(burn_volume_usd_scrubbed::varchar, '0'),
-        coalesce(release_volume_usd_scrubbed::varchar, '0'),
-        coalesce(deposit_volume_usd_scrubbed::varchar, '0')
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
+        coalesce(unique_transactions_observed::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
+        coalesce(unique_receivers_observed::varchar, '0'),
+        coalesce(mint_volume_usd_observed::varchar, '0'),
+        coalesce(burn_volume_usd_observed::varchar, '0'),
+        coalesce(release_volume_usd_observed::varchar, '0'),
+        coalesce(deposit_volume_usd_observed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
+        coalesce(unique_transactions_filtered::varchar, '0'),
+        coalesce(unique_senders_filtered::varchar, '0'),
+        coalesce(unique_receivers_filtered::varchar, '0'),
+        coalesce(mint_volume_usd_filtered::varchar, '0'),
+        coalesce(burn_volume_usd_filtered::varchar, '0'),
+        coalesce(release_volume_usd_filtered::varchar, '0'),
+        coalesce(deposit_volume_usd_filtered::varchar, '0')
     )) as value_hash,
 
     current_timestamp::timestamp_ntz as computed_at,

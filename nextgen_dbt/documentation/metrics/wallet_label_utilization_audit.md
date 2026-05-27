@@ -117,7 +117,7 @@ However, **Option C does NOT require touching the macro** — the macro continue
 
 - [`legacy_consumption_inventory.md`](legacy_consumption_inventory.md) §"eoa_addresses assessment" — canonical eoa-join verdict (PR #4736)
 - [`sunset_decisions_log.md`](sunset_decisions_log.md) — chronological decisions log (the prior wallet-trace verdicts noted as SUPERSEDED by #4736)
-- [`flavors/scrubbed.md`](flavors/scrubbed.md) — `_scrubbed` filter set (confirms no `is_wallet` dependency)
+- [`flavors/filtered.md`](flavors/filtered.md) — `_filtered` filter set (confirms no `is_wallet` dependency)
 - [`legacy_consumption_inventory.md`](legacy_consumption_inventory.md) — `_p2p`/`_artemis` consumption inventory
 - `nextgen_dbt/macros/evm/classify_labeled_transfer_type.sql:54-87` — the 8-label emission macro
 - PR #4736 (Artemis-xyz/dbt) — supply-cube EOA drop implementation

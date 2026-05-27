@@ -29,7 +29,7 @@
    distinct counts from vw_evm_token_transfers_labeled in a separate CTE. That dual-source
    pattern is replaced with a single legacy_all_filter pass over the labeled view: the
    SSOT cube no longer exposes bare `transfer_volume_usd` / `transfer_count` columns
-   (only `_raw` + `_scrubbed`), so re-routing through legacy_all_filter at this grain
+   (only `_observed` + `_filtered`), so re-routing through legacy_all_filter at this grain
    eliminates the by_entity-SSOT shape coupling. Costs are equivalent (one stablecoin-
    scoped scan of the labeled view, single GROUP BY pass) — chain-grain sibling
    uses the same shape.
@@ -84,7 +84,7 @@
     ],
     snowflake_warehouse='NEXTGEN_EVM_LARGE',
     full_refresh=var("allow_full_refresh_evm_daily_metrics", false),
-    on_schema_change="append_new_columns",
+    on_schema_change="fail",
     database="METRICS",
     schema="EVM",
     group="metrics_evm",
@@ -93,12 +93,12 @@
 ) }}
 
 -- Phase 1.10 + Phase 3 of 4-PR flavor-pair initiative (ratified 2026-05-20).
--- WIDE-CUBE design — emits paired `_raw` + `_scrubbed` columns for the 3 metrics
+-- WIDE-CUBE design — emits paired `_observed` + `_filtered` columns for the 3 metrics
 -- targeted by QH by_entity comparison views (transfer_volume_usd, transfer_count,
 -- unique_senders). Other measures stay bare at this grain; extend if downstream demand
 -- emerges.
 --
--- Entity grain (labeled_transfer_type IS IN grain) — `_scrubbed` filter is JUST
+-- Entity grain (labeled_transfer_type IS IN grain) — `_filtered` filter is JUST
 -- `amount_usd_legacy > 0` (mirrors SSOT agg_daily_evm_token_transfer_metrics pattern).
 -- No mint/burn carve-out is required at this grain because labeled_transfer_type stays
 -- in GROUP BY; consumers filter mint/burn at query time. Differs from chain-grain +
@@ -139,20 +139,20 @@ daily_metrics as (
         e.protocol_name,
         ste.labeled_transfer_type,
 
-        -- _raw flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
-        sum(ste.amount_usd)                                                                       as transfer_volume_usd_raw,
+        -- _observed flavor: full universe. NULL amount_usd propagates (nextgen-honest pricing-gap).
+        sum(ste.amount_usd)                                                                       as transfer_volume_usd_observed,
         sum(ste.amount_native)::float                                                             as transfer_volume_native,
-        count(*)                                                                                  as transfer_count_raw,
+        count(*)                                                                                  as transfer_count_observed,
         count(distinct ste.transaction_hash)                                                      as unique_transactions,
-        count(distinct ste.from_address)                                                          as unique_senders_raw,
+        count(distinct ste.from_address)                                                          as unique_senders_observed,
         count(distinct ste.to_address)                                                            as unique_receivers,
 
-        -- _scrubbed flavor: legacy `_all` filter set baked in via CASE-WHEN. At by_entity grain
+        -- _filtered flavor: legacy `_all` filter set baked in via CASE-WHEN. At by_entity grain
         -- labeled_transfer_type stays in GROUP BY — no mint/burn carve-out needed. Mirrors
         -- agg_daily_evm_token_transfer_metrics SSOT pattern at the same shape.
-        sum(case when ste.amount_usd_legacy > 0 then ste.amount_usd_legacy else 0 end)             as transfer_volume_usd_scrubbed,
-        count(case when ste.amount_usd_legacy > 0 then 1 end)                                      as transfer_count_scrubbed,
-        count(distinct case when ste.amount_usd_legacy > 0 then ste.from_address end)              as unique_senders_scrubbed,
+        sum(case when ste.amount_usd_legacy > 0 then ste.amount_usd_legacy else 0 end)             as transfer_volume_usd_filtered,
+        count(case when ste.amount_usd_legacy > 0 then 1 end)                                      as transfer_count_filtered,
+        count(distinct case when ste.amount_usd_legacy > 0 then ste.from_address end)              as unique_senders_filtered,
 
         -- Supply-impact metrics: transfer_type predicate is itself the row selector; bare
         -- (no flavor pair) — no current QH by_entity comparison consumer.
@@ -180,16 +180,16 @@ select
     protocol_name,
     labeled_transfer_type,
 
-    transfer_volume_usd_raw,
+    transfer_volume_usd_observed,
     transfer_volume_native,
-    transfer_count_raw,
+    transfer_count_observed,
     unique_transactions,
-    unique_senders_raw,
+    unique_senders_observed,
     unique_receivers,
 
-    transfer_volume_usd_scrubbed,
-    transfer_count_scrubbed,
-    unique_senders_scrubbed,
+    transfer_volume_usd_filtered,
+    transfer_count_filtered,
+    unique_senders_filtered,
 
     mint_volume_usd,
     mint_volume_native,
@@ -212,15 +212,15 @@ select
     )) as metric_hash,
 
     md5(concat_ws('|',
-        coalesce(transfer_volume_usd_raw::varchar, '0'),
+        coalesce(transfer_volume_usd_observed::varchar, '0'),
         coalesce(transfer_volume_native::varchar, '0'),
-        coalesce(transfer_count_raw::varchar, '0'),
+        coalesce(transfer_count_observed::varchar, '0'),
         coalesce(unique_transactions::varchar, '0'),
-        coalesce(unique_senders_raw::varchar, '0'),
+        coalesce(unique_senders_observed::varchar, '0'),
         coalesce(unique_receivers::varchar, '0'),
-        coalesce(transfer_volume_usd_scrubbed::varchar, '0'),
-        coalesce(transfer_count_scrubbed::varchar, '0'),
-        coalesce(unique_senders_scrubbed::varchar, '0'),
+        coalesce(transfer_volume_usd_filtered::varchar, '0'),
+        coalesce(transfer_count_filtered::varchar, '0'),
+        coalesce(unique_senders_filtered::varchar, '0'),
         coalesce(mint_volume_usd::varchar, '0'),
         coalesce(mint_volume_native::varchar, '0'),
         coalesce(burn_volume_usd::varchar, '0'),
