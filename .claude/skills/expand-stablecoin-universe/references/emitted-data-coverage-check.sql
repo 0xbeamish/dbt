@@ -253,3 +253,66 @@ LEFT JOIN emitted e USING (contract_address)
 WHERE e.contract_address IS NULL
 ORDER BY a.contract_address, a.src
 LIMIT 100;
+
+
+----------------------------------------------------------------
+-- Query D — Independent-source discovery via the Tether _STANDARD_ feed
+-- (NON-BLOCKING, analyst-triage only)
+--
+-- WHY THIS IS DIFFERENT FROM QUERIES A/B/C:
+-- Every CTE in Query A is downstream of FACT_<CHAIN>_STABLECOIN_CONTRACTS
+-- (the per-chain _STABLECOIN_* tables filter `WHERE contract_address IN
+-- (SELECT contract_address FROM _stablecoin_contracts)`; the cross-chain
+-- aggs are built from them). They are therefore CIRCULAR with the universe
+-- definition: they can only catch refactor-drift (a contract dropped from
+-- _CONTRACTS while stale rows linger), never a stablecoin that was NEVER in
+-- _CONTRACTS.
+--
+-- FACT_<CHAIN>_TRANSFERS_STANDARD_8D737A18 is a legacy Tether-customer
+-- transfer pipeline (8d737a18 = customer/job id, NOT a token hash) — an
+-- INDEPENDENT source not derived from our stablecoin universe. It is the
+-- only arm here that can surface a genuinely-unknown stablecoin.
+--
+-- CAVEAT — NOISE: it is a BROAD multi-token feed (native token, wrapped
+-- native, memecoins, …), NOT stablecoin-scoped. The residual below WILL be
+-- mostly non-stablecoin. This query is NON-BLOCKING and exists for analyst
+-- triage only — do NOT fold it into Query A's blocking decision.
+--
+-- AVAILABILITY: only the ~7 chains the Tether deliverable covered have this
+-- table (aptos, celo, hyperevm, kaia, plasma, solana, ton). If it does not
+-- exist for <CHAIN>, SKIP this query entirely.
+--
+-- SCHEMA: the day column is DATE_DAY (not `date`). If the table carries a
+-- `symbol` column, add `MAX(symbol)` to aid triage; omitted here for
+-- robustness across chains.
+----------------------------------------------------------------
+WITH emitted_standard AS (
+  SELECT LOWER(contract_address) AS contract_address,
+         MIN(date_day)            AS first_date,
+         MAX(date_day)            AS last_date,
+         COUNT(DISTINCT date_day) AS day_count,
+         COUNT(*)                 AS transfer_count
+  FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_TRANSFERS_STANDARD_8D737A18
+  WHERE date_day >= DATEADD('year', -1, CURRENT_DATE)
+  GROUP BY 1
+),
+legacy_meta AS (
+  SELECT LOWER(contract_address) AS contract_address
+  FROM PC_DBT_DB.PROD.FACT_<CHAIN_UPPER>_STABLECOIN_CONTRACTS
+),
+nextgen_dim AS (
+  SELECT LOWER(contract_address) AS contract_address
+  FROM GOLD.PROTOCOLS_METADATA.PROTOCOL_CONTRACTS
+  WHERE chain = '<CHAIN_LOWER>'
+    AND is_current = TRUE
+    AND asset_class = 'stablecoin'
+    AND contract_type = 'token'
+)
+SELECT e.contract_address, e.first_date, e.last_date, e.day_count, e.transfer_count
+FROM emitted_standard e
+LEFT JOIN legacy_meta lm USING (contract_address)
+LEFT JOIN nextgen_dim ng USING (contract_address)
+WHERE lm.contract_address IS NULL
+  AND ng.contract_address IS NULL
+ORDER BY e.transfer_count DESC
+LIMIT 200;
