@@ -333,16 +333,27 @@
         from {{ source('LEGACY_PROD', 'agg_defillama_chain_fees_rev_tvl_dex_vol_gold') }}
         where date >= dateadd('day', -90, current_date)
           and lower(defillama_chain_name) = 'ethereum'
-    )
+    ),
 
-    {{ quality_hub_emit_legacy_source(
-        'transfer_paired',
-        'chain_contract',
-        'stablecoin_transfer_volume_chain_token',
-        'legacy_transfer_volume_value',
-        'stablecoin_transfer_volume_chain_token',
-        'quality_hub_inline_transfer_chain_contract'
-    ) }}
+    protocol_enrichment as (
+        select
+            chain,
+            lower(contract_address) as contract_address,
+            token_symbol,
+            artemis_protocol_id
+        from {{ ref('gold_protocol_contracts') }}
+        where is_current = true
+    ),
+
+    all_source_rows as (
+        {{ quality_hub_emit_legacy_source(
+            'transfer_paired',
+            'chain_contract',
+            'stablecoin_transfer_volume_chain_token',
+            'legacy_transfer_volume_value',
+            'stablecoin_transfer_volume_chain_token',
+            'quality_hub_inline_transfer_chain_contract'
+        ) }}
     union all
     {{ quality_hub_emit_compared_source(
         'transfer_paired',
@@ -553,4 +564,14 @@
         'defillama_chain_dex_volume',
         'quality_hub_inline_defillama_chain_metrics'
     ) }}
+    )
+
+    select
+        sr.* exclude (symbol, artemis_protocol_id),
+        coalesce(sr.symbol, pe.token_symbol) as symbol,
+        coalesce(sr.artemis_protocol_id, pe.artemis_protocol_id) as artemis_protocol_id
+    from all_source_rows sr
+    left join protocol_enrichment pe
+        on sr.chain = pe.chain
+       and lower(sr.contract_address) = pe.contract_address
 {% endmacro %}
